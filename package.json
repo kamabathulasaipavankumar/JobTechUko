@@ -5,10 +5,12 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "db:types": "node scripts/gen-db-types.mjs"
   },
   "packageManager": "pnpm@12.23.0",
   "devDependencies": {
+    "supabase": "^3.4.0",
     "turbo": "^2.11.13",
     "typescript": "^5.9.3"
   }

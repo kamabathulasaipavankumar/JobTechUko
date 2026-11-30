@@ -16,7 +16,7 @@ Indian final-year students and freshers. Design for their reality:
 
 - **Monorepo:** Turborepo + pnpm workspaces (`apps/*`, `packages/*`).
 - **Web:** Next.js (App Router, TypeScript, Tailwind CSS v4, ESLint) in `apps/web`, with shadcn/ui components in `apps/web/components/ui`.
-- **Backend:** Supabase (Postgres, Auth, Storage). Not wired up yet.
+- **Backend:** Supabase (Postgres, Auth, Storage). Schema is in `supabase/migrations`. The app isn't connected to Supabase yet.
 - **Validation and types:** zod (v4), in `packages/shared`.
 
 ## Resume data: the core rule
@@ -34,7 +34,9 @@ Indian final-year students and freshers. Design for their reality:
 
 ```
 apps/web/           Next.js app (imports @resumora/shared)
-packages/shared/    zod schemas, inferred types and fixtures; TS source, no build step
+packages/shared/    zod schemas, inferred types, fixtures, generated DB types; TS source, no build step
+supabase/           Supabase CLI project: config.jsonc + migrations/
+scripts/            repo scripts (e.g. gen-db-types.mjs)
 turbo.json          task pipeline
 ```
 
@@ -50,8 +52,34 @@ pnpm dev          # turbo run dev
 pnpm build        # turbo run build
 pnpm lint         # turbo run lint
 pnpm typecheck    # turbo run typecheck
+pnpm db:types     # regenerate packages/shared/src/database.types.ts from the linked project
 cd apps/web && pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
 ```
+
+## Database and migrations
+
+The Supabase CLI is a root dev dependency, so run it as `pnpm exec supabase …`. Migrations in `supabase/migrations/` are the only source of truth for the schema. Never change the schema in the Supabase dashboard.
+
+Tables:
+- `profiles`: one row per auth user, created by the `handle_new_user` trigger on `auth.users`. Users can select it and update only `full_name`, `college` and `graduation_year` (column-level grants). There are no insert or delete policies; rows are removed by the cascade from `auth.users`.
+- `resumes`: `data jsonb` holds a `ResumeSchema` document. RLS restricts every operation to `user_id = auth.uid()`.
+- Both tables have RLS enabled and an `updated_at` trigger (`set_updated_at`).
+
+**Credits** (`profiles.credits`) can't be written by users. Change them only from trusted server code using the service role key, or through a `security definer` function that checks what it's doing. Never grant `authenticated` write access to `credits`, and never add insert or delete policies on `profiles`: deleting and re-inserting a profile would reset credits to the default.
+
+Workflow for a schema change:
+1. `pnpm exec supabase migration new <snake_case_name>` creates a timestamped file. Write plain SQL in it. Never edit a migration that has already been applied to the remote project; add a new one instead.
+2. For every new table: enable RLS, add policies `to authenticated` using `(select auth.uid())`, `revoke all … from anon, authenticated`, then grant only what's needed (column-level where it matters). Give functions `set search_path = ''` and schema-qualified names; use `security definer` only when required.
+3. Test locally (requires Docker): `pnpm exec supabase start`, then `pnpm exec supabase db reset` to apply all migrations from scratch.
+4. Apply to the remote project. In CLI v3, `db` commands target the **local** stack unless you pass `--remote`. The project is `resumora` (ref `abzowbryfyhowkxqfijm`, region ap-south-1):
+   - `pnpm exec supabase link --project-ref abzowbryfyhowkxqfijm` (once per machine, after `supabase login`)
+   - `pnpm exec supabase db push --remote --dry-run` shows what will be applied
+   - `pnpm exec supabase db push --remote` applies it
+   - `pnpm exec supabase migration list --remote` shows which migrations are applied on the remote
+5. `pnpm db:types` regenerates `database.types.ts` (it writes the file only when generation succeeds). Commit it together with the migration. `@resumora/shared` re-exports `Database`, `Tables`, `TablesInsert` and `TablesUpdate`. The generated types don't reflect column grants, so `TablesUpdate<"profiles">` still includes `credits`. The database rejects that write; don't try to work around it in app code.
+6. If the change affects resume data, update `ResumeSchema` in the same PR. Postgres only checks that `data` is a JSON object; zod enforces the full shape.
+
+Ad-hoc SQL against the remote project: `pnpm exec supabase db query --remote --read-only -f <file.sql>`. On Windows, pass multi-line SQL as a file, because the `supabase.cmd` shim rejects it as an argument. Queries run as a temporary login role, so `information_schema` hides objects that role can't access; use `pg_catalog` or `has_*_privilege()` to check grants.
 
 ## Conventions
 
