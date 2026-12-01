@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import { logout } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getProfile } from "@/lib/auth";
+import { ResumeList, ResumeListSkeleton } from "./resume-list";
 
 export default function DashboardPage() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-16">
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-16">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
         <form action={logout}>
@@ -15,9 +16,12 @@ export default function DashboardPage() {
           </Button>
         </form>
       </div>
-      {/* Reads the session (cookies), so it must stream in behind Suspense. */}
+      {/* Both read the session (cookies), so they stream in behind Suspense. */}
       <Suspense fallback={<ProfileCardSkeleton />}>
         <ProfileCard />
+      </Suspense>
+      <Suspense fallback={<ResumeListSkeleton />}>
+        <ResumeList />
       </Suspense>
     </main>
   );
@@ -34,7 +38,6 @@ async function ProfileCard() {
           {profile.credits === 1 ? "credit" : "credits"} left.
         </CardDescription>
       </CardHeader>
-      <CardContent className="text-sm text-muted-foreground">Resume builder coming soon.</CardContent>
     </Card>
   );
 }

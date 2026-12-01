@@ -73,7 +73,17 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   - Confirm email: on
   - Redirect URLs: add the production `/auth/callback` URL when deploying
   - Supabase's built-in email sender only delivers to project team members and is rate-limited, so set up custom SMTP before real users sign up.
+- **`createClient()` calls `await connection()` first.** Supabase auth compares token expiry with `Date.now()`, which Next.js won't allow during (runtime) prefetch. Keep that call, or `/dashboard` throws "unstable value `Date.now()`" in dev.
 - **Never run `supabase config push`.** The local `config.jsonc` still has local-dev defaults (email confirmations off, MFA off, and others) and would overwrite production auth settings. Use `pnpm exec supabase config diff` to compare.
+
+## Resumes (apps/web)
+
+- **Dashboard** (`app/dashboard/`) lists the user's resumes and can create, rename, duplicate and delete them through Server Actions in `app/dashboard/actions.ts`. `/resume/[id]` is a placeholder until the editor exists.
+- **New resumes** always start from `createEmptyResume({ fullName, email })` in `@resumora/shared`. `ResumeSchema` requires a name and email, so a truly blank resume wouldn't be valid.
+- **Row-level input** (id, title) is validated with `ResumeIdSchema`, `ResumeTitleSchema` and `RenameResumeSchema` from `@resumora/shared` (title 1–200 characters, matching the DB check).
+- **Every resume read or write** goes through `lib/resumes.ts` or an action that calls `getCurrentUser()` and filters `.eq("user_id", user.id)`, in addition to RLS. List queries never select `data`.
+- **After a change**, call `refresh()` from `next/cache`; create redirects to `/resume/<id>` instead. Return `{ ok, error, fieldErrors }`, log Supabase errors on the server and never show them raw.
+- **Dates:** show them with `formatUpdatedAt()`, which formats in `en-IN` and `Asia/Kolkata`, because servers run in UTC.
 
 ## Database and migrations
 

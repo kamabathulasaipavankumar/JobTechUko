@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import type { Database } from "@resumora/shared";
 import { env } from "@/lib/env";
 
@@ -10,6 +11,9 @@ import { env } from "@/lib/env";
  * <Suspense> boundary (it reads cookies()).
  */
 export async function createClient() {
+  // Auth checks compare token expiry with the current time (Date.now), so all
+  // Supabase work must run at request time, never during (runtime) prefetch.
+  await connection();
   const cookieStore = await cookies();
 
   return createServerClient<Database>(
