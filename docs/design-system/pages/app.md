@@ -22,3 +22,10 @@ Overrides `MASTER.md` for pages under the `(app)` route group.
   - every input has a visible label, the right `type`/`inputMode`/`autoComplete` and helper text for format hints
   - repeatable rows (links) are cards with a 44px remove button and an "Add …" outline button, with a limit shown as (n/6)
 - **Unbuilt sections:** an `EmptyState` with the section's icon and the number of entries already saved, so data is never silently hidden.
+- **List sections** (Education, Experience, Projects, …):
+  - Each item is a card with a header row: a chevron toggle with a one-line summary (e.g. "B.Tech, CSE · PSG College · CGPA 8.6"), then 44px ghost icon buttons for Move up, Move down and Delete (destructive on hover).
+  - Rows with errors get a destructive border and a "Needs fixing" label, and are always open.
+  - The body is a 2-column grid from `sm` up; long fields (`col-span-full`) are dates, score, textareas and string lists.
+  - An empty list shows a dashed box with the section icon and fresher-specific guidance, then the "Add …" outline button.
+  - Deleting shows a toast, `Removed "<summary>"` with **Undo** (6s); there's no confirm dialog.
+- **String lists** (bullets, skills): a small dot, then an input, then a 44px remove button. An "Add bullet" outline button with an (n/max) counter in the legend. Pasting several lines splits them into items.

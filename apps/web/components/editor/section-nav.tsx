@@ -1,7 +1,7 @@
 "use client";
 
 import type { Resume } from "@resumora/shared";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, CircleAlertIcon } from "lucide-react";
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 import { EDITOR_SECTIONS, type EditorSectionKey } from "./sections";
@@ -26,7 +26,8 @@ function StatusBadge({ value }: { value: number | boolean }) {
   return null;
 }
 
-function optionLabel(label: string, value: number | boolean) {
+function optionLabel(label: string, value: number | boolean, hasErrors: boolean) {
+  if (hasErrors) return `${label} (needs fixing)`;
   if (value === true) return `${label} ✓`;
   if (typeof value === "number" && value > 0) return `${label} (${value})`;
   return label;
@@ -36,10 +37,12 @@ function optionLabel(label: string, value: number | boolean) {
 export function SectionNav({
   resume,
   active,
+  invalid,
   onSelect,
 }: {
   resume: Resume;
   active: EditorSectionKey;
+  invalid: ReadonlySet<EditorSectionKey>;
   onSelect: (key: EditorSectionKey) => void;
 }) {
   const selectId = useId();
@@ -60,7 +63,7 @@ export function SectionNav({
           >
             {EDITOR_SECTIONS.map((s) => (
               <option key={s.key} value={s.key}>
-                {optionLabel(s.label, s.status(resume))}
+                {optionLabel(s.label, s.status(resume), invalid.has(s.key))}
               </option>
             ))}
           </select>
@@ -96,7 +99,14 @@ export function SectionNav({
                 >
                   <Icon className="size-4 shrink-0" aria-hidden />
                   <span className="min-w-0 flex-1 truncate">{s.label}</span>
-                  <StatusBadge value={s.status(resume)} />
+                  {invalid.has(s.key) ? (
+                    <span className="ml-auto inline-flex items-center text-destructive">
+                      <CircleAlertIcon className="size-4" aria-hidden />
+                      <span className="sr-only">(needs fixing)</span>
+                    </span>
+                  ) : (
+                    <StatusBadge value={s.status(resume)} />
+                  )}
                 </a>
               </li>
             );

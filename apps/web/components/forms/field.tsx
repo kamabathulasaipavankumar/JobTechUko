@@ -11,19 +11,23 @@ type FieldProps = React.ComponentProps<typeof Input> & {
   adornment?: React.ReactNode;
 };
 
-/** Label + input + helper/error text, wired with aria-describedby. */
-export function Field({ name, label, hint, errors, adornment, className, ...props }: FieldProps) {
-  const errorId = `${name}-error`;
-  const hintId = `${name}-hint`;
+/**
+ * Label + input + helper/error text, wired with aria-describedby.
+ * `id` defaults to `name`; pass a unique id when the same name can appear twice on a page.
+ */
+export function Field({ name, id, label, hint, errors, adornment, className, ...props }: FieldProps) {
+  const inputId = id ?? name;
+  const errorId = `${inputId}-error`;
+  const hintId = `${inputId}-hint`;
   const hasError = Boolean(errors?.length);
-  const describedBy = [hint ? hintId : null, hasError ? errorId : null].filter(Boolean).join(" ");
+  const describedBy = [hint && !hasError ? hintId : null, hasError ? errorId : null].filter(Boolean).join(" ");
 
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor={name}>{label}</Label>
+      <Label htmlFor={inputId}>{label}</Label>
       <div className="relative">
         <Input
-          id={name}
+          id={inputId}
           name={name}
           aria-invalid={hasError || undefined}
           aria-describedby={describedBy || undefined}

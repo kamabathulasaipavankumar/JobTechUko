@@ -9,7 +9,6 @@ export type AutosaveStatus =
   | { kind: "pending" }
   | { kind: "saving" }
   | { kind: "saved"; at: string }
-  | { kind: "invalid" }
   | { kind: "error"; message: string };
 
 const NETWORK_ERROR = "Couldn't save. Check your connection and try again.";
@@ -90,19 +89,6 @@ export function useAutosave<T>(save: (doc: T) => Promise<SaveResult>, delayMs = 
     [delayMs, run],
   );
 
-  /** The form currently has errors: don't save until it's valid again. */
-  const markInvalid = useCallback(() => {
-    clearTimer();
-    pendingDoc.current = null;
-    if (!inFlight.current) setStatus({ kind: "invalid" });
-  }, []);
-
-  /** Valid again but identical to what's saved: clear an "invalid" status without saving. */
-  const settle = useCallback(() => {
-    if (pendingDoc.current !== null || inFlight.current) return;
-    setStatus((s) => (s.kind === "invalid" ? { kind: "idle" } : s));
-  }, []);
-
   /** Save now (e.g. before switching sections). */
   const flush = useCallback(() => {
     if (pendingDoc.current !== null) void run();
@@ -138,5 +124,5 @@ export function useAutosave<T>(save: (doc: T) => Promise<SaveResult>, delayMs = 
     };
   }, [flush]);
 
-  return { status, schedule, markInvalid, settle, flush, retry };
+  return { status, schedule, flush, retry };
 }

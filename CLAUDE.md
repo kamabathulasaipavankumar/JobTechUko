@@ -94,20 +94,27 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   - Desktop shows a sticky sidebar; mobile shows a native `<select>`.
   - Sections that aren't `ready` show a placeholder with their saved entry count.
 - **Autosave contract:**
-  - each section form validates with its shared zod schema (`zodResolver`) and reports only **valid** values to the editor; invalid values pause autosave (status "Fix highlighted fields")
+  - each section form validates with its shared sub-schema from `ResumeSchema` and reports `onValidityChange(valid)` on every change, plus `onValidChange(value)` when valid
+  - the editor keeps a per-section **invalid set**: those sections keep their last valid data, the status reads "Complete Education to save", and the nav shows a warning icon. Valid changes in other sections still save.
   - the editor merges them into the whole `Resume`, skips no-op changes, and `useAutosave` saves it after **1.5s** without further changes, one save at a time, the newest document always winning
   - pending changes are flushed when the tab is hidden, on in-app navigation and when switching sections, and the browser warns before closing with unsaved changes
   - `saveResumeData(id, data)` re-validates the **whole document** with `ResumeSchema`, filters `.eq("user_id", user.id)` on top of RLS, returns `{ ok, savedAt | error }`, and **never calls `refresh()`** (that would re-render the form mid-typing)
   - known limit: editing the same resume in two tabs means the last write wins
-- **Adding a section form:**
-  1. build `<XForm defaultValues onValidChange onInvalid />` with react-hook-form, `zodResolver(<shared schema>)` and `mode: "onTouched"`
-  2. render it in `ResumeEditor`, kept mounted but `hidden` so its state survives section switches
-  3. call `update({ <key>: value })`
-  4. set `ready: true` in `sections.ts`
-- **Form inputs:**
-  - use `Field` from `components/forms/field.tsx` with `{...register(name)}` (React 19 passes `ref` through)
-  - optional text uses `setValueAs: emptyToUndefined`, because `""` fails patterns such as phone
-  - blur helpers live in `components/editor/normalize.ts` (Indian phone numbers to `+91…`, `https://` added to links)
+- **Section forms** (`components/editor/section-forms/`): all 11 sections are built and stay mounted (`hidden` when inactive) so their state survives section switches.
+  - **List sections use the generic `ListSection`** (`list-section.tsx`). Give it `itemSchema` (the shared item schema), `newItem()` (with `id: crypto.randomUUID()` where the schema has an id), `summary(item)` for the card header, a `noun`, and `renderFields(index)`. It provides:
+    - collapsible cards (rows with errors are always open)
+    - 44px move up/down buttons, with focus following the moved row and a live-region announcement
+    - delete with an **Undo toast**, used instead of a confirm dialog
+    - add, with focus moved to the new row's first field
+    - a UI cap (`max`, default 10)
+  - **Repeated short text** (bullets, highlights, skills, tech stack) always uses `StringListField`: Enter adds a line, Backspace on an empty line removes it, and pasting several lines (or commas with `splitCommas`) adds several items.
+  - **Other shared fields** live in `components/editor/fields/`: `TextField`, `TextareaField` (with counter), `SelectField` (native select), `CheckboxField`, `DateRangeField` (`type="month"`; `mode="year"` for Class X/XII), `ScoreField` (CGPA/percentage/grade union) and `LinksField`. They read the form via `useFormContext`.
+- **Validation details:**
+  - forms resolve with `cleanedResolver(schema, clean)`, so errors match what autosave sends
+  - `clean.ts` turns empty optional strings into `undefined`, drops blank list entries and untouched link rows, removes empty `dates`/`score`, and converts numbers typed as text
+  - messages come from `friendlyZodError` (`components/forms/zod-errors.ts`), passed per parse; messages defined on the schema itself (dates, phone) still win
+- **Unique DOM ids:** every form wraps its fields in `<FieldIdPrefix.Provider value="<section>-">`. Many sections share paths like `items.0.dates.start`, and all of them are mounted at once.
+- **Blur helpers** live in `components/editor/normalize.ts` (Indian phone numbers to `+91…`, `https://` added to links), applied with `TextField`'s `normalize` prop.
 
 ## Design rules
 
