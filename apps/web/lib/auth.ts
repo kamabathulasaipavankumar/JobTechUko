@@ -1,0 +1,32 @@
+import "server-only";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export type CurrentUser = { id: string; email: string | null };
+
+/**
+ * Verifies the session (JWT signature checked by getClaims) and returns a
+ * narrow user, or redirects to /login. Call this in every protected page,
+ * Server Action and Route Handler: proxy.ts is only an optimistic check.
+ */
+export async function getCurrentUser(): Promise<CurrentUser> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims?.sub) redirect("/login");
+  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null };
+}
+
+export type Profile = { fullName: string | null; credits: number };
+
+export async function getProfile(): Promise<Profile> {
+  const user = await getCurrentUser();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("full_name, credits")
+    .eq("id", user.id)
+    .single();
+  if (error) throw new Error(`Could not load profile: ${error.message}`);
+  return { fullName: data.full_name, credits: data.credits };
+}

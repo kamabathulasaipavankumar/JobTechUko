@@ -1,5 +1,6 @@
 import { ResumeSchema, sampleResume, type Resume } from "@resumora/shared";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 
 function formatScore(score: Resume["education"][number]["score"]) {
   if (!score) return null;
@@ -42,8 +43,13 @@ export default function Home() {
         </ul>
       </section>
 
-      <div>
-        <Button>Build my resume</Button>
+      <div className="flex gap-3">
+        <Link href="/signup" className={buttonVariants()}>
+          Build my resume
+        </Link>
+        <Link href="/login" className={buttonVariants({ variant: "outline" })}>
+          Log in
+        </Link>
       </div>
     </main>
   );

@@ -56,6 +56,25 @@ pnpm db:types     # regenerate packages/shared/src/database.types.ts from the li
 cd apps/web && pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
 ```
 
+## Auth (apps/web)
+
+Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OAuth is not added yet; it will reuse `/auth/callback`.
+
+- **Env:** `apps/web/.env.local`; copy it from `.env.example`. It holds `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL`, validated in `lib/env.ts`. Only public values go in `NEXT_PUBLIC_*`. Never put the secret key or the `service_role` key there.
+- **Clients:** `lib/supabase/server.ts` (`createClient()`, one per request) and `lib/supabase/proxy.ts` (`updateSession`). There's no browser client yet; auth runs through Server Actions in `app/(auth)/actions.ts`.
+- **`proxy.ts`** (Next 16's replacement for `middleware.ts`) refreshes the session on every request. It also makes optimistic redirects: logged-out users on `/dashboard` or `/resume/*` go to `/login?next=…`, and logged-in users on `/login` or `/signup` go to `/dashboard`. It is not the security boundary.
+- **Every protected page, Server Action and Route Handler must call `getCurrentUser()`** from `lib/auth.ts`. It verifies the JWT with `getClaims()` and redirects to `/login` if there's no valid session. RLS is the final guard.
+- **`cacheComponents` is on.** Anything that reads the session, `cookies()` or `searchParams` must render inside `<Suspense>`, otherwise `next build` fails. Don't put Supabase calls inside `use cache`.
+- **Redirects:** pass every user-supplied `next` through `safeNextPath()` in `lib/redirect.ts`, which blocks open redirects.
+- **Sign-up** sends `options.data.full_name`. The `handle_new_user` trigger copies it into `profiles.full_name` and gives the user 3 credits.
+- **Validation:** auth form schemas (`SignUpSchema`, `LoginSchema`) live in `@resumora/shared`, so the mobile app can reuse them.
+- **Hosted Supabase settings** are managed in the dashboard, not in `supabase/config.jsonc`:
+  - Site URL: `http://localhost:3000`
+  - Confirm email: on
+  - Redirect URLs: add the production `/auth/callback` URL when deploying
+  - Supabase's built-in email sender only delivers to project team members and is rate-limited, so set up custom SMTP before real users sign up.
+- **Never run `supabase config push`.** The local `config.jsonc` still has local-dev defaults (email confirmations off, MFA off, and others) and would overwrite production auth settings. Use `pnpm exec supabase config diff` to compare.
+
 ## Database and migrations
 
 The Supabase CLI is a root dev dependency, so run it as `pnpm exec supabase …`. Migrations in `supabase/migrations/` are the only source of truth for the schema. Never change the schema in the Supabase dashboard.

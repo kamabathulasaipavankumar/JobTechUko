@@ -1,0 +1,77 @@
+"use server";
+
+import { LoginSchema, SignUpSchema } from "@resumora/shared";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { env } from "@/lib/env";
+import { safeNextPath } from "@/lib/redirect";
+import { createClient } from "@/lib/supabase/server";
+
+export type AuthFormState = {
+  error?: string;
+  fieldErrors?: Partial<Record<string, string[]>>;
+  message?: string;
+  values?: { fullName?: string; email?: string };
+};
+
+export async function signUp(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const raw = {
+    fullName: String(formData.get("fullName") ?? ""),
+    email: String(formData.get("email") ?? ""),
+    password: String(formData.get("password") ?? ""),
+  };
+  const values = { fullName: raw.fullName, email: raw.email };
+  const parsed = SignUpSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
+  }
+
+  const { fullName, email, password } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      // Read by the handle_new_user trigger into profiles.full_name.
+      data: { full_name: fullName },
+      emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/auth/callback?next=/dashboard`,
+    },
+  });
+
+  if (error) return { error: error.message, values };
+
+  // Email confirmation on: no session until the link is clicked.
+  if (!data.session) {
+    return { message: `Check ${email} for a confirmation link to finish signing up.` };
+  }
+  redirect("/dashboard");
+}
+
+export async function login(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const raw = {
+    email: String(formData.get("email") ?? ""),
+    password: String(formData.get("password") ?? ""),
+  };
+  const values = { email: raw.email };
+  const parsed = LoginSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  if (error) {
+    if (error.code === "email_not_confirmed") {
+      return { error: "Please confirm your email first. Check your inbox for the link.", values };
+    }
+    return { error: "Invalid email or password.", values };
+  }
+
+  redirect(safeNextPath(String(formData.get("next") ?? "")));
+}
+
+export async function logout() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/login");
+}
