@@ -1,0 +1,74 @@
+import type { Resume, SectionKey } from "@resumora/shared";
+import {
+  AlignLeftIcon,
+  AwardIcon,
+  BadgeCheckIcon,
+  BriefcaseIcon,
+  FolderGit2Icon,
+  GraduationCapIcon,
+  LanguagesIcon,
+  type LucideIcon,
+  MedalIcon,
+  UsersRoundIcon,
+  UserRoundIcon,
+  WrenchIcon,
+} from "lucide-react";
+
+/** "personal" is the Basics section; the rest mirror SectionKeySchema in order. */
+export type EditorSectionKey = "personal" | SectionKey;
+
+export type EditorSection = {
+  key: EditorSectionKey;
+  label: string;
+  icon: LucideIcon;
+  /** Number of entries, or a boolean for single-value sections. */
+  status: (resume: Resume) => number | boolean;
+  /** True once the section has its own form (others show a placeholder). */
+  ready: boolean;
+};
+
+export const EDITOR_SECTIONS: readonly EditorSection[] = [
+  {
+    key: "personal",
+    label: "Basics",
+    icon: UserRoundIcon,
+    status: (r) => Boolean(r.personal.fullName && r.personal.email),
+    ready: true,
+  },
+  { key: "summary", label: "Summary", icon: AlignLeftIcon, status: (r) => Boolean(r.summary), ready: false },
+  { key: "education", label: "Education", icon: GraduationCapIcon, status: (r) => r.education.length, ready: false },
+  { key: "experience", label: "Experience", icon: BriefcaseIcon, status: (r) => r.experience.length, ready: false },
+  { key: "projects", label: "Projects", icon: FolderGit2Icon, status: (r) => r.projects.length, ready: false },
+  { key: "skills", label: "Skills", icon: WrenchIcon, status: (r) => r.skills.length, ready: false },
+  {
+    key: "certifications",
+    label: "Certifications",
+    icon: BadgeCheckIcon,
+    status: (r) => r.certifications.length,
+    ready: false,
+  },
+  { key: "achievements", label: "Achievements", icon: AwardIcon, status: (r) => r.achievements.length, ready: false },
+  {
+    key: "positionsOfResponsibility",
+    label: "Positions of responsibility",
+    icon: UsersRoundIcon,
+    status: (r) => r.positionsOfResponsibility.length,
+    ready: false,
+  },
+  {
+    key: "extracurriculars",
+    label: "Extracurriculars",
+    icon: MedalIcon,
+    status: (r) => r.extracurriculars.length,
+    ready: false,
+  },
+  { key: "languages", label: "Languages", icon: LanguagesIcon, status: (r) => r.languages.length, ready: false },
+];
+
+export function parseEditorSection(value: unknown): EditorSectionKey {
+  return EDITOR_SECTIONS.some((s) => s.key === value) ? (value as EditorSectionKey) : "personal";
+}
+
+export function getEditorSection(key: EditorSectionKey): EditorSection {
+  return EDITOR_SECTIONS.find((s) => s.key === key) ?? EDITOR_SECTIONS[0]!;
+}

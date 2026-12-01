@@ -86,6 +86,29 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 - **After a change**, call `refresh()` from `next/cache`; create redirects to `/resume/<id>` instead. Return `{ ok, error, fieldErrors }`, log Supabase errors on the server and never show them raw.
 - **Dates:** show them with `formatUpdatedAt()`, which formats in `en-IN` and `Asia/Kolkata`, because servers run in UTC.
 
+## Resume editor (`/resume/[id]`, `components/editor/`)
+
+- **Loading:** `app/(app)/resume/[id]/page.tsx` loads the row with `getResume()` (404 for a missing or foreign id), parses `data` with `ResumeSchema` (and shows an error state if that fails), and renders the client `ResumeEditor`.
+- **Sections:** `components/editor/sections.ts` lists Basics (`personal`) followed by every `SectionKeySchema` key, with label, icon, status and a `ready` flag.
+  - The current section is in the URL (`?section=education`, updated with `history.replaceState`).
+  - Desktop shows a sticky sidebar; mobile shows a native `<select>`.
+  - Sections that aren't `ready` show a placeholder with their saved entry count.
+- **Autosave contract:**
+  - each section form validates with its shared zod schema (`zodResolver`) and reports only **valid** values to the editor; invalid values pause autosave (status "Fix highlighted fields")
+  - the editor merges them into the whole `Resume`, skips no-op changes, and `useAutosave` saves it after **1.5s** without further changes, one save at a time, the newest document always winning
+  - pending changes are flushed when the tab is hidden, on in-app navigation and when switching sections, and the browser warns before closing with unsaved changes
+  - `saveResumeData(id, data)` re-validates the **whole document** with `ResumeSchema`, filters `.eq("user_id", user.id)` on top of RLS, returns `{ ok, savedAt | error }`, and **never calls `refresh()`** (that would re-render the form mid-typing)
+  - known limit: editing the same resume in two tabs means the last write wins
+- **Adding a section form:**
+  1. build `<XForm defaultValues onValidChange onInvalid />` with react-hook-form, `zodResolver(<shared schema>)` and `mode: "onTouched"`
+  2. render it in `ResumeEditor`, kept mounted but `hidden` so its state survives section switches
+  3. call `update({ <key>: value })`
+  4. set `ready: true` in `sections.ts`
+- **Form inputs:**
+  - use `Field` from `components/forms/field.tsx` with `{...register(name)}` (React 19 passes `ref` through)
+  - optional text uses `setValueAs: emptyToUndefined`, because `""` fails patterns such as phone
+  - blur helpers live in `components/editor/normalize.ts` (Indian phone numbers to `+91…`, `https://` added to links)
+
 ## Design rules
 
 The design system lives in `docs/design-system/`: `MASTER.md` covers style and rules, `tokens.md` the values and contrast ratios, and `pages/*.md` page-specific overrides (a page file overrides MASTER). Read them before building UI. Style: **Friendly Minimal**, professional and trustworthy but warm, mobile-first, with light theme now and dark tokens ready (the `.dark` class).

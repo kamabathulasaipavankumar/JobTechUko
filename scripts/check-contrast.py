@@ -35,6 +35,8 @@ PAIRS = [  # (fg, bg, minimum, note)
     ("input", "card", 3.0, "input border (non-text)"),
     ("ring", "background", 3.0, "focus ring (non-text)"),
     ("ring", "card", 3.0, "focus ring on card (non-text)"),
+    ("highlight-foreground", "background", 4.5, "editor status: fix fields"),
+    ("success", "background", 4.5, "editor status: saved"),
     ("brand-gradient-foreground", "brand-gradient-from", 4.5, "CTA banner text (gradient start)"),
     ("brand-gradient-foreground", "brand-gradient-to", 4.5, "CTA banner text (gradient end)"),
 ]

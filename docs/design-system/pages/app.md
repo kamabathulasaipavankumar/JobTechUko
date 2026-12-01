@@ -9,3 +9,16 @@ Overrides `MASTER.md` for pages under the `(app)` route group.
 - **Loading:** `Skeleton` grid shaped like cards inside `<Suspense>`.
 - **Feedback:** toasts for action results; inline text stays as the fallback next to the card.
 - **Motion:** page fade-in on the content area; grid stagger on first render only (not on every `refresh()`).
+
+## Resume editor (`/resume/[id]`)
+- **Layout:**
+  - A sticky editor bar (under the app header) holds Back, the resume title (the page h1, truncated) and the live `SaveStatus` (Unsaved changes · Saving… · Saved · Fix highlighted fields · Error + Retry). It's always visible while scrolling, which matters on mobile.
+  - Desktop: a 15rem sticky section sidebar (44px items, icon + label + count badge or a check for complete), with the form beside it.
+  - Mobile: a native `<select>` labelled "Section", then the form below.
+- **Section heading:** an `h2` that receives focus after switching sections (for screen readers), plus a one-line intro.
+- **Forms:**
+  - two columns from `sm` up, one on mobile
+  - grouped with `fieldset`/`legend` (Contact, Links)
+  - every input has a visible label, the right `type`/`inputMode`/`autoComplete` and helper text for format hints
+  - repeatable rows (links) are cards with a 44px remove button and an "Add …" outline button, with a limit shown as (n/6)
+- **Unbuilt sections:** an `EmptyState` with the section's icon and the number of entries already saved, so data is never silently hidden.

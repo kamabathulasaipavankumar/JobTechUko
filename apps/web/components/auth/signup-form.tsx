@@ -4,7 +4,7 @@ import { MailCheckIcon } from "lucide-react";
 import type { LandingChoice } from "@resumora/shared";
 import { useActionState } from "react";
 import { signUp, type AuthFormState } from "@/app/(auth)/actions";
-import { Field } from "@/components/auth/field";
+import { Field } from "@/components/forms/field";
 import { PasswordField } from "@/components/auth/password-field";
 import { Button } from "@/components/ui/button";
 

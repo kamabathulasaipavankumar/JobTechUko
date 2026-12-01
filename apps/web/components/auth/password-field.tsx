@@ -2,7 +2,7 @@
 
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { useState } from "react";
-import { Field } from "@/components/auth/field";
+import { Field } from "@/components/forms/field";
 import { Button } from "@/components/ui/button";
 
 type Props = Omit<React.ComponentProps<typeof Field>, "type" | "adornment">;
