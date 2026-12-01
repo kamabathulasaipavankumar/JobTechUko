@@ -10,7 +10,7 @@ export function NewResumeButton({ label = "New resume" }: { label?: string }) {
 
   return (
     <form action={action} className="flex flex-col items-start gap-2">
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} data-tour="new-resume">
         <PlusIcon data-icon="inline-start" aria-hidden />
         {pending ? "Creating…" : label}
       </Button>

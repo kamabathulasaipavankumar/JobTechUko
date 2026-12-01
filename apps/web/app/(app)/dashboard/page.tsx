@@ -1,3 +1,4 @@
+import { parseLandingChoice } from "@resumora/shared";
 import type { Metadata } from "next";
 import { FileTextIcon } from "lucide-react";
 import { Suspense } from "react";
@@ -6,31 +7,42 @@ import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { FadeIn } from "@/components/motion/fade-in";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getProfile } from "@/lib/auth";
+import { OnboardingTour } from "@/components/onboarding/onboarding-tour";
+import { getCurrentUser, getProfile } from "@/lib/auth";
 import { listResumes } from "@/lib/resumes";
+import { IntentBanner } from "./intent-banner";
 import { NewResumeButton } from "./new-resume-button";
 import { ResumeGrid, ResumeGridSkeleton } from "./resume-list";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-export default function DashboardPage() {
+export default function DashboardPage(props: PageProps<"/dashboard">) {
   return (
     <PageContainer>
       {/* Reads the session (cookies), so it streams in behind Suspense. */}
       <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardContent />
+        <DashboardContent searchParams={props.searchParams} />
       </Suspense>
     </PageContainer>
   );
 }
 
-async function DashboardContent() {
-  const [profile, resumes] = await Promise.all([getProfile(), listResumes()]);
+async function DashboardContent({ searchParams }: Pick<PageProps<"/dashboard">, "searchParams">) {
+  const [user, profile, resumes, params] = await Promise.all([
+    getCurrentUser(),
+    getProfile(),
+    listResumes(),
+    searchParams,
+  ]);
+  // Choice carried from the landing page (?intent=…&source=…), validated.
+  const choice = parseLandingChoice(params);
   const firstName = profile.fullName?.trim().split(/\s+/)[0];
   const hasResumes = resumes.length > 0;
 
   return (
     <FadeIn className="flex flex-col gap-8">
+      <OnboardingTour userId={user.id} />
+      {choice ? <IntentBanner choice={choice} /> : null}
       <PageHeader
         title={firstName ? `Welcome back, ${firstName}` : "Welcome back"}
         description={

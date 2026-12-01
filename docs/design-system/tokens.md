@@ -29,6 +29,8 @@ Contrast ratios are WCAG 2.x, computed with the check script used in planning. *
 | `destructive-foreground` | `#FFFFFF` | `#450A0A` | 4.8 / 5.8 on destructive | delete buttons and focused destructive menu items (solid) |
 | `destructive-hover` | `#B91C1C` | `#FCA5A5` | 6.5 / 8.5 with destructive-foreground | delete button hover |
 | `overlay` | `rgb(15 23 42 / 0.45)` | `rgb(0 0 0 / 0.6)` | n/a | dialog backdrop (scrim) |
+| `brand-gradient-from` → `brand-gradient-to` | `#0369A1` → `#4338CA` | `#075985` → `#3730A3` | white text 5.9 / 7.9 (light), 7.6 / 9.9 (dark) at both stops | final CTA banner, headline underline (`from-brand-from to-brand-to`) |
+| `brand-gradient-foreground` | `#FFFFFF` | `#FFFFFF` | as above | text on the brand gradient |
 | `border` | `#E2E8F0` | `#1E293B` | decorative | dividers, card outlines |
 | `input` | `#64748B` | `#64748B` | 4.8 / 3.6 on card (≥ 3 non-text) | form-field borders |
 | `ring` | `#0369A1` | `#38BDF8` | 5.7 / 8.7 on background (≥ 3) | focus ring |
@@ -38,7 +40,7 @@ Rejected:
 - shadcn's default `text-destructive` on a `destructive/10` tint for delete buttons and focused menu items: about 4.2:1. These now use solid `destructive` with `destructive-foreground`.
 - `hover:bg-primary/80`: transparency lowers the contrast of the white label. `primary-hover` is used instead.
 
-All 21 UI pairs × 2 themes are re-checked by parsing `globals.css`. The script is described in CLAUDE.md under "Design rules", and the latest run passed all 42.
+All 23 UI pairs × 2 themes are re-checked by parsing `globals.css`. The script is described in CLAUDE.md under "Design rules", and the latest run passed all 46.
 
 ## Radius
 

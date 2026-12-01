@@ -88,7 +88,7 @@ export function ResumeCard({ id, title, updatedLabel }: Props) {
             <DropdownMenu>
               <DropdownMenuTrigger
                 disabled={isPending}
-                render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${title}`} />}
+                render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${title}`} data-tour="resume-menu" />}
               >
                 <EllipsisVerticalIcon aria-hidden />
               </DropdownMenuTrigger>

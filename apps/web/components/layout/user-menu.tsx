@@ -34,6 +34,7 @@ export function UserMenu({ name, email }: { name: string; email: string | null }
             size="icon"
             className="rounded-full"
             aria-label={`Account menu for ${name}`}
+            data-tour="account-menu"
           />
         }
       >

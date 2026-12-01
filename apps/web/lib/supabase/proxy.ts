@@ -1,3 +1,4 @@
+import { landingChoiceQuery, parseLandingChoice } from "@resumora/shared";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@resumora/shared";
@@ -58,7 +59,9 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (isSignedIn && matchesPrefix(pathname, AUTH_PAGES)) {
-    return redirectTo("/dashboard");
+    // Keep the landing-page choice (validated whitelist only) for the dashboard banner.
+    const query = landingChoiceQuery(parseLandingChoice(request.nextUrl.searchParams));
+    return redirectTo(query ? `/dashboard?${query}` : "/dashboard");
   }
 
   return response;

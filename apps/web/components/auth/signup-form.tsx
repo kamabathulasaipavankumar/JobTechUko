@@ -1,13 +1,14 @@
 "use client";
 
 import { MailCheckIcon } from "lucide-react";
+import type { LandingChoice } from "@resumora/shared";
 import { useActionState } from "react";
 import { signUp, type AuthFormState } from "@/app/(auth)/actions";
 import { Field } from "@/components/auth/field";
 import { PasswordField } from "@/components/auth/password-field";
 import { Button } from "@/components/ui/button";
 
-export function SignUpForm() {
+export function SignUpForm({ choice = null }: { choice?: LandingChoice | null }) {
   const [state, action, pending] = useActionState<AuthFormState, FormData>(signUp, {});
 
   if (state.message) {
@@ -24,6 +25,9 @@ export function SignUpForm() {
 
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
+      {/* Landing-page choice only (never resume content); validated again on the server. */}
+      {choice ? <input type="hidden" name="intent" value={choice.intent} /> : null}
+      {choice?.source ? <input type="hidden" name="source" value={choice.source} /> : null}
       <Field
         name="fullName"
         label="Full name"

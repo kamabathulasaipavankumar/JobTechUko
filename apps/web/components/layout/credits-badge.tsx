@@ -10,6 +10,7 @@ export function CreditsBadge({ credits, className }: { credits: number; classNam
         className,
       )}
       role="img"
+      data-tour="credits"
       aria-label={label}
       title={label}
     >

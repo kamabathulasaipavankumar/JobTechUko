@@ -1,6 +1,6 @@
 "use server";
 
-import { LoginSchema, SignUpSchema } from "@resumora/shared";
+import { LoginSchema, SignUpSchema, landingChoiceQuery, parseLandingChoice } from "@resumora/shared";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { env } from "@/lib/env";
@@ -27,6 +27,14 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
   }
 
   const { fullName, email, password } = parsed.data;
+  // Landing-page choice (intent/source only, validated) survives email confirmation.
+  const choiceQuery = landingChoiceQuery(
+    parseLandingChoice({
+      intent: formData.get("intent")?.toString(),
+      source: formData.get("source")?.toString(),
+    }),
+  );
+  const dashboardPath = choiceQuery ? `/dashboard?${choiceQuery}` : "/dashboard";
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -34,7 +42,7 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
     options: {
       // Read by the handle_new_user trigger into profiles.full_name.
       data: { full_name: fullName },
-      emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/auth/callback?next=/dashboard`,
+      emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/auth/callback?next=${encodeURIComponent(dashboardPath)}`,
     },
   });
 
@@ -44,7 +52,7 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
   if (!data.session) {
     return { message: `Check ${email} for a confirmation link to finish signing up.` };
   }
-  redirect("/dashboard");
+  redirect(dashboardPath);
 }
 
 export async function login(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {

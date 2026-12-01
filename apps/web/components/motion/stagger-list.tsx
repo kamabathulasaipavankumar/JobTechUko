@@ -3,10 +3,6 @@
 import { motion, type Variants } from "motion/react";
 import { duration, easeOut, rise, stagger } from "./tokens";
 
-const list: Variants = {
-  hidden: {},
-  visible: { transition: { staggerChildren: stagger } },
-};
 
 const item: Variants = {
   hidden: { opacity: 0, y: rise },
@@ -22,13 +18,20 @@ export function StaggerList({
   children,
   className,
   inView = false,
+  staggerDelay = stagger,
   "aria-label": ariaLabel,
 }: {
   children: React.ReactNode;
   className?: string;
   inView?: boolean;
+  /** Seconds between items (default 40ms; use ~0.12 for step-by-step reveals). */
+  staggerDelay?: number;
   "aria-label"?: string;
 }) {
+  const list: Variants = {
+    hidden: {},
+    visible: { transition: { staggerChildren: staggerDelay } },
+  };
   return (
     <motion.ul
       className={className}

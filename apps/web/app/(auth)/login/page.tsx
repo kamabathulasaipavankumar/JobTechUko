@@ -34,7 +34,7 @@ export default function LoginPage(props: PageProps<"/login">) {
       </CardContent>
       <CardFooter className="text-sm text-muted-foreground">
         New here?&nbsp;
-        <Link href="/signup" className="font-medium text-foreground underline underline-offset-4">
+        <Link href="/signup" className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4">
           Create an account
         </Link>
       </CardFooter>

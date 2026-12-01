@@ -1,5 +1,7 @@
+import { landingChoiceQuery, parseLandingChoice, type LandingChoice } from "@resumora/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { SignUpForm } from "@/components/auth/signup-form";
 import {
   Card,
@@ -12,24 +14,69 @@ import {
 
 export const metadata: Metadata = { title: "Create your account" };
 
-export default function SignUpPage() {
+const INTENT_COPY: Record<LandingChoice["intent"], string> = {
+  optimize: "Create a free account to optimize your resume for a job.",
+  edit: "Create a free account to improve your resume.",
+  build: "Create a free account to build your first resume.",
+};
+
+const LINK_CLASS = "inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4";
+
+export default function SignUpPage(props: PageProps<"/signup">) {
   return (
     <Card className="shadow-md">
       <CardHeader>
         <CardTitle className="text-xl">
           <h1>Create your account</h1>
         </CardTitle>
-        <CardDescription>Build a job-ready resume in minutes.</CardDescription>
+        {/* searchParams is request-time data, so the choice-aware parts stream in. */}
+        <Suspense fallback={<CardDescription>Build a job-ready resume in minutes.</CardDescription>}>
+          <ChoiceDescription searchParams={props.searchParams} />
+        </Suspense>
       </CardHeader>
       <CardContent>
-        <SignUpForm />
+        <Suspense fallback={<SignUpForm />}>
+          <SignUpFormWithChoice searchParams={props.searchParams} />
+        </Suspense>
       </CardContent>
       <CardFooter className="text-sm text-muted-foreground">
         Already have an account?&nbsp;
-        <Link href="/login" className="font-medium text-foreground underline underline-offset-4">
-          Log in
-        </Link>
+        <Suspense
+          fallback={
+            <Link href="/login" className={LINK_CLASS}>
+              Log in
+            </Link>
+          }
+        >
+          <LoginLink searchParams={props.searchParams} />
+        </Suspense>
       </CardFooter>
     </Card>
+  );
+}
+
+type Params = Pick<PageProps<"/signup">, "searchParams">;
+
+async function ChoiceDescription({ searchParams }: Params) {
+  const choice = parseLandingChoice(await searchParams);
+  return (
+    <CardDescription>
+      {choice ? INTENT_COPY[choice.intent] : "Build a job-ready resume in minutes."}
+    </CardDescription>
+  );
+}
+
+async function SignUpFormWithChoice({ searchParams }: Params) {
+  const choice = parseLandingChoice(await searchParams);
+  return <SignUpForm choice={choice} />;
+}
+
+async function LoginLink({ searchParams }: Params) {
+  const query = landingChoiceQuery(parseLandingChoice(await searchParams));
+  const href = query ? `/login?next=${encodeURIComponent(`/dashboard?${query}`)}` : "/login";
+  return (
+    <Link href={href} className={LINK_CLASS}>
+      Log in
+    </Link>
   );
 }

@@ -39,6 +39,9 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-hover: var(--destructive-hover);
   --color-overlay: var(--overlay);
+  --color-brand-from: var(--brand-gradient-from);
+  --color-brand-to: var(--brand-gradient-to);
+  --color-brand-foreground: var(--brand-gradient-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -71,6 +74,14 @@
   --shadow-lg: var(--elevation-lg);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Testimonial marquee (content is duplicated; -50% loops seamlessly). */
+  --animate-marquee: marquee 45s linear infinite;
+  @keyframes marquee {
+    to {
+      transform: translateX(calc(-50% - 0.5rem));
+    }
+  }
 }
 
 :root {
@@ -102,6 +113,10 @@
   --destructive-hover: #b91c1c;
 
   --overlay: rgb(15 23 42 / 0.45);
+  /* Brand gradient (CTA banner, headline underline). White text passes at both stops. */
+  --brand-gradient-from: #0369a1;
+  --brand-gradient-to: #4338ca;
+  --brand-gradient-foreground: #ffffff;
   --border: #e2e8f0;
   --input: #64748b;
   --ring: #0369a1;
@@ -160,6 +175,9 @@
   --destructive-hover: #fca5a5;
 
   --overlay: rgb(0 0 0 / 0.6);
+  --brand-gradient-from: #075985;
+  --brand-gradient-to: #3730a3;
+  --brand-gradient-foreground: #ffffff;
   --border: #1e293b;
   --input: #64748b;
   --ring: #38bdf8;

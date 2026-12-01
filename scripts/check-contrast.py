@@ -35,6 +35,8 @@ PAIRS = [  # (fg, bg, minimum, note)
     ("input", "card", 3.0, "input border (non-text)"),
     ("ring", "background", 3.0, "focus ring (non-text)"),
     ("ring", "card", 3.0, "focus ring on card (non-text)"),
+    ("brand-gradient-foreground", "brand-gradient-from", 4.5, "CTA banner text (gradient start)"),
+    ("brand-gradient-foreground", "brand-gradient-to", 4.5, "CTA banner text (gradient end)"),
 ]
 bad = 0
 for theme, sel in (("light", ":root"), ("dark", ".dark")):

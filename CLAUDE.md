@@ -99,7 +99,20 @@ The design system lives in `docs/design-system/`: `MASTER.md` covers style and r
 - **Touch and focus:** tap targets at least 44px on mobile (button, input and menu sizes already do this; don't override with smaller heights) and at least 8px apart. Never remove focus rings. Icon-only buttons need `aria-label`, and decorative icons get `aria-hidden`.
 - **Forms:** use `Field` and `PasswordField` from `components/auth`: a visible label, a `hint` for constraints, and the error below the field linked through `aria-describedby`.
 - **Icons:** Lucide only, with no emoji.
-- **Motion:** only `components/motion/*` (`FadeIn`, `StaggerList`/`StaggerItem`, `HoverLift`) with the tokens in `components/motion/tokens.ts`. Animate transform and opacity only, at most 1–2 animated elements per view. `MotionProvider` (`reducedMotion="user"`) plus the CSS rule in `globals.css` handle reduced motion. Never hide the landing hero headline behind an animation. Dialogs and menus keep their CSS `data-open`/`data-closed` transitions.
+- **Motion:** only `components/motion/*` (`FadeIn`, `Reveal`, `StaggerList`/`StaggerItem`, `HoverLift`, `MotionLink`) with the tokens in `components/motion/tokens.ts`.
+  - Animate transform and opacity only, keep each animation at or under about 400ms, and use at most 1–2 animated elements per view.
+  - `MotionProvider` (`reducedMotion="user"`) plus the CSS rule in `globals.css` handle reduced motion. Looping or auto-moving things (the hero glow, the marquee) must also check `useReducedMotion()` and go static.
+  - Never hide the landing hero headline behind an animation.
+  - Dialogs and menus keep their CSS `data-open`/`data-closed` transitions.
+- **Landing page** (`app/(marketing)/`, `components/landing/`): see `docs/design-system/pages/landing.md`.
+  - The hero tool card never uploads or stores what users type. Only `intent`/`source` travel in URLs, validated with `parseLandingChoice` from `@resumora/shared`.
+  - `proxy.ts` and the sign-up action carry that choice to `/dashboard`, where `IntentBanner` picks it up.
+- **Social proof** is behind `NEXT_PUBLIC_SHOW_SOCIAL_PROOF` (default `false`) and the data in `lib/marketing/social-proof.ts` (zod-validated, empty). **Never add placeholder or invented stats or testimonials.** Only real, verifiable numbers, and quotes given with consent.
+- **Onboarding tour** (`components/onboarding/onboarding-tour.tsx`):
+  - targets are elements with `data-tour="new-resume" | "credits" | "resume-menu" | "account-menu"`; keep those attributes when refactoring
+  - a step whose target is missing is skipped
+  - "seen" is stored per user in `localStorage` (`resumora:tour:v1:<userId>`); bump the version to show a changed tour again
+- **Legal pages** (`/privacy`, `/terms`, `/refund-policy`, `/contact`) are `noindex` placeholders and must be replaced before launch or taking payments.
 - **Shared component changes:** shadcn components in `components/ui/` are ours to edit, but keep them on tokens. After adding a new one with `shadcn add`, check it for hard-coded colors, 50%-alpha focus rings and sub-44px mobile sizes.
 - **Before finishing UI work:** run `pnpm design:contrast` and grep `apps/web/app` and `apps/web/components` for hex or palette color classes. Also check at 375px width (no horizontal scroll), with the keyboard only, and with reduced motion on.
 
