@@ -1,0 +1,25 @@
+{
+  "name": "@resumora/templates",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Print/web resume templates (React + Tailwind). Web/PDF only; not for React Native.",
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "scripts": {
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@resumora/shared": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "react": "19.3.0",
+    "typescript": "^5.9.3"
+  }
+}

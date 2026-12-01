@@ -206,6 +206,9 @@ importers:
       '@resumora/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@resumora/templates':
+        specifier: workspace:*
+        version: link:../../packages/templates
       '@supabase/ssr':
         specifier: ^0.12.7
         version: 0.12.7(@supabase/supabase-js@2.119.2)
@@ -286,6 +289,22 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+
+  packages/templates:
+    dependencies:
+      '@resumora/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@types/react':
+        specifier: ^19
+        version: 19.3.3
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
 
 packages:
 

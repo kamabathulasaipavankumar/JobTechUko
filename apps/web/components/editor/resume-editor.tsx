@@ -4,11 +4,13 @@ import type { Resume } from "@resumora/shared";
 import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { saveResumeData } from "@/app/(app)/resume/[id]/actions";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { PageContainer } from "@/components/layout/page-container";
 import { buttonVariants } from "@/components/ui/button";
 import { BasicsForm } from "./basics-form";
+import { ResumePreviewPane } from "./resume-preview-pane";
 import { SaveStatus } from "./save-status";
 import { SectionNav } from "./section-nav";
 import { EducationForm } from "./section-forms/education-form";
@@ -21,7 +23,7 @@ import {
   SkillsForm,
   SummaryForm,
 } from "./section-forms/simple-forms";
-import { EDITOR_SECTIONS, getEditorSection, type EditorSectionKey } from "./sections";
+import { EDITOR_SECTIONS, getEditorSection, type EditorSectionKey, type EditorView } from "./sections";
 import { useAutosave } from "./use-autosave";
 
 const SECTION_INTRO: Record<EditorSectionKey, string> = {
@@ -48,15 +50,19 @@ export function ResumeEditor({
   title,
   initialData,
   initialSection,
+  initialView = "edit",
 }: {
   id: string;
   title: string;
   initialData: Resume;
   initialSection: EditorSectionKey;
+  /** Below xl the form and the preview are tabs; at xl both are visible. */
+  initialView?: EditorView;
 }) {
   const [doc, setDoc] = useState<Resume>(initialData);
   const docRef = useRef<Resume>(initialData);
   const [section, setSection] = useState<EditorSectionKey>(initialSection);
+  const [view, setView] = useState<EditorView>(initialView);
   const [invalid, setInvalid] = useState<ReadonlySet<EditorSectionKey>>(new Set());
 
   const save = useCallback((data: Resume) => saveResumeData(id, data), [id]);
@@ -111,12 +117,18 @@ export function ResumeEditor({
     (key: EditorSectionKey) => {
       flush();
       setSection(key);
-      // Shallow URL update: deep-linkable, no server round trip, form state kept.
-      const url = key === "personal" ? window.location.pathname : `${window.location.pathname}?section=${key}`;
-      window.history.replaceState(null, "", url);
+      syncUrl(key, view);
       document.getElementById("editor-section-heading")?.focus();
     },
-    [flush],
+    [flush, view],
+  );
+
+  const selectView = useCallback(
+    (next: EditorView) => {
+      setView(next);
+      syncUrl(section, next);
+    },
+    [section],
   );
 
   const current = getEditorSection(section);
@@ -131,7 +143,7 @@ export function ResumeEditor({
     <>
       {/* Sticky editor bar: keeps the save status visible while scrolling. */}
       <div className="sticky top-16 z-30 -mt-8 mb-6 border-b bg-background/90 backdrop-blur supports-backdrop-filter:bg-background/75 sm:-mt-10">
-        <PageContainer className="flex items-center justify-between gap-3 py-2">
+        <PageContainer size="wide" className="flex items-center justify-between gap-3 py-2">
           <Link href="/dashboard" className={buttonVariants({ variant: "ghost", className: "-ml-3 shrink-0" })}>
             <ArrowLeftIcon data-icon="inline-start" aria-hidden />
             <span className="hidden sm:inline">Dashboard</span>
@@ -145,14 +157,25 @@ export function ResumeEditor({
           </h1>
           <SaveStatus status={autosave.status} invalidSections={invalidLabels} onRetry={autosave.retry} />
         </PageContainer>
+        <PageContainer size="wide" className="pb-2 xl:hidden">
+          <ViewTabs view={view} onChange={selectView} />
+        </PageContainer>
       </div>
 
-      <PageContainer className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
-        <aside className="lg:sticky lg:top-36 lg:self-start">
+      <PageContainer
+        size="wide"
+        className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[14rem_minmax(0,1fr)_minmax(22rem,30rem)] xl:gap-8"
+      >
+        <aside className={cn("lg:sticky lg:top-48 lg:self-start xl:top-36", view === "preview" && "max-xl:hidden")}>
           <SectionNav resume={doc} active={section} invalid={invalid} onSelect={selectSection} />
         </aside>
 
-        <section aria-labelledby="editor-section-heading" className="flex min-w-0 flex-col gap-6 pb-16">
+        <section
+          id="editor-panel-edit"
+          role="tabpanel"
+          aria-labelledby="editor-section-heading"
+          className={cn("flex min-w-0 flex-col gap-6 pb-16", view === "preview" && "max-xl:hidden")}
+        >
           <div className="flex flex-col gap-1">
             <h2
               id="editor-section-heading"
@@ -200,7 +223,69 @@ export function ResumeEditor({
             <EmptyState icon={current.icon} title={`${current.label} editing is coming soon`} />
           ) : null}
         </section>
+
+        {/* One preview instance: a sticky right column at xl, the "Preview" tab below xl. */}
+        <div
+          id="editor-panel-preview"
+          role="tabpanel"
+          className={cn(
+            "min-w-0 pb-16 xl:sticky xl:top-36 xl:block xl:max-h-[calc(100dvh-10rem)] xl:self-start xl:overflow-y-auto xl:pb-4",
+            view === "preview" ? "block lg:col-span-2 xl:col-span-1" : "hidden",
+          )}
+        >
+          <ResumePreviewPane resume={doc} className="mx-auto w-full max-w-[40rem] xl:max-w-none" />
+        </div>
       </PageContainer>
     </>
+  );
+}
+
+/** Shallow URL update (?section=…&view=…): deep-linkable, no server round trip, form state kept. */
+function syncUrl(section: EditorSectionKey, view: EditorView) {
+  const params = new URLSearchParams();
+  if (section !== "personal") params.set("section", section);
+  if (view === "preview") params.set("view", "preview");
+  const query = params.toString();
+  window.history.replaceState(null, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
+}
+
+/** Edit / Preview switch shown below xl (both are visible side by side at xl). */
+function ViewTabs({ view, onChange }: { view: EditorView; onChange: (view: EditorView) => void }) {
+  const tabs: { value: EditorView; label: string; panel: string }[] = [
+    { value: "edit", label: "Edit", panel: "editor-panel-edit" },
+    { value: "preview", label: "Preview", panel: "editor-panel-preview" },
+  ];
+  return (
+    <div role="tablist" aria-label="Editor view" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+      {tabs.map((tab) => {
+        const selected = view === tab.value;
+        return (
+          <button
+            key={tab.value}
+            type="button"
+            role="tab"
+            id={`editor-tab-${tab.value}`}
+            aria-selected={selected}
+            aria-controls={tab.panel}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onChange(tab.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                e.preventDefault();
+                const next = tab.value === "edit" ? "preview" : "edit";
+                onChange(next);
+                document.getElementById(`editor-tab-${next}`)?.focus();
+              }
+            }}
+            className={cn(
+              "min-h-11 cursor-pointer rounded-lg px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 sm:min-h-9",
+              selected ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

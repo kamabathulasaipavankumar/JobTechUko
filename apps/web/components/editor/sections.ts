@@ -65,6 +65,14 @@ export const EDITOR_SECTIONS: readonly EditorSection[] = [
   { key: "languages", label: "Languages", icon: LanguagesIcon, status: (r) => r.languages.length, ready: true },
 ];
 
+/** Below xl the editor shows either the form or the preview (both side by side at xl). */
+export type EditorView = "edit" | "preview";
+
+/** Server-safe (this module has no "use client"), so the page can parse ?view=. */
+export function parseEditorView(value: unknown): EditorView {
+  return value === "preview" ? "preview" : "edit";
+}
+
 export function parseEditorSection(value: unknown): EditorSectionKey {
   return EDITOR_SECTIONS.some((s) => s.key === value) ? (value as EditorSectionKey) : "personal";
 }

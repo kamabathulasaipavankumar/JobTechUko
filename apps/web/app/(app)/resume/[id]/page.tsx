@@ -4,7 +4,7 @@ import { FileWarningIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ResumeEditor } from "@/components/editor/resume-editor";
-import { parseEditorSection } from "@/components/editor/sections";
+import { parseEditorSection, parseEditorView } from "@/components/editor/sections";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { PageContainer } from "@/components/layout/page-container";
 import { buttonVariants } from "@/components/ui/button";
@@ -52,6 +52,7 @@ async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">)
       title={row.title}
       initialData={parsed.data}
       initialSection={parseEditorSection(query.section)}
+      initialView={parseEditorView(query.view)}
     />
   );
 }
@@ -60,13 +61,16 @@ function EditorSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading editor">
       <div className="-mt-8 mb-6 border-b sm:-mt-10">
-        <PageContainer className="flex h-15 items-center justify-between gap-3">
+        <PageContainer size="wide" className="flex h-15 items-center justify-between gap-3">
           <Skeleton className="h-8 w-28" />
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-6 w-24" />
         </PageContainer>
       </div>
-      <PageContainer className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
+      <PageContainer
+        size="wide"
+        className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[14rem_minmax(0,1fr)_minmax(22rem,30rem)] xl:gap-8"
+      >
         <div className="flex flex-col gap-2">
           <Skeleton className="h-11 w-full lg:hidden" />
           <div className="hidden flex-col gap-2 lg:flex">

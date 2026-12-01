@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Resume templates live in a separate package; scan it for Tailwind classes. */
+@source "../../../packages/templates/src";
+
 /*
  * Resumora design tokens. Docs + contrast ratios: docs/design-system/tokens.md
  * Components must use the generated utilities (bg-primary, text-muted-foreground,

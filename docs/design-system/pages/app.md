@@ -29,3 +29,9 @@ Overrides `MASTER.md` for pages under the `(app)` route group.
   - An empty list shows a dashed box with the section icon and fresher-specific guidance, then the "Add …" outline button.
   - Deleting shows a toast, `Removed "<summary>"` with **Undo** (6s); there's no confirm dialog.
 - **String lists** (bullets, skills): a small dot, then an input, then a 44px remove button. An "Add bullet" outline button with an (n/max) counter in the legend. Pasting several lines splits them into items.
+- **Live preview:**
+  - **xl (≥1280):** three columns: nav (14rem), form, and a sticky preview (22–30rem) that scrolls on its own if it's taller than the screen. The editor uses `PageContainer size="wide"` (96rem).
+  - **Below xl:** Edit / Preview tabs (`role="tablist"`, 44px, arrow keys switch) sit in the sticky editor bar. Preview replaces the form; the form stays mounted, so nothing is lost.
+  - **Page:** a white A4 page on the app background with `shadow-lg`, a hairline ring and `rounded-md`, scaled to the column width.
+  - **Above the page:** "Live preview" plus a status. It reads "Fits on one page" (success) or "About 1.3 pages: trim to fit one" (highlight).
+  - **Overflow:** a dashed destructive line labelled "End of page 1"; content past it is faded, not hidden.

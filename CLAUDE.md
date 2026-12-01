@@ -34,7 +34,8 @@ Indian final-year students and freshers. Design for their reality:
 
 ```
 apps/web/           Next.js app (imports @resumora/shared)
-packages/shared/    zod schemas, inferred types, fixtures, generated DB types; TS source, no build step
+packages/shared/    zod schemas, inferred types, fixtures, formatters, generated DB types; TS source, no build step
+packages/templates/ resume templates (React + Tailwind, web/PDF only, not React Native); TS source
 supabase/           Supabase CLI project: config.jsonc + migrations/
 scripts/            repo scripts (gen-db-types.mjs, check-contrast.py)
 docs/design-system/ design system: MASTER.md, tokens.md, pages/*.md
@@ -113,13 +114,33 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   - forms resolve with `cleanedResolver(schema, clean)`, so errors match what autosave sends
   - `clean.ts` turns empty optional strings into `undefined`, drops blank list entries and untouched link rows, removes empty `dates`/`score`, and converts numbers typed as text
   - messages come from `friendlyZodError` (`components/forms/zod-errors.ts`), passed per parse; messages defined on the schema itself (dates, phone) still win
+- **Live preview** (`resume-preview-pane.tsx`):
+  - renders `<ResumeTemplate resume={doc} embedded />` from `@resumora/templates` at true A4 size (794×1123 px) and scales it with a `ResizeObserver`
+  - it shows the editor's latest **valid** data, including edits not yet saved; an invalid edit appears once it's fixed
+  - a chip says whether the content fits on one page, and a dashed line marks the end of page 1
+  - at xl it's a sticky right column; below xl there are Edit / Preview tabs, with `?view=preview` in the URL
+- **Server/client split:** never export plain functions from a `"use client"` module for server code to call; that throws "Attempted to call … from the server". Put parsers and helpers in plain modules, as `sections.ts` does for `parseEditorSection` and `parseEditorView`.
 - **Unique DOM ids:** every form wraps its fields in `<FieldIdPrefix.Provider value="<section>-">`. Many sections share paths like `items.0.dates.start`, and all of them are mounted at once.
 - **Blur helpers** live in `components/editor/normalize.ts` (Indian phone numbers to `+91…`, `https://` added to links), applied with `TextField`'s `normalize` prop.
+
+## Resume templates (`packages/templates`)
+
+- **Purpose:** web/print templates, the source for the Phase-2 PDF export. A template is a **pure, server-safe React component** (no hooks, no `"use client"`) that receives a **schema-valid `Resume`** and renders one A4 page at 794×1123 px (`A4` in `src/page.ts`). The host scales it.
+- **Logic vs markup:** formatting logic (dates, scores, section order, empty checks, display URLs) lives in `@resumora/shared` (`format/resume-format.ts`), where the PDF renderer and the mobile app can reuse it. Only markup lives in `packages/templates`.
+- **Section rendering:** sections render in `meta.sectionOrder` through `orderedSections()`, which skips empty, unknown and duplicate keys.
+- **ATS-friendly layout:** a single column, real text, standard section titles and real `<a>` links, with no tables, icons or columns.
+- **`embedded` prop:** `embedded` renders the name as a `<p>` and section titles as `<h3>`, keeping the host page's heading outline. Without it the template uses `<h1>`/`<h2>` (standalone or PDF).
+- **Adding a template:**
+  1. create `src/<id>/<id>-template.tsx`
+  2. add a case to `ResumeTemplate` (a static switch, which the React Compiler needs) and to `TEMPLATE_IDS`
+  3. define its `<NAME>_PAPER` colors; `pnpm design:contrast` checks them automatically
+- **Tailwind:** the web app scans the package via `@source "../../../packages/templates/src"` in `globals.css`.
 
 ## Design rules
 
 The design system lives in `docs/design-system/`: `MASTER.md` covers style and rules, `tokens.md` the values and contrast ratios, and `pages/*.md` page-specific overrides (a page file overrides MASTER). Read them before building UI. Style: **Friendly Minimal**, professional and trustworthy but warm, mobile-first, with light theme now and dark tokens ready (the `.dark` class).
 
+- **Exception: resume paper colors.** Templates define their own paper colors (`CLASSIC_PAPER` → `--resume-*` variables), because the printed page must look the same in dark mode and in the PDF. `pnpm design:contrast` checks them.
 - **Tokens only.** Use the semantic utilities (`bg-primary`, `text-muted-foreground`, `bg-highlight`, `text-success`, `border-input`, `shadow-sm`, `rounded-xl`, …). Never raw hex, `rgb()`, or Tailwind palette classes (`bg-blue-600`, `text-zinc-500`) in components. Token values live only in `apps/web/app/globals.css`.
 - **New colors:** add the token in both `:root` and `.dark`, add the pair to `scripts/check-contrast.py`, run `pnpm design:contrast` (WCAG AA: text at least 4.5:1, UI borders and focus at least 3:1), and record it in `tokens.md`. For hover states use a `*-hover` token, not opacity.
 - **Fonts:** Plus Jakarta Sans through `next/font` (`--font-jakarta`), mapped to `--font-sans` and `--font-heading`. Headings use `font-heading` and 700 weight. Never point a font token at itself.

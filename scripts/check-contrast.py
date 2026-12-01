@@ -46,4 +46,21 @@ for theme, sel in (("light", ":root"), ("dark", ".dark")):
     for fg, bg, need, note in PAIRS:
         r = cr(t[fg], t[bg]); ok = r >= need; bad += not ok
         print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= {need}) {fg} on {bg}  [{note}]")
+# Resume templates: paper colors are template tokens (always white paper, also in the PDF).
+import os
+TEMPLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "packages", "templates", "src")
+PAPER_PAIRS = [("ink", 4.5, "body text"), ("muted", 4.5, "dates, details"), ("accent", 4.5, "section titles, links")]
+for root, _, files in os.walk(TEMPLATES):
+    for name in files:
+        if not name.endswith(".tsx"):
+            continue
+        src = open(os.path.join(root, name), encoding="utf-8").read()
+        m = re.search(r"_PAPER\s*=\s*\{(.*?)\}", src, re.S)
+        if not m:
+            continue
+        paper = dict(re.findall(r"(\w+):\s*\"(#[0-9a-fA-F]{6})\"", m.group(1)))
+        print(f"--- template {name}")
+        for key, need, note in PAPER_PAIRS:
+            r = cr(paper[key], paper["paper"]); ok = r >= need; bad += not ok
+            print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= {need}) resume-{key} on resume-paper  [{note}]")
 print("ALL PASS" if not bad else f"{bad} FAILING"); sys.exit(1 if bad else 0)

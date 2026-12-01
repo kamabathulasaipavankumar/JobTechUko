@@ -1,0 +1,20 @@
+import { ClassicTemplate, type TemplateProps } from "./classic/classic-template";
+
+export { A4 } from "./page";
+export { CLASSIC_PAPER, ClassicTemplate, type TemplateProps } from "./classic/classic-template";
+
+/** Template ids available today (`resume.meta.templateId`). */
+export const TEMPLATE_IDS = ["classic"] as const;
+export type TemplateId = (typeof TEMPLATE_IDS)[number];
+
+/**
+ * Renders the template named by `resume.meta.templateId` (unknown ids fall
+ * back to Classic). Static switch, so it's safe for React Compiler and SSR.
+ */
+export function ResumeTemplate(props: TemplateProps) {
+  switch (props.resume.meta.templateId) {
+    case "classic":
+    default:
+      return <ClassicTemplate {...props} />;
+  }
+}

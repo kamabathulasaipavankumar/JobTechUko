@@ -1,0 +1,268 @@
+import {
+  EXPERIENCE_TYPE_LABEL,
+  SECTION_TITLE,
+  displayUrl,
+  educationTitle,
+  formatDateRange,
+  formatPartialDate,
+  formatScore,
+  orderedSections,
+  type Highlight,
+  type Resume,
+  type SectionKey,
+} from "@resumora/shared";
+import type { CSSProperties, ReactNode } from "react";
+import { A4 } from "../page";
+
+/**
+ * Paper colors for this template. Deliberately NOT the app's theme tokens:
+ * the page must look identical in dark mode and in the exported PDF.
+ * Contrast is checked in scripts/check-contrast.py (resume-* pairs).
+ */
+export const CLASSIC_PAPER = {
+  paper: "#ffffff",
+  ink: "#0f172a",
+  muted: "#475569",
+  accent: "#0369a1",
+  rule: "#cbd5e1",
+} as const;
+
+export type TemplateProps = {
+  /** Must be a schema-valid resume (parse with ResumeSchema first). */
+  resume: Resume;
+  /**
+   * Inside another page (editor preview): name is a <p> and section titles are
+   * <h3>, so the host page keeps its own h1/h2 outline. Standalone/PDF: h1/h2.
+   */
+  embedded?: boolean;
+};
+
+/**
+ * "Classic": single-column, ATS-friendly A4 resume. Pure and server-safe
+ * (no hooks, no client code) so it can be rendered to HTML for the PDF export.
+ * Renders at a fixed 794×1123 px page; the host scales it.
+ */
+export function ClassicTemplate({ resume, embedded = false }: TemplateProps) {
+  const Name = embedded ? "p" : "h1";
+  const Heading = embedded ? "h3" : "h2";
+  const vars = {
+    "--resume-paper": CLASSIC_PAPER.paper,
+    "--resume-ink": CLASSIC_PAPER.ink,
+    "--resume-muted": CLASSIC_PAPER.muted,
+    "--resume-accent": CLASSIC_PAPER.accent,
+    "--resume-rule": CLASSIC_PAPER.rule,
+    width: A4.widthPx,
+    minHeight: A4.heightPx,
+    fontFamily: "var(--resume-font, var(--font-sans, ui-sans-serif, system-ui, sans-serif))",
+  } as CSSProperties;
+
+  const { personal } = resume;
+  const location = [personal.city, personal.state].filter(Boolean).join(", ");
+
+  return (
+    <article
+      className="box-border flex flex-col gap-[14px] bg-(--resume-paper) px-[48px] py-[44px] text-[11px] leading-[1.45] text-(--resume-ink) antialiased"
+      style={vars}
+    >
+      <header className="flex flex-col gap-[3px] border-b border-(--resume-rule) pb-[12px]">
+        <Name className="m-0 text-[22px] leading-[1.15] font-bold tracking-[-0.01em]">{personal.fullName}</Name>
+        {personal.headline ? <p className="m-0 text-[12px] text-(--resume-muted)">{personal.headline}</p> : null}
+        <p className="m-0 flex flex-wrap gap-x-[10px] gap-y-[2px] text-(--resume-muted)">
+          <a href={`mailto:${personal.email}`} className="text-inherit no-underline">
+            {personal.email}
+          </a>
+          {personal.phone ? (
+            <a href={`tel:${personal.phone}`} className="text-inherit no-underline">
+              {formatPhone(personal.phone)}
+            </a>
+          ) : null}
+          {location ? <span>{location}</span> : null}
+          {personal.links.map((link) => (
+            <a key={link.url} href={link.url} className="text-(--resume-accent) no-underline">
+              {displayUrl(link.url)}
+            </a>
+          ))}
+        </p>
+      </header>
+
+      {orderedSections(resume).map((key) => (
+        <section key={key} className="flex flex-col gap-[6px]">
+          <Heading className="m-0 border-b border-(--resume-rule) pb-[2px] text-[11px] font-bold tracking-[0.08em] text-(--resume-accent) uppercase">
+            {SECTION_TITLE[key]}
+          </Heading>
+          <SectionBody resume={resume} section={key} />
+        </section>
+      ))}
+    </article>
+  );
+}
+
+/** "+919876543210" → "+91 98765 43210"; other numbers unchanged. */
+function formatPhone(phone: string) {
+  const m = /^\+91(\d{5})(\d{5})$/.exec(phone);
+  return m ? `+91 ${m[1]} ${m[2]}` : phone;
+}
+
+function Entry({
+  title,
+  date,
+  details,
+  children,
+}: {
+  title: ReactNode;
+  date?: string;
+  details?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-[2px] break-inside-avoid">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-[12px]">
+        <p className="m-0 font-semibold">{title}</p>
+        {date ? <p className="m-0 shrink-0 text-(--resume-muted) tabular-nums">{date}</p> : null}
+      </div>
+      {details ? <p className="m-0 text-(--resume-muted)">{details}</p> : null}
+      {children}
+    </div>
+  );
+}
+
+function Bullets({ items }: { items: readonly string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <ul className="m-0 mt-[2px] flex list-disc flex-col gap-[1px] pl-[14px] marker:text-(--resume-muted)">
+      {items.map((item, i) => (
+        <li key={i}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+const join = (...parts: (string | false | undefined | null)[]) => parts.filter(Boolean).join(" · ");
+const titled = (a: string, b?: string) => (b ? `${a} — ${b}` : a);
+
+function Highlights({ items }: { items: readonly Highlight[] }) {
+  return (
+    <>
+      {items.map((h) => (
+        <Entry key={h.id} title={titled(h.title, h.organization)} date={formatPartialDate(h.date)} details={h.description} />
+      ))}
+    </>
+  );
+}
+
+function SectionBody({ resume, section }: { resume: Resume; section: SectionKey }) {
+  switch (section) {
+    case "summary":
+      return <p className="m-0">{resume.summary}</p>;
+
+    case "education":
+      return (
+        <>
+          {resume.education.map((edu) => (
+            <Entry
+              key={edu.id}
+              title={titled(educationTitle(edu), edu.institution)}
+              date={formatDateRange(edu.dates)}
+              details={join(edu.boardOrUniversity, formatScore(edu.score))}
+            >
+              <Bullets items={edu.highlights} />
+            </Entry>
+          ))}
+        </>
+      );
+
+    case "experience":
+      return (
+        <>
+          {resume.experience.map((exp) => (
+            <Entry
+              key={exp.id}
+              title={titled(exp.role, exp.organization)}
+              date={formatDateRange(exp.dates)}
+              details={join(
+                exp.type !== "full_time" && EXPERIENCE_TYPE_LABEL[exp.type],
+                exp.location,
+                exp.remote && "Remote",
+              )}
+            >
+              <Bullets items={exp.bullets} />
+            </Entry>
+          ))}
+        </>
+      );
+
+    case "projects":
+      return (
+        <>
+          {resume.projects.map((p) => (
+            <Entry
+              key={p.id}
+              title={titled(p.name, p.role)}
+              date={formatDateRange(p.dates)}
+              details={p.techStack.length > 0 ? `Tech: ${p.techStack.join(", ")}` : undefined}
+            >
+              {p.description ? <p className="m-0">{p.description}</p> : null}
+              <Bullets items={p.bullets} />
+              {p.links.length > 0 ? (
+                <p className="m-0 flex flex-wrap gap-x-[10px]">
+                  {p.links.map((l) => (
+                    <a key={l.url} href={l.url} className="text-(--resume-accent) no-underline">
+                      {l.label}: {displayUrl(l.url)}
+                    </a>
+                  ))}
+                </p>
+              ) : null}
+            </Entry>
+          ))}
+        </>
+      );
+
+    case "skills":
+      return (
+        <ul className="m-0 flex list-none flex-col gap-[2px] p-0">
+          {resume.skills.map((g) => (
+            <li key={g.id}>
+              <span className="font-semibold">{g.category}: </span>
+              {g.skills.join(", ")}
+            </li>
+          ))}
+        </ul>
+      );
+
+    case "certifications":
+      return (
+        <>
+          {resume.certifications.map((c) => (
+            <Entry
+              key={c.id}
+              title={titled(c.name, c.issuer)}
+              date={formatPartialDate(c.date)}
+              details={
+                c.credentialUrl ? (
+                  <a href={c.credentialUrl} className="text-(--resume-accent) no-underline">
+                    {displayUrl(c.credentialUrl)}
+                  </a>
+                ) : undefined
+              }
+            />
+          ))}
+        </>
+      );
+
+    case "achievements":
+      return <Highlights items={resume.achievements} />;
+    case "positionsOfResponsibility":
+      return <Highlights items={resume.positionsOfResponsibility} />;
+    case "extracurriculars":
+      return <Highlights items={resume.extracurriculars} />;
+
+    case "languages":
+      return (
+        <p className="m-0">
+          {resume.languages
+            .map((l) => (l.proficiency ? `${l.name} (${l.proficiency[0]!.toUpperCase()}${l.proficiency.slice(1)})` : l.name))
+            .join(" · ")}
+        </p>
+      );
+  }
+}
