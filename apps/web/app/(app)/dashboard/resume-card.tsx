@@ -1,0 +1,217 @@
+"use client";
+
+import { CopyIcon, EllipsisVerticalIcon, FileTextIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import Link from "next/link";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Field } from "@/components/auth/field";
+import { HoverLift } from "@/components/motion/hover-card";
+import { cn } from "@/lib/utils";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { deleteResume, duplicateResume, renameResume, type ResumeActionResult } from "./actions";
+
+type Props = { id: string; title: string; updatedLabel: string };
+
+export function ResumeCard({ id, title, updatedLabel }: Props) {
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function run(
+    action: () => Promise<ResumeActionResult>,
+    { success, onDone }: { success: string; onDone?: () => void },
+  ) {
+    setError(null);
+    startTransition(async () => {
+      const result = await action();
+      if (result.ok) {
+        onDone?.();
+        toast.success(success);
+      } else {
+        const message = result.error ?? "Something went wrong. Please try again.";
+        setError(message);
+        toast.error(message);
+      }
+    });
+  }
+
+  return (
+    <HoverLift className="h-full">
+      <Card
+        aria-busy={isPending || undefined}
+        className={cn(
+          "h-full transition-[box-shadow,opacity] duration-150 hover:shadow-md",
+          isPending && "opacity-60",
+        )}
+      >
+        <CardHeader className="gap-y-2">
+          <CardTitle className="flex min-w-0 items-center gap-3">
+            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+              <FileTextIcon className="size-5" aria-hidden />
+            </span>
+            <Link
+              href={`/resume/${id}`}
+              className="min-w-0 truncate rounded-sm hover:text-primary hover:underline underline-offset-4"
+              title={title}
+            >
+              {title}
+            </Link>
+          </CardTitle>
+          <CardDescription className="pl-13">Updated {updatedLabel}</CardDescription>
+          <CardAction>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                disabled={isPending}
+                render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${title}`} />}
+              >
+                <EllipsisVerticalIcon aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setRenameOpen(true)}>
+                  <PencilIcon aria-hidden />
+                  Rename
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => run(() => duplicateResume(id), { success: "Resume duplicated" })}
+                >
+                  <CopyIcon aria-hidden />
+                  Duplicate
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
+                  <Trash2Icon aria-hidden />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </CardAction>
+          {error ? (
+            <p role="alert" className="col-span-full text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </CardHeader>
+
+        <RenameDialog id={id} title={title} open={renameOpen} onOpenChange={setRenameOpen} />
+
+        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete &ldquo;{title}&rdquo;?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This permanently deletes the resume. This can&apos;t be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <Button
+                variant="destructive"
+                disabled={isPending}
+                onClick={() =>
+                  run(() => deleteResume(id), {
+                    success: "Resume deleted",
+                    onDone: () => setDeleteOpen(false),
+                  })
+                }
+              >
+                {isPending ? "Deleting…" : "Delete"}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </Card>
+    </HoverLift>
+  );
+}
+
+function RenameDialog({
+  id,
+  title,
+  open,
+  onOpenChange,
+}: {
+  id: string;
+  title: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Rename resume</DialogTitle>
+          <DialogDescription>Give it a name you&apos;ll recognise, e.g. the role or company.</DialogDescription>
+        </DialogHeader>
+        {/* Remount per open so the form state and input reset each time. */}
+        {open ? <RenameForm id={id} title={title} onDone={() => onOpenChange(false)} /> : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RenameForm({ id, title, onDone }: { id: string; title: string; onDone: () => void }) {
+  const [state, action, pending] = useActionState<ResumeActionResult | null, FormData>(
+    renameResume,
+    null,
+  );
+
+  useEffect(() => {
+    if (state?.ok) {
+      toast.success("Resume renamed");
+      onDone();
+    }
+  }, [state, onDone]);
+
+  const failed = state && !state.ok ? state : null;
+
+  return (
+    <form action={action} className="flex flex-col gap-4">
+      <input type="hidden" name="id" value={id} />
+      <Field
+        name="title"
+        label="Title"
+        defaultValue={title}
+        maxLength={200}
+        required
+        autoFocus
+        errors={failed?.fieldErrors?.title}
+      />
+      {failed?.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {failed.error}
+        </p>
+      ) : null}
+      <DialogFooter>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}

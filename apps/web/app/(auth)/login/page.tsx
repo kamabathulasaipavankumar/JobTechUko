@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/login-form";
@@ -10,15 +11,19 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+export const metadata: Metadata = { title: "Log in" };
+
 const ERRORS: Record<string, string> = {
   confirmation_failed: "That link is invalid or has expired. Try logging in, or sign up again.",
 };
 
 export default function LoginPage(props: PageProps<"/login">) {
   return (
-    <Card>
+    <Card className="shadow-md">
       <CardHeader>
-        <CardTitle>Log in</CardTitle>
+        <CardTitle className="text-xl">
+          <h1>Log in</h1>
+        </CardTitle>
         <CardDescription>Welcome back to Resumora.</CardDescription>
       </CardHeader>
       <CardContent>

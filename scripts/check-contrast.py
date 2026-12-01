@@ -1,0 +1,45 @@
+#!/usr/bin/env python
+# Usage: pnpm design:contrast  (or: python scripts/check-contrast.py apps/web/app/globals.css)
+# Add a pair to PAIRS whenever a new foreground/background combination is used in the UI.
+"""Parses globals.css :root/.dark tokens and checks every pair the UI uses."""
+import re, sys
+css = open(sys.argv[1], encoding="utf-8").read()
+def block(sel):
+    m = re.search(re.escape(sel) + r"\s*\{(.*?)\n\}", css, re.S)
+    return dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})\s*;", m.group(1)))
+def lum(h):
+    r, g, b = [int(h[i:i+2], 16) / 255 for i in (1, 3, 5)]
+    f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+def cr(a, b):
+    x, y = sorted([lum(a), lum(b)], reverse=True); return (x + 0.05) / (y + 0.05)
+PAIRS = [  # (fg, bg, minimum, note)
+    ("foreground", "background", 4.5, "body text"),
+    ("card-foreground", "card", 4.5, "text on cards"),
+    ("muted-foreground", "background", 4.5, "secondary text"),
+    ("muted-foreground", "card", 4.5, "secondary text on card"),
+    ("muted-foreground", "muted", 4.5, "text on muted"),
+    ("primary", "card", 4.5, "links on card"),
+    ("primary", "background", 4.5, "links on page"),
+    ("primary-foreground", "primary", 4.5, "CTA text"),
+    ("primary-foreground", "primary-hover", 4.5, "CTA text (hover)"),
+    ("secondary-foreground", "secondary", 4.5, "secondary button"),
+    ("accent-foreground", "accent", 4.5, "menu item focus"),
+    ("success", "card", 4.5, "success text"),
+    ("success-foreground", "success", 4.5, "success badge"),
+    ("highlight-foreground", "highlight", 4.5, "credits badge"),
+    ("destructive", "card", 4.5, "error text"),
+    ("destructive", "popover", 4.5, "destructive menu item"),
+    ("destructive-foreground", "destructive", 4.5, "delete button"),
+    ("destructive-foreground", "destructive-hover", 4.5, "delete button (hover)"),
+    ("input", "card", 3.0, "input border (non-text)"),
+    ("ring", "background", 3.0, "focus ring (non-text)"),
+    ("ring", "card", 3.0, "focus ring on card (non-text)"),
+]
+bad = 0
+for theme, sel in (("light", ":root"), ("dark", ".dark")):
+    t = block(sel); print(f"--- {theme}")
+    for fg, bg, need, note in PAIRS:
+        r = cr(t[fg], t[bg]); ok = r >= need; bad += not ok
+        print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= {need}) {fg} on {bg}  [{note}]")
+print("ALL PASS" if not bad else f"{bad} FAILING"); sys.exit(1 if bad else 0)

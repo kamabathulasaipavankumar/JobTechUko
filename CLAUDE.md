@@ -36,7 +36,8 @@ Indian final-year students and freshers. Design for their reality:
 apps/web/           Next.js app (imports @resumora/shared)
 packages/shared/    zod schemas, inferred types, fixtures, generated DB types; TS source, no build step
 supabase/           Supabase CLI project: config.jsonc + migrations/
-scripts/            repo scripts (e.g. gen-db-types.mjs)
+scripts/            repo scripts (gen-db-types.mjs, check-contrast.py)
+docs/design-system/ design system: MASTER.md, tokens.md, pages/*.md
 turbo.json          task pipeline
 ```
 
@@ -84,6 +85,23 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 - **Every resume read or write** goes through `lib/resumes.ts` or an action that calls `getCurrentUser()` and filters `.eq("user_id", user.id)`, in addition to RLS. List queries never select `data`.
 - **After a change**, call `refresh()` from `next/cache`; create redirects to `/resume/<id>` instead. Return `{ ok, error, fieldErrors }`, log Supabase errors on the server and never show them raw.
 - **Dates:** show them with `formatUpdatedAt()`, which formats in `en-IN` and `Asia/Kolkata`, because servers run in UTC.
+
+## Design rules
+
+The design system lives in `docs/design-system/`: `MASTER.md` covers style and rules, `tokens.md` the values and contrast ratios, and `pages/*.md` page-specific overrides (a page file overrides MASTER). Read them before building UI. Style: **Friendly Minimal**, professional and trustworthy but warm, mobile-first, with light theme now and dark tokens ready (the `.dark` class).
+
+- **Tokens only.** Use the semantic utilities (`bg-primary`, `text-muted-foreground`, `bg-highlight`, `text-success`, `border-input`, `shadow-sm`, `rounded-xl`, …). Never raw hex, `rgb()`, or Tailwind palette classes (`bg-blue-600`, `text-zinc-500`) in components. Token values live only in `apps/web/app/globals.css`.
+- **New colors:** add the token in both `:root` and `.dark`, add the pair to `scripts/check-contrast.py`, run `pnpm design:contrast` (WCAG AA: text at least 4.5:1, UI borders and focus at least 3:1), and record it in `tokens.md`. For hover states use a `*-hover` token, not opacity.
+- **Fonts:** Plus Jakarta Sans through `next/font` (`--font-jakarta`), mapped to `--font-sans` and `--font-heading`. Headings use `font-heading` and 700 weight. Never point a font token at itself.
+- **Layout:** wrap pages in `PageContainer` and start each one with a `PageHeader` (exactly one `h1` per page, headings in order). Signed-in pages go under `app/(app)/` (sticky `AppHeader` with credits badge and user menu); public pages use `MarketingHeader` and must stay static (no session read).
+- **States:** use `EmptyState` for no data, a `Skeleton` shaped like the content inside `<Suspense>` for loading, `toast` from `sonner` for action results (with inline error text as the fallback), and `AlertDialog` for destructive confirmations.
+- **One primary CTA per screen.** Secondary actions are `outline` or `ghost`; destructive actions are `destructive` and set apart from the rest.
+- **Touch and focus:** tap targets at least 44px on mobile (button, input and menu sizes already do this; don't override with smaller heights) and at least 8px apart. Never remove focus rings. Icon-only buttons need `aria-label`, and decorative icons get `aria-hidden`.
+- **Forms:** use `Field` and `PasswordField` from `components/auth`: a visible label, a `hint` for constraints, and the error below the field linked through `aria-describedby`.
+- **Icons:** Lucide only, with no emoji.
+- **Motion:** only `components/motion/*` (`FadeIn`, `StaggerList`/`StaggerItem`, `HoverLift`) with the tokens in `components/motion/tokens.ts`. Animate transform and opacity only, at most 1–2 animated elements per view. `MotionProvider` (`reducedMotion="user"`) plus the CSS rule in `globals.css` handle reduced motion. Never hide the landing hero headline behind an animation. Dialogs and menus keep their CSS `data-open`/`data-closed` transitions.
+- **Shared component changes:** shadcn components in `components/ui/` are ours to edit, but keep them on tokens. After adding a new one with `shadcn add`, check it for hard-coded colors, 50%-alpha focus rings and sub-44px mobile sizes.
+- **Before finishing UI work:** run `pnpm design:contrast` and grep `apps/web/app` and `apps/web/components` for hex or palette color classes. Also check at 375px width (no horizontal scroll), with the keyboard only, and with reduced motion on.
 
 ## Database and migrations
 

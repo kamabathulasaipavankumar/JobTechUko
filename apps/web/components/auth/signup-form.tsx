@@ -1,8 +1,10 @@
 "use client";
 
+import { MailCheckIcon } from "lucide-react";
 import { useActionState } from "react";
 import { signUp, type AuthFormState } from "@/app/(auth)/actions";
 import { Field } from "@/components/auth/field";
+import { PasswordField } from "@/components/auth/password-field";
 import { Button } from "@/components/ui/button";
 
 export function SignUpForm() {
@@ -10,9 +12,13 @@ export function SignUpForm() {
 
   if (state.message) {
     return (
-      <p role="status" className="text-sm">
-        {state.message}
-      </p>
+      <div role="status" className="flex flex-col items-center gap-3 py-2 text-center">
+        <span className="inline-flex size-12 items-center justify-center rounded-full bg-accent text-success">
+          <MailCheckIcon className="size-6" aria-hidden />
+        </span>
+        <p className="font-heading text-lg font-semibold text-foreground">Check your inbox</p>
+        <p className="text-sm text-muted-foreground">{state.message}</p>
+      </div>
     );
   }
 
@@ -35,12 +41,12 @@ export function SignUpForm() {
         defaultValue={state.values?.email}
         errors={state.fieldErrors?.email}
       />
-      <Field
+      <PasswordField
         name="password"
         label="Password"
-        type="password"
         autoComplete="new-password"
         required
+        hint="At least 8 characters."
         minLength={8}
         errors={state.fieldErrors?.password}
       />
@@ -49,7 +55,7 @@ export function SignUpForm() {
           {state.error}
         </p>
       ) : null}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending ? "Creating account…" : "Create account"}
       </Button>
     </form>

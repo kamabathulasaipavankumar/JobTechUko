@@ -1,29 +1,44 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
+import { MotionProvider } from "@/components/motion/motion-provider";
+import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Wired to --font-sans / --font-heading in globals.css.
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Resumora",
-  description: "AI resume builder for students and freshers in India",
+  title: {
+    default: "Resumora: AI resume builder for freshers",
+    template: "%s · Resumora",
+  },
+  description:
+    "Build a job-ready, ATS-friendly resume in minutes. Made for final-year students and freshers in India.",
+};
+
+export const viewport: Viewport = {
+  // Browser UI color; metadata can't read CSS vars, so this mirrors --background in globals.css.
+  themeColor: "#f8fafc",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en-IN" className={`${jakarta.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-lg bg-primary px-4 py-3 font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        >
+          Skip to content
+        </a>
+        <MotionProvider>{children}</MotionProvider>
+        <Toaster />
+      </body>
     </html>
   );
 }

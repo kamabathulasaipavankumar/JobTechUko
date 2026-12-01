@@ -6,7 +6,8 @@
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "db:types": "node scripts/gen-db-types.mjs"
+    "db:types": "node scripts/gen-db-types.mjs",
+    "design:contrast": "python scripts/check-contrast.py apps/web/app/globals.css"
   },
   "packageManager": "pnpm@12.23.0",
   "devDependencies": {

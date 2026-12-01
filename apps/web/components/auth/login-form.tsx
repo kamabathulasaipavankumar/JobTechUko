@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { login, type AuthFormState } from "@/app/(auth)/actions";
 import { Field } from "@/components/auth/field";
+import { PasswordField } from "@/components/auth/password-field";
 import { Button } from "@/components/ui/button";
 
 export function LoginForm({ next, initialError }: { next?: string; initialError?: string }) {
@@ -22,10 +23,9 @@ export function LoginForm({ next, initialError }: { next?: string; initialError?
         defaultValue={state.values?.email}
         errors={state.fieldErrors?.email}
       />
-      <Field
+      <PasswordField
         name="password"
         label="Password"
-        type="password"
         autoComplete="current-password"
         required
         errors={state.fieldErrors?.password}
@@ -35,7 +35,7 @@ export function LoginForm({ next, initialError }: { next?: string; initialError?
           {state.error}
         </p>
       ) : null}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending ? "Logging in…" : "Log in"}
       </Button>
     </form>

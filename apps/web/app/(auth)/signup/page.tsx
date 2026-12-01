@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SignUpForm } from "@/components/auth/signup-form";
 import {
@@ -9,11 +10,15 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+export const metadata: Metadata = { title: "Create your account" };
+
 export default function SignUpPage() {
   return (
-    <Card>
+    <Card className="shadow-md">
       <CardHeader>
-        <CardTitle>Create your account</CardTitle>
+        <CardTitle className="text-xl">
+          <h1>Create your account</h1>
+        </CardTitle>
         <CardDescription>Build a job-ready resume in minutes.</CardDescription>
       </CardHeader>
       <CardContent>
