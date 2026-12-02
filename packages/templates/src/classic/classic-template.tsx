@@ -68,19 +68,19 @@ export function ClassicTemplate({ resume, embedded = false }: TemplateProps) {
         <Name className="m-0 text-[22px] leading-[1.15] font-bold tracking-[-0.01em]">{personal.fullName}</Name>
         {personal.headline ? <p className="m-0 text-[12px] text-(--resume-muted)">{personal.headline}</p> : null}
         <p className="m-0 flex flex-wrap gap-x-[10px] gap-y-[2px] text-(--resume-muted)">
-          <a href={`mailto:${personal.email}`} className="text-inherit no-underline">
+          <TextLink href={`mailto:${personal.email}`} embedded={embedded}>
             {personal.email}
-          </a>
+          </TextLink>
           {personal.phone ? (
-            <a href={`tel:${personal.phone}`} className="text-inherit no-underline">
+            <TextLink href={`tel:${personal.phone}`} embedded={embedded}>
               {formatPhone(personal.phone)}
-            </a>
+            </TextLink>
           ) : null}
           {location ? <span>{location}</span> : null}
-          {personal.links.map((link) => (
-            <a key={link.url} href={link.url} className="text-(--resume-accent) no-underline">
+          {personal.links.map((link, i) => (
+            <TextLink key={`${i}-${link.url}`} href={link.url} embedded={embedded} accent>
               {displayUrl(link.url)}
-            </a>
+            </TextLink>
           ))}
         </p>
       </header>
@@ -90,7 +90,7 @@ export function ClassicTemplate({ resume, embedded = false }: TemplateProps) {
           <Heading className="m-0 border-b border-(--resume-rule) pb-[2px] text-[11px] font-bold tracking-[0.08em] text-(--resume-accent) uppercase">
             {SECTION_TITLE[key]}
           </Heading>
-          <SectionBody resume={resume} section={key} />
+          <SectionBody resume={resume} section={key} embedded={embedded} />
         </section>
       ))}
     </article>
@@ -101,6 +101,25 @@ export function ClassicTemplate({ resume, embedded = false }: TemplateProps) {
 function formatPhone(phone: string) {
   const m = /^\+91(\d{5})(\d{5})$/.exec(phone);
   return m ? `+91 ${m[1]} ${m[2]}` : phone;
+}
+
+/**
+ * Real <a> in standalone/PDF output. In the embedded editor preview it's plain
+ * text, so a click can't navigate away from the editor (review C2).
+ */
+function TextLink({
+  href,
+  embedded,
+  accent = false,
+  children,
+}: {
+  href: string;
+  embedded: boolean;
+  accent?: boolean;
+  children: ReactNode;
+}) {
+  const className = accent ? "text-(--resume-accent) no-underline" : "text-inherit no-underline";
+  return embedded ? <span className={className}>{children}</span> : <a href={href} className={className}>{children}</a>;
 }
 
 function Entry({
@@ -150,7 +169,7 @@ function Highlights({ items }: { items: readonly Highlight[] }) {
   );
 }
 
-function SectionBody({ resume, section }: { resume: Resume; section: SectionKey }) {
+function SectionBody({ resume, section, embedded }: { resume: Resume; section: SectionKey; embedded: boolean }) {
   switch (section) {
     case "summary":
       return <p className="m-0">{resume.summary}</p>;
@@ -205,10 +224,10 @@ function SectionBody({ resume, section }: { resume: Resume; section: SectionKey 
               <Bullets items={p.bullets} />
               {p.links.length > 0 ? (
                 <p className="m-0 flex flex-wrap gap-x-[10px]">
-                  {p.links.map((l) => (
-                    <a key={l.url} href={l.url} className="text-(--resume-accent) no-underline">
+                  {p.links.map((l, i) => (
+                    <TextLink key={`${i}-${l.url}`} href={l.url} embedded={embedded} accent>
                       {l.label}: {displayUrl(l.url)}
-                    </a>
+                    </TextLink>
                   ))}
                 </p>
               ) : null}
@@ -239,9 +258,9 @@ function SectionBody({ resume, section }: { resume: Resume; section: SectionKey 
               date={formatPartialDate(c.date)}
               details={
                 c.credentialUrl ? (
-                  <a href={c.credentialUrl} className="text-(--resume-accent) no-underline">
+                  <TextLink href={c.credentialUrl} embedded={embedded} accent>
                     {displayUrl(c.credentialUrl)}
-                  </a>
+                  </TextLink>
                 ) : undefined
               }
             />

@@ -54,6 +54,9 @@ pnpm dev          # turbo run dev
 pnpm build        # turbo run build
 pnpm lint         # turbo run lint
 pnpm typecheck    # turbo run typecheck
+pnpm test         # unit tests (Vitest) in all packages
+pnpm test:e2e     # Playwright end-to-end tests (local only; needs apps/web/.env.test.local)
+pnpm design:contrast  # WCAG contrast check of design tokens and template paper colors
 pnpm db:types     # regenerate packages/shared/src/database.types.ts from the linked project
 cd apps/web && pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
 ```
@@ -136,10 +139,32 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   3. define its `<NAME>_PAPER` colors; `pnpm design:contrast` checks them automatically
 - **Tailwind:** the web app scans the package via `@source "../../../packages/templates/src"` in `globals.css`.
 
+## Testing and CI
+
+- **Unit tests (Vitest):** `*.test.ts(x)` next to the code, in each package, run by `pnpm test` (turbo `test` task). Web tests run in a Node environment, for pure modules only (no DOM). Every bug fix to a pure function gets a test that fails without the fix: `lib/redirect.test.ts` keeps the open-redirect bypasses (S1).
+- **E2E (Playwright, `apps/web/e2e/`):**
+  - runs `next build && next start` on **port 3100**, using the **installed Chrome** (`channel: "chrome"`), so it never clashes with `pnpm dev` on 3000
+  - credentials come from `apps/web/.env.test.local` (gitignored; template `.env.test.example`) and must belong to a **dedicated, confirmed test account**, because the clean-up hook deletes all of its resumes
+  - without credentials the signed-in flow is skipped
+  - E2E runs locally only, not in CI yet
+- **Every e2e test fails on runtime errors:** the auto fixture in `e2e/fixtures.ts` fails the test on any `console.error`, uncaught page error or 5xx from our own server. For a page you expect to 404, use `expectNotFound(page, path)`. **Don't weaken this guard**; it exists because errors like "called a client function from the server" pass typecheck and build.
+- **E2E selectors:** use roles and labels (`getByRole`, `getByLabel`). Because all editor section forms stay mounted, read fields through the `field(page, label)` helper (visible only).
+- **CI** (`.github/workflows/ci.yml`): on every push and PR it runs install, typecheck, lint, unit tests, build and the contrast check. CI uses **dummy `NEXT_PUBLIC_*` values** (the build never calls Supabase) and needs no secrets. Keep it that way.
+
+## Security notes
+
+- **Open redirects:** every user-supplied `next` goes through `safeNextPath()`. It rejects control characters and backslashes (browsers strip tab/CR/LF, which turns "/	/evil.com" into "//evil.com") and requires the path to stay on the same origin.
+- **Security headers** are set in `next.config.ts`: no framing (`X-Frame-Options: DENY` + `frame-ancestors 'none'`), `nosniff`, a referrer policy and a permissions policy. A full script CSP with nonces is still to do.
+- **Database limits** (migration `*_limits_and_hardening.sql`): `resumes.data` is capped at 256 KB of JSON, there are at most 50 resumes per user (trigger), and `profiles.full_name`/`college` are capped at 100/150 characters. RLS limits users to their own rows, but those rows can also be written directly with the public key, so the database must bound what's stored.
+- **Auth errors:** sign-up errors are mapped to generic messages (`signUpErrorMessage`), so the form doesn't reveal whether an email has an account. Never return raw Supabase error text to users.
+- **Passwords:** the app requires 8+ characters, and so must the Supabase project (Authentication → Passwords). Keep `supabase/config.jsonc` in step for local development.
+- **Known limit:** `getCurrentUser()` uses `getClaims()`, which checks the token's signature but not whether the session was revoked, so a session logged out elsewhere stays valid until its token expires (≤ 1h). Use `getUser()` where that matters (e.g. future payments).
+
 ## Design rules
 
 The design system lives in `docs/design-system/`: `MASTER.md` covers style and rules, `tokens.md` the values and contrast ratios, and `pages/*.md` page-specific overrides (a page file overrides MASTER). Read them before building UI. Style: **Friendly Minimal**, professional and trustworthy but warm, mobile-first, with light theme now and dark tokens ready (the `.dark` class).
 
+- **Exception: generated images.** `app/opengraph-image.tsx` (`next/og`) can't read CSS variables, so its colors mirror the tokens in one `TOKENS` object; keep them in sync.
 - **Exception: resume paper colors.** Templates define their own paper colors (`CLASSIC_PAPER` → `--resume-*` variables), because the printed page must look the same in dark mode and in the PDF. `pnpm design:contrast` checks them.
 - **Tokens only.** Use the semantic utilities (`bg-primary`, `text-muted-foreground`, `bg-highlight`, `text-success`, `border-input`, `shadow-sm`, `rounded-xl`, …). Never raw hex, `rgb()`, or Tailwind palette classes (`bg-blue-600`, `text-zinc-500`) in components. Token values live only in `apps/web/app/globals.css`.
 - **New colors:** add the token in both `:root` and `.dark`, add the pair to `scripts/check-contrast.py`, run `pnpm design:contrast` (WCAG AA: text at least 4.5:1, UI borders and focus at least 3:1), and record it in `tokens.md`. For hover states use a `*-hover` token, not opacity.

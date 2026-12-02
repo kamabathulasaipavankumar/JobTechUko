@@ -12,7 +12,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-export const metadata: Metadata = { title: "Create your account" };
+export const metadata: Metadata = {
+  title: "Create your free account",
+  description:
+    "Sign up free and build a job-ready, ATS-friendly resume in minutes. Made for final-year students and freshers in India.",
+  alternates: { canonical: "/signup" },
+};
 
 const INTENT_COPY: Record<LandingChoice["intent"], string> = {
   optimize: "Create a free account to optimize your resume for a job.",

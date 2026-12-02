@@ -46,7 +46,11 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
     },
   });
 
-  if (error) return { error: error.message, values };
+  if (error) {
+    // S5: never echo raw auth errors (they can reveal whether an email is registered).
+    console.error("signUp failed", error.code, error.status);
+    return { error: signUpErrorMessage(error.code), values };
+  }
 
   // Email confirmation on: no session until the link is clicked.
   if (!data.session) {
@@ -82,4 +86,19 @@ export async function logout() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");
+}
+
+/** User-facing sign-up errors that don't reveal whether an account exists (security review S5). */
+function signUpErrorMessage(code: string | undefined): string {
+  switch (code) {
+    case "weak_password":
+      return "That password is too weak. Use at least 8 characters with a mix of letters and numbers.";
+    case "over_email_send_rate_limit":
+    case "over_request_rate_limit":
+      return "Too many attempts. Please wait a few minutes and try again.";
+    case "email_address_invalid":
+      return "Please use a valid email address.";
+    default:
+      return "We couldn't create your account. If you already have one, try logging in.";
+  }
 }

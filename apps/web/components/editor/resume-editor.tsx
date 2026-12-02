@@ -3,7 +3,7 @@
 import type { Resume } from "@resumora/shared";
 import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { saveResumeData } from "@/app/(app)/resume/[id]/actions";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -63,6 +63,8 @@ export function ResumeEditor({
   const docRef = useRef<Resume>(initialData);
   const [section, setSection] = useState<EditorSectionKey>(initialSection);
   const [view, setView] = useState<EditorView>(initialView);
+  // C5: at xl there are no tabs (both panes visible), so no tab/tabpanel roles.
+  const isXl = useMediaQuery("(min-width: 80rem)");
   const [invalid, setInvalid] = useState<ReadonlySet<EditorSectionKey>>(new Set());
 
   const save = useCallback((data: Resume) => saveResumeData(id, data), [id]);
@@ -172,8 +174,8 @@ export function ResumeEditor({
 
         <section
           id="editor-panel-edit"
-          role="tabpanel"
-          aria-labelledby="editor-section-heading"
+          role={isXl ? undefined : "tabpanel"}
+          aria-labelledby={isXl ? "editor-section-heading" : "editor-tab-edit"}
           className={cn("flex min-w-0 flex-col gap-6 pb-16", view === "preview" && "max-xl:hidden")}
         >
           <div className="flex flex-col gap-1">
@@ -227,9 +229,10 @@ export function ResumeEditor({
         {/* One preview instance: a sticky right column at xl, the "Preview" tab below xl. */}
         <div
           id="editor-panel-preview"
-          role="tabpanel"
+          role={isXl ? undefined : "tabpanel"}
+          aria-labelledby={isXl ? undefined : "editor-tab-preview"}
           className={cn(
-            "min-w-0 pb-16 xl:sticky xl:top-36 xl:block xl:max-h-[calc(100dvh-10rem)] xl:self-start xl:overflow-y-auto xl:pb-4",
+            "min-w-0 pb-16 xl:sticky xl:top-36 xl:block xl:max-h-[calc(100dvh-10rem)] xl:self-start xl:overflow-y-auto xl:pb-4 xl:[scrollbar-gutter:stable]",
             view === "preview" ? "block lg:col-span-2 xl:col-span-1" : "hidden",
           )}
         >
@@ -278,7 +281,7 @@ function ViewTabs({ view, onChange }: { view: EditorView; onChange: (view: Edito
               }
             }}
             className={cn(
-              "min-h-11 cursor-pointer rounded-lg px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 sm:min-h-9",
+              "min-h-11 cursor-pointer rounded-lg px-3 text-sm font-medium",
               selected ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -287,5 +290,18 @@ function ViewTabs({ view, onChange }: { view: EditorView; onChange: (view: Edito
         );
       })}
     </div>
+  );
+}
+
+/** Media query as state (false on the server and before hydration). */
+function useMediaQuery(query: string) {
+  return useSyncExternalStore(
+    (onChange) => {
+      const list = window.matchMedia(query);
+      list.addEventListener("change", onChange);
+      return () => list.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
   );
 }

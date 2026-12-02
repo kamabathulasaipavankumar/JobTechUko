@@ -1,0 +1,164 @@
+import {
+  credentials,
+  expect,
+  expectNotFound,
+  field,
+  hasCredentials,
+  login,
+  skipTourIfShown,
+  test,
+  waitForSaved,
+} from "./fixtures";
+
+/**
+ * Main Phase-1 flow against a dedicated, confirmed test account
+ * (E2E_EMAIL / E2E_PASSWORD in apps/web/.env.test.local).
+ * Every test also fails on console errors or page crashes (see fixtures.ts).
+ */
+
+test.describe("public pages", () => {
+  test("landing, sign-up validation and 404 render without errors", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("resume that");
+
+    await page.goto("/signup");
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByText("This field is required").or(page.getByText("Enter your full name"))).toBeVisible();
+
+    await expectNotFound(page, "/definitely-not-a-page");
+    await expect(page.getByText("We couldn't find that page")).toBeVisible();
+  });
+});
+
+test.describe("signed-in main flow", () => {
+  test.skip(!hasCredentials, "Set E2E_EMAIL and E2E_PASSWORD in apps/web/.env.test.local (see .env.test.example).");
+
+  // The account is dedicated to E2E: remove everything it owns afterwards.
+  test.afterAll(async ({ browser }) => {
+    if (!hasCredentials) return;
+    const page = await browser.newPage({ baseURL: "http://localhost:3100" }); // hooks at worker scope have no baseURL fixture
+    await login(page);
+    await skipTourIfShown(page);
+    for (let i = 0; i < 20; i++) {
+      const menu = page.getByRole("button", { name: /^Actions for / }).first();
+      if (!(await menu.isVisible({ timeout: 2_000 }).catch(() => false))) break;
+      await menu.click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+      await expect(page.getByRole("alertdialog")).toBeHidden();
+    }
+    await page.close();
+  });
+
+  test("create, edit, persist, preview, rename, duplicate and delete a resume", async ({ page }) => {
+    const title = `E2E ${Date.now()}`;
+
+    await test.step("log in and open the dashboard", async () => {
+      expect(credentials.email).toContain("@");
+      await login(page);
+      await skipTourIfShown(page);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome");
+    });
+
+    await test.step("create a resume", async () => {
+      await page.locator('[data-tour="new-resume"]').click();
+      await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
+      await expect(page.getByRole("heading", { level: 2, name: "Basics" })).toBeVisible();
+    });
+
+    await test.step("fill Basics (phone gets +91)", async () => {
+      await field(page, "Full name").fill("Priya Sharma");
+      await field(page, "Headline").fill("Final-year B.Tech IT student");
+      const phone = field(page, "Phone");
+      await phone.fill("98765 43210");
+      await phone.blur();
+      await expect(phone).toHaveValue("+919876543210");
+      await waitForSaved(page);
+    });
+
+    await test.step("add one Education entry", async () => {
+      await page.getByRole("navigation", { name: "Resume sections" }).getByRole("link", { name: /^Education/ }).click();
+      await page.getByRole("button", { name: "Add education" }).click();
+      await field(page, "College / institution").fill("VIT Vellore");
+      await field(page, "Degree").fill("B.Tech");
+      await field(page, "Field of study").fill("Information Technology");
+      await field(page, "Score").selectOption("cgpa");
+      await field(page, "CGPA").fill("8.6");
+      await field(page, "CGPA").blur();
+      await waitForSaved(page);
+    });
+
+    await test.step("add one Project (Enter adds the next tech)", async () => {
+      await page.getByRole("navigation", { name: "Resume sections" }).getByRole("link", { name: /^Projects/ }).click();
+      await page.getByRole("button", { name: "Add project" }).click();
+      await field(page, "Project name").fill("PlacementTracker");
+      await page.getByRole("button", { name: "Add technology" }).click();
+      await field(page, "Technology 1").fill("Next.js");
+      await field(page, "Technology 1").press("Enter");
+      await field(page, "Technology 2").fill("Supabase");
+      await page.getByRole("button", { name: "Add bullet" }).click();
+      await field(page, "Bullet 1").fill("Used by 300+ students in two placement seasons");
+      await field(page, "Bullet 1").blur();
+      await waitForSaved(page);
+    });
+
+    await test.step("reload: everything persisted", async () => {
+      await page.reload();
+      await expect(field(page, "Full name")).toHaveValue("Priya Sharma");
+      await expect(field(page, "Phone")).toHaveValue("+919876543210");
+      await page.getByRole("navigation", { name: "Resume sections" }).getByRole("link", { name: /^Education/ }).click();
+      await expect(field(page, "College / institution")).toHaveValue("VIT Vellore");
+      await expect(field(page, "CGPA")).toHaveValue("8.6");
+      await page.getByRole("navigation", { name: "Resume sections" }).getByRole("link", { name: /^Projects/ }).click();
+      await expect(field(page, "Project name")).toHaveValue("PlacementTracker");
+      await expect(field(page, "Technology 2")).toHaveValue("Supabase");
+    });
+
+    await test.step("live preview shows the data", async () => {
+      const preview = page.getByRole("region", { name: "Resume preview" });
+      await expect(preview).toBeVisible();
+      await expect(preview).toContainText("Priya Sharma");
+      await expect(preview).toContainText("VIT Vellore");
+      await expect(preview).toContainText("CGPA 8.6/10");
+      await expect(preview).toContainText("PlacementTracker");
+      await expect(preview).toContainText("Tech: Next.js, Supabase");
+      await expect(preview.getByText("Fits on one page")).toBeVisible();
+    });
+
+    await test.step("mobile: Preview tab, no horizontal scroll", async () => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.getByRole("tab", { name: "Preview" }).click();
+      await expect(page.getByRole("region", { name: "Resume preview" })).toContainText("Priya Sharma");
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(scrollWidth).toBeLessThanOrEqual(375);
+      await page.getByRole("tab", { name: "Edit" }).click();
+      await page.setViewportSize({ width: 1440, height: 900 });
+    });
+
+    await test.step("rename on the dashboard", async () => {
+      await page.goto("/dashboard");
+      await page.getByRole("button", { name: "Actions for Untitled resume" }).first().click();
+      await page.getByRole("menuitem", { name: "Rename" }).click();
+      const dialog = page.getByRole("dialog", { name: "Rename resume" });
+      await dialog.getByLabel("Title").fill(title);
+      await dialog.getByRole("button", { name: "Save" }).click();
+      await expect(page.getByText("Resume renamed")).toBeVisible();
+      await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
+    });
+
+    await test.step("duplicate", async () => {
+      await page.getByRole("button", { name: `Actions for ${title}` }).click();
+      await page.getByRole("menuitem", { name: "Duplicate" }).click();
+      await expect(page.getByRole("link", { name: `Copy of ${title}`, exact: true })).toBeVisible();
+    });
+
+    await test.step("delete both", async () => {
+      for (const name of [`Copy of ${title}`, title]) {
+        await page.getByRole("button", { name: `Actions for ${name}` }).click();
+        await page.getByRole("menuitem", { name: "Delete" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+        await expect(page.getByRole("link", { name, exact: true })).toBeHidden();
+      }
+    });
+  });
+});

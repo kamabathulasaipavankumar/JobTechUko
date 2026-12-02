@@ -1,7 +1,7 @@
 "use client";
 
 import type { Resume } from "@resumora/shared";
-import { A4, CLASSIC_PAPER, ResumeTemplate } from "@resumora/templates";
+import { A4, ResumeTemplate, estimatePages, getTemplatePaper } from "@resumora/templates";
 import { CheckIcon, TriangleAlertIcon } from "lucide-react";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -33,9 +33,11 @@ export function ResumePreviewPane({ resume, className }: { resume: Resume; class
     return () => observer.disconnect();
   }, []);
 
-  const pages = contentHeight / A4.heightPx;
-  const overflows = contentHeight > A4.heightPx + 2;
+  // C3: rounded up, so an overflow never reads "1.0 pages".
+  const { overflows, pages } = estimatePages(contentHeight);
   const height = Math.max(A4.heightPx, contentHeight);
+  // C7: fade with the active template's paper color.
+  const paper = getTemplatePaper(deferred.meta.templateId).paper;
 
   return (
     <div role="region" aria-label="Resume preview" className={cn("flex flex-col gap-3", className)}>
@@ -75,7 +77,7 @@ export function ResumePreviewPane({ resume, className }: { resume: Resume; class
                 <div
                   aria-hidden
                   className="pointer-events-none absolute inset-x-0 bottom-0"
-                  style={{ top: A4.heightPx, background: `${CLASSIC_PAPER.paper}99` }}
+                  style={{ top: A4.heightPx, background: `${paper}99` }}
                 />
                 <div
                   aria-hidden

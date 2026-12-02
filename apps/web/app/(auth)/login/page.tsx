@@ -11,7 +11,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-export const metadata: Metadata = { title: "Log in" };
+export const metadata: Metadata = {
+  title: "Log in",
+  description: "Log in to Resumora to keep building your ATS-friendly resume.",
+  alternates: { canonical: "/login" },
+};
 
 const ERRORS: Record<string, string> = {
   confirmation_failed: "That link is invalid or has expired. Try logging in, or sign up again.",

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { env } from "@/lib/env";
 import "./globals.css";
 
 // Wired to --font-sans / --font-heading in globals.css.
@@ -11,13 +12,30 @@ const jakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+const DESCRIPTION =
+  "Build a job-ready, ATS-friendly resume in minutes. Made for final-year students and freshers in India.";
+
 export const metadata: Metadata = {
+  // Absolute base for canonical/OG URLs (app/opengraph-image.tsx is picked up automatically).
+  metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
+  applicationName: "Resumora",
   title: {
     default: "Resumora: AI resume builder for freshers",
     template: "%s · Resumora",
   },
-  description:
-    "Build a job-ready, ATS-friendly resume in minutes. Made for final-year students and freshers in India.",
+  description: DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: "Resumora",
+    locale: "en_IN",
+    title: "Resumora: AI resume builder for freshers",
+    description: DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Resumora: AI resume builder for freshers",
+    description: DESCRIPTION,
+  },
 };
 
 export const viewport: Viewport = {

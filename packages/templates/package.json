@@ -9,7 +9,8 @@
   },
   "scripts": {
     "lint": "tsc --noEmit",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@resumora/shared": "workspace:*"
@@ -19,7 +20,10 @@
   },
   "devDependencies": {
     "@types/react": "^19",
+    "@types/react-dom": "^19.3.0",
     "react": "19.3.0",
-    "typescript": "^5.9.3"
+    "react-dom": "19.3.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   }
 }

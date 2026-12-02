@@ -1,4 +1,8 @@
+import type { Metadata } from "next";
 import { AppHeader } from "@/components/layout/app-header";
+
+// The signed-in app is private: keep it out of search results.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /** Signed-in area: sticky app header + main landmark (skip-link target). */
 export default function AppLayout({ children }: { children: React.ReactNode }) {

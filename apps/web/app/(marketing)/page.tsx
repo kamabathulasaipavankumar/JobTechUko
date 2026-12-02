@@ -1,9 +1,18 @@
 import { ResumeSchema, sampleResume, weakSampleResume } from "@resumora/shared";
+import type { Metadata } from "next";
 import { BeforeAfter } from "@/components/landing/before-after";
 import { Hero } from "@/components/landing/hero";
 import { Audience, Features, FinalCta, HowItWorks, SectionHeading, SocialProof } from "@/components/landing/sections";
 import { PageContainer } from "@/components/layout/page-container";
 import { Reveal } from "@/components/motion/reveal";
+
+export const metadata: Metadata = {
+  title: { absolute: "Resumora: AI resume builder for final-year students and freshers" },
+  description:
+    "Build a job-ready, ATS-friendly resume in minutes. CGPA, Class X/XII, projects and internships built in, made for freshers in India.",
+  alternates: { canonical: "/" },
+  openGraph: { title: "Resumora: AI resume builder for final-year students and freshers" },
+};
 
 export default function LandingPage() {
   // Validated at build time: the demo always matches the real resume schema.

@@ -21,9 +21,11 @@ export function formatDateRange(
 ): string {
   if (!dates) return "";
   const start = formatPartialDate(dates.start);
-  const end = dates.current ? "Present" : formatPartialDate(dates.end);
+  // "Present" only makes sense after a start date; ongoing without a start prints nothing.
+  if (dates.current) return start ? `${start} – Present` : "";
+  const end = formatPartialDate(dates.end);
   if (start && end) return start === end ? start : `${start} – ${end}`;
-  return start ? (dates.current ? `${start} – Present` : start) : end;
+  return start || end;
 }
 
 /** "CGPA 8.6/10", "92.4%", "Grade A1". */

@@ -1,6 +1,6 @@
-import { ClassicTemplate, type TemplateProps } from "./classic/classic-template";
+import { CLASSIC_PAPER, ClassicTemplate, type TemplateProps } from "./classic/classic-template";
 
-export { A4 } from "./page";
+export { A4, estimatePages } from "./page";
 export { CLASSIC_PAPER, ClassicTemplate, type TemplateProps } from "./classic/classic-template";
 
 /** Template ids available today (`resume.meta.templateId`). */
@@ -16,5 +16,16 @@ export function ResumeTemplate(props: TemplateProps) {
     case "classic":
     default:
       return <ClassicTemplate {...props} />;
+  }
+}
+
+export type TemplatePaper = { paper: string; ink: string; muted: string; accent: string; rule: string };
+
+/** Paper colors of the template named by `templateId` (for host UI such as the overflow fade). */
+export function getTemplatePaper(templateId: string | undefined): TemplatePaper {
+  switch (templateId) {
+    case "classic":
+    default:
+      return CLASSIC_PAPER;
   }
 }
