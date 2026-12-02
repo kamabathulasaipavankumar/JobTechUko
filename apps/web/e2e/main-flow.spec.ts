@@ -104,6 +104,9 @@ test.describe("signed-in main flow", () => {
 
     await test.step("reload: everything persisted", async () => {
       await page.reload();
+      // The URL keeps ?section=projects, so the editor correctly reopens Projects.
+      await expect(page.getByRole("heading", { level: 2, name: "Projects" })).toBeVisible();
+      await page.getByRole("navigation", { name: "Resume sections" }).getByRole("link", { name: /^Basics/ }).click();
       await expect(field(page, "Full name")).toHaveValue("Priya Sharma");
       await expect(field(page, "Phone")).toHaveValue("+919876543210");
       await page.getByRole("navigation", { name: "Resume sections" }).getByRole("link", { name: /^Education/ }).click();

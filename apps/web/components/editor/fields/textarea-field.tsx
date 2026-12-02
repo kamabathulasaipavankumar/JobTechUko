@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { emptyToUndefined } from "../normalize";
-import { useFieldError, useFieldId } from "./field-utils";
+import { useFieldError, useFieldId, useRevalidateWhileInvalid } from "./field-utils";
 
 /** Labelled textarea with a live character counter (counter turns red past the limit). */
 export function TextareaField({
@@ -24,6 +24,8 @@ export function TextareaField({
   rows?: number;
 }) {
   const { register, control } = useFormContext();
+  const revalidate = useRevalidateWhileInvalid(name);
+  const registration = register(name, { setValueAs: emptyToUndefined });
   const value = useWatch({ control, name }) as string | undefined;
   const errors = useFieldError(name);
   const length = value?.length ?? 0;
@@ -49,7 +51,8 @@ export function TextareaField({
         placeholder={placeholder}
         aria-invalid={errors ? true : undefined}
         aria-describedby={[counterId, hint && !errors ? hintId : null, errors ? errorId : null].filter(Boolean).join(" ")}
-        {...register(name, { setValueAs: emptyToUndefined })}
+        {...registration}
+        onChange={revalidate(registration.onChange)}
       />
       {hint && !errors ? (
         <p id={hintId} className="text-sm text-muted-foreground">

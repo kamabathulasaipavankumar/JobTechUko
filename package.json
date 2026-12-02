@@ -9,7 +9,8 @@
     "db:types": "node scripts/gen-db-types.mjs",
     "design:contrast": "python scripts/check-contrast.py apps/web/app/globals.css",
     "test": "turbo run test",
-    "test:e2e": "pnpm --filter @resumora/web test:e2e"
+    "test:e2e": "pnpm --filter @resumora/web test:e2e",
+    "check:bundle": "node scripts/check-bundle.mjs"
   },
   "packageManager": "pnpm@12.23.0",
   "devDependencies": {

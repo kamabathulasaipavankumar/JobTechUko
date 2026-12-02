@@ -19,13 +19,18 @@ import { A4 } from "../page";
  * the page must look identical in dark mode and in the exported PDF.
  * Contrast is checked in scripts/check-contrast.py (resume-* pairs).
  */
-export const CLASSIC_PAPER = {
+// Object.freeze is load-bearing: as a plain object literal, the production
+// minifier split this into separate variables (props read one by one) and then
+// inlined getTemplatePaper() as a bare `CLASSIC_PAPER` reference to the removed
+// object → "ReferenceError: CLASSIC_PAPER is not defined" in the browser only.
+// A frozen object can't be split. See CLAUDE.md ("Production-only bugs").
+export const CLASSIC_PAPER = Object.freeze({
   paper: "#ffffff",
   ink: "#0f172a",
   muted: "#475569",
   accent: "#0369a1",
   rule: "#cbd5e1",
-} as const;
+} as const);
 
 export type TemplateProps = {
   /** Must be a schema-valid resume (parse with ResumeSchema first). */

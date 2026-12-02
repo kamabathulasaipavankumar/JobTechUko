@@ -50,13 +50,16 @@ for theme, sel in (("light", ":root"), ("dark", ".dark")):
 import os
 TEMPLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "packages", "templates", "src")
 PAPER_PAIRS = [("ink", 4.5, "body text"), ("muted", 4.5, "dates, details"), ("accent", 4.5, "section titles, links")]
+palettes = 0
 for root, _, files in os.walk(TEMPLATES):
     for name in files:
         # Paper colors may live in .ts or .tsx files; tests are skipped.
         if not name.endswith((".ts", ".tsx")) or ".test." in name:
             continue
         src = open(os.path.join(root, name), encoding="utf-8").read()
-        for m in re.finditer(r"(\w+_PAPER)\s*=\s*\{(.*?)\}", src, re.S):
+        # Matches `X_PAPER = {` and `X_PAPER = Object.freeze({` (palettes must be frozen).
+        for m in re.finditer(r"(\w+_PAPER)\s*=\s*(?:Object\.freeze\(\s*)?\{(.*?)\}", src, re.S):
+            palettes += 1
             paper = dict(re.findall(r"(\w+):\s*\"(#[0-9a-fA-F]{6})\"", m.group(2)))
             print(f"--- template {name} ({m.group(1)})")
             if "paper" not in paper:
@@ -70,4 +73,8 @@ for root, _, files in os.walk(TEMPLATES):
                     continue
                 r = cr(paper[key], paper["paper"]); ok = r >= need; bad += not ok
                 print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= {need}) resume-{key} on resume-paper  [{note}]")
+if palettes == 0:
+    # Never pass silently: a regex that stops matching would otherwise skip every template.
+    bad += 1
+    print("BAD  no template paper palettes found (expected at least CLASSIC_PAPER)")
 print("ALL PASS" if not bad else f"{bad} FAILING"); sys.exit(1 if bad else 0)

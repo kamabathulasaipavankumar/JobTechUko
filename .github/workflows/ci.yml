@@ -52,5 +52,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Catches production-only minifier bugs (unbound constant names in bundles)
+      # that typecheck, lint, unit tests and the build itself don't detect.
+      - name: Bundle check
+        run: pnpm check:bundle
+
       - name: Contrast check (design tokens)
         run: pnpm design:contrast

@@ -57,6 +57,7 @@ pnpm typecheck    # turbo run typecheck
 pnpm test         # unit tests (Vitest) in all packages
 pnpm test:e2e     # Playwright end-to-end tests (local only; needs apps/web/.env.test.local)
 pnpm design:contrast  # WCAG contrast check of design tokens and template paper colors
+pnpm check:bundle  # after a build: fails if source constant names survive in production chunks (minifier bug guard)
 pnpm db:types     # regenerate packages/shared/src/database.types.ts from the linked project
 cd apps/web && pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
 ```
@@ -149,7 +150,22 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   - E2E runs locally only, not in CI yet
 - **Every e2e test fails on runtime errors:** the auto fixture in `e2e/fixtures.ts` fails the test on any `console.error`, uncaught page error or 5xx from our own server. For a page you expect to 404, use `expectNotFound(page, path)`. **Don't weaken this guard**; it exists because errors like "called a client function from the server" pass typecheck and build.
 - **E2E selectors:** use roles and labels (`getByRole`, `getByLabel`). Because all editor section forms stay mounted, read fields through the `field(page, label)` helper (visible only).
-- **CI** (`.github/workflows/ci.yml`): on every push and PR it runs install, typecheck, lint, unit tests, build and the contrast check. CI uses **dummy `NEXT_PUBLIC_*` values** (the build never calls Supabase) and needs no secrets. Keep it that way.
+- **CI** (`.github/workflows/ci.yml`): on every push and PR it runs install, typecheck, lint, unit tests, build, `check:bundle` and the contrast check. CI uses **dummy `NEXT_PUBLIC_*` values** (the build never calls Supabase) and needs no secrets. Keep it that way.
+
+## Production-only bugs: lessons kept
+
+Both bugs below passed typecheck, lint, unit tests and the build, and broke only in a browser. The e2e run against a **production** build caught them.
+
+- **Freeze module-level object constants that are read property-by-property AND used as a whole.**
+  - **What happened:** the minifier split `const CLASSIC_PAPER = { … }` into separate variables, because most code only read its properties. It then inlined `getTemplatePaper()` as a bare `CLASSIC_PAPER` reference to the object it had removed, so the browser threw "ReferenceError: CLASSIC_PAPER is not defined" and the editor crashed.
+  - **Rule:** wrap such objects in `Object.freeze({ … })`, which the minifier can't split. That applies to template palettes and any token or config object that is returned or passed as a whole.
+  - **Guard:** `pnpm check:bundle` (`scripts/check-bundle.mjs`, also in CI) fails if a distinctive constant name (`UPPER_SNAKE` or camelCase) survives in built chunks (verified: it exits 1 against the original, unfrozen code).
+  - **When debugging:** if a production bug persists, delete `apps/web/.next/cache/turbopack` before concluding a fix doesn't work.
+- **List sections use react-hook-form `mode: "onBlur"`, never `"onTouched"`.**
+  - **What happened:** with any mode other than `"onSubmit"` or `"onBlur"`, react-hook-form validates the **whole field array** after append, move or remove. A just-added empty entry showed "This field is required" before the user had typed anything. When the first field lost focus, that stale error vanished, and the layout jumped up 28px between mouse-down and mouse-up, so **the click on the next button was lost**. Real users hit this, not just tests.
+  - **Rule:** fields show errors after blur and re-validate as you type **only while they show an error** (`useRevalidateWhileInvalid`). Never display validation errors on fields the user hasn't touched yet.
+  - **Watch for:** anything that changes height when a field loses focus (errors, hints, badges) can swallow the next click. Reproduce click bugs with a real mouse (`page.mouse.down/up`), not `dispatchEvent`.
+- **E2E helpers wait for streamed UI:** the dashboard and onboarding modal stream in after navigation. Wait for "modal **or** heading" (`skipTourIfShown`) instead of a fixed timeout. While a modal is open it hides the rest of the page from `getByRole`.
 
 ## Security notes
 

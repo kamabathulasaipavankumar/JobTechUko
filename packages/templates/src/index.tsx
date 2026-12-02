@@ -1,7 +1,10 @@
 import { CLASSIC_PAPER, ClassicTemplate, type TemplateProps } from "./classic/classic-template";
+import { A4, estimatePages } from "./page";
 
-export { A4, estimatePages } from "./page";
-export { CLASSIC_PAPER, ClassicTemplate, type TemplateProps } from "./classic/classic-template";
+// Palettes returned whole (getTemplatePaper) must be Object.freeze'd at their
+// definition; see classic-template.tsx and `pnpm check:bundle`.
+export { A4, CLASSIC_PAPER, ClassicTemplate, estimatePages };
+export type { TemplateProps };
 
 /** Template ids available today (`resume.meta.templateId`). */
 export const TEMPLATE_IDS = ["classic"] as const;

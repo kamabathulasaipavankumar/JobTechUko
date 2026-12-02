@@ -3,7 +3,7 @@
 import { ChevronDownIcon } from "lucide-react";
 import { useFormContext } from "react-hook-form";
 import { Label } from "@/components/ui/label";
-import { SELECT_CLASS, useFieldError, useFieldId } from "./field-utils";
+import { SELECT_CLASS, useFieldError, useFieldId, useRevalidateWhileInvalid } from "./field-utils";
 
 /** Native <select> (best on phones) styled like inputs, ≥44px on mobile. */
 export function SelectField({
@@ -21,6 +21,8 @@ export function SelectField({
   placeholder?: string;
 }) {
   const { register } = useFormContext();
+  const revalidate = useRevalidateWhileInvalid(name);
+  const registration = register(name, { setValueAs: (v) => (v === "" ? undefined : v) });
   const errors = useFieldError(name);
   const id = useFieldId(name);
   const hintId = `${id}-hint`;
@@ -36,7 +38,8 @@ export function SelectField({
           className={SELECT_CLASS}
           aria-invalid={errors ? true : undefined}
           aria-describedby={describedBy || undefined}
-          {...register(name, { setValueAs: (v) => (v === "" ? undefined : v) })}
+          {...registration}
+          onChange={revalidate(registration.onChange)}
         >
           {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
           {options.map((o) => (

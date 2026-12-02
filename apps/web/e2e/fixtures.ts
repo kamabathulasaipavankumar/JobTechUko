@@ -66,10 +66,18 @@ export async function login(page: Page) {
   await page.waitForURL("**/dashboard**");
 }
 
-/** First dashboard visit in a fresh browser shows the onboarding modal; skip it. */
+/**
+ * First dashboard visit in a fresh browser shows the onboarding modal; skip it.
+ * The dashboard streams in, so wait for EITHER the modal or the page heading
+ * (while the modal is open it hides the heading from the accessibility tree).
+ */
 export async function skipTourIfShown(page: Page) {
   const skip = page.getByRole("button", { name: "Skip tour" });
-  if (await skip.isVisible({ timeout: 3_000 }).catch(() => false)) await skip.click();
+  await skip.or(page.getByRole("heading", { level: 1 })).first().waitFor({ timeout: 30_000 });
+  if (await skip.isVisible()) {
+    await skip.click();
+    await expect(page.getByRole("dialog", { name: "Welcome to Resumora" })).toBeHidden();
+  }
 }
 
 /** Wait for autosave to finish ("Saved" in the editor's status). */

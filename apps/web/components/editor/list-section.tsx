@@ -74,7 +74,13 @@ export function ListSection<T extends Item>({
   const form = useForm<FormShape>({
     resolver: cleanedResolver<FormShape>(listSchema, (values) => ({ items: cleanItems(values.items) })),
     defaultValues: { items: defaultItems.map((i) => ({ ...i })) },
-    mode: "onTouched",
+    // "onBlur", not "onTouched": with any other mode react-hook-form validates the
+    // WHOLE field array after append/move/remove, so a just-added empty item shows
+    // "required" errors before the user types. That stale error vanished on blur
+    // and shifted the layout between mousedown and mouseup, swallowing the click
+    // on the next button (found by e2e). Fields re-validate while typing once they
+    // show an error (see useRevalidateWhileInvalid).
+    mode: "onBlur",
     reValidateMode: "onChange",
   });
   const { control, getValues, subscribe } = form;
