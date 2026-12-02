@@ -1,18 +1,21 @@
 "use client";
 
-import type { Resume } from "@resumora/shared";
-import { ArrowLeftIcon } from "lucide-react";
+import type { Resume, TemplateId } from "@resumora/shared";
+import { ArrowLeftIcon, DownloadIcon, LoaderCircleIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { saveResumeData } from "@/app/(app)/resume/[id]/actions";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { PageContainer } from "@/components/layout/page-container";
-import { buttonVariants } from "@/components/ui/button";
+import { downloadResumePdf } from "@/components/resume/download-pdf";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { BasicsForm } from "./basics-form";
 import { ResumePreviewPane } from "./resume-preview-pane";
 import { SaveStatus } from "./save-status";
 import { SectionNav } from "./section-nav";
+import { TemplatePicker } from "./template-picker";
 import { EducationForm } from "./section-forms/education-form";
 import { ExperienceForm } from "./section-forms/experience-form";
 import { ProjectsForm } from "./section-forms/projects-form";
@@ -69,7 +72,7 @@ export function ResumeEditor({
 
   const save = useCallback((data: Resume) => saveResumeData(id, data), [id]);
   const autosave = useAutosave(save);
-  const { schedule, flush } = autosave;
+  const { schedule, flush, flushAndWait } = autosave;
 
   const update = useCallback(
     (patch: Partial<Resume>) => {
@@ -133,6 +136,31 @@ export function ResumeEditor({
     [section],
   );
 
+  const setTemplate = useCallback(
+    (templateId: TemplateId) => update({ meta: { ...docRef.current.meta, templateId } }),
+    [update],
+  );
+
+  const [downloading, setDownloading] = useState(false);
+  const downloadPdf = useCallback(async () => {
+    setDownloading(true);
+    try {
+      // The server renders the saved row, so save the newest changes first.
+      if (!(await flushAndWait())) {
+        toast.error("Couldn't save your latest changes, so the PDF can't include them. Check your connection and try again.");
+        return;
+      }
+      await downloadResumePdf(id);
+      if (invalid.size > 0) {
+        toast.info("Downloaded. Sections that need fixing use their last valid version.");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't download the PDF. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  }, [flushAndWait, id, invalid]);
+
   const current = getEditorSection(section);
   const invalidLabels = EDITOR_SECTIONS.filter((s) => invalid.has(s.key)).map((s) => s.label);
   const panel = (key: EditorSectionKey, children: React.ReactNode) => (
@@ -158,6 +186,19 @@ export function ResumeEditor({
             {title}
           </h1>
           <SaveStatus status={autosave.status} invalidSections={invalidLabels} onRetry={autosave.retry} />
+          <Button
+            variant="outline"
+            className="shrink-0"
+            onClick={downloadPdf}
+            disabled={downloading}
+          >
+            {downloading ? (
+              <LoaderCircleIcon data-icon="inline-start" className="animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <DownloadIcon data-icon="inline-start" aria-hidden />
+            )}
+            <span className="sr-only md:not-sr-only">{downloading ? "Preparing PDF…" : "Download PDF"}</span>
+          </Button>
         </PageContainer>
         <PageContainer size="wide" className="pb-2 xl:hidden">
           <ViewTabs view={view} onChange={selectView} />
@@ -236,7 +277,11 @@ export function ResumeEditor({
             view === "preview" ? "block lg:col-span-2 xl:col-span-1" : "hidden",
           )}
         >
-          <ResumePreviewPane resume={doc} className="mx-auto w-full max-w-[40rem] xl:max-w-none" />
+          <ResumePreviewPane
+            resume={doc}
+            className="mx-auto w-full max-w-[40rem] xl:max-w-none"
+            actions={<TemplatePicker resume={doc} value={doc.meta.templateId} onChange={setTemplate} />}
+          />
         </div>
       </PageContainer>
     </>

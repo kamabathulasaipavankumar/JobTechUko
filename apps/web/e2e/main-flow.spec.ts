@@ -1,10 +1,13 @@
 import {
+  chooseTemplate,
   credentials,
+  downloadedPdfText,
   expect,
   expectNotFound,
   field,
   hasCredentials,
   login,
+  previewPage,
   skipTourIfShown,
   test,
   waitForSaved,
@@ -102,6 +105,13 @@ test.describe("signed-in main flow", () => {
       await waitForSaved(page);
     });
 
+    await test.step("switch template: the preview updates at once and it autosaves", async () => {
+      await expect(previewPage(page)).toHaveAttribute("data-template", "classic");
+      await chooseTemplate(page, "Modern");
+      await expect(previewPage(page)).toHaveAttribute("data-template", "modern");
+      await waitForSaved(page);
+    });
+
     await test.step("reload: everything persisted", async () => {
       await page.reload();
       // The URL keeps ?section=projects, so the editor correctly reopens Projects.
@@ -115,6 +125,23 @@ test.describe("signed-in main flow", () => {
       await page.getByRole("navigation", { name: "Resume sections" }).getByRole("link", { name: /^Projects/ }).click();
       await expect(field(page, "Project name")).toHaveValue("PlacementTracker");
       await expect(field(page, "Technology 2")).toHaveValue("Supabase");
+      await expect(page.getByRole("radio", { name: "Modern", exact: true }).locator("visible=true")).toBeChecked();
+      await expect(previewPage(page)).toHaveAttribute("data-template", "modern");
+    });
+
+    await test.step("download the PDF from the editor: real, ATS-readable text", async () => {
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("button", { name: "Download PDF" }).click(),
+      ]);
+      expect(download.suggestedFilename()).toBe("Priya_Sharma_Resume.pdf");
+      const { text, totalPages } = await downloadedPdfText(download, test.info().outputPath("editor.pdf"));
+      expect(totalPages).toBe(1);
+      expect(text).toContain("Priya Sharma");
+      expect(text).toContain(credentials.email);
+      for (const heading of ["EDUCATION", "PROJECTS"]) expect(text).toContain(heading);
+      expect(text).toContain("VIT Vellore");
+      expect(text).toContain("PlacementTracker");
     });
 
     await test.step("live preview shows the data", async () => {
@@ -147,6 +174,17 @@ test.describe("signed-in main flow", () => {
       await dialog.getByRole("button", { name: "Save" }).click();
       await expect(page.getByText("Resume renamed")).toBeVisible();
       await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
+    });
+
+    await test.step("download the PDF from the dashboard menu", async () => {
+      await page.getByRole("button", { name: `Actions for ${title}` }).click();
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("menuitem", { name: "Download PDF" }).click(),
+      ]);
+      expect(download.suggestedFilename()).toBe("Priya_Sharma_Resume.pdf");
+      const { text } = await downloadedPdfText(download, test.info().outputPath("dashboard.pdf"));
+      expect(text).toContain("Priya Sharma");
     });
 
     await test.step("duplicate", async () => {

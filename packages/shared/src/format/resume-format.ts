@@ -89,6 +89,22 @@ export function isSectionEmpty(resume: Resume, key: SectionKey): boolean {
   return resume[key].length === 0;
 }
 
+/**
+ * Download name for a resume PDF: "Priya Sharma" → "Priya_Sharma_Resume.pdf".
+ * ASCII only (accents stripped, other characters dropped) so it is safe in a
+ * Content-Disposition `filename="…"`; falls back to "Resume.pdf".
+ */
+export function pdfFileName(fullName: string | undefined): string {
+  const ascii = (fullName ?? "")
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 60)
+    .replace(/_+$/, "");
+  return ascii ? `${ascii}_Resume.pdf` : "Resume.pdf";
+}
+
 /** Sections to render, in `meta.sectionOrder`, without empty, unknown or duplicate keys. */
 export function orderedSections(resume: Resume): SectionKey[] {
   const seen = new Set<SectionKey>();

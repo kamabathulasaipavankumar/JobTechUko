@@ -89,3 +89,15 @@ describe("landing choice", () => {
     expect(landingChoiceQuery(null)).toBe("");
   });
 });
+
+describe("meta.templateId", () => {
+  it("accepts the three templates and defaults to classic", () => {
+    for (const id of ["classic", "modern", "compact"]) {
+      expect(ResumeSchema.parse({ ...sampleResume, meta: { templateId: id } }).meta.templateId).toBe(id);
+    }
+    expect(ResumeSchema.parse({ ...sampleResume, meta: {} }).meta.templateId).toBe("classic");
+  });
+  it("rejects unknown template ids", () => {
+    expect(ResumeSchema.safeParse({ ...sampleResume, meta: { templateId: "fancy" } }).success).toBe(false);
+  });
+});

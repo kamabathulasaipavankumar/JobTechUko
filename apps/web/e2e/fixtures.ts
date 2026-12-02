@@ -1,4 +1,5 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Download, type Page } from "@playwright/test";
+import { extractText } from "unpdf";
 
 /**
  * Every test fails if the page logs a console error, throws an uncaught
@@ -88,4 +89,24 @@ export async function waitForSaved(page: Page) {
 /** A visible field by its label (all section forms stay mounted, hidden ones too). */
 export function field(page: Page, label: string) {
   return page.getByLabel(label, { exact: true }).locator("visible=true");
+}
+
+/** Choose a template in the editor's picker (radios are visually hidden; users click the label). */
+export async function chooseTemplate(page: Page, label: string) {
+  const radio = page.getByRole("radio", { name: label, exact: true }).locator("visible=true");
+  await page.locator("label").filter({ has: radio }).click();
+  await expect(radio).toBeChecked();
+}
+
+/** The editor's main preview page (not the picker thumbnails). */
+export function previewPage(page: Page) {
+  return page.locator("[data-preview-page] article[data-template]").locator("visible=true");
+}
+
+/** Text of a downloaded PDF, whitespace collapsed (what an ATS would read). */
+export async function downloadedPdfText(download: Download, savePath: string) {
+  await download.saveAs(savePath);
+  const { readFile } = await import("node:fs/promises");
+  const { text, totalPages } = await extractText(new Uint8Array(await readFile(savePath)), { mergePages: true });
+  return { text: text.replace(/\s+/g, " "), totalPages };
 }

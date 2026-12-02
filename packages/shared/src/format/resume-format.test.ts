@@ -9,6 +9,7 @@ import {
   formatScore,
   isSectionEmpty,
   orderedSections,
+  pdfFileName,
 } from "./resume-format";
 
 describe("formatPartialDate", () => {
@@ -94,5 +95,22 @@ describe("orderedSections", () => {
     };
     expect(isSectionEmpty(custom, "summary")).toBe(true);
     expect(orderedSections(custom)).toEqual(["projects", "education", "skills", "experience"]);
+  });
+});
+
+describe("pdfFileName", () => {
+  it.each([
+    ["Priya Sharma", "Priya_Sharma_Resume.pdf"],
+    ["  Ananya   Iyer ", "Ananya_Iyer_Resume.pdf"],
+    ["José Müller", "Jose_Muller_Resume.pdf"],
+    [`R. "K" O'Neil/..\\`, "R_K_O_Neil_Resume.pdf"],
+    ["प्रिया", "Resume.pdf"],
+    ["", "Resume.pdf"],
+    [undefined, "Resume.pdf"],
+  ])("%j → %s", (name, expected) => {
+    expect(pdfFileName(name)).toBe(expected);
+  });
+  it("caps the length", () => {
+    expect(pdfFileName("a".repeat(200)).length).toBeLessThanOrEqual(60 + "_Resume.pdf".length);
   });
 });

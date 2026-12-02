@@ -5,6 +5,21 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // react-pdf (~500 KB with fontkit/yoga) must never reach a client bundle:
+  // the PDF renderer is only imported by Route Handlers under app/api.
+  {
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["app/api/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "@resumora/templates/pdf", message: "Server-only PDF renderer: import it only in app/api route handlers." }],
+          patterns: [{ group: ["@react-pdf/*"], message: "Use @resumora/templates/pdf from an app/api route handler instead." }],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

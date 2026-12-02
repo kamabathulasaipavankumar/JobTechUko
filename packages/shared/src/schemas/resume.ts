@@ -146,6 +146,11 @@ export const SectionKeySchema = z.enum([
   "languages",
 ]);
 
+/** Resume templates (packages/templates renders each one as HTML and PDF). */
+export const TEMPLATE_IDS = ["classic", "modern", "compact"] as const;
+export const TemplateIdSchema = z.enum(TEMPLATE_IDS);
+export type TemplateId = z.output<typeof TemplateIdSchema>;
+
 export const ResumeSchema = z.object({
   schemaVersion: z.literal(RESUME_SCHEMA_VERSION),
   personal: PersonalInfoSchema,
@@ -161,7 +166,7 @@ export const ResumeSchema = z.object({
   languages: z.array(LanguageSchema).default([]),
   meta: z
     .object({
-      templateId: z.string().default("classic"),
+      templateId: TemplateIdSchema.default("classic"),
       /** Render order; sections not listed are hidden. */
       sectionOrder: z.array(SectionKeySchema).default([
         "summary",

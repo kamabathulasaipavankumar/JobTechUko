@@ -1,0 +1,38 @@
+/**
+ * Downloads `/api/resume/<id>/pdf` in the browser. Uses fetch (not a plain
+ * link) so a failure shows a message instead of saving an error page as a file.
+ * Throws an Error with a user-facing message on failure.
+ */
+export async function downloadResumePdf(id: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/resume/${encodeURIComponent(id)}/pdf`, { cache: "no-store" });
+  } catch {
+    throw new Error("Couldn't download the PDF. Check your connection and try again.");
+  }
+
+  const type = response.headers.get("Content-Type") ?? "";
+  if (!response.ok || !type.startsWith("application/pdf")) {
+    // Redirected to /login (session expired) or a plain-text error from the route.
+    if (response.redirected && new URL(response.url).pathname === "/login") {
+      throw new Error("Your session has expired. Log in again to download.");
+    }
+    const text = type.startsWith("text/plain") ? (await response.text()).slice(0, 200) : "";
+    throw new Error(text || "Couldn't create the PDF. Please try again.");
+  }
+
+  const fileName =
+    /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "Resume.pdf";
+  const url = URL.createObjectURL(await response.blob());
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  } finally {
+    // Let the browser start the download before releasing the blob.
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+}

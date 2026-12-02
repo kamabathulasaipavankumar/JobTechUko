@@ -94,6 +94,24 @@ export function useAutosave<T>(save: (doc: T) => Promise<SaveResult>, delayMs = 
     if (pendingDoc.current !== null) void run();
   }, [run]);
 
+  /**
+   * Save everything now and wait until nothing is pending or in flight (e.g.
+   * before downloading the PDF, which the server renders from the saved row).
+   * Resolves `true` when the newest document is saved, `false` on failure or after `timeoutMs`.
+   */
+  const flushAndWait = useCallback(
+    async (timeoutMs = 15_000) => {
+      const deadline = Date.now() + timeoutMs;
+      while (pendingDoc.current !== null || inFlight.current) {
+        if (Date.now() > deadline) return false;
+        if (pendingDoc.current !== null && !inFlight.current) await run();
+        else await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      return failedDoc.current === null;
+    },
+    [run],
+  );
+
   const retry = useCallback(() => {
     if (pendingDoc.current === null && failedDoc.current !== null) pendingDoc.current = failedDoc.current;
     void run();
@@ -124,5 +142,5 @@ export function useAutosave<T>(save: (doc: T) => Promise<SaveResult>, delayMs = 
     };
   }, [flush]);
 
-  return { status, schedule, flush, retry };
+  return { status, schedule, flush, flushAndWait, retry };
 }

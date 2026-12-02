@@ -35,7 +35,7 @@ Indian final-year students and freshers. Design for their reality:
 ```
 apps/web/           Next.js app (imports @resumora/shared)
 packages/shared/    zod schemas, inferred types, fixtures, formatters, generated DB types; TS source, no build step
-packages/templates/ resume templates (React + Tailwind, web/PDF only, not React Native); TS source
+packages/templates/ resume templates: one spec per template, rendered as HTML (preview) and PDF (react-pdf); web only, not React Native
 supabase/           Supabase CLI project: config.jsonc + migrations/
 scripts/            repo scripts (gen-db-types.mjs, check-contrast.py)
 docs/design-system/ design system: MASTER.md, tokens.md, pages/*.md
@@ -119,26 +119,38 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   - `clean.ts` turns empty optional strings into `undefined`, drops blank list entries and untouched link rows, removes empty `dates`/`score`, and converts numbers typed as text
   - messages come from `friendlyZodError` (`components/forms/zod-errors.ts`), passed per parse; messages defined on the schema itself (dates, phone) still win
 - **Live preview** (`resume-preview-pane.tsx`):
-  - renders `<ResumeTemplate resume={doc} embedded />` from `@resumora/templates` at true A4 size (794×1123 px) and scales it with a `ResizeObserver`
+  - renders `<ResumeTemplate resume={doc} embedded />` from `@resumora/templates` at true A4 size (794×1123 px) inside `ScaledPage` (`components/resume/scaled-page.tsx`, a `ResizeObserver`), which the picker thumbnails and the landing page reuse
+  - the **template picker** (`template-picker.tsx`) sits above it: a native radio group of three thumbnails of the user's own resume. Choosing one calls `update({ meta: { …, templateId } })`, so the preview changes at once and autosave stores it. The radios are visually hidden; tests click the label (`chooseTemplate` in `e2e/fixtures.ts`)
   - it shows the editor's latest **valid** data, including edits not yet saved; an invalid edit appears once it's fixed
   - a chip says whether the content fits on one page, and a dashed line marks the end of page 1
   - at xl it's a sticky right column; below xl there are Edit / Preview tabs, with `?view=preview` in the URL
+- **Download PDF** (editor bar and the dashboard card menu): `downloadResumePdf(id)` (`components/resume/download-pdf.ts`) fetches the route and saves the blob, so failures show a toast instead of saving an error page. The editor first calls `useAutosave().flushAndWait()`, because the server renders the **saved** row.
 - **Server/client split:** never export plain functions from a `"use client"` module for server code to call; that throws "Attempted to call … from the server". Put parsers and helpers in plain modules, as `sections.ts` does for `parseEditorSection` and `parseEditorView`.
 - **Unique DOM ids:** every form wraps its fields in `<FieldIdPrefix.Provider value="<section>-">`. Many sections share paths like `items.0.dates.start`, and all of them are mounted at once.
 - **Blur helpers** live in `components/editor/normalize.ts` (Indian phone numbers to `+91…`, `https://` added to links), applied with `TextField`'s `normalize` prop.
 
 ## Resume templates (`packages/templates`)
 
-- **Purpose:** web/print templates, the source for the Phase-2 PDF export. A template is a **pure, server-safe React component** (no hooks, no `"use client"`) that receives a **schema-valid `Resume`** and renders one A4 page at 794×1123 px (`A4` in `src/page.ts`). The host scales it.
+- **One source of truth per template:** a template is a frozen **`TemplateSpec`** (`src/<id>/<id>-spec.ts`): typography, spacing, colors (`<NAME>_PAPER`), header style and section-heading style, with all lengths in **pt**. There is exactly **one layout**, `ResumeDocument` (`src/document.tsx`), which renders any spec through a tiny set of **primitives** (`Page`, `Box`, `Text`, `Span`, `Link`, `List`, `ListItem`; `src/primitives.ts`):
+  - `src/dom.tsx` maps them to HTML with inline styles (pt × 4/3 = px; no Tailwind in the package). `ResumeTemplate` from `@resumora/templates` is the HTML entry: client- and server-safe, pure, no hooks. It renders one A4 page at 794×1123 px (`A4` in `src/page.ts`); the host scales it.
+  - `src/pdf.tsx` maps them to react-pdf (`View`, `Text`, `Link`, A4 `Page`). `@resumora/templates/pdf` (`renderResumePdf`, `renderResumePdfStream`) is **server only**; ESLint blocks importing it (or `@react-pdf/*`) outside `apps/web/app/api`.
+  - So the preview and the PDF can't drift: same tree, same numbers. A unit test checks that both contain the same titles in the same order.
+  - Use only the `Style` subset in `primitives.ts` (what both browser flexbox and react-pdf's Yoga support), and set `flexShrink`/`flexBasis` explicitly in rows (Yoga's defaults differ from the browser's).
+- **Why not show the react-pdf output as the preview:** react-pdf in the browser is roughly 500 KB+ (yoga, fontkit, pdfkit), it re-renders the whole PDF on every change, and Android Chrome can't show a PDF inline. That's too heavy for the editor and the landing page.
+- **Fonts:** the PDF embeds the Plus Jakarta Sans TTFs in `packages/templates/fonts/` (OFL; 400, 400 italic, 600, 700). The HTML preview uses the app's `next/font/google` Plus Jakarta Sans, whose widths were measured identical (0.00%), so the preview loads no extra font. `fontDir()` finds the folder from the source file or `process.cwd()`; `outputFileTracingIncludes` in `next.config.ts` ships it with the route, and the `/*turbopackIgnore: true*/` comments stop Next from tracing the whole project. Known limit: no Devanagari or other non-Latin glyphs yet.
+- **PDF route:** `GET /api/resume/[id]/pdf` calls `getCurrentUser()`, then `getResume()` (404 for a missing or foreign id), validates with `ResumeSchema` (422 with a plain message if that fails), renders the template in `meta.templateId` and streams `<Name>_Resume.pdf` (`pdfFileName()` in shared) with `Cache-Control: private, no-store`. Downloads are free (no credits).
+- **ATS rules (tested in `templates.test.tsx` for every template):** the PDF's extracted text contains the name, email and every section title. Heading letter-spacing stays **≤ 8% of the font size**, because wider tracking makes extractors read "S U M M A R Y". Hyphenation is off, so words stay whole.
+- **Template ids:** `TEMPLATE_IDS`/`TemplateIdSchema` live in `@resumora/shared` (`meta.templateId`, default `"classic"`). `saveResumeData` also writes the `template_id` column from `data.meta.templateId`; the JSON stays the source of truth.
 - **Logic vs markup:** formatting logic (dates, scores, section order, empty checks, display URLs) lives in `@resumora/shared` (`format/resume-format.ts`), where the PDF renderer and the mobile app can reuse it. Only markup lives in `packages/templates`.
 - **Section rendering:** sections render in `meta.sectionOrder` through `orderedSections()`, which skips empty, unknown and duplicate keys.
-- **ATS-friendly layout:** a single column, real text, standard section titles and real `<a>` links, with no tables, icons or columns.
-- **`embedded` prop:** `embedded` renders the name as a `<p>` and section titles as `<h3>`, keeping the host page's heading outline. Without it the template uses `<h1>`/`<h2>` (standalone or PDF).
+- **ATS-friendly layout:** a single column, real text, standard section titles and real links, with no tables, icons or columns.
+- **`embedded` prop:** `embedded` renders the name as a `<p>`, section titles as `<h3>` and links as plain text (a click must not leave the editor), keeping the host page's heading outline. Without it the HTML uses `<h1>`/`<h2>` and `<a>`. `templateId` overrides `meta.templateId` (thumbnails, landing switcher).
 - **Adding a template:**
-  1. create `src/<id>/<id>-template.tsx`
-  2. add a case to `ResumeTemplate` (a static switch, which the React Compiler needs) and to `TEMPLATE_IDS`
-  3. define its `<NAME>_PAPER` colors; `pnpm design:contrast` checks them automatically
-- **Tailwind:** the web app scans the package via `@source "../../../packages/templates/src"` in `globals.css`.
+  1. add the id to `TEMPLATE_IDS` in `packages/shared/src/schemas/resume.ts`
+  2. create `src/<id>/<id>-spec.ts` with a frozen `<NAME>_PAPER` and `<NAME>_SPEC` (`Object.freeze<TemplateSpec>(…)`)
+  3. add it to `TEMPLATES` and the static switch in `getTemplateSpec` (`src/templates.ts`)
+  4. if the design needs something the spec can't express, add a spec option and handle it in `ResumeDocument`, never a second layout
+  5. `pnpm test` (HTML + PDF per template) and `pnpm design:contrast` (its paper colors, plus `bandInk` on `band` for a header band) cover it automatically
 
 ## Testing and CI
 
@@ -181,7 +193,7 @@ Both bugs below passed typecheck, lint, unit tests and the build, and broke only
 The design system lives in `docs/design-system/`: `MASTER.md` covers style and rules, `tokens.md` the values and contrast ratios, and `pages/*.md` page-specific overrides (a page file overrides MASTER). Read them before building UI. Style: **Friendly Minimal**, professional and trustworthy but warm, mobile-first, with light theme now and dark tokens ready (the `.dark` class).
 
 - **Exception: generated images.** `app/opengraph-image.tsx` (`next/og`) can't read CSS variables, so its colors mirror the tokens in one `TOKENS` object; keep them in sync.
-- **Exception: resume paper colors.** Templates define their own paper colors (`CLASSIC_PAPER` → `--resume-*` variables), because the printed page must look the same in dark mode and in the PDF. `pnpm design:contrast` checks them.
+- **Exception: resume paper colors.** Templates define their own paper colors (`<NAME>_PAPER` in each template spec), because the printed page must look the same in dark mode and in the PDF. `pnpm design:contrast` checks them.
 - **Tokens only.** Use the semantic utilities (`bg-primary`, `text-muted-foreground`, `bg-highlight`, `text-success`, `border-input`, `shadow-sm`, `rounded-xl`, …). Never raw hex, `rgb()`, or Tailwind palette classes (`bg-blue-600`, `text-zinc-500`) in components. Token values live only in `apps/web/app/globals.css`.
 - **New colors:** add the token in both `:root` and `.dark`, add the pair to `scripts/check-contrast.py`, run `pnpm design:contrast` (WCAG AA: text at least 4.5:1, UI borders and focus at least 3:1), and record it in `tokens.md`. For hover states use a `*-hover` token, not opacity.
 - **Fonts:** Plus Jakarta Sans through `next/font` (`--font-jakarta`), mapped to `--font-sans` and `--font-heading`. Headings use `font-heading` and 700 weight. Never point a font token at itself.

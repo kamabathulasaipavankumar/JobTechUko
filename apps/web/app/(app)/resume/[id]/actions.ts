@@ -27,7 +27,7 @@ export async function saveResumeData(id: string, data: unknown): Promise<SaveRes
   const supabase = await createClient();
   const { data: rows, error } = await supabase
     .from("resumes")
-    .update({ data: parsed.data })
+    .update({ data: parsed.data, template_id: parsed.data.meta.templateId })
     .eq("id", parsedId.data)
     .eq("user_id", user.id)
     .select("updated_at");

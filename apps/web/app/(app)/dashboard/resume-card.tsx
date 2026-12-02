@@ -1,11 +1,12 @@
 "use client";
 
-import { CopyIcon, EllipsisVerticalIcon, FileTextIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { CopyIcon, DownloadIcon, EllipsisVerticalIcon, FileTextIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/forms/field";
 import { HoverLift } from "@/components/motion/hover-card";
+import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { cn } from "@/lib/utils";
 import {
   AlertDialog,
@@ -61,6 +62,19 @@ export function ResumeCard({ id, title, updatedLabel }: Props) {
     });
   }
 
+  function downloadPdf() {
+    setError(null);
+    toast.promise(downloadResumePdf(id), {
+      loading: "Preparing your PDF…",
+      success: "PDF downloaded",
+      error: (e: unknown) => {
+        const message = e instanceof Error ? e.message : "Couldn't download the PDF. Please try again.";
+        setError(message);
+        return message;
+      },
+    });
+  }
+
   return (
     <HoverLift className="h-full">
       <Card
@@ -93,6 +107,10 @@ export function ResumeCard({ id, title, updatedLabel }: Props) {
                 <EllipsisVerticalIcon aria-hidden />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={downloadPdf}>
+                  <DownloadIcon aria-hidden />
+                  Download PDF
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setRenameOpen(true)}>
                   <PencilIcon aria-hidden />
                   Rename

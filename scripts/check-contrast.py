@@ -57,8 +57,9 @@ for root, _, files in os.walk(TEMPLATES):
         if not name.endswith((".ts", ".tsx")) or ".test." in name:
             continue
         src = open(os.path.join(root, name), encoding="utf-8").read()
-        # Matches `X_PAPER = {` and `X_PAPER = Object.freeze({` (palettes must be frozen).
-        for m in re.finditer(r"(\w+_PAPER)\s*=\s*(?:Object\.freeze\(\s*)?\{(.*?)\}", src, re.S):
+        # Matches `X_PAPER = {`, `X_PAPER = Object.freeze({` and the typed
+        # `X_PAPER: TemplatePaper = Object.freeze<TemplatePaper>({` (palettes must be frozen).
+        for m in re.finditer(r"(\w+_PAPER)\s*(?::\s*\w+\s*)?=\s*(?:Object\.freeze(?:<\w+>)?\(\s*)?\{(.*?)\}", src, re.S):
             palettes += 1
             paper = dict(re.findall(r"(\w+):\s*\"(#[0-9a-fA-F]{6})\"", m.group(2)))
             print(f"--- template {name} ({m.group(1)})")
@@ -73,6 +74,14 @@ for root, _, files in os.walk(TEMPLATES):
                     continue
                 r = cr(paper[key], paper["paper"]); ok = r >= need; bad += not ok
                 print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= {need}) resume-{key} on resume-paper  [{note}]")
+            # Header band (Modern): name, headline and contact text on the band color.
+            if "band" in paper or "bandInk" in paper:
+                if "band" not in paper or "bandInk" not in paper:
+                    bad += 1
+                    print("BAD  'band' and 'bandInk' must be set together")
+                else:
+                    r = cr(paper["bandInk"], paper["band"]); ok = r >= 4.5; bad += not ok
+                    print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= 4.5) resume-bandInk on resume-band  [header band text]")
 if palettes == 0:
     # Never pass silently: a regex that stops matching would otherwise skip every template.
     bad += 1
