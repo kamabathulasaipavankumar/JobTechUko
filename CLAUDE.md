@@ -245,6 +245,12 @@ Workflow for a schema change:
 
 Ad-hoc SQL against the remote project: `pnpm exec supabase db query --remote --read-only -f <file.sql>`. On Windows, pass multi-line SQL as a file, because the `supabase.cmd` shim rejects it as an argument. Queries run as a temporary login role, so `information_schema` hides objects that role can't access; use `pg_catalog` or `has_*_privilege()` to check grants.
 
+## Deployment (Vercel)
+
+- Production deploys from pushes to `main` (Vercel Git integration, Hobby plan).
+- **Commit author email must belong to the GitHub account `kamabathulasaipavankumar`.** On Hobby, Vercel blocks a commit whose author it can't match ("Deployment Blocked"), and "Redeploy" of that commit asks for Pro. This repo sets it locally: `git config --local user.email "166119656+kamabathulasaipavankumar@users.noreply.github.com"`.
+- To recover from a blocked deploy, push a new commit with the right author that **changes files in the app** (an empty commit is skipped as "no changes").
+
 ## Conventions
 
 - The Next.js version is newer than most training data. Read `apps/web/AGENTS.md`, and check `node_modules/next/dist/docs/` before using Next.js APIs.

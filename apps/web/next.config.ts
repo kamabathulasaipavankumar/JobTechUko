@@ -17,6 +17,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   // The PDF route reads the TTFs from packages/templates/fonts at runtime;
   // ship them with the serverless function (paths are relative to apps/web).
+  // Without this, the route works locally but fails on Vercel ("Resume fonts not found").
   outputFileTracingIncludes: {
     "/api/resume/[id]/pdf": ["../../packages/templates/fonts/*.ttf"],
   },
