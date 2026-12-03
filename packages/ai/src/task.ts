@@ -1,0 +1,33 @@
+import type { AiFeature } from "@resumora/shared";
+import type { z } from "zod";
+
+/**
+ * One AI task: what it's metered as, what it must return, and how its prompt is
+ * built. Every prompt must wrap user-supplied text with `untrusted()` from
+ * @resumora/shared and include `untrustedDataRule()` in `instructions`.
+ */
+export type AiTask<Input, Output> = {
+  /** Stable name, e.g. "health-check". */
+  name: string;
+  /** Bump when the prompt changes meaningfully (for evals and logs). */
+  version: number;
+  feature: AiFeature;
+  /** zod schema the model output must satisfy. */
+  schema: z.ZodType<Output>;
+  /** System instructions (trusted, written by us). */
+  instructions: string;
+  /** The user message; wraps every piece of user text with untrusted(). */
+  prompt: (input: Input) => string;
+  /** Deterministic, schema-valid output for the fake provider (CI, e2e). */
+  fake: (input: Input) => Output;
+  maxOutputTokens?: number;
+  /**
+   * Strict JSON-schema decoding on the provider. Only for schemas where every
+   * property is required (no optional fields), which strict mode demands.
+   */
+  strictSchema?: boolean;
+};
+
+export function defineTask<Input, Output>(task: AiTask<Input, Output>): AiTask<Input, Output> {
+  return Object.freeze(task);
+}

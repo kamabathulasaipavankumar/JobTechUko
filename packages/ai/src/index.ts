@@ -1,0 +1,16 @@
+import "server-only";
+
+/**
+ * @resumora/ai: server-only AI layer (Vercel AI SDK, Groq main + fallback,
+ * optional Gemini, fake provider for tests). Every model call goes through
+ * runMeteredTask: reserve -> call -> validate -> complete or refund.
+ * ESLint blocks importing this package from client code (apps/web).
+ */
+export { parseAiConfig, type AiConfig, DEFAULT_GROQ_MAIN_MODEL, DEFAULT_GROQ_FALLBACK_MODEL } from "./config";
+export { AiError, QuotaError, type AiErrorCode } from "./errors";
+export { defineTask, type AiTask } from "./task";
+export { generateStructured, type GenerateResult } from "./generate";
+export { runMeteredTask, type MeteredResult } from "./metered";
+export type { UsageLedger, Reservation, CompletionMeta } from "./ledger";
+export { createModels, type ModelOptions, type ModelRef } from "./providers";
+export { healthCheckTask, HealthCheckSchema } from "./prompts/health-check";

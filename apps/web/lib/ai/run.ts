@@ -1,0 +1,33 @@
+import "server-only";
+import { runMeteredTask, type AiTask, type MeteredResult, type ModelOptions } from "@resumora/ai";
+import { getCurrentUser } from "@/lib/auth";
+import { getAiConfig } from "@/lib/env.server";
+import { supabaseLedger } from "./ledger";
+import { aiErrorCode, aiErrorMessage } from "./messages";
+
+/**
+ * Run an AI task for the signed-in user: reserve -> call -> validate ->
+ * complete or refund (see @resumora/ai runMeteredTask). The only way app code
+ * calls a model. Server Actions and Route Handlers only.
+ */
+export async function runAi<I, O>(task: AiTask<I, O>, input: I, modelOptions?: ModelOptions): Promise<MeteredResult<O>> {
+  const user = await getCurrentUser();
+  return runMeteredTask({ config: getAiConfig(), ledger: supabaseLedger, userId: user.id, task, input, modelOptions });
+}
+
+export type AiActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+/** Wraps runAi for Server Actions: logs a code (never content) and returns a friendly message. */
+export async function runAiAction<I, O, T>(
+  task: AiTask<I, O>,
+  input: I,
+  map: (result: MeteredResult<O>) => T,
+  modelOptions?: ModelOptions,
+): Promise<AiActionResult<T>> {
+  try {
+    return { ok: true, data: map(await runAi(task, input, modelOptions)) };
+  } catch (error) {
+    console.error(`AI task ${task.name} failed`, aiErrorCode(error));
+    return { ok: false, error: aiErrorMessage(error) };
+  }
+}

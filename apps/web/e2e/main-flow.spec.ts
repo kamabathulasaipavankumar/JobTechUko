@@ -4,6 +4,7 @@ import {
   downloadedPdfText,
   expect,
   expectNotFound,
+  expectStreamedNotFound,
   field,
   hasCredentials,
   login,
@@ -28,6 +29,17 @@ test.describe("public pages", () => {
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByText("This field is required").or(page.getByText("Enter your full name"))).toBeVisible();
 
+    // DPDP consent: the unticked checkbox blocks sign-up (no account is created).
+    await page.getByLabel("Full name").fill("Consent Check");
+    await page.getByLabel("Email").fill("consent-check@example.test");
+    await page.getByLabel("Password", { exact: true }).fill("a-long-password-1");
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByText("Please agree to the Privacy Policy and Terms to continue")).toBeVisible();
+    await expect(page.getByLabel(/I agree to the/)).toHaveAttribute("aria-invalid", "true");
+
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
+
     await expectNotFound(page, "/definitely-not-a-page");
     await expect(page.getByText("We couldn't find that page")).toBeVisible();
   });
@@ -51,6 +63,41 @@ test.describe("signed-in main flow", () => {
       await expect(page.getByRole("alertdialog")).toBeHidden();
     }
     await page.close();
+  });
+
+  test("consent is recorded once, usage shows the Free plan, AI health page is owner-only", async ({ page }) => {
+    await test.step("log in (accepting the privacy prompt if this account hasn't yet)", async () => {
+      await login(page);
+      await skipTourIfShown(page);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome");
+    });
+
+    await test.step("consent is stored: no prompt after a reload", async () => {
+      await page.reload();
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome");
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    });
+
+    await test.step("usage popover: monthly and daily allowances, keyboard accessible", async () => {
+      const trigger = page.getByRole("button", { name: "AI usage" });
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      const popover = page.getByRole("dialog", { name: "Free plan" });
+      await expect(popover).toBeVisible();
+      for (const label of ["Tailorings", "AI analyses", "Cover letters", "Imports"]) {
+        await expect(popover.getByText(label, { exact: true })).toBeVisible();
+      }
+      await expect(popover.getByText(/^\d+\/5 this month/).first()).toBeVisible();
+      await expect(popover.getByText(/^\d+\/20 today/)).toBeVisible();
+      await expect(popover.getByText(/Monthly limits reset on 1 /)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(popover).toBeHidden();
+      await expect(trigger).toBeFocused();
+    });
+
+    await test.step("the AI health page is not found for accounts not on the allow-list", async () => {
+      await expectStreamedNotFound(page, "/account/ai-health", "AI health check");
+    });
   });
 
   test("create, edit, persist, preview, rename, duplicate and delete a resume", async ({ page }) => {

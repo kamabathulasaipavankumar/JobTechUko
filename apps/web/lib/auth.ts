@@ -17,16 +17,17 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null };
 }
 
-export type Profile = { fullName: string | null; credits: number };
+export type Profile = { fullName: string | null; consentVersion: string | null };
 
+/** Plan usage and top-up credits come from getMyUsage() (lib/usage.ts). */
 export async function getProfile(): Promise<Profile> {
   const user = await getCurrentUser();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("full_name, credits")
+    .select("full_name, consent_version")
     .eq("id", user.id)
     .single();
   if (error) throw new Error(`Could not load profile: ${error.message}`);
-  return { fullName: data.full_name, credits: data.credits };
+  return { fullName: data.full_name, consentVersion: data.consent_version };
 }

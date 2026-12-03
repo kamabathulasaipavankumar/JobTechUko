@@ -2,21 +2,48 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+// react-pdf (~500 KB with fontkit/yoga) must never reach a client bundle:
+// the PDF renderer is only imported by Route Handlers under app/api.
+const pdfPaths = [
+  { name: "@resumora/templates/pdf", message: "Server-only PDF renderer: import it only in app/api route handlers." },
+];
+const pdfPatterns = [{ group: ["@react-pdf/*"], message: "Use @resumora/templates/pdf from an app/api route handler instead." }];
+
+// AI SDKs, provider keys and the service-role client are server-only. They may be
+// imported from lib/**, Server Actions (app/**/*.ts) and server pages/layouts,
+// never from components or client modules (`server-only` also fails the build).
+const serverOnlyMessage =
+  "Server-only (secret keys / AI providers). Use it from lib/**, a Server Action or a Route Handler, never client code.";
+const serverOnlyPaths = [
+  { name: "@resumora/ai", message: serverOnlyMessage },
+  { name: "ai", message: serverOnlyMessage },
+  { name: "@/lib/supabase/admin", message: serverOnlyMessage },
+  { name: "@/lib/env.server", message: serverOnlyMessage },
+  { name: "@/lib/ai/run", message: serverOnlyMessage },
+  { name: "@/lib/ai/ledger", message: serverOnlyMessage },
+  { name: "@/lib/ai/health", message: serverOnlyMessage },
+];
+const serverOnlyPatterns = [{ group: ["@ai-sdk/*", "ai/*"], message: serverOnlyMessage }];
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // react-pdf (~500 KB with fontkit/yoga) must never reach a client bundle:
-  // the PDF renderer is only imported by Route Handlers under app/api.
   {
     files: ["**/*.{ts,tsx}"],
     ignores: ["app/api/**"],
     rules: {
+      "no-restricted-imports": ["error", { paths: pdfPaths, patterns: pdfPatterns }],
+    },
+  },
+  // Client-capable code: components and app/**/*.tsx except server pages and layouts.
+  // (A later block replaces the rule for the files it matches, so the PDF bans are repeated.)
+  {
+    files: ["components/**/*.{ts,tsx}", "app/**/*.tsx"],
+    ignores: ["app/**/page.tsx", "app/**/layout.tsx", "app/**/opengraph-image.tsx", "app/api/**"],
+    rules: {
       "no-restricted-imports": [
         "error",
-        {
-          paths: [{ name: "@resumora/templates/pdf", message: "Server-only PDF renderer: import it only in app/api route handlers." }],
-          patterns: [{ group: ["@react-pdf/*"], message: "Use @resumora/templates/pdf from an app/api route handler instead." }],
-        },
+        { paths: [...pdfPaths, ...serverOnlyPaths], patterns: [...pdfPatterns, ...serverOnlyPatterns] },
       ],
     },
   },

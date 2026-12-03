@@ -5,6 +5,7 @@ import type { LandingChoice } from "@resumora/shared";
 import { useActionState } from "react";
 import { signUp, type AuthFormState } from "@/app/(auth)/actions";
 import { Field } from "@/components/forms/field";
+import { ConsentCheckbox } from "@/components/auth/consent-checkbox";
 import { PasswordField } from "@/components/auth/password-field";
 import { Button } from "@/components/ui/button";
 
@@ -54,6 +55,7 @@ export function SignUpForm({ choice = null }: { choice?: LandingChoice | null })
         minLength={8}
         errors={state.fieldErrors?.password}
       />
+      <ConsentCheckbox errors={state.fieldErrors?.consent} defaultChecked={state.values?.consent} />
       {state.error ? (
         <p role="alert" className="text-sm text-destructive">
           {state.error}

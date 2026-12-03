@@ -14,49 +14,166 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_usage: {
+        Row: {
+          created_at: string
+          error: string | null
+          feature: Database["public"]["Enums"]["ai_feature"]
+          id: string
+          input_tokens: number | null
+          latency_ms: number | null
+          model: string | null
+          output_tokens: number | null
+          period_day: string
+          period_month: string
+          provider: string | null
+          settled_at: string | null
+          source: string
+          status: Database["public"]["Enums"]["ai_usage_status"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          error?: string | null
+          feature: Database["public"]["Enums"]["ai_feature"]
+          id?: string
+          input_tokens?: number | null
+          latency_ms?: number | null
+          model?: string | null
+          output_tokens?: number | null
+          period_day: string
+          period_month: string
+          provider?: string | null
+          settled_at?: string | null
+          source: string
+          status?: Database["public"]["Enums"]["ai_usage_status"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          feature?: Database["public"]["Enums"]["ai_feature"]
+          id?: string
+          input_tokens?: number | null
+          latency_ms?: number | null
+          model?: string | null
+          output_tokens?: number | null
+          period_day?: string
+          period_month?: string
+          provider?: string | null
+          settled_at?: string | null
+          source?: string
+          status?: Database["public"]["Enums"]["ai_usage_status"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      plans: {
+        Row: {
+          active: boolean
+          created_at: string
+          daily_ai_calls: number
+          daily_chat_messages: number
+          id: string
+          monthly_analyses: number
+          monthly_cover_letters: number
+          monthly_imports: number
+          monthly_tailorings: number
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          daily_ai_calls: number
+          daily_chat_messages: number
+          id: string
+          monthly_analyses: number
+          monthly_cover_letters: number
+          monthly_imports: number
+          monthly_tailorings: number
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          daily_ai_calls?: number
+          daily_chat_messages?: number
+          id?: string
+          monthly_analyses?: number
+          monthly_cover_letters?: number
+          monthly_imports?: number
+          monthly_tailorings?: number
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           college: string | null
+          consent_version: string | null
+          consented_at: string | null
           created_at: string
           credits: number
           full_name: string | null
           graduation_year: number | null
           id: string
+          plan_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           college?: string | null
+          consent_version?: string | null
+          consented_at?: string | null
           created_at?: string
           credits?: number
           full_name?: string | null
           graduation_year?: number | null
           id: string
+          plan_id?: string
           updated_at?: string
         }
         Update: {
           college?: string | null
+          consent_version?: string | null
+          consented_at?: string | null
           created_at?: string
           credits?: number
           full_name?: string | null
           graduation_year?: number | null
           id?: string
+          plan_id?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       resumes: {
         Row: {
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           id: string
           template_id: string | null
           title: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          data: Json
+          data: NonNullable<Json>
           id?: string
           template_id?: string | null
           title: string
@@ -65,7 +182,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           template_id?: string | null
           title?: string
@@ -79,10 +196,44 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      complete_usage: {
+        Args: {
+          p_id: string
+          p_input_tokens: number
+          p_latency_ms: number
+          p_model: string
+          p_output_tokens: number
+          p_provider: string
+        }
+        Returns: boolean
+      }
+      get_my_usage: { Args: { p_now?: string }; Returns: Json }
+      ist_day: { Args: { ts: string }; Returns: string }
+      ist_month_start: { Args: { ts: string }; Returns: string }
+      record_consent: { Args: { p_version: string }; Returns: undefined }
+      refund_usage: {
+        Args: { p_error: string; p_id: string }
+        Returns: boolean
+      }
+      reserve_usage: {
+        Args: {
+          p_feature: Database["public"]["Enums"]["ai_feature"]
+          p_global_daily_cap: number
+          p_now?: string
+          p_user: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
-      [_ in never]: never
+      ai_feature:
+        | "tailoring"
+        | "analysis"
+        | "cover_letter"
+        | "import"
+        | "chat"
+        | "health_check"
+      ai_usage_status: "pending" | "succeeded" | "failed" | "refunded"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -209,6 +360,16 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      ai_feature: [
+        "tailoring",
+        "analysis",
+        "cover_letter",
+        "import",
+        "chat",
+        "health_check",
+      ],
+      ai_usage_status: ["pending", "succeeded", "failed", "refunded"],
+    },
   },
 } as const

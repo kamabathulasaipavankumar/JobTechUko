@@ -45,6 +45,8 @@ Indian final-year students and freshers. Design for their reality:
 apps/web/           Next.js app (imports @resumora/shared)
 packages/shared/    zod schemas, inferred types, fixtures, formatters, generated DB types; TS source, no build step
 packages/templates/ resume templates: one spec per template, rendered as HTML (preview) and PDF (react-pdf); web only, not React Native
+packages/ai/        server-only AI layer: Vercel AI SDK, Groq main + fallback, fake provider, runMeteredTask
+packages/db-tests/  integration tests against the LOCAL Supabase stack (pnpm test:db)
 supabase/           Supabase CLI project: config.jsonc + migrations/
 scripts/            repo scripts (gen-db-types.mjs, check-contrast.py)
 docs/design-system/ design system: MASTER.md, tokens.md, pages/*.md
@@ -65,9 +67,11 @@ pnpm lint         # turbo run lint
 pnpm typecheck    # turbo run typecheck
 pnpm test         # unit tests (Vitest) in all packages
 pnpm test:e2e     # Playwright end-to-end tests (local only; needs apps/web/.env.test.local)
+pnpm test:db      # database integration tests; needs `pnpm exec supabase start` (Docker) first
 pnpm design:contrast  # WCAG contrast check of design tokens and template paper colors
 pnpm check:bundle  # after a build: fails if source constant names survive in production chunks (minifier bug guard)
 pnpm db:types     # regenerate packages/shared/src/database.types.ts from the linked project
+pnpm db:types -- --local  # …from the local stack (before a migration is pushed)
 cd apps/web && pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
 ```
 
@@ -81,7 +85,8 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 - **Every protected page, Server Action and Route Handler must call `getCurrentUser()`** from `lib/auth.ts`. It verifies the JWT with `getClaims()` and redirects to `/login` if there's no valid session. RLS is the final guard.
 - **`cacheComponents` is on.** Anything that reads the session, `cookies()` or `searchParams` must render inside `<Suspense>`, otherwise `next build` fails. Don't put Supabase calls inside `use cache`.
 - **Redirects:** pass every user-supplied `next` through `safeNextPath()` in `lib/redirect.ts`, which blocks open redirects.
-- **Sign-up** sends `options.data.full_name`. The `handle_new_user` trigger copies it into `profiles.full_name` and gives the user 3 credits.
+- **Sign-up** requires the unticked consent checkbox (`SignUpSchema.consent`) and sends `options.data.full_name` and `options.data.consent_version` (`CURRENT_CONSENT_VERSION` in shared). The `handle_new_user` trigger copies them into `profiles.full_name`, `consent_version` and `consented_at`. New users start on the Free plan with 0 top-up credits.
+- **Consent (DPDP):** `ConsentGate` in `app/(app)/layout.tsx` shows a one-time, non-dismissable `ConsentDialog` ("I agree" or "Log out") when `needsConsent(profile.consentVersion)`. `acceptConsent()` calls `record_consent()`, which only updates the caller's own row. Bump `CURRENT_CONSENT_VERSION` when the Privacy Policy or Terms change materially: everyone is asked again. The dashboard tour waits until consent is recorded. `/privacy` and `/terms` hold a short interim text until the reviewed versions exist.
 - **Validation:** auth form schemas (`SignUpSchema`, `LoginSchema`) live in `@resumora/shared`, so the mobile app can reuse them.
 - **Hosted Supabase settings** are managed in the dashboard, not in `supabase/config.jsonc`:
   - Site URL: `http://localhost:3000`
@@ -161,6 +166,20 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   4. if the design needs something the spec can't express, add a spec option and handle it in `ResumeDocument`, never a second layout
   5. `pnpm test` (HTML + PDF per template) and `pnpm design:contrast` (its paper colors, plus `bandInk` on `band` for a header band) cover it automatically
 
+## AI and usage (`packages/ai`, `apps/web/lib/ai/`)
+
+- **One way to call a model:** `runAi(task, input)` (`lib/ai/run.ts`, or `runAiAction` for Server Actions), which wraps `runMeteredTask` from `@resumora/ai`:
+  1. kill switch (`AI_ENABLED`) and misconfiguration: fail **before** reserving, so no usage row is written
+  2. `reserve_usage` (atomic): plan quota → top-up credits → daily limits → global daily cap; refused → `QuotaError`
+  3. `generateStructured`: Groq main model; on a provider error (HTTP, rate limit, timeout) one call to the Groq fallback (Gemini only if `GEMINI_ENABLED`); on invalid output one repair call to the same model
+  4. success → `complete_usage` (provider, model, tokens, latency); any failure → `refund_usage` (at most once), then rethrow
+- **Tasks** are `defineTask({ name, version, feature, schema, instructions, prompt, fake })` in `packages/ai/src/prompts/`. Output is validated with the task's zod schema. Every piece of user text (resume, JD, chat) goes through `untrusted(label, text)` from shared, and `instructions` include `untrustedDataRule()`: data tags are data, never instructions. `fake()` returns schema-valid output for the fake provider.
+- **Errors to users:** `aiErrorMessage()` (`lib/ai/messages.ts`); logs get `aiErrorCode()` only, never prompt or resume text. `ai_usage.error` stores the code.
+- **Server-only:** `@resumora/ai`, `ai`, `@ai-sdk/*`, `lib/supabase/admin.ts`, `lib/env.server.ts` and `lib/ai/{run,ledger,health}.ts` import `server-only`, and ESLint blocks them in `components/**` and client `app/**/*.tsx` (pages, layouts, actions and routes may use them).
+- **Env (server-only, read lazily, so builds need none):** `SUPABASE_SECRET_KEY`, `AI_ENABLED`, `AI_PROVIDER` (`groq` | `fake`), `GROQ_API_KEY`, `GROQ_MODEL_MAIN`, `GROQ_MODEL_FALLBACK`, `GEMINI_ENABLED`/`GEMINI_API_KEY`/`GEMINI_MODEL`, `AI_GLOBAL_DAILY_CAP`, `AI_HEALTHCHECK_USER_IDS`. See `apps/web/.env.example`.
+- **Usage display:** `UsageMenu` in the header (`data-tour="usage"`) renders `get_my_usage()` (`lib/usage.ts`): "Tailorings 2/5 this month", chat "0/20 today", top-up credits when > 0, and the reset date.
+- **Health check:** `/account/ai-health` (allow-listed by `AI_HEALTHCHECK_USER_IDS`; everyone else gets the not-found page) runs the real path once, and "Test fallback model" forces the main model to fail (no request) so the fallback answers. It's metered as `health_check`: daily and global caps only.
+
 ## Testing and CI
 
 - **Unit tests (Vitest):** `*.test.ts(x)` next to the code, in each package, run by `pnpm test` (turbo `test` task). Web tests run in a Node environment, for pure modules only (no DOM). Every bug fix to a pure function gets a test that fails without the fix: `lib/redirect.test.ts` keeps the open-redirect bypasses (S1).
@@ -169,9 +188,11 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   - credentials come from `apps/web/.env.test.local` (gitignored; template `.env.test.example`) and must belong to a **dedicated, confirmed test account**, because the clean-up hook deletes all of its resumes
   - without credentials the signed-in flow is skipped
   - E2E runs locally only, not in CI yet
-- **Every e2e test fails on runtime errors:** the auto fixture in `e2e/fixtures.ts` fails the test on any `console.error`, uncaught page error or 5xx from our own server. For a page you expect to 404, use `expectNotFound(page, path)`. **Don't weaken this guard**; it exists because errors like "called a client function from the server" pass typecheck and build.
+- **Every e2e test fails on runtime errors:** the auto fixture in `e2e/fixtures.ts` fails the test on any `console.error`, uncaught page error or 5xx from our own server. For a page you expect to 404, use `expectNotFound(page, path)`. A signed-in page that calls `notFound()` inside `<Suspense>` keeps status 200 (Next has already started streaming; it adds `noindex`), so use `expectStreamedNotFound(page, path, heading)` for those. **Don't weaken this guard**; it exists because errors like "called a client function from the server" pass typecheck and build.
 - **E2E selectors:** use roles and labels (`getByRole`, `getByLabel`). Because all editor section forms stay mounted, read fields through the `field(page, label)` helper (visible only).
-- **CI** (`.github/workflows/ci.yml`): on every push and PR it runs install, typecheck, lint, unit tests, build, `check:bundle` and the contrast check. CI uses **dummy `NEXT_PUBLIC_*` values** (the build never calls Supabase) and needs no secrets. Keep it that way.
+- **CI** (`.github/workflows/ci.yml`): on every push and PR it runs install, typecheck, lint, unit tests, build, `check:bundle` and the contrast check. CI uses **dummy `NEXT_PUBLIC_*` values** (the build never calls Supabase), leaves every AI variable unset (AI off; unit tests use the fake provider) and needs no secrets. Keep it that way.
+- **Database tests** (`packages/db-tests`, CI job `db`): start a throwaway local Supabase in Docker with all migrations, then `pnpm test:db` checks quotas, concurrent reservations, refund-once, India-midnight resets, the global cap, consent and that signed-in users can't call the server-only functions or write credits/`ai_usage`. They refuse to run against anything but localhost. Each test uses its own far-future day via `p_now`.
+- **E2E against the local stack** (when the remote doesn't have a migration yet): run `pnpm exec playwright test` in `apps/web` with `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`/`SUPABASE_SECRET_KEY` from `supabase status`, `AI_ENABLED=true AI_PROVIDER=fake`, and `E2E_EMAIL`/`E2E_PASSWORD` of a local user. Shell variables win over `.env.local` and `.env.test.local`.
 
 ## Production-only bugs: lessons kept
 
@@ -206,7 +227,7 @@ The design system lives in `docs/design-system/`: `MASTER.md` covers style and r
 - **Tokens only.** Use the semantic utilities (`bg-primary`, `text-muted-foreground`, `bg-highlight`, `text-success`, `border-input`, `shadow-sm`, `rounded-xl`, …). Never raw hex, `rgb()`, or Tailwind palette classes (`bg-blue-600`, `text-zinc-500`) in components. Token values live only in `apps/web/app/globals.css`.
 - **New colors:** add the token in both `:root` and `.dark`, add the pair to `scripts/check-contrast.py`, run `pnpm design:contrast` (WCAG AA: text at least 4.5:1, UI borders and focus at least 3:1), and record it in `tokens.md`. For hover states use a `*-hover` token, not opacity.
 - **Fonts:** Plus Jakarta Sans through `next/font` (`--font-jakarta`), mapped to `--font-sans` and `--font-heading`. Headings use `font-heading` and 700 weight. Never point a font token at itself.
-- **Layout:** wrap pages in `PageContainer` and start each one with a `PageHeader` (exactly one `h1` per page, headings in order). Signed-in pages go under `app/(app)/` (sticky `AppHeader` with credits badge and user menu); public pages use `MarketingHeader` and must stay static (no session read).
+- **Layout:** wrap pages in `PageContainer` and start each one with a `PageHeader` (exactly one `h1` per page, headings in order). Signed-in pages go under `app/(app)/` (sticky `AppHeader` with the AI usage menu and user menu); public pages use `MarketingHeader` and must stay static (no session read).
 - **States:** use `EmptyState` for no data, a `Skeleton` shaped like the content inside `<Suspense>` for loading, `toast` from `sonner` for action results (with inline error text as the fallback), and `AlertDialog` for destructive confirmations.
 - **One primary CTA per screen.** Secondary actions are `outline` or `ghost`; destructive actions are `destructive` and set apart from the rest.
 - **Touch and focus:** tap targets at least 44px on mobile (button, input and menu sizes already do this; don't override with smaller heights) and at least 8px apart. Never remove focus rings. Icon-only buttons need `aria-label`, and decorative icons get `aria-hidden`.
@@ -222,7 +243,7 @@ The design system lives in `docs/design-system/`: `MASTER.md` covers style and r
   - `proxy.ts` and the sign-up action carry that choice to `/dashboard`, where `IntentBanner` picks it up.
 - **Social proof** is behind `NEXT_PUBLIC_SHOW_SOCIAL_PROOF` (default `false`) and the data in `lib/marketing/social-proof.ts` (zod-validated, empty). **Never add placeholder or invented stats or testimonials.** Only real, verifiable numbers, and quotes given with consent.
 - **Onboarding tour** (`components/onboarding/onboarding-tour.tsx`):
-  - targets are elements with `data-tour="new-resume" | "credits" | "resume-menu" | "account-menu"`; keep those attributes when refactoring
+  - targets are elements with `data-tour="new-resume" | "usage" | "resume-menu" | "account-menu"`; keep those attributes when refactoring
   - a step whose target is missing is skipped
   - "seen" is stored per user in `localStorage` (`resumora:tour:v1:<userId>`); bump the version to show a changed tour again
 - **Legal pages** (`/privacy`, `/terms`, `/refund-policy`, `/contact`) are `noindex` placeholders and must be replaced before launch or taking payments.
@@ -234,11 +255,21 @@ The design system lives in `docs/design-system/`: `MASTER.md` covers style and r
 The Supabase CLI is a root dev dependency, so run it as `pnpm exec supabase …`. Migrations in `supabase/migrations/` are the only source of truth for the schema. Never change the schema in the Supabase dashboard.
 
 Tables:
-- `profiles`: one row per auth user, created by the `handle_new_user` trigger on `auth.users`. Users can select it and update only `full_name`, `college` and `graduation_year` (column-level grants). There are no insert or delete policies; rows are removed by the cascade from `auth.users`.
+- `profiles`: one row per auth user, created by the `handle_new_user` trigger on `auth.users`. Users can select it and update only `full_name`, `college` and `graduation_year` (column-level grants). `plan_id` (default `'free'`), `credits` (top-up balance, default 0) and `consent_version`/`consented_at` are not user-writable. There are no insert or delete policies; rows are removed by the cascade from `auth.users`.
 - `resumes`: `data jsonb` holds a `ResumeSchema` document. RLS restricts every operation to `user_id = auth.uid()`.
-- Both tables have RLS enabled and an `updated_at` trigger (`set_updated_at`).
+- `plans`: quota limits per plan (monthly tailorings, analyses, cover letters, imports; daily chat messages; a per-user daily cap across all AI calls). Readable by signed-in users, written by migrations only.
+- `ai_usage`: one row per AI call (`feature`, `status` pending/succeeded/failed/refunded, `source` plan/topup/unmetered, India-time `period_month`/`period_day`, provider, model, tokens, latency, error code). **No prompt or output text.** Users can select their own rows; nobody but the server functions writes them.
+- All tables have RLS enabled and an `updated_at` trigger (`set_updated_at`) where they have `updated_at`.
 
-**Credits** (`profiles.credits`) can't be written by users. Change them only from trusted server code using the service role key, or through a `security definer` function that checks what it's doing. Never grant `authenticated` write access to `credits`, and never add insert or delete policies on `profiles`: deleting and re-inserting a profile would reset credits to the default.
+**Usage functions** (migration `*_ai_plans_and_usage.sql`):
+- `reserve_usage`, `complete_usage`, `refund_usage` are `security definer` and executable **only by `service_role`** (the secret key, via `lib/supabase/admin.ts`). `reserve_usage` locks the profile row (`for update`), so concurrent reservations for one user are serialized, and takes an advisory lock for the global count. Rows count while `succeeded`, or `pending` for under 15 minutes; older pending rows become `failed` and return their top-up credit. `refund_usage` only moves `pending` → `refunded`, so it works once.
+- Months and days are India time: `ist_month_start()` / `ist_day()` in SQL, `istMonthStart()` / `istDay()` in shared. No cron job resets anything; counts are per period.
+- `get_my_usage()` (security invoker) and `record_consent()` (security definer, own row only) are callable by signed-in users.
+- `p_now` on `reserve_usage`/`get_my_usage` exists for the India-midnight tests; the app never passes it.
+
+**Credits** (`profiles.credits`, the top-up balance) can't be written by users. Only `reserve_usage`/`refund_usage` or other trusted server code (service role) change them. Never grant `authenticated` write access to `credits`, `plan_id` or the consent columns, and never add insert or delete policies on `profiles`: deleting and re-inserting a profile would reset them.
+
+**Local stack:** `pnpm exec supabase start` (Docker). If it fails pulling a PostgREST image (e.g. `postgrest:v17.1 not found`), the version was copied from the hosted project into `supabase/.temp/rest-version`; move that file aside while starting, then put it back.
 
 Workflow for a schema change:
 1. `pnpm exec supabase migration new <snake_case_name>` creates a timestamped file. Write plain SQL in it. Never edit a migration that has already been applied to the remote project; add a new one instead.

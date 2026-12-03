@@ -26,9 +26,9 @@ const STEPS = [
     body: "Create a new resume here. Make one per role or company so each stays focused.",
   },
   {
-    target: "credits",
-    title: "Your AI credits",
-    body: "You start with free credits. They'll be used for AI suggestions, which are coming soon.",
+    target: "usage",
+    title: "Your free AI allowance",
+    body: "Each month you get free tailorings, analyses, cover letters and imports, plus daily chat messages. Check what's left here.",
   },
   {
     target: "resume-menu",
@@ -46,7 +46,8 @@ type Step = (typeof STEPS)[number];
 type Rect = { top: number; left: number; width: number; height: number };
 
 const PAD = 6;
-const storageKey = (userId: string) => `resumora:tour:v1:${userId}`;
+// v2: the credits step became the usage step (Step 2.2); bump to show a changed tour again.
+const storageKey = (userId: string) => `resumora:tour:v2:${userId}`;
 
 function readSeen(key: string) {
   try {

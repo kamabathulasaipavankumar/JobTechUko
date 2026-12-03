@@ -1,0 +1,17 @@
+{
+  "name": "@resumora/db-tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:db": "vitest run"
+  },
+  "devDependencies": {
+    "@resumora/shared": "workspace:*",
+    "@supabase/supabase-js": "^2.119.2",
+    "@types/node": "^20",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -19,6 +19,18 @@ export async function expectNotFound(page: Page, path: string) {
   expect(response?.status()).toBe(404);
 }
 
+/**
+ * A signed-in page that calls notFound() inside <Suspense>: Next has already
+ * started streaming, so the status stays 200 (with noindex), but the not-found
+ * UI replaces the content. Check the UI and that the real content never shows.
+ */
+export async function expectStreamedNotFound(page: Page, path: string, hiddenHeading: string) {
+  await page.goto(path);
+  await expect(page.getByText("We couldn't find that page")).toBeVisible();
+  await expect(page.getByRole("heading", { name: hiddenHeading })).toHaveCount(0);
+  await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
+}
+
 export const test = base.extend<{ problems: Problems }>({
   // `auto: true`: runs for every test without needing to be requested.
   problems: [
@@ -68,13 +80,22 @@ export async function login(page: Page) {
 }
 
 /**
- * First dashboard visit in a fresh browser shows the onboarding modal; skip it.
- * The dashboard streams in, so wait for EITHER the modal or the page heading
- * (while the modal is open it hides the heading from the accessibility tree).
+ * Accounts without the current consent see the privacy prompt first; then the
+ * first dashboard visit in a fresh browser shows the onboarding modal. Accept
+ * the one and skip the other. Both stream in, so wait for EITHER a modal or the
+ * page heading (an open modal hides the heading from the accessibility tree).
  */
 export async function skipTourIfShown(page: Page) {
+  const agree = page.getByRole("button", { name: "I agree" });
   const skip = page.getByRole("button", { name: "Skip tour" });
-  await skip.or(page.getByRole("heading", { level: 1 })).first().waitFor({ timeout: 30_000 });
+  const heading = page.getByRole("heading", { level: 1 });
+  await agree.or(skip).or(heading).first().waitFor({ timeout: 30_000 });
+  if (await agree.isVisible()) {
+    await agree.click();
+    await expect(page.getByRole("alertdialog", { name: "Your privacy, in short" })).toBeHidden();
+    // The page refreshes after consent; on the dashboard the tour then opens.
+    await skip.waitFor({ timeout: 15_000 }).catch(() => {});
+  }
   if (await skip.isVisible()) {
     await skip.click();
     await expect(page.getByRole("dialog", { name: "Welcome to Resumora" })).toBeHidden();

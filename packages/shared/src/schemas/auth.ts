@@ -14,6 +14,8 @@ export const SignUpSchema = z.object({
     .string()
     .min(8, { message: "Use at least 8 characters" })
     .max(72, { message: "Use at most 72 characters" }),
+  /** DPDP consent: the unticked checkbox must be ticked. */
+  consent: z.literal(true, { message: "Please agree to the Privacy Policy and Terms to continue" }),
 });
 
 export const LoginSchema = z.object({

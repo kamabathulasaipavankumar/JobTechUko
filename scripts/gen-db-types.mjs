@@ -4,8 +4,10 @@ import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 
 const out = "packages/shared/src/database.types.ts";
-// Fixed command string (no user input). shell: true lets Windows resolve the supabase.cmd shim.
-const result = spawnSync("supabase gen types typescript --remote --schema public", {
+// `--local` generates from the local stack (before a migration is pushed); default is the linked remote.
+const target = process.argv.includes("--local") ? "--local" : "--remote";
+// Fixed command strings (no user input). shell: true lets Windows resolve the supabase.cmd shim.
+const result = spawnSync(`supabase gen types typescript ${target} --schema public`, {
   encoding: "utf8",
   shell: true,
   stdio: ["ignore", "pipe", "pipe"],

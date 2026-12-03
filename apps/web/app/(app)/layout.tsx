@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { ConsentGate } from "@/components/consent/consent-gate";
 import { AppHeader } from "@/components/layout/app-header";
 
 // The signed-in app is private: keep it out of search results.
@@ -12,6 +14,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <main id="main" tabIndex={-1} className="flex flex-1 flex-col py-8 outline-none sm:py-10">
         {children}
       </main>
+      {/* Reads the session, so it streams; shows the one-time consent prompt when needed. */}
+      <Suspense fallback={null}>
+        <ConsentGate />
+      </Suspense>
     </>
   );
 }

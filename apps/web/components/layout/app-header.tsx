@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser, getProfile } from "@/lib/auth";
-import { CreditsBadge } from "./credits-badge";
+import { getMyUsage } from "@/lib/usage";
 import { Logo } from "./logo";
 import { PageContainer } from "./page-container";
+import { UsageMenu } from "./usage-menu";
 import { UserMenu } from "./user-menu";
 
 /** Sticky header for signed-in pages. The account part reads the session, so it streams. */
@@ -28,11 +29,11 @@ export function AppHeader() {
 }
 
 async function HeaderAccount() {
-  const [user, profile] = await Promise.all([getCurrentUser(), getProfile()]);
+  const [user, profile, usage] = await Promise.all([getCurrentUser(), getProfile(), getMyUsage()]);
   const name = profile.fullName?.trim() || user.email?.split("@")[0] || "You";
   return (
     <div className="flex items-center gap-2 sm:gap-3">
-      <CreditsBadge credits={profile.credits} />
+      <UsageMenu usage={usage} />
       <UserMenu name={name} email={user.email} />
     </div>
   );

@@ -1,4 +1,4 @@
-import { parseLandingChoice } from "@resumora/shared";
+import { needsConsent, parseLandingChoice } from "@resumora/shared";
 import type { Metadata } from "next";
 import { FileTextIcon } from "lucide-react";
 import { Suspense } from "react";
@@ -41,7 +41,8 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/dashboard">, 
 
   return (
     <FadeIn className="flex flex-col gap-8">
-      <OnboardingTour userId={user.id} />
+      {/* The consent prompt (app layout) comes first; the tour never overlaps it. */}
+      {needsConsent(profile.consentVersion) ? null : <OnboardingTour userId={user.id} />}
       {choice ? <IntentBanner choice={choice} /> : null}
       <PageHeader
         title={firstName ? `Welcome back, ${firstName}` : "Welcome back"}

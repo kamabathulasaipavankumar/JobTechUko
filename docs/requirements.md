@@ -49,9 +49,9 @@ Status: **Done** (shipped on `main`), **Partial** (some parts exist), **Planned*
 | F13 | AI chat assistant in the editor that proposes structured edits as accept / decline / edit cards | Planned (2.6) | Daily message limit. |
 | F14 | Cover letters (from a resume + job, editable, PDF/DOCX) | Planned (2.7) | Metered. |
 | F15 | Job tracker: Saved → Applied → Interview → Offer / Rejected | Planned (2.8) | Free, no AI. |
-| F16 | Plans and quotas: Free plan with monthly per-feature quotas, daily chat limit, usage display | Planned (2.2) | Replaces today's unused 3 "AI credits". |
+| F16 | Plans and quotas: Free plan with monthly per-feature quotas, daily chat limit, usage display | Done (2.2); paid plans later (F17) | `plans`, `ai_usage`, server-only `reserve_usage`/`complete_usage`/`refund_usage`, header usage menu. |
 | F17 | Paid plans and credit top-ups | Later | Needs real legal pages and a payment provider first. |
-| F18 | DPDP consent, privacy notice, account deletion, data export | Planned (2.2 consent; 2.10 deletion/export) | |
+| F18 | DPDP consent, privacy notice, account deletion, data export | Partial: consent at sign-up + one-time prompt and interim notice done (2.2); deletion/export planned (2.10) | Full reviewed legal text before launch. |
 
 ### 2.1 Rules for every AI feature
 
@@ -99,7 +99,7 @@ The table also needs a per-user **daily safety cap** across all AI calls (e.g. 5
 
 ### 3.3 Existing credits
 
-`profiles.credits` (default 3, `supabase/migrations/20261130102524_profiles_and_resumes.sql`) is shown in the header but **nothing spends it yet**. **Decided:** keep the column as the **top-up balance** (rename in a migration to `topup_credits`), **reset every existing balance to 0**, and default new users to 0, because the Free quotas now cover them. Top-up credits only come from purchases (later).
+`profiles.credits` (default 3, `supabase/migrations/20261130102524_profiles_and_resumes.sql`) is shown in the header but **nothing spends it yet**. **Decided:** keep the column as the **top-up balance** (implemented in 2.2 **without renaming**: the column stays `profiles.credits`), **reset every existing balance to 0**, and default new users to 0, because the Free quotas now cover them. Top-up credits only come from purchases (later).
 
 ---
 
@@ -259,7 +259,7 @@ For each requirement: what exists now, what must change, and what in today's cod
 |---|---|---|---|---|---|
 | B1 | **Editor is one-way (form → document)** | Section forms are seeded once from `initialData` and stay mounted: `resume-editor.tsx` passes `defaultValues={initialData.personal}` / `defaultItems={initialData.…}`; `basics-form.tsx` `useForm({ defaultValues })`; `list-section.tsx:76` `useForm({ defaultValues: { items: defaultItems… } })`. `update()` in `resume-editor.tsx` only receives form changes. | An accepted AI edit (chat card, analysis fix, import into an open resume) would update `doc` and the preview, but the form would still show old values, and the **next keystroke in that section would overwrite the AI change** with the form's stale state. | Add a **document → form** path: an `applyExternal(nextDoc, changedSections)` in `ResumeEditor` that flushes pending autosave, then resets only the changed sections' forms (`form.reset(...)` through a per-section imperative handle, or a per-section `revision` key that remounts it), clears their invalid flag and schedules a save. Keep "rows with errors stay open" and focus behavior. Unit-test the merge; e2e-test "accept card → field shows new text → type → both kept". | 2.3 (first AI edits) |
 | B2 | **No stable ids for some list items** | `LanguageSchema` has no `id`; `LinkSchema` items have no `id`; bullets/highlights/skills are plain `string[]` (`packages/shared/src/schemas/resume.ts`). | Edit proposals need stable targets. Index-based targets break when the user reorders while a proposal is open. | Target items by `id` where present and lists by `(item id, field, index, before)`. `applyResumeEdits` rejects an edit whose `before` no longer matches (the card shows "this text changed"). Optional: add `id` to `LanguageSchema` (non-breaking with a default). | 2.3 |
-| B3 | **Credits model doesn't fit quotas** | `profiles.credits int default 3` (migration `20261130102524`), shown by `components/layout/credits-badge.tsx` in `app-header.tsx` ("N AI credits left"), read by `getProfile()` in `lib/auth.ts`, explained in the onboarding tour (`onboarding-tour.tsx`, step `credits`: "used for AI suggestions, which are coming soon"), and documented in `CLAUDE.md` and `docs/design-system/MASTER.md`/`tokens.md`. Nothing spends credits. | A single number can't express per-feature monthly quotas and a daily chat limit. | Migration: `plans`, `profiles.plan_id`, `ai_usage`, rename `credits` → `topup_credits`, reset all balances to 0, default 0, and update `handle_new_user`. Replace the badge with a **usage** badge/popover ("Free plan · 4 tailorings left"); keep `data-tour="credits"` (or rename it with the tour version bump `resumora:tour:v2`). Update the tour copy and the docs. | 2.2 |
+| B3 | **Credits model doesn't fit quotas** | `profiles.credits int default 3` (migration `20261130102524`), shown by `components/layout/credits-badge.tsx` in `app-header.tsx` ("N AI credits left"), read by `getProfile()` in `lib/auth.ts`, explained in the onboarding tour (`onboarding-tour.tsx`, step `credits`: "used for AI suggestions, which are coming soon"), and documented in `CLAUDE.md` and `docs/design-system/MASTER.md`/`tokens.md`. Nothing spends credits. | A single number can't express per-feature monthly quotas and a daily chat limit. | Migration: `plans`, `profiles.plan_id`, `ai_usage`, `credits` becomes the top-up balance (done in 2.2, name kept), reset all balances to 0, default 0, and update `handle_new_user`. Replace the badge with a **usage** badge/popover ("Free plan · 4 tailorings left"); keep `data-tour="credits"` (or rename it with the tour version bump `resumora:tour:v2`). Update the tour copy and the docs. | 2.2 |
 | B4 | **No trusted server path for quota writes** | `lib/supabase/server.ts` and `lib/supabase/proxy.ts` only create user-scoped clients with the publishable key. `lib/env.ts` validates only `NEXT_PUBLIC_*` vars. | Quota checks done with the user's own client can be skipped by calling Supabase directly with the public key. | `security definer` functions `reserve_ai_usage` / `settle_ai_usage` executable only by `service_role`, called from a new server-only `lib/supabase/admin.ts` using a **secret** key (`SUPABASE_SECRET_KEY`, never `NEXT_PUBLIC_`). Add a separate server env schema (`lib/env.server.ts`, `import "server-only"`) for the secret key and the AI provider key, validated lazily so CI builds without them. | 2.2 |
 | B5 | **No AI layer** | No AI SDK or provider in any `package.json`; no AI env vars. | Every AI step needs the same call/validate/meter/retry logic. | `apps/web/lib/ai/`, server-only: <ul><li>a provider interface plus a mock provider</li><li>`runAiTask({ feature, schema, prompt, … })`: reserve quota, call with structured output (zod v4 `z.toJSONSchema`), validate, one repair retry, settle, return typed data</li><li>prompts in versioned modules</li><li>an ESLint import guard like the react-pdf one in `apps/web/eslint.config.mjs`</li></ul> | 2.2 |
 | B6 | **Upload size vs platform limits** | `components/landing/file-drop-zone.tsx:8` allows `MAX_BYTES = 5 MB`. Server Actions accept 1 MB by default (Next docs, `serverActions.bodySizeLimit`); Vercel functions accept at most 4.5 MB request bodies. | A 5 MB PDF can never reach the server. | **Decided:** lower the cap to **4 MB** everywhere (shared constant `RESUME_UPLOAD_MAX_BYTES`, also used by the landing `FileDropZone`) and upload to a **Route Handler** (`app/api/import/route.ts`, multipart), not a Server Action, so the Expo app can call the same endpoint. The file is parsed in memory and **never stored**. | 2.4 |
@@ -296,22 +296,20 @@ For each requirement: what exists now, what must change, and what in today's cod
 
 Each step ends with `pnpm typecheck`, `lint`, `test`, `build`, `check:bundle`, `design:contrast` and `test:e2e` green, `CLAUDE.md` updated, and this file's status column updated.
 
-### 2.2 AI foundation, plans/quotas, jobs table
+### 2.2 AI foundation, plans/quotas, consent (done)
 
 - **Migrations** (one or more):
   - `plans` (with the Free row), `profiles.plan_id`
   - `ai_usage` + `reserve_ai_usage` / `settle_ai_usage` (service-role only)
-  - `credits` → `topup_credits`, existing balances reset to 0
+  - `credits` kept as the top-up balance (not renamed), existing balances reset to 0
   - consent columns, and `handle_new_user` updated
-  - `jobs` table
-  - `resumes.job_id`, `resumes.source_resume_id`, separate caps (50 base resumes, 200 tailored copies)
   - regenerate `database.types.ts`
 - **Server:** `lib/supabase/admin.ts`, `lib/env.server.ts`, `lib/ai/` (provider interface, mock provider, Groq provider with main + fallback model, Gemini provider behind a flag that is off by default, `runAiTask`), ESLint guard.
 - **Shared:** quota constants, period helpers (Asia/Kolkata), `ResumeEditSchema` + `applyResumeEdits`, `JobSchema`.
 - **UI:** usage badge/popover replacing the credits badge, tour copy (`v2`), consent checkbox at sign-up + gate for existing users.
 - **Tests:**
   - **Unit:** period helpers around month/day boundaries in IST (e.g. 31 Jan 23:59 IST vs 1 Feb 00:00 IST = 31 Jan 18:30 UTC); `applyResumeEdits` (valid, stale `before`, invalid result rejected); `runAiTask` with the mock (success settles, invalid output refunds, retry once).
-  - **SQL tests** (local `supabase db reset` + a script): a user can't insert into `ai_usage` or write `plan_id`/`topup_credits`; `reserve_ai_usage` refuses past quota; concurrent reserves don't exceed it.
+  - **SQL tests** (local `supabase db reset` + a script): a user can't insert into `ai_usage` or write `plan_id`/`credits`; `reserve_usage` refuses past quota; concurrent reserves don't exceed it.
   - **E2E:** sign-up requires consent; the header shows the Free plan usage.
 
 ### 2.3 Analysis (rule-based score + AI analysis)
@@ -334,6 +332,8 @@ Each step ends with `pnpm typecheck`, `lint`, `test`, `build`, `check:bundle`, `
   - **E2E:** import the fixture PDF with the mock parser, review, save, and land in the editor with fields filled; the file isn't stored (no Storage call; the route doesn't persist the body).
 
 ### 2.5 Jobs + tailoring
+
+- **Moved here from 2.2:** the `jobs` table, `resumes.job_id`, `resumes.source_resume_id` and the separate caps (50 base resumes, 200 tailored copies).
 
 - **Jobs pages** (add/edit/delete, paste JD); JD analysis cached in `jobs.analysis`.
 - **Tailoring flow** with keyword findings, clarifying questions and an evidence-checked validator; creates the tailored copy; B7.
@@ -396,4 +396,4 @@ Decided 2026-12-03. The sections above already reflect them.
 4. **Chat history:** **in the browser only.** No chat table, and nothing is kept on the server beyond the usage count in `ai_usage`.
 5. **Import:** on the **server, via an API route** (`app/api/import/route.ts`), with a **4 MB** cap. The file is parsed in memory and **never stored**. The Expo app reuses the same route.
 6. **Resume limits:** separate caps of **50 base resumes** and **200 tailored copies** per user (§5.5, B7).
-7. **Existing credits:** reset to **0** top-up credits; `profiles.credits` becomes `topup_credits` with default 0 (§3.3).
+7. **Existing credits:** reset to **0** top-up credits; `profiles.credits` is the top-up balance with default 0 (kept the name instead of renaming it to `topup_credits`; §3.3).

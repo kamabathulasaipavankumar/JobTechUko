@@ -1,6 +1,12 @@
 "use server";
 
-import { LoginSchema, SignUpSchema, landingChoiceQuery, parseLandingChoice } from "@resumora/shared";
+import {
+  CURRENT_CONSENT_VERSION,
+  LoginSchema,
+  SignUpSchema,
+  landingChoiceQuery,
+  parseLandingChoice,
+} from "@resumora/shared";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { env } from "@/lib/env";
@@ -11,7 +17,7 @@ export type AuthFormState = {
   error?: string;
   fieldErrors?: Partial<Record<string, string[]>>;
   message?: string;
-  values?: { fullName?: string; email?: string };
+  values?: { fullName?: string; email?: string; consent?: boolean };
 };
 
 export async function signUp(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
@@ -19,8 +25,10 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
     fullName: String(formData.get("fullName") ?? ""),
     email: String(formData.get("email") ?? ""),
     password: String(formData.get("password") ?? ""),
+    // Native checkbox: present ("on") only when ticked.
+    consent: formData.get("consent") === "on",
   };
-  const values = { fullName: raw.fullName, email: raw.email };
+  const values = { fullName: raw.fullName, email: raw.email, consent: raw.consent };
   const parsed = SignUpSchema.safeParse(raw);
   if (!parsed.success) {
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
@@ -40,8 +48,9 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
     email,
     password,
     options: {
-      // Read by the handle_new_user trigger into profiles.full_name.
-      data: { full_name: fullName },
+      // Read by the handle_new_user trigger into profiles.full_name and
+      // profiles.consent_version/consented_at (DPDP consent given on this form).
+      data: { full_name: fullName, consent_version: CURRENT_CONSENT_VERSION },
       emailRedirectTo: `${env.NEXT_PUBLIC_SITE_URL}/auth/callback?next=${encodeURIComponent(dashboardPath)}`,
     },
   });

@@ -47,10 +47,23 @@ describe("PersonalInfoSchema", () => {
 
 describe("auth schemas", () => {
   it("normalizes email and enforces password length", () => {
-    const r = SignUpSchema.safeParse({ fullName: " Ana ", email: "  A@B.com ", password: "12345678" });
+    const r = SignUpSchema.safeParse({ fullName: " Ana ", email: "  A@B.com ", password: "12345678", consent: true });
     expect(r.success && r.data.email).toBe("a@b.com");
-    expect(SignUpSchema.safeParse({ fullName: "A", email: "a@b.com", password: "short" }).success).toBe(false);
+    expect(SignUpSchema.safeParse({ fullName: "A", email: "a@b.com", password: "short", consent: true }).success).toBe(
+      false,
+    );
     expect(LoginSchema.safeParse({ email: "a@b.com", password: "" }).success).toBe(false);
+  });
+
+  it("sign-up requires the consent checkbox", () => {
+    const base = { fullName: "Ana", email: "a@b.com", password: "12345678" };
+    for (const consent of [false, undefined, "on"]) {
+      const r = SignUpSchema.safeParse({ ...base, consent });
+      expect(r.success).toBe(false);
+      if (!r.success) {
+        expect(r.error.issues[0]?.message).toBe("Please agree to the Privacy Policy and Terms to continue");
+      }
+    }
   });
 });
 
