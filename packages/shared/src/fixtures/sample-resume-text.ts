@@ -9,7 +9,7 @@ ananya.iyer@example.com | +91 98765 43210 | Coimbatore, Tamil Nadu
 github.com/example | https://www.linkedin.com/in/example
 
 SUMMARY
-Computer Science undergraduate with internship experience building REST APIs in Node.js and a strong foundation in data structures and databases.
+Computer Science undergraduate with internship experience building REST APIs in Node.js and a strong foundation in data structures and databases. Reach me at ananya.iyer@example.com.
 
 EDUCATION
 PSG College of Technology
@@ -42,6 +42,4 @@ Technical Lead, Coding Club, 2025
 
 LANGUAGES
 English (fluent), Tamil (native)
-
-Contact me again at ananya.iyer@example.com.
 `;

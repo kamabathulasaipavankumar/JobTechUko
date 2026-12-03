@@ -14,4 +14,5 @@ export { runMeteredTask, type MeteredResult, type PostProcess } from "./metered"
 export type { UsageLedger, Reservation, CompletionMeta, ReserveOptions } from "./ledger";
 export { createModels, type ModelOptions, type ModelRef } from "./providers";
 export { healthCheckTask, HealthCheckSchema } from "./prompts/health-check";
+export { resumeImportTask, fakeResumeImport, RESUME_IMPORT_INSTRUCTIONS } from "./prompts/resume-import";
 export { resumeAnalysisTask, slimResumeForAi, fakeResumeAnalysis, RESUME_ANALYSIS_INSTRUCTIONS } from "./prompts/resume-analysis";
