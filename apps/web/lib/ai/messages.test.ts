@@ -23,7 +23,11 @@ describe("aiErrorMessage", () => {
 
   it("never echoes raw error text", () => {
     expect(aiErrorMessage(new Error("Groq said: secret stuff"))).toBe("Something went wrong. Please try again.");
-    expect(aiErrorCode(new Error("boom"))).toBe("unknown");
+    expect(aiErrorCode(new Error("boom"))).toBe("unknown:Error");
+    expect(aiErrorCode(new TypeError("Priya's resume text"))).toBe("unknown:TypeError");
+    expect(aiErrorCode(new Error("reserve_usage failed: 42501"))).toBe("ledger:reserve_usage failed: 42501");
+    expect(aiErrorCode("text")).toBe("unknown");
+    expect(aiErrorCode(new Error("SUPABASE_SECRET_KEY must be a secret key (sb_secret_…)"))).toBe("config:SUPABASE_SECRET_KEY");
     expect(aiErrorCode(ai("timeout"))).toBe("ai:timeout");
     expect(aiErrorCode(quota("global_cap"))).toBe("quota:global_cap");
   });

@@ -65,7 +65,7 @@ test.describe("signed-in main flow", () => {
     await page.close();
   });
 
-  test("consent is recorded once, usage shows the Free plan, AI health page is owner-only", async ({ page }) => {
+  test("consent is recorded once, usage shows the plan, AI health page is owner-only", async ({ page }) => {
     await test.step("log in (accepting the privacy prompt if this account hasn't yet)", async () => {
       await login(page);
       await skipTourIfShown(page);
@@ -82,13 +82,14 @@ test.describe("signed-in main flow", () => {
       const trigger = page.getByRole("button", { name: "AI usage" });
       await trigger.focus();
       await page.keyboard.press("Enter");
-      const popover = page.getByRole("dialog", { name: "Free plan" });
+      // The e2e account is on the internal test plan (high limits), so check the format, not Free's numbers.
+      const popover = page.getByRole("dialog", { name: / plan$/ });
       await expect(popover).toBeVisible();
       for (const label of ["Tailorings", "AI analyses", "Cover letters", "Imports"]) {
         await expect(popover.getByText(label, { exact: true })).toBeVisible();
       }
-      await expect(popover.getByText(/^\d+\/5 this month/).first()).toBeVisible();
-      await expect(popover.getByText(/^\d+\/20 today/)).toBeVisible();
+      await expect(popover.getByText(/^\d+\/\d+ this month/).first()).toBeVisible();
+      await expect(popover.getByText(/^\d+\/\d+ today/)).toBeVisible();
       await expect(popover.getByText(/Monthly limits reset on 1 /)).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(popover).toBeHidden();
@@ -97,6 +98,81 @@ test.describe("signed-in main flow", () => {
 
     await test.step("the AI health page is not found for accounts not on the allow-list", async () => {
       await expectStreamedNotFound(page, "/account/ai-health", "AI health check");
+    });
+  });
+
+  test("AI analysis (fake provider): accept a change, keep typing, reload, stale suggestion", async ({ page }) => {
+    const BULLET = "Built a placement tracker for students across two seasons";
+    const ACCEPTED = `${BULLET}, improving results by [X]%.`; // the fake provider's rephrase
+    const nav = () => page.getByRole("navigation", { name: "Resume sections" });
+
+    await test.step("create a resume with a headline and a project bullet", async () => {
+      await login(page);
+      await skipTourIfShown(page);
+      await page.locator('[data-tour="new-resume"]').click();
+      await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
+      await field(page, "Full name").fill("Priya Sharma");
+      await field(page, "Headline").fill("Final-year B.Tech IT student");
+      await nav().getByRole("link", { name: /^Projects/ }).click();
+      await page.getByRole("button", { name: "Add project" }).click();
+      await field(page, "Project name").fill("PlacementTracker");
+      await page.getByRole("button", { name: "Add bullet" }).click();
+      await field(page, "Bullet 1").fill(BULLET);
+      await field(page, "Bullet 1").blur();
+      await waitForSaved(page);
+    });
+
+    await test.step("the free ATS score is shown and opens the Analysis view", async () => {
+      await page.getByRole("button", { name: /^ATS score \d+ out of 100/ }).click();
+      await expect(page.getByRole("heading", { name: "ATS score" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "How to improve" })).toBeVisible();
+    });
+
+    await test.step("get AI feedback (fake provider through the real quota path)", async () => {
+      await page.getByRole("button", { name: "Get AI feedback" }).click();
+      await expect(page.getByRole("heading", { name: /^Suggested changes/ })).toBeVisible({ timeout: 30_000 });
+    });
+
+    const bulletCard = page.getByRole("group", { name: /^Suggested change: Projects · PlacementTracker · bullet 1/ });
+    const headlineCard = page.getByRole("group", { name: "Suggested change: Basics · headline" });
+
+    await test.step("accept the bullet change: the form shows the new text at once", async () => {
+      await bulletCard.getByRole("button", { name: /^Accept/ }).click();
+      await expect(page.getByText("Change applied", { exact: true })).toBeVisible(); // the toast (the live region says "Change applied.")
+      await expect(bulletCard.getByText("Applied")).toBeVisible();
+      await expect(field(page, "Bullet 1")).toHaveValue(ACCEPTED);
+    });
+
+    await test.step("typing elsewhere in the same section keeps the accepted text", async () => {
+      await field(page, "Project name").fill("PlacementTracker Pro");
+      await field(page, "Project name").blur();
+      await waitForSaved(page);
+      await expect(field(page, "Bullet 1")).toHaveValue(ACCEPTED);
+    });
+
+    await test.step("a suggestion whose text changed is marked stale and can't be applied", async () => {
+      await nav().getByRole("link", { name: /^Basics/ }).click();
+      await field(page, "Headline").fill("Final-year B.Tech IT student and developer");
+      await field(page, "Headline").blur();
+      await waitForSaved(page);
+      await expect(headlineCard.getByText("This part changed since the suggestion.")).toBeVisible();
+      await expect(headlineCard.getByRole("button", { name: /^Accept/ })).toBeDisabled();
+      // Decline it with the keyboard.
+      await headlineCard.getByRole("button", { name: /^Decline suggestion/ }).focus();
+      await page.keyboard.press("Enter");
+      await expect(headlineCard).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Show declined (1)" })).toBeVisible();
+    });
+
+    await test.step("reload: the accepted change persisted; the analysis shows again without a new call", async () => {
+      await page.reload();
+      await expect(page.getByRole("heading", { name: /^Suggested changes/ })).toBeVisible();
+      // Content changed since the analysis, so it's marked outdated (re-analysis is the user's choice).
+      await expect(page.getByText("Outdated")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Get AI feedback" })).toHaveCount(0);
+      await nav().getByRole("link", { name: /^Projects/ }).click();
+      await expect(field(page, "Bullet 1")).toHaveValue(ACCEPTED);
+      await expect(field(page, "Project name")).toHaveValue("PlacementTracker Pro");
     });
   });
 

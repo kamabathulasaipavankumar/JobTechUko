@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   FormProvider,
   get,
@@ -26,6 +27,8 @@ import { cn } from "@/lib/utils";
 import { cleanItems } from "./clean";
 import { cleanedResolver } from "./cleaned-resolver";
 import { FieldIdPrefix } from "./fields/field-utils";
+import { focusWithin, useRegisterSection } from "./section-registry";
+import type { EditorSectionKey } from "./sections";
 
 type Item = Record<string, unknown>;
 type FormShape = { items: Item[] } & FieldValues;
@@ -98,6 +101,36 @@ export function ListSection<T extends Item>({
   const listRef = useRef<HTMLOListElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const headingId = useId();
+
+  // Document -> form path (B1): read the latest values, reset to a new list, reveal an item.
+  useRegisterSection(section as EditorSectionKey, {
+    read: () => {
+      const result = z.array(itemSchema).safeParse(cleanItems(getValues("items") as Item[]));
+      return result.success ? { valid: true, value: result.data } : { valid: false };
+    },
+    reset: (value) => form.reset({ items: (value as Item[]).map((i) => ({ ...i })) }),
+    reveal: ({ itemId, field, index }) => {
+      const at = (getValues("items") as Item[]).findIndex((item) => item.id === itemId);
+      const row = at >= 0 ? fields.fields[at] : undefined;
+      if (row) {
+        // Open the card synchronously so the field is focusable right away.
+        flushSync(() =>
+          setCollapsed((prev) => {
+            if (!prev.has(row.rowKey)) return prev;
+            const next = new Set(prev);
+            next.delete(row.rowKey);
+            return next;
+          }),
+        );
+      }
+      const prefix =
+        at < 0
+          ? `${section}-items-`
+          : `${section}-items-${at}-${field ?? ""}${field && index !== undefined ? `-${index}` : ""}`;
+      if (!focusWithin(listRef.current, prefix) && at >= 0) focusWithin(listRef.current, `${section}-items-${at}-`);
+      if (at < 0) addRef.current?.focus();
+    },
+  });
 
   // Report every change: valid → autosave, invalid → mark the section.
   useEffect(

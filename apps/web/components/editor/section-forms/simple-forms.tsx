@@ -19,7 +19,7 @@ import {
   WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { z } from "zod";
 import { cleanObject } from "../clean";
@@ -31,6 +31,7 @@ import { TextField } from "../fields/text-field";
 import { TextareaField } from "../fields/textarea-field";
 import { ListSection } from "../list-section";
 import { normalizeUrl } from "../normalize";
+import { focusWithin, useRegisterSection } from "../section-registry";
 
 type Language = z.output<typeof LanguageSchema>;
 type Handlers<T> = {
@@ -304,6 +305,17 @@ export function SummaryForm({
     reValidateMode: "onChange",
   });
   const { subscribe } = form;
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Document -> form path (B1).
+  useRegisterSection("summary", {
+    read: () => {
+      const result = SummaryFormSchema.safeParse(cleanObject(form.getValues()));
+      return result.success ? { valid: true, value: result.data.summary } : { valid: false };
+    },
+    reset: (value) => form.reset({ summary: (value as string | undefined) ?? "" }),
+    reveal: () => focusWithin(formRef.current, "summary-"),
+  });
 
   useEffect(
     () =>
@@ -321,7 +333,7 @@ export function SummaryForm({
   return (
     <FormProvider {...form}>
       <FieldIdPrefix.Provider value="summary-">
-        <form noValidate onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-4">
+        <form ref={formRef} noValidate onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-4">
           <TextareaField
             name="summary"
             label="Professional summary"

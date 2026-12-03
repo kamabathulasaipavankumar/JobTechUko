@@ -1,4 +1,4 @@
-import { parseStoredResume } from "@resumora/shared";
+import { StoredAnalysisSchema, nextMonthlyReset, parseStoredResume } from "@resumora/shared";
 import type { Metadata } from "next";
 import { FileWarningIcon } from "lucide-react";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getResume } from "@/lib/resumes";
+import { getMyUsage } from "@/lib/usage";
 
 export const metadata: Metadata = { title: "Edit resume" };
 
@@ -24,7 +25,7 @@ export default function ResumePage(props: PageProps<"/resume/[id]">) {
 
 async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const row = await getResume(id); // 404s if missing, invalid or not yours
+  const [row, usage] = await Promise.all([getResume(id), getMyUsage()]); // getResume 404s if missing, invalid or not yours
   // Upgrades older stored versions (e.g. v1) before validating.
   const parsed = parseStoredResume(row.data);
 
@@ -54,6 +55,10 @@ async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">)
       initialData={parsed.data}
       initialSection={parseEditorSection(query.section)}
       initialView={parseEditorView(query.view)}
+      // The latest stored AI analysis (reopening never uses quota); ignored if it doesn't parse.
+      initialAnalysis={StoredAnalysisSchema.safeParse(row.analysis).data ?? null}
+      analysisUsage={usage ? usage.monthly.analysis : null}
+      nextReset={usage?.nextMonthlyReset ?? nextMonthlyReset(new Date())}
     />
   );
 }

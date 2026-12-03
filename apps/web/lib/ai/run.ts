@@ -1,5 +1,5 @@
 import "server-only";
-import { runMeteredTask, type AiTask, type MeteredResult, type ModelOptions } from "@resumora/ai";
+import { runMeteredTask, type AiTask, type MeteredResult, type ModelOptions, type PostProcess } from "@resumora/ai";
 import { getCurrentUser } from "@/lib/auth";
 import { getAiConfig } from "@/lib/env.server";
 import { supabaseLedger } from "./ledger";
@@ -10,9 +10,21 @@ import { aiErrorCode, aiErrorMessage } from "./messages";
  * complete or refund (see @resumora/ai runMeteredTask). The only way app code
  * calls a model. Server Actions and Route Handlers only.
  */
-export async function runAi<I, O>(task: AiTask<I, O>, input: I, modelOptions?: ModelOptions): Promise<MeteredResult<O>> {
+export async function runAi<I, O, P = O>(
+  task: AiTask<I, O>,
+  input: I,
+  options: { modelOptions?: ModelOptions; postProcess?: PostProcess<O, P> } = {},
+): Promise<MeteredResult<P>> {
   const user = await getCurrentUser();
-  return runMeteredTask({ config: getAiConfig(), ledger: supabaseLedger, userId: user.id, task, input, modelOptions });
+  return runMeteredTask({
+    config: getAiConfig(),
+    ledger: supabaseLedger,
+    userId: user.id,
+    task,
+    input,
+    modelOptions: options.modelOptions,
+    postProcess: options.postProcess,
+  });
 }
 
 export type AiActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -25,7 +37,7 @@ export async function runAiAction<I, O, T>(
   modelOptions?: ModelOptions,
 ): Promise<AiActionResult<T>> {
   try {
-    return { ok: true, data: map(await runAi(task, input, modelOptions)) };
+    return { ok: true, data: map(await runAi(task, input, { modelOptions })) };
   } catch (error) {
     console.error(`AI task ${task.name} failed`, aiErrorCode(error));
     return { ok: false, error: aiErrorMessage(error) };

@@ -31,7 +31,7 @@ export async function runHealthCheck(simulateMainFailure: boolean): Promise<Heal
 
   const nonce = randomUUID().slice(0, 8);
   try {
-    const result = await runAi(healthCheckTask, { nonce }, { simulateMainFailure: simulateMainFailure === true });
+    const result = await runAi(healthCheckTask, { nonce }, { modelOptions: { simulateMainFailure: simulateMainFailure === true } });
     return {
       ok: true,
       provider: result.provider,

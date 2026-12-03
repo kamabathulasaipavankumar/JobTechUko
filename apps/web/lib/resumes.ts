@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
-export type ResumeSummary = { id: string; title: string; updatedAt: string };
+export type ResumeSummary = { id: string; title: string; updatedAt: string; atsScore: number | null };
 
 /** The current user's resumes, newest first. Never selects `data` (can be large). */
 export async function listResumes(): Promise<ResumeSummary[]> {
@@ -12,12 +12,12 @@ export async function listResumes(): Promise<ResumeSummary[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("resumes")
-    .select("id, title, updated_at")
+    .select("id, title, updated_at, ats_score")
     .eq("user_id", user.id)
     .order("updated_at", { ascending: false });
 
   if (error) throw new Error(`Could not load resumes: ${error.message}`);
-  return data.map((r) => ({ id: r.id, title: r.title, updatedAt: r.updated_at }));
+  return data.map((r) => ({ id: r.id, title: r.title, updatedAt: r.updated_at, atsScore: r.ats_score }));
 }
 
 /** One resume owned by the current user, or a 404. */
@@ -29,7 +29,7 @@ export async function getResume(id: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("resumes")
-    .select("id, title, data, template_id, updated_at")
+    .select("id, title, data, template_id, updated_at, analysis")
     .eq("id", parsedId.data)
     .eq("user_id", user.id)
     .maybeSingle();

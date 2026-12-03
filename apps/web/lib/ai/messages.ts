@@ -44,7 +44,16 @@ export function aiErrorCode(error: unknown): string {
   const e = (error ?? {}) as AiErrorLike;
   if (e.name === "QuotaError" && typeof e.reason === "string") return `quota:${e.reason}`;
   if (e.name === "AiError" && typeof e.code === "string") return `ai:${e.code}`;
-  return "unknown";
+  // Our own ledger errors carry only a function name and a Postgres code: safe to log.
+  if (error instanceof Error && /^(reserve|complete|refund)_usage failed: [\w-]+$/.test(error.message)) {
+    return `ledger:${error.message}`;
+  }
+  // Server misconfiguration from lib/env.server.ts (the message names the variable, never its value).
+  if (error instanceof Error && /^SUPABASE_SECRET_KEY (is not set|must be a secret key)/.test(error.message)) {
+    return "config:SUPABASE_SECRET_KEY";
+  }
+  // Anything else: the error type only (messages could echo user content).
+  return error instanceof Error ? `unknown:${error.name}` : "unknown";
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

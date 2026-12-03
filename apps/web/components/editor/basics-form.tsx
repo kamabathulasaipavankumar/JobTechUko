@@ -1,7 +1,7 @@
 "use client";
 
 import { PersonalInfoSchema, type PersonalInfo } from "@resumora/shared";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import type { z } from "zod";
 import { cleanObject } from "./clean";
@@ -10,6 +10,7 @@ import { FieldIdPrefix } from "./fields/field-utils";
 import { LinksField } from "./fields/links-field";
 import { TextField } from "./fields/text-field";
 import { normalizePhone } from "./normalize";
+import { focusWithin, useRegisterSection } from "./section-registry";
 
 type FormInput = z.input<typeof PersonalInfoSchema>;
 
@@ -33,6 +34,17 @@ export function BasicsForm({
     reValidateMode: "onChange",
   });
   const { subscribe } = form;
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Document -> form path (B1): the editor reads, resets and reveals this form.
+  useRegisterSection("personal", {
+    read: () => {
+      const result = PersonalInfoSchema.safeParse(cleanObject(form.getValues()));
+      return result.success ? { valid: true, value: result.data } : { valid: false };
+    },
+    reset: (value) => form.reset(value as PersonalInfo),
+    reveal: ({ field }) => focusWithin(formRef.current, field ? `basics-${field}` : "basics-"),
+  });
 
   useEffect(
     () =>
@@ -50,7 +62,7 @@ export function BasicsForm({
   return (
     <FormProvider {...form}>
       <FieldIdPrefix.Provider value="basics-">
-        <form className="flex flex-col gap-8" noValidate onSubmit={(e) => e.preventDefault()}>
+        <form ref={formRef} className="flex flex-col gap-8" noValidate onSubmit={(e) => e.preventDefault()}>
           <fieldset className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <legend className="sr-only">Name and headline</legend>
             <TextField name="fullName" label="Full name" autoComplete="name" required aria-required="true" maxLength={100} />

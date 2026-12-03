@@ -1,6 +1,6 @@
 "use server";
 
-import { ResumeIdSchema, ResumeSchema } from "@resumora/shared";
+import { ResumeIdSchema, ResumeSchema, scoreResume } from "@resumora/shared";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,7 +27,8 @@ export async function saveResumeData(id: string, data: unknown): Promise<SaveRes
   const supabase = await createClient();
   const { data: rows, error } = await supabase
     .from("resumes")
-    .update({ data: parsed.data, template_id: parsed.data.meta.templateId })
+    // ats_score: the rule-based score, so the dashboard can show it without selecting `data`.
+    .update({ data: parsed.data, template_id: parsed.data.meta.templateId, ats_score: scoreResume(parsed.data).score })
     .eq("id", parsedId.data)
     .eq("user_id", user.id)
     .select("updated_at");

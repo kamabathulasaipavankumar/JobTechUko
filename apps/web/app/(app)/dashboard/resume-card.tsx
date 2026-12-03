@@ -1,5 +1,6 @@
 "use client";
 
+import { ATS_BAND_LABEL, atsBand } from "@resumora/shared";
 import { CopyIcon, DownloadIcon, EllipsisVerticalIcon, FileTextIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
@@ -36,9 +37,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { deleteResume, duplicateResume, renameResume, type ResumeActionResult } from "./actions";
 
-type Props = { id: string; title: string; updatedLabel: string };
+type Props = {
+  id: string;
+  title: string;
+  updatedLabel: string;
+  /** Rule-based ATS score saved with the resume (null until it's saved once after Step 2.3). */
+  atsScore?: number | null;
+};
 
-export function ResumeCard({ id, title, updatedLabel }: Props) {
+export function ResumeCard({ id, title, updatedLabel, atsScore = null }: Props) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +104,19 @@ export function ResumeCard({ id, title, updatedLabel }: Props) {
               {title}
             </Link>
           </CardTitle>
-          <CardDescription className="pl-13">Updated {updatedLabel}</CardDescription>
+          <CardDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-13">
+            <span>Updated {updatedLabel}</span>
+            {atsScore !== null ? (
+              <span
+                className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-foreground tabular-nums"
+                aria-label={`ATS score ${atsScore} out of 100, ${ATS_BAND_LABEL[atsBand(atsScore)]}`}
+              >
+                <span aria-hidden>
+                  ATS {atsScore} · {ATS_BAND_LABEL[atsBand(atsScore)]}
+                </span>
+              </span>
+            ) : null}
+          </CardDescription>
           <CardAction>
             <DropdownMenu>
               <DropdownMenuTrigger

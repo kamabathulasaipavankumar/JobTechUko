@@ -1,9 +1,18 @@
 "use client";
 
-import type { Resume, TemplateId } from "@resumora/shared";
-import { ArrowLeftIcon, DownloadIcon, LoaderCircleIcon } from "lucide-react";
+import {
+  applyResumeEdits,
+  scoreResume,
+  type AtsTarget,
+  type Resume,
+  type ResumeEdit,
+  type StoredAnalysis,
+  type TemplateId,
+} from "@resumora/shared";
+import { ArrowLeftIcon, DownloadIcon, GaugeIcon, LoaderCircleIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { saveResumeData } from "@/app/(app)/resume/[id]/actions";
@@ -11,10 +20,12 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { PageContainer } from "@/components/layout/page-container";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { AnalysisPanel, type ApplyOutcome } from "./analysis/analysis-panel";
 import { BasicsForm } from "./basics-form";
 import { ResumePreviewPane } from "./resume-preview-pane";
 import { SaveStatus } from "./save-status";
 import { SectionNav } from "./section-nav";
+import { createSectionRegistry, SectionRegistryProvider } from "./section-registry";
 import { TemplatePicker } from "./template-picker";
 import { EducationForm } from "./section-forms/education-form";
 import { ExperienceForm } from "./section-forms/experience-form";
@@ -54,13 +65,21 @@ export function ResumeEditor({
   initialData,
   initialSection,
   initialView = "edit",
+  initialAnalysis = null,
+  analysisUsage = null,
+  nextReset,
 }: {
   id: string;
   title: string;
   initialData: Resume;
   initialSection: EditorSectionKey;
-  /** Below xl the form and the preview are tabs; at xl both are visible. */
+  /** Below xl: Edit / Preview / Analysis tabs. At xl: the form plus Preview or Analysis on the right. */
   initialView?: EditorView;
+  /** Latest stored AI analysis (reopening shows it without using quota). */
+  initialAnalysis?: StoredAnalysis | null;
+  analysisUsage?: { used: number; limit: number } | null;
+  /** "YYYY-MM-DD" of the next monthly quota reset (India time). */
+  nextReset: string;
 }) {
   const [doc, setDoc] = useState<Resume>(initialData);
   const docRef = useRef<Resume>(initialData);
@@ -69,6 +88,12 @@ export function ResumeEditor({
   // C5: at xl there are no tabs (both panes visible), so no tab/tabpanel roles.
   const isXl = useMediaQuery("(min-width: 80rem)");
   const [invalid, setInvalid] = useState<ReadonlySet<EditorSectionKey>>(new Set());
+  const invalidRef = useRef(invalid);
+  useEffect(() => {
+    invalidRef.current = invalid;
+  }, [invalid]);
+  // Document -> form path (B1): section forms register read/reset/reveal handles here.
+  const registry = useMemo(() => createSectionRegistry(), []);
 
   const save = useCallback((data: Resume) => saveResumeData(id, data), [id]);
   const autosave = useAutosave(save);
@@ -136,6 +161,73 @@ export function ResumeEditor({
     [section],
   );
 
+  /**
+   * Applies accepted change proposals (AI analysis now; tailoring and chat later).
+   * B1/B8: the change goes through the editor and autosave, never the server.
+   * 1. Refuse if a target section has unsaved invalid edits (say which).
+   * 2. Flush each target form's latest values into the document, so keystrokes
+   *    not yet merged can't be lost.
+   * 3. Apply all-or-nothing (stale text, unknown targets and invalid results fail).
+   * 4. Update the document (autosave), reset the affected forms, and put focus
+   *    back where it was if it was inside one of them.
+   */
+  const applyEdits = useCallback(
+    (edits: ResumeEdit[]): ApplyOutcome => {
+      if (edits.length === 0) return { ok: true };
+      const keys = [...new Set(edits.map((e) => e.target.section as EditorSectionKey))];
+      const blocked = keys.filter((k) => invalidRef.current.has(k));
+      if (blocked.length) return { ok: false, kind: "blocked", sections: blocked.map((k) => getEditorSection(k).label) };
+
+      let base = docRef.current;
+      for (const key of keys) {
+        const latest = registry.get(key)?.read();
+        if (latest && !latest.valid) return { ok: false, kind: "blocked", sections: [getEditorSection(key).label] };
+        if (latest?.valid) base = { ...base, [key]: latest.value } as Resume;
+      }
+
+      const result = applyResumeEdits(base, edits);
+      if (!result.ok) {
+        const stale = result.failures.some((f) => f.reason === "stale" || f.reason === "not_found");
+        return {
+          ok: false,
+          kind: "failed",
+          message: stale ? "This part changed since the suggestion, so it wasn't applied." : "This change couldn't be applied.",
+        };
+      }
+
+      const activeId = document.activeElement instanceof HTMLElement ? document.activeElement.id : "";
+      update(Object.fromEntries(keys.map((k) => [k, result.resume[k as keyof Resume]])) as Partial<Resume>);
+      for (const key of keys) registry.get(key)?.reset(result.resume[key as keyof Resume]);
+      if (activeId) {
+        requestAnimationFrame(() => {
+          const el = document.getElementById(activeId);
+          if (el && el !== document.activeElement) el.focus({ preventScroll: true });
+        });
+      }
+      return { ok: true };
+    },
+    [registry, update],
+  );
+
+  /** "Fix" links from the ATS score: open the section (and Edit below xl), then focus the exact field. */
+  const goTo = useCallback(
+    (target: AtsTarget) => {
+      const key = target.section as EditorSectionKey;
+      const nextView: EditorView = isXl ? view : "edit";
+      flush();
+      flushSync(() => {
+        setSection(key);
+        setView(nextView);
+      });
+      syncUrl(key, nextView);
+      registry.get(key)?.reveal(target);
+    },
+    [flush, isXl, registry, view],
+  );
+
+  const deferredDoc = useDeferredValue(doc);
+  const atsScore = useMemo(() => scoreResume(deferredDoc).score, [deferredDoc]);
+
   const setTemplate = useCallback(
     (templateId: TemplateId) => update({ meta: { ...docRef.current.meta, templateId } }),
     [update],
@@ -187,6 +279,18 @@ export function ResumeEditor({
           </h1>
           <SaveStatus status={autosave.status} invalidSections={invalidLabels} onRetry={autosave.retry} />
           <Button
+            variant="ghost"
+            className="shrink-0 px-2.5 tabular-nums"
+            aria-label={`ATS score ${atsScore} out of 100. Open analysis`}
+            onClick={() => selectView("analysis")}
+          >
+            <GaugeIcon data-icon="inline-start" aria-hidden />
+            <span aria-hidden>
+              <span className="hidden sm:inline">ATS </span>
+              {atsScore}
+            </span>
+          </Button>
+          <Button
             variant="outline"
             className="shrink-0"
             onClick={downloadPdf}
@@ -209,7 +313,7 @@ export function ResumeEditor({
         size="wide"
         className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[14rem_minmax(0,1fr)_minmax(22rem,30rem)] xl:gap-8"
       >
-        <aside className={cn("lg:sticky lg:top-48 lg:self-start xl:top-36", view === "preview" && "max-xl:hidden")}>
+        <aside className={cn("lg:sticky lg:top-48 lg:self-start xl:top-36", view !== "edit" && "max-xl:hidden")}>
           <SectionNav resume={doc} active={section} invalid={invalid} onSelect={selectSection} />
         </aside>
 
@@ -217,8 +321,9 @@ export function ResumeEditor({
           id="editor-panel-edit"
           role={isXl ? undefined : "tabpanel"}
           aria-labelledby={isXl ? "editor-section-heading" : "editor-tab-edit"}
-          className={cn("flex min-w-0 flex-col gap-6 pb-16", view === "preview" && "max-xl:hidden")}
+          className={cn("flex min-w-0 flex-col gap-6 pb-16", view !== "edit" && "max-xl:hidden")}
         >
+          <SectionRegistryProvider value={registry}>
           <div className="flex flex-col gap-1">
             <h2
               id="editor-section-heading"
@@ -265,23 +370,52 @@ export function ResumeEditor({
           {!current.ready ? (
             <EmptyState icon={current.icon} title={`${current.label} editing is coming soon`} />
           ) : null}
+          </SectionRegistryProvider>
         </section>
 
-        {/* One preview instance: a sticky right column at xl, the "Preview" tab below xl. */}
+        {/* One preview instance: the right column at xl (unless Analysis is open), the "Preview" tab below xl. */}
         <div
           id="editor-panel-preview"
-          role={isXl ? undefined : "tabpanel"}
-          aria-labelledby={isXl ? undefined : "editor-tab-preview"}
+          role="tabpanel"
+          aria-labelledby={isXl ? "editor-side-tab-preview" : "editor-tab-preview"}
           className={cn(
-            "min-w-0 pb-16 xl:sticky xl:top-36 xl:block xl:max-h-[calc(100dvh-10rem)] xl:self-start xl:overflow-y-auto xl:pb-4 xl:[scrollbar-gutter:stable]",
+            "min-w-0 pb-16 xl:sticky xl:top-36 xl:max-h-[calc(100dvh-10rem)] xl:self-start xl:overflow-y-auto xl:pb-4 xl:[scrollbar-gutter:stable]",
             view === "preview" ? "block lg:col-span-2 xl:col-span-1" : "hidden",
+            view === "analysis" ? "xl:hidden" : "xl:block",
           )}
         >
+          {isXl ? <SideTabs view={view} onChange={selectView} /> : null}
           <ResumePreviewPane
             resume={doc}
             className="mx-auto w-full max-w-[40rem] xl:max-w-none"
             actions={<TemplatePicker resume={doc} value={doc.meta.templateId} onChange={setTemplate} />}
           />
+        </div>
+
+        {/* Analysis: the "Analysis" tab below xl; replaces the preview in the right column at xl. */}
+        <div
+          id="editor-panel-analysis"
+          role="tabpanel"
+          aria-labelledby={isXl ? "editor-side-tab-analysis" : "editor-tab-analysis"}
+          className={cn(
+            "min-w-0 pb-16 xl:sticky xl:top-36 xl:max-h-[calc(100dvh-10rem)] xl:self-start xl:overflow-y-auto xl:pb-4 xl:[scrollbar-gutter:stable]",
+            view === "analysis" ? "block lg:col-span-2 xl:col-span-1" : "hidden",
+          )}
+        >
+          {isXl ? <SideTabs view={view} onChange={selectView} /> : null}
+          <div className="mx-auto w-full max-w-[40rem] xl:max-w-none">
+            <AnalysisPanel
+              resumeId={id}
+              doc={doc}
+              invalid={invalid}
+              initialAnalysis={initialAnalysis}
+              analysisUsage={analysisUsage}
+              nextReset={nextReset}
+              flushAndWait={flushAndWait}
+              applyEdits={applyEdits}
+              goTo={goTo}
+            />
+          </div>
         </div>
       </PageContainer>
     </>
@@ -292,27 +426,74 @@ export function ResumeEditor({
 function syncUrl(section: EditorSectionKey, view: EditorView) {
   const params = new URLSearchParams();
   if (section !== "personal") params.set("section", section);
-  if (view === "preview") params.set("view", "preview");
+  if (view !== "edit") params.set("view", view);
   const query = params.toString();
   window.history.replaceState(null, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
 }
 
-/** Edit / Preview switch shown below xl (both are visible side by side at xl). */
+/** Edit / Preview / Analysis switch shown below xl (at xl the form is always visible). */
 function ViewTabs({ view, onChange }: { view: EditorView; onChange: (view: EditorView) => void }) {
-  const tabs: { value: EditorView; label: string; panel: string }[] = [
-    { value: "edit", label: "Edit", panel: "editor-panel-edit" },
-    { value: "preview", label: "Preview", panel: "editor-panel-preview" },
-  ];
   return (
-    <div role="tablist" aria-label="Editor view" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
-      {tabs.map((tab) => {
-        const selected = view === tab.value;
+    <TabList
+      label="Editor view"
+      idPrefix="editor-tab-"
+      value={view}
+      onChange={onChange}
+      tabs={[
+        { value: "edit", label: "Edit", panel: "editor-panel-edit" },
+        { value: "preview", label: "Preview", panel: "editor-panel-preview" },
+        { value: "analysis", label: "Analysis", panel: "editor-panel-analysis" },
+      ]}
+    />
+  );
+}
+
+/** Preview / Analysis switch for the right column at xl. */
+function SideTabs({ view, onChange }: { view: EditorView; onChange: (view: EditorView) => void }) {
+  return (
+    <div className="mb-3">
+      <TabList
+        label="Right panel"
+        idPrefix="editor-side-tab-"
+        value={view === "analysis" ? "analysis" : "preview"}
+        onChange={onChange}
+        tabs={[
+          { value: "preview", label: "Preview", panel: "editor-panel-preview" },
+          { value: "analysis", label: "Analysis", panel: "editor-panel-analysis" },
+        ]}
+      />
+    </div>
+  );
+}
+
+/** Accessible tab list: arrow keys move between tabs (roving tabindex). */
+function TabList({
+  label,
+  idPrefix,
+  value,
+  onChange,
+  tabs,
+}: {
+  label: string;
+  idPrefix: string;
+  value: EditorView;
+  onChange: (view: EditorView) => void;
+  tabs: { value: EditorView; label: string; panel: string }[];
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className={cn("grid gap-1 rounded-xl bg-muted p-1", tabs.length === 3 ? "grid-cols-3" : "grid-cols-2")}
+    >
+      {tabs.map((tab, index) => {
+        const selected = value === tab.value;
         return (
           <button
             key={tab.value}
             type="button"
             role="tab"
-            id={`editor-tab-${tab.value}`}
+            id={`${idPrefix}${tab.value}`}
             aria-selected={selected}
             aria-controls={tab.panel}
             tabIndex={selected ? 0 : -1}
@@ -320,9 +501,10 @@ function ViewTabs({ view, onChange }: { view: EditorView; onChange: (view: Edito
             onKeyDown={(e) => {
               if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
                 e.preventDefault();
-                const next = tab.value === "edit" ? "preview" : "edit";
+                const step = e.key === "ArrowRight" ? 1 : -1;
+                const next = tabs[(index + step + tabs.length) % tabs.length]!.value;
                 onChange(next);
-                document.getElementById(`editor-tab-${next}`)?.focus();
+                document.getElementById(`${idPrefix}${next}`)?.focus();
               }
             }}
             className={cn(

@@ -6,6 +6,7 @@ import {
   RenameResumeSchema,
   ResumeIdSchema,
   createEmptyResume,
+  scoreResume,
 } from "@resumora/shared";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
@@ -27,12 +28,14 @@ export async function createResume(): Promise<ResumeActionResult> {
   const fullName = profile.fullName?.trim() || email.split("@")[0] || "Your name";
 
   const supabase = await createClient();
+  const empty = createEmptyResume({ fullName, email });
   const { data, error } = await supabase
     .from("resumes")
     .insert({
       user_id: user.id,
       title: DEFAULT_RESUME_TITLE,
-      data: createEmptyResume({ fullName, email }),
+      data: empty,
+      ats_score: scoreResume(empty).score,
     })
     .select("id")
     .single();
@@ -83,7 +86,7 @@ export async function duplicateResume(id: string): Promise<ResumeActionResult> {
   const supabase = await createClient();
   const { data: source, error: readError } = await supabase
     .from("resumes")
-    .select("title, data, template_id")
+    .select("title, data, template_id, ats_score")
     .eq("id", parsedId.data)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -100,6 +103,7 @@ export async function duplicateResume(id: string): Promise<ResumeActionResult> {
     // The user's own document, copied as-is; the editor validates on load.
     data: source.data,
     template_id: source.template_id,
+    ats_score: source.ats_score,
   });
 
   if (insertError) {

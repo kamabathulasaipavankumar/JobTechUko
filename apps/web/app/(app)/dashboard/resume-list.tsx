@@ -14,6 +14,7 @@ export function ResumeGrid({ resumes }: { resumes: ResumeSummary[] }) {
             id={resume.id}
             title={resume.title}
             updatedLabel={formatUpdatedAt(resume.updatedAt)}
+            atsScore={resume.atsScore}
           />
         </StaggerItem>
       ))}
