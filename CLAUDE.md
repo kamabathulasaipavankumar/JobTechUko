@@ -46,7 +46,7 @@ apps/web/           Next.js app (imports @resumora/shared)
 packages/shared/    zod schemas, inferred types, fixtures, formatters, generated DB types; TS source, no build step
 packages/templates/ resume templates: one spec per template, rendered as HTML (preview) and PDF (react-pdf); web only, not React Native
 packages/ai/        server-only AI layer: Vercel AI SDK, Groq main + fallback, fake provider, runMeteredTask
-packages/db-tests/  integration tests against the LOCAL Supabase stack (pnpm test:db)
+packages/db-tests/  database integration tests; run in CI only (GitHub Actions `db` job)
 supabase/           Supabase CLI project: config.jsonc + migrations/
 scripts/            repo scripts (gen-db-types.mjs, check-contrast.py)
 docs/design-system/ design system: MASTER.md, tokens.md, pages/*.md
@@ -67,11 +67,10 @@ pnpm lint         # turbo run lint
 pnpm typecheck    # turbo run typecheck
 pnpm test         # unit tests (Vitest) in all packages
 pnpm test:e2e     # Playwright end-to-end tests (local only; needs apps/web/.env.test.local)
-pnpm test:db      # database integration tests; needs `pnpm exec supabase start` (Docker) first
+pnpm test:db      # database integration tests: CI only (the `db` job); never run them on the office laptop
 pnpm design:contrast  # WCAG contrast check of design tokens and template paper colors
 pnpm check:bundle  # after a build: fails if source constant names survive in production chunks (minifier bug guard)
 pnpm db:types     # regenerate packages/shared/src/database.types.ts from the linked project
-pnpm db:types -- --local  # …from the local stack (before a migration is pushed)
 cd apps/web && pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
 ```
 
@@ -191,8 +190,8 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 - **Every e2e test fails on runtime errors:** the auto fixture in `e2e/fixtures.ts` fails the test on any `console.error`, uncaught page error or 5xx from our own server. For a page you expect to 404, use `expectNotFound(page, path)`. A signed-in page that calls `notFound()` inside `<Suspense>` keeps status 200 (Next has already started streaming; it adds `noindex`), so use `expectStreamedNotFound(page, path, heading)` for those. **Don't weaken this guard**; it exists because errors like "called a client function from the server" pass typecheck and build.
 - **E2E selectors:** use roles and labels (`getByRole`, `getByLabel`). Because all editor section forms stay mounted, read fields through the `field(page, label)` helper (visible only).
 - **CI** (`.github/workflows/ci.yml`): on every push and PR it runs install, typecheck, lint, unit tests, build, `check:bundle` and the contrast check. CI uses **dummy `NEXT_PUBLIC_*` values** (the build never calls Supabase), leaves every AI variable unset (AI off; unit tests use the fake provider) and needs no secrets. Keep it that way.
-- **Database tests** (`packages/db-tests`, CI job `db`): start a throwaway local Supabase in Docker with all migrations, then `pnpm test:db` checks quotas, concurrent reservations, refund-once, India-midnight resets, the global cap, consent and that signed-in users can't call the server-only functions or write credits/`ai_usage`. They refuse to run against anything but localhost. Each test uses its own far-future day via `p_now`.
-- **E2E against the local stack** (when the remote doesn't have a migration yet): run `pnpm exec playwright test` in `apps/web` with `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`/`SUPABASE_SECRET_KEY` from `supabase status`, `AI_ENABLED=true AI_PROVIDER=fake`, and `E2E_EMAIL`/`E2E_PASSWORD` of a local user. Shell variables win over `.env.local` and `.env.test.local`.
+- **Database tests** (`packages/db-tests`, CI job `db`, **CI only**): the GitHub Actions runner starts a throwaway Supabase in Docker with all migrations, then `pnpm test:db` checks quotas, concurrent reservations, refund-once, India-midnight resets, the global cap, consent and that signed-in users can't call the server-only functions or write credits/`ai_usage`. They refuse to run against anything but localhost. Each test uses its own far-future day via `p_now`.
+- **E2E runs against the remote project**, so a migration the app depends on must be applied (see "Database and migrations") before running it. For AI flows without keys, set `AI_ENABLED=true AI_PROVIDER=fake` in the shell; shell variables win over `.env.local` and `.env.test.local`.
 
 ## Production-only bugs: lessons kept
 
@@ -269,19 +268,21 @@ Tables:
 
 **Credits** (`profiles.credits`, the top-up balance) can't be written by users. Only `reserve_usage`/`refund_usage` or other trusted server code (service role) change them. Never grant `authenticated` write access to `credits`, `plan_id` or the consent columns, and never add insert or delete policies on `profiles`: deleting and re-inserting a profile would reset them.
 
-**Local stack:** `pnpm exec supabase start` (Docker). If it fails pulling a PostgREST image (e.g. `postgrest:v17.1 not found`), the version was copied from the hosted project into `supabase/.temp/rest-version`; move that file aside while starting, then put it back.
+**No local Docker on this machine.** It's an office laptop: never run Docker, `supabase start`, `supabase db reset`, `pnpm test:db` or any other local-stack command here. Database tests run only in CI (the GitHub Actions `db` job, which starts its own throwaway stack).
 
 Workflow for a schema change:
 1. `pnpm exec supabase migration new <snake_case_name>` creates a timestamped file. Write plain SQL in it. Never edit a migration that has already been applied to the remote project; add a new one instead.
 2. For every new table: enable RLS, add policies `to authenticated` using `(select auth.uid())`, `revoke all … from anon, authenticated`, then grant only what's needed (column-level where it matters). Give functions `set search_path = ''` and schema-qualified names; use `security definer` only when required.
-3. Test locally (requires Docker): `pnpm exec supabase start`, then `pnpm exec supabase db reset` to apply all migrations from scratch.
-4. Apply to the remote project. In CLI v3, `db` commands target the **local** stack unless you pass `--remote`. The project is `resumora` (ref `abzowbryfyhowkxqfijm`, region ap-south-1):
+3. Add or extend the tests in `packages/db-tests` for the new behaviour (quotas, grants, RLS, triggers).
+4. **Let CI test it:** commit the migration and its db-tests and push them to a branch (or to `main`, only if no deployed code depends on the change yet: Vercel deploys `main` straight away, and code that reads a column that doesn't exist yet breaks production). Wait for the GitHub Actions `db` job to pass; it applies every migration from scratch and runs `pnpm test:db`.
+   - Keep app code that needs the new schema out of that push: the generated types (step 6) only exist after the remote apply, so write that code afterwards.
+5. Apply to the remote project, after showing the user the dry run and getting their go-ahead. In CLI v3, `db` commands target the **local** stack unless you pass `--remote`. The project is `resumora` (ref `abzowbryfyhowkxqfijm`, region ap-south-1):
    - `pnpm exec supabase link --project-ref abzowbryfyhowkxqfijm` (once per machine, after `supabase login`)
    - `pnpm exec supabase db push --remote --dry-run` shows what will be applied
    - `pnpm exec supabase db push --remote` applies it
    - `pnpm exec supabase migration list --remote` shows which migrations are applied on the remote
-5. `pnpm db:types` regenerates `database.types.ts` (it writes the file only when generation succeeds). Commit it together with the migration. `@resumora/shared` re-exports `Database`, `Tables`, `TablesInsert` and `TablesUpdate`. The generated types don't reflect column grants, so `TablesUpdate<"profiles">` still includes `credits`. The database rejects that write; don't try to work around it in app code.
-6. If the change affects resume data, update `ResumeSchema` in the same PR. Postgres only checks that `data` is a JSON object; zod enforces the full shape.
+6. `pnpm db:types` regenerates `database.types.ts` from the remote (it writes the file only when generation succeeds). Commit it right after the remote apply, before or together with the app code that uses the new schema. `@resumora/shared` re-exports `Database`, `Tables`, `TablesInsert` and `TablesUpdate`. The generated types don't reflect column grants, so `TablesUpdate<"profiles">` still includes `credits`. The database rejects that write; don't try to work around it in app code.
+7. If the change affects resume data, update `ResumeSchema` in the same PR. Postgres only checks that `data` is a JSON object; zod enforces the full shape.
 
 Ad-hoc SQL against the remote project: `pnpm exec supabase db query --remote --read-only -f <file.sql>`. On Windows, pass multi-line SQL as a file, because the `supabase.cmd` shim rejects it as an argument. Queries run as a temporary login role, so `information_schema` hides objects that role can't access; use `pg_catalog` or `has_*_privilege()` to check grants.
 
