@@ -1,12 +1,15 @@
 export * from "./schemas";
 export * from "./fixtures/sample-resume";
 export * from "./fixtures/weak-sample-resume";
+export * from "./fixtures/sample-resume-text";
 export * from "./resume-factory";
 export * from "./format/resume-format";
+export * from "./format/contact";
 export * from "./usage";
 export * from "./ai/untrusted";
 export * from "./ai/analysis";
 export * from "./edits";
 export * from "./ats";
+export * from "./import";
 export type { Database, Json, Tables, TablesInsert, TablesUpdate, Enums } from "./database.types";
 export type { ProfileUpdate } from "./database";
