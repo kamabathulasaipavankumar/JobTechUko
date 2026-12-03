@@ -152,7 +152,25 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   - proposals render with `ChangeProposalCard` (`components/proposals/`, reusable: word diff, Accept / Decline / Edit then accept, Accept all, Undo toast). Card state is derived from the document with `editStatus` (pending / applied / stale), not stored.
 - **Server/client split:** never export plain functions from a `"use client"` module for server code to call; that throws "Attempted to call … from the server". Put parsers and helpers in plain modules, as `sections.ts` does for `parseEditorSection` and `parseEditorView`.
 - **Unique DOM ids:** every form wraps its fields in `<FieldIdPrefix.Provider value="<section>-">`. Many sections share paths like `items.0.dates.start`, and all of them are mounted at once.
-- **Blur helpers** live in `components/editor/normalize.ts` (Indian phone numbers to `+91…`, `https://` added to links), applied with `TextField`'s `normalize` prop.
+- **Blur helpers** live in `components/editor/normalize.ts` (Indian phone numbers to `+91…`, `https://` added to links), applied with `TextField`'s `normalize` prop. `normalizePhone`/`normalizeUrl` themselves are in shared (`format/contact.ts`), because import uses them too.
+- **`SectionForms`** (`section-forms/section-forms.tsx`) renders all 11 forms with `useSectionHandlers(update, setValidity)`; the editor and the import review both use it, each with its own `wrap`. A new section form goes there.
+
+## Resume import (`/resume/import`, `POST /api/import`)
+
+- **The route** (`app/api/import/route.ts`) is a Route Handler, not a Server Action, so the mobile app can call it (multipart `file`, or `text` as multipart or JSON). It answers JSON (`ImportResponse` from shared) with `no-store`, never redirects (`getApiUser()` → 401), and refuses cross-site browser posts (Origin / `Sec-Fetch-Site`).
+- **Order: no quota is reserved until the text is known to be usable.**
+  1. size (4 MB, `RESUME_UPLOAD_MAX_BYTES`, B6) and the 50-resume cap
+  2. magic bytes (`lib/import/sniff.ts`; old `.doc` and images get their own message)
+  3. PDF ≤ 5 pages; DOCX through `checkDocxZip` (`lib/import/zip-guard.ts`), which inflates every entry with a hard output cap before mammoth sees it (zip bombs); a 10 s extraction timeout
+  4. `looksScanned` (shared) → "This looks like a scanned resume…", no quota
+  5. `redactContacts` → `runAi(resumeImportTask)` → post-process `finishImport` (restore contacts, `groundDraft`, `draftToResume`, `importWarnings`); any failure refunds
+  Keep that order when changing the route.
+- **Privacy:** the file is read into memory and dropped; never write it (or its text) to disk, Storage or logs. Logs carry error codes only. Emails, phones and links become `[EMAIL_n]`/`[PHONE_n]`/`[LINK_n]` before the AI and are restored in code; the same value always gets the same placeholder.
+- **Never invent, in code:** `groundDraft` (`packages/shared/src/import/ground.ts`) drops any value the original text doesn't support (every number; at least 80% of the words; date years); the dropped count goes to `ai_usage.dropped_suggestions`. The prompt says copy, don't rewrite; rewriting is the analysis step's job.
+- **The result may be incomplete** (`ImportResult.resume` can fail `ResumeSchema`, e.g. an empty institution). The review screen (`components/import/import-review.tsx`) mounts the editor's forms inside `ValidateOnMountProvider`, which shows every invalid field at once. That's the one deliberate exception to "no errors on untouched fields"; never enable it in the editor. "Create resume" reads every form (registry), and `createImportedResume` re-validates the whole document and inserts a NEW row (B8). Cancel saves nothing.
+- **sessionStorage** (`resumora:import:v1:<userId>`, this tab only) keeps the parsed result across a reload, because the import was already counted; it's cleared on create or cancel.
+- **The parsers are server-only:** ESLint blocks `unpdf`, `mammoth` and `@/lib/import/*` in client code.
+- **Fixtures are synthetic and generated in code** (`apps/web/test/fixtures/import/fixtures.ts`: a tiny PDF writer, a zip writer, `docx`). Never add a real person's resume to the repo; test real resumes through the app only.
 
 ## Resume templates (`packages/templates`)
 
@@ -201,7 +219,7 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   - credentials come from `apps/web/.env.test.local` (gitignored; template `.env.test.example`) and must belong to a **dedicated, confirmed test account**, because the clean-up hook deletes all of its resumes
   - without credentials the signed-in flow is skipped
   - E2E runs locally only, not in CI yet
-- **Every e2e test fails on runtime errors:** the auto fixture in `e2e/fixtures.ts` fails the test on any `console.error`, uncaught page error or 5xx from our own server. For a page you expect to 404, use `expectNotFound(page, path)`. A signed-in page that calls `notFound()` inside `<Suspense>` keeps status 200 (Next has already started streaming; it adds `noindex`), so use `expectStreamedNotFound(page, path, heading)` for those. **Don't weaken this guard**; it exists because errors like "called a client function from the server" pass typecheck and build.
+- **Every e2e test fails on runtime errors:** the auto fixture in `e2e/fixtures.ts` fails the test on any `console.error`, uncaught page error or 5xx from our own server. For a page you expect to 404, use `expectNotFound(page, path)`; for one deliberate 4xx API reply (e.g. the import route refusing a scanned PDF), `expectClientError(status, path)`, which ignores only that status for that path. A signed-in page that calls `notFound()` inside `<Suspense>` keeps status 200 (Next has already started streaming; it adds `noindex`), so use `expectStreamedNotFound(page, path, heading)` for those. **Don't weaken this guard**; it exists because errors like "called a client function from the server" pass typecheck and build.
 - **E2E selectors:** use roles and labels (`getByRole`, `getByLabel`). Because all editor section forms stay mounted, read fields through the `field(page, label)` helper (visible only).
 - **CI** (`.github/workflows/ci.yml`): on every push and PR it runs install, typecheck, lint, unit tests, build, `check:bundle` and the contrast check. CI uses **dummy `NEXT_PUBLIC_*` values** (the build never calls Supabase), leaves every AI variable unset (AI off; unit tests use the fake provider) and needs no secrets. Keep it that way.
 - **Database tests** (`packages/db-tests`, CI job `db`, **CI only**): the GitHub Actions runner starts a throwaway Supabase in Docker with all migrations, then `pnpm test:db` checks quotas, concurrent reservations, refund-once, India-midnight resets, the global cap, consent and that signed-in users can't call the server-only functions or write credits/`ai_usage`. They refuse to run against anything but localhost. Each test uses its own far-future day via `p_now`.
