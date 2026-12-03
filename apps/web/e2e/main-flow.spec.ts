@@ -7,6 +7,7 @@ import {
   expectStreamedNotFound,
   field,
   hasCredentials,
+  deleteAllResumes,
   login,
   previewPage,
   skipTourIfShown,
@@ -49,21 +50,7 @@ test.describe("signed-in main flow", () => {
   test.skip(!hasCredentials, "Set E2E_EMAIL and E2E_PASSWORD in apps/web/.env.test.local (see .env.test.example).");
 
   // The account is dedicated to E2E: remove everything it owns afterwards.
-  test.afterAll(async ({ browser }) => {
-    if (!hasCredentials) return;
-    const page = await browser.newPage({ baseURL: "http://localhost:3100" }); // hooks at worker scope have no baseURL fixture
-    await login(page);
-    await skipTourIfShown(page);
-    for (let i = 0; i < 20; i++) {
-      const menu = page.getByRole("button", { name: /^Actions for / }).first();
-      if (!(await menu.isVisible({ timeout: 2_000 }).catch(() => false))) break;
-      await menu.click();
-      await page.getByRole("menuitem", { name: "Delete" }).click();
-      await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-      await expect(page.getByRole("alertdialog")).toBeHidden();
-    }
-    await page.close();
-  });
+  test.afterAll(async ({ browser }) => deleteAllResumes(browser));
 
   test("consent is recorded once, usage shows the plan, AI health page is owner-only", async ({ page }) => {
     await test.step("log in (accepting the privacy prompt if this account hasn't yet)", async () => {

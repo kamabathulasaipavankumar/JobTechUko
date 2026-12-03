@@ -9,7 +9,7 @@ import {
   Trash2Icon,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   FormProvider,
@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 import { cleanItems } from "./clean";
 import { cleanedResolver } from "./cleaned-resolver";
 import { FieldIdPrefix } from "./fields/field-utils";
-import { focusWithin, useRegisterSection } from "./section-registry";
+import { focusWithin, useRegisterSection, useValidateOnMount } from "./section-registry";
 import type { EditorSectionKey } from "./sections";
 
 type Item = Record<string, unknown>;
@@ -133,18 +133,20 @@ export function ListSection<T extends Item>({
   });
 
   // Report every change: valid → autosave, invalid → mark the section.
-  useEffect(
-    () =>
-      subscribe({
-        formState: { values: true },
-        callback: ({ values }) => {
-          const result = z.array(itemSchema).safeParse(cleanItems((values as FormShape).items));
-          onValidityChange(result.success);
-          if (result.success) onValidChange(result.data);
-        },
-      }),
-    [subscribe, itemSchema, onValidChange, onValidityChange],
+  const report = useCallback(
+    (values: FormShape) => {
+      const result = z.array(itemSchema).safeParse(cleanItems(values.items));
+      onValidityChange(result.success);
+      if (result.success) onValidChange(result.data);
+    },
+    [itemSchema, onValidChange, onValidityChange],
   );
+  useEffect(
+    () => subscribe({ formState: { values: true }, callback: ({ values }) => report(values as FormShape) }),
+    [subscribe, report],
+  );
+  // Import review: highlight what's missing at once (rows with errors open).
+  useValidateOnMount(form.trigger, () => report(getValues()));
 
   // Move focus after add / move / remove (once the DOM has updated).
   useEffect(() => {

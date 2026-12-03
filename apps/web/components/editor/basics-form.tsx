@@ -1,7 +1,7 @@
 "use client";
 
 import { PersonalInfoSchema, type PersonalInfo } from "@resumora/shared";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import type { z } from "zod";
 import { cleanObject } from "./clean";
@@ -10,7 +10,7 @@ import { FieldIdPrefix } from "./fields/field-utils";
 import { LinksField } from "./fields/links-field";
 import { TextField } from "./fields/text-field";
 import { normalizePhone } from "./normalize";
-import { focusWithin, useRegisterSection } from "./section-registry";
+import { focusWithin, useRegisterSection, useValidateOnMount } from "./section-registry";
 
 type FormInput = z.input<typeof PersonalInfoSchema>;
 
@@ -46,18 +46,20 @@ export function BasicsForm({
     reveal: ({ field }) => focusWithin(formRef.current, field ? `basics-${field}` : "basics-"),
   });
 
-  useEffect(
-    () =>
-      subscribe({
-        formState: { values: true },
-        callback: ({ values }) => {
-          const result = PersonalInfoSchema.safeParse(cleanObject(values as FormInput));
-          onValidityChange(result.success);
-          if (result.success) onValidChange(result.data);
-        },
-      }),
-    [subscribe, onValidChange, onValidityChange],
+  const report = useCallback(
+    (values: FormInput) => {
+      const result = PersonalInfoSchema.safeParse(cleanObject(values));
+      onValidityChange(result.success);
+      if (result.success) onValidChange(result.data);
+    },
+    [onValidChange, onValidityChange],
   );
+  useEffect(
+    () => subscribe({ formState: { values: true }, callback: ({ values }) => report(values as FormInput) }),
+    [subscribe, report],
+  );
+  // Import review: highlight what's missing at once.
+  useValidateOnMount(form.trigger, () => report(form.getValues()));
 
   return (
     <FormProvider {...form}>

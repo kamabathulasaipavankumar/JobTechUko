@@ -19,7 +19,7 @@ import {
   WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { z } from "zod";
 import { cleanObject } from "../clean";
@@ -31,7 +31,7 @@ import { TextField } from "../fields/text-field";
 import { TextareaField } from "../fields/textarea-field";
 import { ListSection } from "../list-section";
 import { normalizeUrl } from "../normalize";
-import { focusWithin, useRegisterSection } from "../section-registry";
+import { focusWithin, useRegisterSection, useValidateOnMount } from "../section-registry";
 
 type Language = z.output<typeof LanguageSchema>;
 type Handlers<T> = {
@@ -317,18 +317,19 @@ export function SummaryForm({
     reveal: () => focusWithin(formRef.current, "summary-"),
   });
 
-  useEffect(
-    () =>
-      subscribe({
-        formState: { values: true },
-        callback: ({ values }) => {
-          const result = SummaryFormSchema.safeParse(cleanObject(values as SummaryValues));
-          onValidityChange(result.success);
-          if (result.success) onValidChange(result.data.summary);
-        },
-      }),
-    [subscribe, onValidChange, onValidityChange],
+  const report = useCallback(
+    (values: SummaryValues) => {
+      const result = SummaryFormSchema.safeParse(cleanObject(values));
+      onValidityChange(result.success);
+      if (result.success) onValidChange(result.data.summary);
+    },
+    [onValidChange, onValidityChange],
   );
+  useEffect(
+    () => subscribe({ formState: { values: true }, callback: ({ values }) => report(values as SummaryValues) }),
+    [subscribe, report],
+  );
+  useValidateOnMount(form.trigger, () => report(form.getValues()));
 
   return (
     <FormProvider {...form}>

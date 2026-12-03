@@ -1,0 +1,214 @@
+/**
+ * Synthetic import fixtures, generated in code (no binary files in the repo):
+ * a one-column PDF, a two-column PDF, a scanned (image-only) PDF, a 6-page PDF,
+ * a DOCX, a fake ".pdf" that is really a PNG, an old .doc header, and zips for
+ * the zip-bomb guard. Used by the unit tests and by e2e (uploaded as buffers).
+ *
+ * NEVER add a real person's resume here, or anywhere in the repo. The only
+ * person in these files is the fictional `sampleResume` (sampleResumeText).
+ */
+import { sampleResumeText } from "@resumora/shared";
+import { deflateRawSync } from "node:zlib";
+
+/* ------------------------------------------------------------------ PDFs */
+
+type PdfText = { x: number; y: number; text: string; size?: number };
+type PdfPage = { texts?: PdfText[]; image?: boolean };
+
+/** WinAnsi bytes for the standard Helvetica font. */
+const WIN_ANSI: Record<string, number> = { "–": 0x96, "—": 0x97, "•": 0x95, "·": 0xb7, "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94 };
+function hexWinAnsi(text: string): string {
+  return [...text]
+    .map((ch) => {
+      const code = WIN_ANSI[ch] ?? (ch.charCodeAt(0) < 256 ? ch.charCodeAt(0) : 0x3f);
+      return code.toString(16).padStart(2, "0");
+    })
+    .join("");
+}
+
+/** A minimal, valid PDF (Helvetica text, optional full-page grey image) with a correct xref table. */
+export function buildPdf(pages: PdfPage[]): Uint8Array {
+  const objects: string[] = [];
+  const add = (body: string) => objects.push(body); // the new length = the 1-based object number
+  const catalog = add("");
+  const pagesObj = add("");
+  const font = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  const imgSize = 16;
+  const pixels = "80".repeat(imgSize * imgSize);
+  const image = add(
+    `<< /Type /XObject /Subtype /Image /Width ${imgSize} /Height ${imgSize} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length ${pixels.length + 1} >>\nstream\n${pixels}>\nendstream`,
+  );
+  const kids: number[] = [];
+  for (const page of pages) {
+    const ops = [
+      page.image ? "q 595 0 0 842 0 0 cm /Im1 Do Q" : "",
+      ...(page.texts ?? []).map((t) => `BT /F1 ${t.size ?? 9} Tf ${t.x} ${t.y} Td <${hexWinAnsi(t.text)}> Tj ET`),
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const content = add(`<< /Length ${ops.length} >>\nstream\n${ops}\nendstream`);
+    kids.push(
+      add(
+        `<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 595 842] /Contents ${content} 0 R /Resources << /Font << /F1 ${font} 0 R >> /XObject << /Im1 ${image} 0 R >> >> >>`,
+      ),
+    );
+  }
+  objects[catalog - 1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R >>`;
+  objects[pagesObj - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`;
+
+  let out = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((body, i) => {
+    offsets.push(out.length);
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  out += offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("");
+  out += `trailer\n<< /Size ${objects.length + 1} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Uint8Array.from(out, (c) => c.charCodeAt(0) & 0xff);
+}
+
+/** Wrap long lines at word boundaries (Helvetica 9 pt fits ~110 characters on A4 with margins). */
+function wrap(line: string, width = 105): string[] {
+  if (line.length <= width) return [line];
+  const out: string[] = [];
+  let current = "";
+  for (const word of line.split(" ")) {
+    if ((current + " " + word).trim().length > width) {
+      out.push(current);
+      current = word;
+    } else current = (current + " " + word).trim();
+  }
+  return current ? [...out, current] : out;
+}
+
+const resumeLines = () => sampleResumeText.trim().split("\n").flatMap((l) => (l ? wrap(l) : [""]));
+
+/** One column, one line per text line: extracts to (almost) exactly sampleResumeText. */
+export function oneColumnPdf(): Uint8Array {
+  const texts = resumeLines().map((text, i) => ({ x: 40, y: 800 - i * 13, text })).filter((t) => t.text);
+  return buildPdf([{ texts }]);
+}
+
+/** Two columns written row by row (left then right at each height), as many design tools do. */
+export function twoColumnPdf(): Uint8Array {
+  const lines = sampleResumeText.trim().split("\n");
+  const split = lines.indexOf("EXPERIENCE");
+  const left = lines.slice(0, split).filter(Boolean);
+  const right = lines.slice(split).filter(Boolean);
+  const texts: PdfText[] = [];
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const y = 800 - i * 13;
+    if (left[i]) texts.push({ x: 30, y, text: left[i]!.slice(0, 48), size: 8 });
+    if (right[i]) texts.push({ x: 300, y, text: right[i]!.slice(0, 55), size: 8 });
+  }
+  return buildPdf([{ texts }]);
+}
+
+/** A scanned resume: one page that is only an image, with no text layer. */
+export function scannedPdf(): Uint8Array {
+  return buildPdf([{ image: true }]);
+}
+
+/** Over the page limit (5). */
+export function sixPagePdf(): Uint8Array {
+  return buildPdf(Array.from({ length: 6 }, () => ({ texts: resumeLines().slice(0, 20).map((text, i) => ({ x: 40, y: 800 - i * 13, text })) })));
+}
+
+/* ------------------------------------------------------- images and .doc */
+
+/** A real 1×1 PNG: uploaded with a ".pdf" name, it must still be rejected as an image. */
+export function pngBytes(): Uint8Array {
+  return Uint8Array.from(
+    Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"),
+  );
+}
+
+/** The OLE2 header of a legacy Word .doc file, padded. */
+export function oldDocBytes(): Uint8Array {
+  const bytes = new Uint8Array(2048);
+  bytes.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+  return bytes;
+}
+
+/* ------------------------------------------------------------------ zips */
+
+type ZipEntry = { name: string; data: Uint8Array; method?: 0 | 8; declaredSize?: number };
+
+/** A minimal zip writer (CRC left at 0; the guard doesn't check it). */
+export function buildZip(entries: ZipEntry[]): Uint8Array {
+  const chunks: Buffer[] = [];
+  const central: Buffer[] = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const method = entry.method ?? 8;
+    const body = method === 8 ? deflateRawSync(entry.data) : Buffer.from(entry.data);
+    const name = Buffer.from(entry.name);
+    const size = entry.declaredSize ?? entry.data.length;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(method, 8);
+    local.writeUInt32LE(body.length, 18);
+    local.writeUInt32LE(size, 22);
+    local.writeUInt16LE(name.length, 26);
+    const cdh = Buffer.alloc(46);
+    cdh.writeUInt32LE(0x02014b50, 0);
+    cdh.writeUInt16LE(20, 4);
+    cdh.writeUInt16LE(20, 6);
+    cdh.writeUInt16LE(method, 10);
+    cdh.writeUInt32LE(body.length, 20);
+    cdh.writeUInt32LE(size, 24);
+    cdh.writeUInt16LE(name.length, 28);
+    cdh.writeUInt32LE(offset, 42);
+    chunks.push(local, name, body);
+    central.push(cdh, name);
+    offset += local.length + name.length + body.length;
+  }
+  const cd = Buffer.concat(central);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cd.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return new Uint8Array(Buffer.concat([...chunks, cd, eocd]));
+}
+
+/** Declares 1 KB for word/document.xml but inflates to 5 MB: a lying "zip bomb". */
+export function lyingZipBomb(): Uint8Array {
+  return buildZip([{ name: "word/document.xml", data: new Uint8Array(5 * 1024 * 1024), declaredSize: 1024 }]);
+}
+
+/** Declares more than the total limit. */
+export function hugeDeclaredZip(): Uint8Array {
+  return buildZip([
+    { name: "word/document.xml", data: new Uint8Array(10), declaredSize: 9 * 1024 * 1024 },
+    { name: "word/media/a.bin", data: new Uint8Array(10), declaredSize: 9 * 1024 * 1024 },
+    { name: "word/media/b.bin", data: new Uint8Array(10), declaredSize: 9 * 1024 * 1024 },
+  ]);
+}
+
+/** A zip that isn't a Word document. */
+export function plainZip(): Uint8Array {
+  return buildZip([{ name: "notes.txt", data: new TextEncoder().encode("hello") }]);
+}
+
+/* ------------------------------------------------------------------ DOCX */
+
+/** A real DOCX (made with the `docx` package), one paragraph per line of sampleResumeText. */
+export async function resumeDocx(): Promise<Uint8Array> {
+  const { Document, Packer, Paragraph, TextRun } = await import("docx");
+  const doc = new Document({
+    sections: [
+      {
+        children: sampleResumeText
+          .trim()
+          .split("\n")
+          .map((line) => new Paragraph({ children: [new TextRun(line)] })),
+      },
+    ],
+  });
+  return new Uint8Array(await Packer.toBuffer(doc));
+}

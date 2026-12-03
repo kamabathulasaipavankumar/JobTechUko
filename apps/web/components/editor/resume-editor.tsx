@@ -21,38 +21,14 @@ import { PageContainer } from "@/components/layout/page-container";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { AnalysisPanel, type ApplyOutcome } from "./analysis/analysis-panel";
-import { BasicsForm } from "./basics-form";
 import { ResumePreviewPane } from "./resume-preview-pane";
 import { SaveStatus } from "./save-status";
 import { SectionNav } from "./section-nav";
 import { createSectionRegistry, SectionRegistryProvider } from "./section-registry";
 import { TemplatePicker } from "./template-picker";
-import { EducationForm } from "./section-forms/education-form";
-import { ExperienceForm } from "./section-forms/experience-form";
-import { ProjectsForm } from "./section-forms/projects-form";
-import {
-  CertificationsForm,
-  HighlightsForm,
-  LanguagesForm,
-  SkillsForm,
-  SummaryForm,
-} from "./section-forms/simple-forms";
-import { EDITOR_SECTIONS, getEditorSection, type EditorSectionKey, type EditorView } from "./sections";
+import { SectionForms, useSectionHandlers } from "./section-forms/section-forms";
+import { EDITOR_SECTIONS, SECTION_INTRO, getEditorSection, type EditorSectionKey, type EditorView } from "./sections";
 import { useAutosave } from "./use-autosave";
-
-const SECTION_INTRO: Record<EditorSectionKey, string> = {
-  personal: "Your name, contact details and links. This is the top of your resume.",
-  summary: "A short pitch recruiters read first.",
-  education: "Most recent first. Include your degree, Class XII and Class X.",
-  experience: "Internships, part-time work, freelance and volunteering.",
-  projects: "Your strongest proof of skill as a fresher.",
-  skills: "Group related skills so they're quick to scan.",
-  certifications: "Courses and certifications that support your target role.",
-  achievements: "Wins, ranks, scholarships and awards.",
-  positionsOfResponsibility: "Leadership roles in clubs, events and college bodies.",
-  extracurriculars: "Sports, NSS/NCC, cultural and volunteering activities.",
-  languages: "Languages you can work in.",
-};
 
 /**
  * Editor shell: holds the full resume document, merges each section's valid
@@ -123,25 +99,7 @@ export function ResumeEditor({
   }, []);
 
   // Stable per-section callbacks so each form's subscription isn't torn down every render.
-  const handlers = useMemo(() => {
-    const make = <K extends keyof Resume>(key: K & EditorSectionKey) => ({
-      onValidChange: (value: Resume[K]) => update({ [key]: value } as Partial<Resume>),
-      onValidityChange: (valid: boolean) => setValidity(key, valid),
-    });
-    return {
-      personal: make("personal"),
-      summary: make("summary"),
-      education: make("education"),
-      experience: make("experience"),
-      projects: make("projects"),
-      skills: make("skills"),
-      certifications: make("certifications"),
-      achievements: make("achievements"),
-      positionsOfResponsibility: make("positionsOfResponsibility"),
-      extracurriculars: make("extracurriculars"),
-      languages: make("languages"),
-    };
-  }, [update, setValidity]);
+  const handlers = useSectionHandlers(update, setValidity);
 
   const selectSection = useCallback(
     (key: EditorSectionKey) => {
@@ -335,37 +293,7 @@ export function ResumeEditor({
             <p className="text-muted-foreground">{SECTION_INTRO[section]}</p>
           </div>
 
-          {panel("personal", <BasicsForm defaultValues={initialData.personal} {...handlers.personal} />)}
-          {panel("summary", <SummaryForm defaultValue={initialData.summary} {...handlers.summary} />)}
-          {panel("education", <EducationForm defaultItems={initialData.education} {...handlers.education} />)}
-          {panel("experience", <ExperienceForm defaultItems={initialData.experience} {...handlers.experience} />)}
-          {panel("projects", <ProjectsForm defaultItems={initialData.projects} {...handlers.projects} />)}
-          {panel("skills", <SkillsForm defaultItems={initialData.skills} {...handlers.skills} />)}
-          {panel(
-            "certifications",
-            <CertificationsForm defaultItems={initialData.certifications} {...handlers.certifications} />,
-          )}
-          {panel(
-            "achievements",
-            <HighlightsForm kind="achievements" defaultItems={initialData.achievements} {...handlers.achievements} />,
-          )}
-          {panel(
-            "positionsOfResponsibility",
-            <HighlightsForm
-              kind="positionsOfResponsibility"
-              defaultItems={initialData.positionsOfResponsibility}
-              {...handlers.positionsOfResponsibility}
-            />,
-          )}
-          {panel(
-            "extracurriculars",
-            <HighlightsForm
-              kind="extracurriculars"
-              defaultItems={initialData.extracurriculars}
-              {...handlers.extracurriculars}
-            />,
-          )}
-          {panel("languages", <LanguagesForm defaultItems={initialData.languages} {...handlers.languages} />)}
+          <SectionForms initialData={initialData} handlers={handlers} wrap={panel} />
 
           {!current.ready ? (
             <EmptyState icon={current.icon} title={`${current.label} editing is coming soon`} />

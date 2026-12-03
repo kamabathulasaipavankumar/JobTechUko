@@ -42,6 +42,7 @@ export type ImportErrorCode =
   | "unsafe_file"
   | "unreadable"
   | "scanned"
+  | "no_text"
   | "text_too_short"
   | "text_too_long"
   | "resume_limit"

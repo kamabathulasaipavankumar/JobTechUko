@@ -1,0 +1,102 @@
+import { oneColumnPdf, pngBytes, scannedPdf } from "../test/fixtures/import/fixtures";
+import {
+  deleteAllResumes,
+  expect,
+  expectClientError,
+  field,
+  hasCredentials,
+  importsUsed,
+  login,
+  previewPage,
+  skipTourIfShown,
+  test,
+} from "./fixtures";
+
+/**
+ * Resume import with the fake AI provider (synthetic files only, generated in
+ * code: test/fixtures/import). The fake parser reads the uploaded text and
+ * leaves the first internship's role empty on purpose, so the review screen
+ * always has a highlighted field to fix.
+ */
+test.describe("resume import", () => {
+  test.skip(!hasCredentials, "Set E2E_EMAIL and E2E_PASSWORD in apps/web/.env.test.local (see .env.test.example).");
+  test.afterAll(async ({ browser }) => deleteAllResumes(browser));
+
+  test("scanned or image files cost nothing; a PDF imports, is reviewed, fixed and created", async ({ page }) => {
+    const fileInput = () => page.locator('input[type="file"]');
+    const read = page.getByRole("button", { name: "Read my resume" });
+    let before = 0;
+
+    await test.step("log in and note the import count", async () => {
+      await login(page);
+      await skipTourIfShown(page);
+      before = await importsUsed(page);
+    });
+
+    await test.step("the dashboard's Import resume button opens the import page", async () => {
+      await page.getByRole("link", { name: "Import resume" }).first().click();
+      await expect(page.getByRole("heading", { level: 1, name: "Import your resume" })).toBeVisible();
+      await expect(page.getByText(/import counts even if you cancel/)).toBeVisible();
+    });
+
+    await test.step("a scanned PDF shows the message and uses no quota", async () => {
+      expectClientError(422, "/api/import");
+      await fileInput().setInputFiles({ name: "scanned.pdf", mimeType: "application/pdf", buffer: Buffer.from(scannedPdf()) });
+      await read.click();
+      await expect(
+        page.getByText("This looks like a scanned resume. Upload the original PDF/DOCX or paste the text instead.", { exact: true }),
+      ).toBeVisible();
+    });
+
+    await test.step("a photo renamed to .pdf is caught by its bytes and uses no quota", async () => {
+      expectClientError(415, "/api/import");
+      await page.getByRole("button", { name: "Remove scanned.pdf" }).click();
+      await fileInput().setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from(pngBytes()) });
+      await read.click();
+      await expect(page.getByText(/^That's an image, not a document\./)).toBeVisible();
+      await page.reload();
+      expect(await importsUsed(page)).toBe(before);
+    });
+
+    await test.step("a text PDF is read and shown for review, with the missing role highlighted", async () => {
+      await fileInput().setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from(oneColumnPdf()) });
+      await read.click();
+      await expect(page.getByRole("heading", { level: 1, name: "Check your imported resume" })).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole("heading", { name: "Please check" })).toBeVisible();
+      await expect(field(page, "Full name")).toHaveValue("Ananya Iyer");
+      await expect(field(page, "Email")).toHaveValue("ananya.iyer@example.com");
+      await expect(page.getByRole("region", { name: "Experience" }).getByText("Needs fixing").first()).toBeVisible();
+      await expect(field(page, "Role")).toHaveAttribute("aria-invalid", "true");
+      await expect(page.getByRole("button", { name: "Create resume" })).toBeDisabled();
+    });
+
+    await test.step("the review screen fits a 375px phone", async () => {
+      const size = page.viewportSize();
+      await page.setViewportSize({ width: 375, height: 800 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+      if (size) await page.setViewportSize(size);
+    });
+
+    await test.step("fix the role, set a title and create the resume", async () => {
+      await field(page, "Role").fill("Backend Developer Intern");
+      await field(page, "Role").blur();
+      await expect(page.getByText("Looks good. You can change anything later in the editor.")).toBeVisible();
+      await field(page, "Resume title").fill("Imported from PDF");
+      await page.getByRole("button", { name: "Create resume" }).click();
+      await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
+    });
+
+    await test.step("the editor shows the imported data and the import counted once", async () => {
+      await expect(page.getByRole("heading", { level: 1, name: "Imported from PDF" })).toBeVisible();
+      await expect(field(page, "Full name")).toHaveValue("Ananya Iyer");
+      await expect(page.getByRole("button", { name: /^ATS score \d+ out of 100/ })).toBeVisible();
+      if ((page.viewportSize()?.width ?? 0) < 1280) await page.getByRole("tab", { name: "Preview" }).click();
+      const preview = previewPage(page);
+      for (const text of ["PSG College of Technology", "Backend Developer Intern", "Used by 400+ students across two batches."]) {
+        await expect(preview).toContainText(text);
+      }
+      await page.reload();
+      expect(await importsUsed(page)).toBe(before + 1);
+    });
+  });
+});

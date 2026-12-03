@@ -19,3 +19,6 @@ export const RESUME_UPLOAD_ACCEPT = ".pdf,.docx,application/pdf,application/vnd.
 export function formatUploadLimit(bytes = RESUME_UPLOAD_MAX_BYTES): string {
   return `${Math.round(bytes / 1024 / 1024)} MB`;
 }
+
+/** Resumes per account; the database enforces it with a trigger (migration *_limits_and_hardening.sql). */
+export const MAX_RESUMES_PER_USER = 50;

@@ -83,3 +83,18 @@ export function parseEditorSection(value: unknown): EditorSectionKey {
 export function getEditorSection(key: EditorSectionKey): EditorSection {
   return EDITOR_SECTIONS.find((s) => s.key === key) ?? EDITOR_SECTIONS[0]!;
 }
+
+/** One line under each section's heading (editor and import review). */
+export const SECTION_INTRO: Record<EditorSectionKey, string> = {
+  personal: "Your name, contact details and links. This is the top of your resume.",
+  summary: "A short pitch recruiters read first.",
+  education: "Most recent first. Include your degree, Class XII and Class X.",
+  experience: "Internships, part-time work, freelance and volunteering.",
+  projects: "Your strongest proof of skill as a fresher.",
+  skills: "Group related skills so they're quick to scan.",
+  certifications: "Courses and certifications that support your target role.",
+  achievements: "Wins, ranks, scholarships and awards.",
+  positionsOfResponsibility: "Leadership roles in clubs, events and college bodies.",
+  extracurriculars: "Sports, NSS/NCC, cultural and volunteering activities.",
+  languages: "Languages you can work in.",
+};

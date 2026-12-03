@@ -17,6 +17,19 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null };
 }
 
+/**
+ * For Route Handlers that answer JSON (e.g. POST /api/import, which the mobile
+ * app will call too): the same verified check as getCurrentUser(), but returns
+ * null instead of redirecting, so the handler can answer 401.
+ */
+export async function getApiUser(): Promise<CurrentUser | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims?.sub) return null;
+  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null };
+}
+
 export type Profile = { fullName: string | null; consentVersion: string | null };
 
 /** Plan usage and top-up credits come from getMyUsage() (lib/usage.ts). */

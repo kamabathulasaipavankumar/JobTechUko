@@ -11,7 +11,7 @@ import { MotionLink } from "@/components/motion/motion-link";
 import { buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { FileDropZone } from "./file-drop-zone";
+import { FileDropZone } from "@/components/import/file-drop-zone";
 import { SegmentedControl } from "./segmented-control";
 
 const INTENTS = [

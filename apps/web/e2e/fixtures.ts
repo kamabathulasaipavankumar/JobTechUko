@@ -1,4 +1,4 @@
-import { test as base, expect, type Download, type Page } from "@playwright/test";
+import { test as base, expect, type Browser, type Download, type Page } from "@playwright/test";
 import { extractText } from "unpdf";
 
 /**
@@ -31,6 +31,19 @@ export async function expectStreamedNotFound(page: Page, path: string, hiddenHea
   await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
 }
 
+/** "422 /api/import": a 4xx reply a test triggers on purpose (Chrome logs every 4xx as a console error). */
+const expectedClientErrors = new Set<string>();
+
+/**
+ * Declare one deliberate 4xx reply (exact status and path), e.g. the import API
+ * refusing a scanned PDF with 422. Only that status for that path is ignored;
+ * every other console error, crash or 5xx still fails the test.
+ */
+export function expectClientError(status: number, path: string) {
+  if (status < 400 || status > 499) throw new Error("expectClientError is for 4xx replies only");
+  expectedClientErrors.add(`${status} ${path}`);
+}
+
 export const test = base.extend<{ problems: Problems }>({
   // `auto: true`: runs for every test without needing to be requested.
   problems: [
@@ -43,6 +56,9 @@ export const test = base.extend<{ problems: Problems }>({
       const url = msg.location().url;
       // A deliberately visited 404 page (see expectNotFound) logs its own document load.
       if (url && expectedNotFound.has(new URL(url).pathname)) return;
+      // A deliberate 4xx from an API (see expectClientError).
+      const status = /status of (4\d\d)\b/.exec(msg.text())?.[1];
+      if (status && url && expectedClientErrors.has(`${status} ${new URL(url).pathname}`)) return;
       problems.list.push(`console.error: ${msg.text()}${url ? ` (${url})` : ""}`);
     });
     page.on("pageerror", (error) => problems.list.push(`page crash: ${error.message}`));
@@ -130,4 +146,33 @@ export async function downloadedPdfText(download: Download, savePath: string) {
   const { readFile } = await import("node:fs/promises");
   const { text, totalPages } = await extractText(new Uint8Array(await readFile(savePath)), { mergePages: true });
   return { text: text.replace(/\s+/g, " "), totalPages };
+}
+
+/** The account is dedicated to E2E: remove every resume it owns (afterAll hooks). */
+export async function deleteAllResumes(browser: Browser) {
+  if (!hasCredentials) return;
+  const page = await browser.newPage({ baseURL: "http://localhost:3100" }); // hooks at worker scope have no baseURL fixture
+  await login(page);
+  await skipTourIfShown(page);
+  for (let i = 0; i < 20; i++) {
+    const menu = page.getByRole("button", { name: /^Actions for / }).first();
+    if (!(await menu.isVisible({ timeout: 2_000 }).catch(() => false))) break;
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("alertdialog")).toBeHidden();
+  }
+  await page.close();
+}
+
+/** "Imports n/m this month" from the header's usage menu (reload first: the header is server-rendered). */
+export async function importsUsed(page: Page): Promise<number> {
+  const trigger = page.getByRole("button", { name: "AI usage" });
+  await trigger.click();
+  const row = page.getByRole("dialog", { name: / plan$/ }).getByRole("listitem").filter({ hasText: "Imports" });
+  const text = (await row.textContent()) ?? "";
+  await page.keyboard.press("Escape");
+  const match = /(\d+)\/\d+ this month/.exec(text);
+  if (!match) throw new Error(`Couldn't read the import count from: ${text}`);
+  return Number(match[1]);
 }

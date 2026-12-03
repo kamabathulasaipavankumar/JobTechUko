@@ -1,11 +1,13 @@
 import { needsConsent, parseLandingChoice } from "@resumora/shared";
 import type { Metadata } from "next";
-import { FileTextIcon } from "lucide-react";
+import { FileTextIcon, FileUpIcon } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { FadeIn } from "@/components/motion/fade-in";
+import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OnboardingTour } from "@/components/onboarding/onboarding-tour";
 import { getCurrentUser, getProfile } from "@/lib/auth";
@@ -52,7 +54,14 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/dashboard">, 
             : "Let's build your first job-ready resume."
         }
         // One primary action per screen: the empty state carries its own CTA.
-        actions={hasResumes ? <NewResumeButton /> : null}
+        actions={
+          hasResumes ? (
+            <>
+              <ImportLink />
+              <NewResumeButton />
+            </>
+          ) : null
+        }
       />
 
       {hasResumes ? (
@@ -67,10 +76,25 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/dashboard">, 
           icon={FileTextIcon}
           title="Create your first resume"
           description="Start with your details. We'll help you turn them into a clean, ATS-friendly resume."
-          action={<NewResumeButton label="Create your first resume" />}
+          action={
+            <div className="flex flex-col items-center gap-3">
+              <NewResumeButton label="Create your first resume" />
+              <ImportLink />
+            </div>
+          }
         />
       )}
     </FadeIn>
+  );
+}
+
+/** Secondary action: start from an existing PDF/DOCX (or pasted text). */
+function ImportLink() {
+  return (
+    <Link href="/resume/import" className={buttonVariants({ variant: "outline" })}>
+      <FileUpIcon data-icon="inline-start" aria-hidden />
+      Import resume
+    </Link>
   );
 }
 

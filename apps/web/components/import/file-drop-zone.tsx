@@ -1,11 +1,11 @@
 "use client";
 
+import { RESUME_UPLOAD_ACCEPT, RESUME_UPLOAD_MAX_BYTES, formatUploadLimit } from "@resumora/shared";
 import { FileTextIcon, UploadCloudIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const MAX_BYTES = 5 * 1024 * 1024;
 const ACCEPT = {
   ".pdf": ["application/pdf"],
   ".docx": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
@@ -18,7 +18,9 @@ function validate(file: File): string | null {
   if (!types || (file.type && !types.includes(file.type))) {
     return "Please choose a PDF or DOCX file.";
   }
-  if (file.size > MAX_BYTES) return "That file is larger than 5 MB. Please choose a smaller one.";
+  if (file.size > RESUME_UPLOAD_MAX_BYTES) {
+    return `That file is larger than ${formatUploadLimit()}. Please choose a smaller one.`;
+  }
   if (file.size === 0) return "That file looks empty. Please choose another one.";
   return null;
 }
@@ -28,15 +30,21 @@ function formatSize(bytes: number) {
 }
 
 /**
- * Drag-and-drop or click/keyboard file picker. Validation happens in the
- * browser only; the file is never uploaded from here.
+ * Drag-and-drop or click/keyboard file picker with a quick browser-side check
+ * (extension, 4 MB). The component never uploads anything itself; the server
+ * checks the real file type by its bytes (POST /api/import).
  */
 export function FileDropZone({
   file,
   onFileChange,
+  fileNote = "stays on your device",
+  disabled = false,
 }: {
   file: File | null;
   onFileChange: (file: File | null) => void;
+  /** Shown after the size of a chosen file. */
+  fileNote?: string;
+  disabled?: boolean;
 }) {
   const inputId = useId();
   const hintId = useId();
@@ -63,13 +71,14 @@ export function FileDropZone({
           <p className="truncate text-sm font-medium" title={file.name}>
             {file.name}
           </p>
-          <p className="text-xs text-muted-foreground">{formatSize(file.size)} · stays on your device</p>
+          <p className="text-xs text-muted-foreground">{formatSize(file.size)} · {fileNote}</p>
         </div>
         <Button
           type="button"
           variant="ghost"
           size="icon"
           aria-label={`Remove ${file.name}`}
+          disabled={disabled}
           onClick={() => {
             onFileChange(null);
             if (inputRef.current) inputRef.current.value = "";
@@ -107,13 +116,14 @@ export function FileDropZone({
           <span className="text-primary underline underline-offset-4">Choose a file</span> or drag it here
         </span>
         <span id={hintId} className="text-xs text-muted-foreground">
-          PDF or DOCX, up to 5 MB
+          PDF or DOCX, up to {formatUploadLimit()}
         </span>
         <input
           ref={inputRef}
           id={inputId}
           type="file"
-          accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          accept={RESUME_UPLOAD_ACCEPT}
+          disabled={disabled}
           className="sr-only"
           aria-describedby={error ? `${hintId} ${errorId}` : hintId}
           aria-invalid={error ? true : undefined}

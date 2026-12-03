@@ -23,7 +23,17 @@ const serverOnlyPaths = [
   { name: "@/lib/ai/ledger", message: serverOnlyMessage },
   { name: "@/lib/ai/health", message: serverOnlyMessage },
 ];
-const serverOnlyPatterns = [{ group: ["@ai-sdk/*", "ai/*"], message: serverOnlyMessage }];
+// Resume import: the PDF/DOCX parsers (pdf.js is large) and the extraction code run
+// only in the import Route Handler (app/api/import), never in the browser.
+const importMessage = "Server-only resume parsing: use it from app/api/import, never client code.";
+serverOnlyPaths.push(
+  { name: "unpdf", message: importMessage },
+  { name: "mammoth", message: importMessage },
+);
+const serverOnlyPatterns = [
+  { group: ["@ai-sdk/*", "ai/*"], message: serverOnlyMessage },
+  { group: ["@/lib/import/*"], message: importMessage },
+];
 
 const eslintConfig = defineConfig([
   ...nextVitals,

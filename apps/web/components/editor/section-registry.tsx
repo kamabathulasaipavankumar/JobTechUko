@@ -88,3 +88,25 @@ export function focusWithin(root: HTMLElement | null, idPrefix: string): boolean
   match.focus({ preventScroll: true });
   return true;
 }
+
+/**
+ * Import review only: the forms hold values that came from a parsed file, so
+ * show every invalid field straight away (empty required fields highlighted)
+ * and report each section's initial validity. In the editor this stays off:
+ * there, fields never show errors before the user has touched them.
+ */
+const ValidateOnMountContext = createContext(false);
+export const ValidateOnMountProvider = ValidateOnMountContext.Provider;
+
+export function useValidateOnMount(trigger: () => Promise<boolean>, report: () => void) {
+  const enabled = useContext(ValidateOnMountContext);
+  const latest = useRef({ trigger, report });
+  useEffect(() => {
+    latest.current = { trigger, report };
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    void latest.current.trigger();
+    latest.current.report();
+  }, [enabled]);
+}
