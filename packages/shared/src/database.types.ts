@@ -16,7 +16,9 @@ export type Database = {
     Tables: {
       ai_usage: {
         Row: {
+          counts_toward_global: boolean
           created_at: string
+          dropped_suggestions: number | null
           error: string | null
           feature: Database["public"]["Enums"]["ai_feature"]
           id: string
@@ -34,7 +36,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          counts_toward_global?: boolean
           created_at?: string
+          dropped_suggestions?: number | null
           error?: string | null
           feature: Database["public"]["Enums"]["ai_feature"]
           id?: string
@@ -51,7 +55,9 @@ export type Database = {
           user_id: string
         }
         Update: {
+          counts_toward_global?: boolean
           created_at?: string
+          dropped_suggestions?: number | null
           error?: string | null
           feature?: Database["public"]["Enums"]["ai_feature"]
           id?: string
@@ -72,6 +78,7 @@ export type Database = {
       plans: {
         Row: {
           active: boolean
+          counts_toward_global: boolean
           created_at: string
           daily_ai_calls: number
           daily_chat_messages: number
@@ -86,6 +93,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          counts_toward_global?: boolean
           created_at?: string
           daily_ai_calls: number
           daily_chat_messages: number
@@ -99,6 +107,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          counts_toward_global?: boolean
           created_at?: string
           daily_ai_calls?: number
           daily_chat_messages?: number
@@ -162,6 +171,10 @@ export type Database = {
       }
       resumes: {
         Row: {
+          analysis: Json | null
+          analysis_hash: string | null
+          analyzed_at: string | null
+          ats_score: number | null
           created_at: string
           data: NonNullable<Json>
           id: string
@@ -172,6 +185,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          analysis?: Json | null
+          analysis_hash?: string | null
+          analyzed_at?: string | null
+          ats_score?: number | null
           created_at?: string
           data: NonNullable<Json>
           id?: string
@@ -181,6 +198,10 @@ export type Database = {
           user_id: string
         }
         Update: {
+          analysis?: Json | null
+          analysis_hash?: string | null
+          analyzed_at?: string | null
+          ats_score?: number | null
           created_at?: string
           data?: NonNullable<Json>
           id?: string
@@ -198,6 +219,7 @@ export type Database = {
     Functions: {
       complete_usage: {
         Args: {
+          p_dropped_suggestions?: number
           p_id: string
           p_input_tokens: number
           p_latency_ms: number
@@ -217,6 +239,7 @@ export type Database = {
       }
       reserve_usage: {
         Args: {
+          p_counts_toward_global?: boolean
           p_feature: Database["public"]["Enums"]["ai_feature"]
           p_global_daily_cap: number
           p_now?: string
