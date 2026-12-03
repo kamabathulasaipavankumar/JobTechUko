@@ -179,3 +179,51 @@ describe("resumes: analysis columns and ATS score", () => {
     expect((await client.from("resumes").update({ analysis: ["not", "an", "object"] }).eq("id", id)).error).not.toBeNull();
   });
 });
+
+/** Migration 20261203121325_resumes_updated_at_content_only.sql. */
+describe("resumes.updated_at changes only with data, title or template", () => {
+  const PAST = "2000-01-01T00:00:00+00:00";
+
+  async function setup() {
+    const user = await createUser();
+    const id = await createResumeRow(user as never);
+    const client = user.client as unknown as typeof adminUntyped;
+    // A known old value. Writing only updated_at doesn't fire the trigger, so it sticks.
+    const { error } = await adminUntyped.from("resumes").update({ updated_at: PAST }).eq("id", id);
+    if (error) throw error;
+    const updatedAt = async () => {
+      const { data } = await adminUntyped.from("resumes").select("updated_at").eq("id", id).single();
+      return new Date(data!.updated_at).toISOString();
+    };
+    expect(await updatedAt()).toBe(new Date(PAST).toISOString());
+    return { id, client, updatedAt, email: user.email };
+  }
+
+  it("writing the analysis columns or ats_score leaves it alone", async () => {
+    const { id, client, updatedAt } = await setup();
+    const { error } = await client
+      .from("resumes")
+      .update({ analysis: { summary: "ok" }, analysis_hash: "h", analyzed_at: new Date().toISOString(), ats_score: 55 })
+      .eq("id", id);
+    expect(error).toBeNull();
+    expect(await updatedAt()).toBe(new Date(PAST).toISOString());
+  });
+
+  it("re-saving identical data (with a new ats_score) leaves it alone", async () => {
+    const { id, client, updatedAt, email } = await setup();
+    const { error } = await client.from("resumes").update({ data: minimalResume(email), ats_score: 40 }).eq("id", id);
+    expect(error).toBeNull();
+    expect(await updatedAt()).toBe(new Date(PAST).toISOString());
+  });
+
+  it.each([
+    ["data", (email: string) => ({ data: { ...minimalResume(email), summary: "Changed" } })],
+    ["title", () => ({ title: "Renamed" })],
+    ["template_id", () => ({ template_id: "modern" })],
+  ])("changing %s bumps it", async (_column, patch) => {
+    const { id, client, updatedAt, email } = await setup();
+    const { error } = await client.from("resumes").update(patch(email)).eq("id", id);
+    expect(error).toBeNull();
+    expect(await updatedAt()).not.toBe(new Date(PAST).toISOString());
+  });
+});
