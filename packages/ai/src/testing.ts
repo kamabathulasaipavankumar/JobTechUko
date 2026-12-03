@@ -1,10 +1,10 @@
 import type { AiFeature } from "@resumora/shared";
-import type { CompletionMeta, Reservation, UsageLedger } from "./ledger";
+import type { CompletionMeta, Reservation, ReserveOptions, UsageLedger } from "./ledger";
 
 /** In-memory ledger for unit tests: records every call; quota via `refuse`. */
 export class InMemoryLedger implements UsageLedger {
   readonly calls: Array<
-    | { op: "reserve"; userId: string; feature: AiFeature; globalDailyCap: number }
+    | { op: "reserve"; userId: string; feature: AiFeature; globalDailyCap: number; countsTowardGlobal: boolean }
     | { op: "complete"; id: string; meta: CompletionMeta }
     | { op: "refund"; id: string; errorCode: string }
   > = [];
@@ -12,8 +12,8 @@ export class InMemoryLedger implements UsageLedger {
   refuse: Extract<Reservation, { ok: false }>["reason"] | null = null;
   private next = 0;
 
-  async reserve(userId: string, feature: AiFeature, globalDailyCap: number): Promise<Reservation> {
-    this.calls.push({ op: "reserve", userId, feature, globalDailyCap });
+  async reserve(userId: string, feature: AiFeature, globalDailyCap: number, options: ReserveOptions): Promise<Reservation> {
+    this.calls.push({ op: "reserve", userId, feature, globalDailyCap, countsTowardGlobal: options.countsTowardGlobal });
     if (this.refuse) return { ok: false, reason: this.refuse };
     const id = `usage-${++this.next}`;
     this.rows.set(id, "pending");

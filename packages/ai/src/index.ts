@@ -10,7 +10,8 @@ export { parseAiConfig, type AiConfig, DEFAULT_GROQ_MAIN_MODEL, DEFAULT_GROQ_FAL
 export { AiError, QuotaError, type AiErrorCode } from "./errors";
 export { defineTask, type AiTask } from "./task";
 export { generateStructured, type GenerateResult } from "./generate";
-export { runMeteredTask, type MeteredResult } from "./metered";
-export type { UsageLedger, Reservation, CompletionMeta } from "./ledger";
+export { runMeteredTask, type MeteredResult, type PostProcess } from "./metered";
+export type { UsageLedger, Reservation, CompletionMeta, ReserveOptions } from "./ledger";
 export { createModels, type ModelOptions, type ModelRef } from "./providers";
 export { healthCheckTask, HealthCheckSchema } from "./prompts/health-check";
+export { resumeAnalysisTask, slimResumeForAi, fakeResumeAnalysis, RESUME_ANALYSIS_INSTRUCTIONS } from "./prompts/resume-analysis";
