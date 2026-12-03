@@ -107,13 +107,28 @@ export function istMonthStart(iso: string): string {
   return `${istDay(iso).slice(0, 7)}-01`;
 }
 
-export async function reserve(userId: string, feature: Feature, at: string, globalCap = 1_000_000) {
-  const { data, error } = await admin.rpc("reserve_usage", {
+/**
+ * Untyped service-role client, for columns and parameters added by a migration
+ * whose generated types only exist after the remote apply (CLAUDE.md workflow).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const adminUntyped = admin as unknown as SupabaseClient<any>;
+
+export async function reserve(
+  userId: string,
+  feature: Feature,
+  at: string,
+  globalCap = 1_000_000,
+  countsTowardGlobal?: boolean,
+) {
+  const args: Record<string, unknown> = {
     p_user: userId,
     p_feature: feature,
     p_global_daily_cap: globalCap,
     p_now: at,
-  });
+  };
+  if (countsTowardGlobal !== undefined) args.p_counts_toward_global = countsTowardGlobal;
+  const { data, error } = await adminUntyped.rpc("reserve_usage", args);
   if (error) throw error;
   return data as { ok: true; id: string; source: string } | { ok: false; reason: string };
 }
