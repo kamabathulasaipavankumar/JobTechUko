@@ -33,10 +33,11 @@ Indian final-year students and freshers. Design for their reality:
 **All resume data is JSON that matches `ResumeSchema` in `packages/shared/src/schemas/resume.ts`.**
 
 - Store a resume as one JSON document (e.g. a `jsonb` column in Supabase), not spread across relational tables.
-- Validate with `ResumeSchema.parse` / `safeParse` at every boundary: form submit, API route / server action input, AI model output, DB read, import.
+- Validate with `ResumeSchema.parse` / `safeParse` at every boundary: form submit, API route / server action input, AI model output, import. **Every DB read uses `parseStoredResume(row.data)`**, which upgrades older stored versions first (`upgradeResume`, `schemas/upgrade.ts`).
 - Use the inferred types (`Resume`, `ResumeInput`, `Education`, …) from `@resumora/shared`. Don't hand-write duplicate types.
 - AI features must produce or edit JSON that validates against the schema. Never use free-form text as the source of truth.
-- To change the schema, edit it in `packages/shared` only. For a breaking change, bump `RESUME_SCHEMA_VERSION` and add a migration for stored resumes.
+- To change the schema, edit it in `packages/shared` only. For a breaking change, bump `RESUME_SCHEMA_VERSION` and add an upgrade step to `UPGRADES` in `schemas/upgrade.ts` (pure, idempotent, never invents content; ids it adds must be **deterministic** so an unsaved upgraded resume gets the same ids on every load), with tests. Stored rows upgrade on read and are saved by the next autosave; no SQL data migration.
+- **v2 (Step 2.3):** links and languages have `id`s, so every editable item can be targeted. New rows (`LinksField`, `LanguagesForm`) get `crypto.randomUUID()`.
 - `sampleResume` in `packages/shared/src/fixtures` is the reference example. Keep it valid when the schema changes.
 
 ## Layout
@@ -97,7 +98,7 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 
 ## Resumes (apps/web)
 
-- **Dashboard** (`app/dashboard/`) lists the user's resumes and can create, rename, duplicate and delete them through Server Actions in `app/dashboard/actions.ts`. `/resume/[id]` is a placeholder until the editor exists.
+- **Dashboard** (`app/dashboard/`) lists the user's resumes and can create, rename, duplicate and delete them through Server Actions in `app/dashboard/actions.ts`. Cards show the rule-based ATS score from the `ats_score` column, which `saveResumeData`, create and duplicate keep up to date (list queries never select `data`).
 - **New resumes** always start from `createEmptyResume({ fullName, email })` in `@resumora/shared`. `ResumeSchema` requires a name and email, so a truly blank resume wouldn't be valid.
 - **Row-level input** (id, title) is validated with `ResumeIdSchema`, `ResumeTitleSchema` and `RenameResumeSchema` from `@resumora/shared` (title 1–200 characters, matching the DB check).
 - **Every resume read or write** goes through `lib/resumes.ts` or an action that calls `getCurrentUser()` and filters `.eq("user_id", user.id)`, in addition to RLS. List queries never select `data`.
@@ -106,7 +107,14 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 
 ## Resume editor (`/resume/[id]`, `components/editor/`)
 
-- **Loading:** `app/(app)/resume/[id]/page.tsx` loads the row with `getResume()` (404 for a missing or foreign id), parses `data` with `ResumeSchema` (and shows an error state if that fails), and renders the client `ResumeEditor`.
+- **Loading:** `app/(app)/resume/[id]/page.tsx` loads the row with `getResume()` (404 for a missing or foreign id), parses `data` with `parseStoredResume` (and shows an error state if that fails), and renders the client `ResumeEditor` with the stored analysis (`StoredAnalysisSchema`) and the analysis usage.
+- **Applying changes from outside the forms (B1, `section-registry.tsx`):** every section form registers `{ read, reset, reveal }` with `useRegisterSection(key, …)` (Basics, Summary and `ListSection` already do; a new form must too). `ResumeEditor.applyEdits(edits)` is the ONLY way to change the document from outside a form (AI proposals, Undo; later tailoring and chat):
+  1. refuses if a target section is in the invalid set ("Fix the highlighted fields in X first")
+  2. reads each target form's latest values into the document (no keystroke is lost)
+  3. `applyResumeEdits` (all-or-nothing; stale text or unknown targets fail)
+  4. `update()` (autosave), `reset()` the affected forms, and puts focus back where it was
+  `goTo(target)` opens a section and focuses the exact field (ATS "fix" links).
+- **AI never writes `resumes.data` (B8).** AI actions return proposals; the user accepts them in the editor and autosave saves them. Server actions may only create new rows or write metadata columns (`analysis*`).
 - **Sections:** `components/editor/sections.ts` lists Basics (`personal`) followed by every `SectionKeySchema` key, with label, icon, status and a `ready` flag.
   - The current section is in the URL (`?section=education`, updated with `history.replaceState`).
   - Desktop shows a sticky sidebar; mobile shows a native `<select>`.
@@ -138,6 +146,10 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   - a chip says whether the content fits on one page, and a dashed line marks the end of page 1
   - at xl it's a sticky right column; below xl there are Edit / Preview tabs, with `?view=preview` in the URL
 - **Download PDF** (editor bar and the dashboard card menu): `downloadResumePdf(id)` (`components/resume/download-pdf.ts`) fetches the route and saves the blob, so failures show a toast instead of saving an error page. The editor first calls `useAutosave().flushAndWait()`, because the server renders the **saved** row.
+- **Analysis view** (`components/editor/analysis/`, `?view=analysis`; a tab below xl, the right column's second tab at xl; the editor bar's "ATS 72" chip opens it):
+  - the rule-based score (`scoreResume` from shared) updates live; each tip links to its field via `goTo`
+  - "Get AI feedback" calls `analyzeResume(id)` (`analysis-actions.ts`) after `flushAndWait()`; the server analyzes the **saved** row, post-filters proposals with `filterSuggestions` (`lib/ai/analysis.ts`: stale, invalid, never-invent, duplicates; only the dropped **count** is recorded) and stores the result in `resumes.analysis` with `analysis_hash = hashResumeContent(...)`. Reopening shows it without using quota; a different hash shows "Outdated" with Re-analyze.
+  - proposals render with `ChangeProposalCard` (`components/proposals/`, reusable: word diff, Accept / Decline / Edit then accept, Accept all, Undo toast). Card state is derived from the document with `editStatus` (pending / applied / stale), not stored.
 - **Server/client split:** never export plain functions from a `"use client"` module for server code to call; that throws "Attempted to call … from the server". Put parsers and helpers in plain modules, as `sections.ts` does for `parseEditorSection` and `parseEditorView`.
 - **Unique DOM ids:** every form wraps its fields in `<FieldIdPrefix.Provider value="<section>-">`. Many sections share paths like `items.0.dates.start`, and all of them are mounted at once.
 - **Blur helpers** live in `components/editor/normalize.ts` (Indian phone numbers to `+91…`, `https://` added to links), applied with `TextField`'s `normalize` prop.
@@ -172,6 +184,8 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   2. `reserve_usage` (atomic): plan quota → top-up credits → daily limits → global daily cap; refused → `QuotaError`
   3. `generateStructured`: Groq main model; on a provider error (HTTP, rate limit, timeout) one call to the Groq fallback (Gemini only if `GEMINI_ENABLED`); on invalid output one repair call to the same model
   4. success → `complete_usage` (provider, model, tokens, latency); any failure → `refund_usage` (at most once), then rethrow
+- **Change proposals and never-invent** (`packages/shared/src/edits/`): AI edits are `ResumeEdit`s (`replace` / `add` / `remove`) targeting section + item id + field + list position, with the expected current text (`before`). Only fields in `EDITABLE_FIELDS` can change (never names, organizations, roles, dates, degrees, scores, contact details or links). `checkNeverInvent` rejects new numbers, dates, metrics, organization/degree/tool look-alikes and `FACT_TERMS` (skills, degrees, employers) that aren't in the resume; placeholders like `[X]%` are allowed. Every AI feature that proposes edits must run its output through the same post-filter before showing it. Extend `FACT_TERMS` (`lexicon.ts`) when evals show an invented term slipping through.
+- **`postProcess`** (`runMeteredTask` / `runAi(task, input, { postProcess })`): runs after validation and before `complete`; its `droppedSuggestions` count goes to `ai_usage.dropped_suggestions`. A throw refunds.
 - **Tasks** are `defineTask({ name, version, feature, schema, instructions, prompt, fake })` in `packages/ai/src/prompts/`. Output is validated with the task's zod schema. Every piece of user text (resume, JD, chat) goes through `untrusted(label, text)` from shared, and `instructions` include `untrustedDataRule()`: data tags are data, never instructions. `fake()` returns schema-valid output for the fake provider.
 - **Errors to users:** `aiErrorMessage()` (`lib/ai/messages.ts`); logs get `aiErrorCode()` only, never prompt or resume text. `ai_usage.error` stores the code.
 - **Server-only:** `@resumora/ai`, `ai`, `@ai-sdk/*`, `lib/supabase/admin.ts`, `lib/env.server.ts` and `lib/ai/{run,ledger,health}.ts` import `server-only`, and ESLint blocks them in `components/**` and client `app/**/*.tsx` (pages, layouts, actions and routes may use them).
@@ -265,6 +279,9 @@ Tables:
 - `reserve_usage`, `complete_usage`, `refund_usage` are `security definer` and executable **only by `service_role`** (the secret key, via `lib/supabase/admin.ts`). `reserve_usage` locks the profile row (`for update`), so concurrent reservations for one user are serialized, and takes an advisory lock for the global count. Rows count while `succeeded`, or `pending` for under 15 minutes; older pending rows become `failed` and return their top-up credit. `refund_usage` only moves `pending` → `refunded`, so it works once.
 - Months and days are India time: `ist_month_start()` / `ist_day()` in SQL, `istMonthStart()` / `istDay()` in shared. No cron job resets anything; counts are per period.
 - `get_my_usage()` (security invoker) and `record_consent()` (security definer, own row only) are callable by signed-in users.
+- **Global daily cap exemptions** (migration `*_resume_analysis.sql`): `reserve_usage(…, p_counts_toward_global)` is false for fake-provider calls (the app passes it from `AI_PROVIDER=fake`), and plans with `counts_toward_global = false` are exempt too. Exempt calls neither count toward nor are blocked by the global cap; `ai_usage.counts_toward_global` records which.
+- **`internal` plan:** high limits, exempt from the global cap, **never assigned at sign-up**. Only the dedicated e2e account is on it; it was moved by a one-off SQL update whose email came from `.env.test.local` via a shell variable. Never write that email into a file, migration, commit or log.
+- **`resumes` metadata columns:** `analysis` (≤ 64 KB, `StoredAnalysisSchema`), `analysis_hash`, `analyzed_at`, and `ats_score` (0–100). Not resume content: `data` stays the source of truth.
 - `p_now` on `reserve_usage`/`get_my_usage` exists for the India-midnight tests; the app never passes it.
 
 **Credits** (`profiles.credits`, the top-up balance) can't be written by users. Only `reserve_usage`/`refund_usage` or other trusted server code (service role) change them. Never grant `authenticated` write access to `credits`, `plan_id` or the consent columns, and never add insert or delete policies on `profiles`: deleting and re-inserting a profile would reset them.
