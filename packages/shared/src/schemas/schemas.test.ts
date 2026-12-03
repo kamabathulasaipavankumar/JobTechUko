@@ -28,7 +28,8 @@ describe("createEmptyResume", () => {
   });
   it("schemaVersion is enforced (server-side guard)", () => {
     const r = createEmptyResume({ fullName: "A", email: "a@b.com" });
-    expect(ResumeSchema.safeParse({ ...r, schemaVersion: 2 }).success).toBe(false);
+    expect(ResumeSchema.safeParse({ ...r, schemaVersion: 1 }).success).toBe(false);
+    expect(ResumeSchema.safeParse({ ...r, schemaVersion: 3 }).success).toBe(false);
   });
 });
 

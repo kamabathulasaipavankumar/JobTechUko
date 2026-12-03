@@ -1,0 +1,143 @@
+import { ResumeSchema, type Resume } from "../schemas/resume";
+import {
+  ADD_ONLY_FIELDS,
+  EDITABLE_FIELDS,
+  SINGLE_VALUE_SECTIONS,
+  type EditCore,
+  type EditTarget,
+  type ResumeEdit,
+} from "./schema";
+
+/**
+ * Applying change proposals to a resume: pure, all-or-nothing, re-validated
+ * with ResumeSchema. The editor applies accepted proposals with this and then
+ * pushes the result into the affected section forms (never the server).
+ */
+
+export type EditFailureReason = "stale" | "not_found" | "not_editable" | "invalid";
+export type ApplyResult =
+  | { ok: true; resume: Resume }
+  | { ok: false; failures: Array<{ id: string; reason: EditFailureReason }> };
+
+export type EditStatus = "pending" | "applied" | "stale";
+
+type Plain = Record<string, unknown>;
+
+/** Whitespace-insensitive text comparison (models and forms differ in spacing). */
+export function sameText(a: string | null | undefined, b: string | null | undefined): boolean {
+  const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+  return norm(a) === norm(b);
+}
+
+function fieldKind(target: EditTarget): "text" | "list" | null {
+  const fields = EDITABLE_FIELDS[target.section] as Record<string, "text" | "list">;
+  return fields[target.field] ?? null;
+}
+
+/** The object that holds the target field, or null. */
+function container(doc: Plain, target: EditTarget): Plain | null {
+  if (target.section === "summary") return target.itemId ? null : doc;
+  if (target.section === "personal") return target.itemId ? null : ((doc.personal as Plain | undefined) ?? null);
+  if (SINGLE_VALUE_SECTIONS.includes(target.section) || !target.itemId) return null;
+  const list = doc[target.section];
+  if (!Array.isArray(list)) return null;
+  return (list.find((item) => (item as Plain)?.id === target.itemId) as Plain | undefined) ?? null;
+}
+
+/** Index of the list element the edit points at: the given position if its text matches, else the unique match. */
+function findIndex(list: string[], index: number | undefined, text: string): number {
+  if (index !== undefined && sameText(list[index], text)) return index;
+  const matches = list.map((v, i) => (sameText(v, text) ? i : -1)).filter((i) => i >= 0);
+  return matches.length === 1 ? matches[0]! : -1;
+}
+
+/** Current text at a target (text field or list element), or undefined. */
+export function textAt(resume: Resume, target: EditTarget, hint?: string): string | undefined {
+  const holder = container(resume as unknown as Plain, target);
+  if (!holder) return undefined;
+  const kind = fieldKind(target);
+  if (kind === "text") return (holder[target.field] as string | undefined) ?? "";
+  if (kind === "list") {
+    const list = (holder[target.field] as string[] | undefined) ?? [];
+    if (hint !== undefined) {
+      const i = findIndex(list, target.index, hint);
+      if (i >= 0) return list[i];
+    }
+    return target.index !== undefined ? list[target.index] : undefined;
+  }
+  return undefined;
+}
+
+function applyOne(doc: Plain, edit: EditCore): EditFailureReason | null {
+  const kind = fieldKind(edit.target);
+  if (!kind) return "not_editable";
+  if ((ADD_ONLY_FIELDS[edit.target.section] ?? []).includes(edit.target.field) && edit.op !== "add") return "not_editable";
+  const holder = container(doc, edit.target);
+  if (!holder) return "not_found";
+
+  if (kind === "text") {
+    if (edit.op !== "replace") return "not_editable";
+    const current = (holder[edit.target.field] as string | undefined) ?? "";
+    if (!sameText(current, edit.before)) return "stale";
+    holder[edit.target.field] = edit.after;
+    return null;
+  }
+
+  const list = [...((holder[edit.target.field] as string[] | undefined) ?? [])];
+  if (edit.op === "add") {
+    if (list.some((v) => sameText(v, edit.after))) return "stale"; // already there
+    const at = edit.target.index !== undefined ? Math.min(edit.target.index, list.length) : list.length;
+    list.splice(at, 0, edit.after);
+  } else {
+    const i = findIndex(list, edit.target.index, edit.before);
+    if (i < 0) return "stale";
+    if (edit.op === "replace") list[i] = edit.after;
+    else list.splice(i, 1);
+  }
+  holder[edit.target.field] = list;
+  return null;
+}
+
+/** Applies every edit, or none: returns the new resume or the failures. */
+export function applyResumeEdits(resume: Resume, edits: readonly ResumeEdit[]): ApplyResult {
+  const doc = JSON.parse(JSON.stringify(resume)) as Plain;
+  const failures: Array<{ id: string; reason: EditFailureReason }> = [];
+  for (const edit of edits) {
+    const reason = applyOne(doc, edit);
+    if (reason) failures.push({ id: edit.id, reason });
+  }
+  if (failures.length > 0) return { ok: false, failures };
+  const parsed = ResumeSchema.safeParse(doc);
+  if (!parsed.success) return { ok: false, failures: edits.map((e) => ({ id: e.id, reason: "invalid" as const })) };
+  return { ok: true, resume: parsed.data };
+}
+
+/** Where a proposal stands against the current document (no stored state needed). */
+export function editStatus(resume: Resume, edit: ResumeEdit): EditStatus {
+  const kind = fieldKind(edit.target);
+  const holder = container(resume as unknown as Plain, edit.target);
+  if (!kind || !holder) return "stale";
+  if (kind === "text") {
+    const current = (holder[edit.target.field] as string | undefined) ?? "";
+    if (edit.op === "replace" && sameText(current, edit.after)) return "applied";
+    return edit.op === "replace" && sameText(current, edit.before) ? "pending" : "stale";
+  }
+  const list = (holder[edit.target.field] as string[] | undefined) ?? [];
+  const has = (text: string) => list.some((v) => sameText(v, text));
+  if (edit.op === "add") return has(edit.after) ? "applied" : "pending";
+  if (edit.op === "remove") return has(edit.before) ? "pending" : "applied";
+  if (findIndex(list, edit.target.index, edit.before) >= 0) return "pending";
+  return has(edit.after) ? "applied" : "stale";
+}
+
+/** The edit that undoes `edit` (for Undo after accepting). */
+export function invertEdit(edit: ResumeEdit): ResumeEdit {
+  if (edit.op === "replace") return { ...edit, id: `${edit.id}-undo`, before: edit.after, after: edit.before || "" } as ResumeEdit;
+  if (edit.op === "add") return { id: `${edit.id}-undo`, op: "remove", target: edit.target, before: edit.after, reason: edit.reason };
+  return { id: `${edit.id}-undo`, op: "add", target: edit.target, after: edit.before, reason: edit.reason };
+}
+
+/** Which editor section an edit changes ("personal" for the headline). */
+export function editSection(edit: EditCore): EditTarget["section"] {
+  return edit.target.section;
+}

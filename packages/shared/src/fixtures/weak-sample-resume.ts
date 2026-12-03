@@ -6,7 +6,7 @@ import type { ResumeInput } from "../schemas";
  * Used for the landing-page before/after comparison. Must stay schema-valid.
  */
 export const weakSampleResume = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   personal: {
     fullName: "Ananya Iyer",
     email: "ananya.iyer@example.com",
@@ -54,5 +54,5 @@ export const weakSampleResume = {
     },
   ],
   skills: [{ id: "sk-1", category: "Skills", skills: ["MS Office", "Teamwork", "Java"] }],
-  languages: [{ name: "English" }],
+  languages: [{ id: "lang-1", name: "English" }],
 } satisfies ResumeInput;

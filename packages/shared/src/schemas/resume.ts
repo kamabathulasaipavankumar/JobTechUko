@@ -5,7 +5,10 @@ import { z } from "zod";
  * that validates against `ResumeSchema`. Bump `RESUME_SCHEMA_VERSION` on any
  * breaking change and add a migration.
  */
-export const RESUME_SCHEMA_VERSION = 1 as const;
+export const RESUME_SCHEMA_VERSION = 2 as const;
+// v2 (Step 2.3): links and languages gained `id`, so every editable item can be
+// targeted by AI change proposals. Stored v1 documents are upgraded on read by
+// `upgradeResume()` / `parseStoredResume()` (schemas/upgrade.ts).
 
 const id = z.string().min(1);
 
@@ -24,6 +27,7 @@ export const DateRangeSchema = z.object({
 });
 
 export const LinkSchema = z.object({
+  id,
   label: z.string().min(1).max(40),
   url: z.url(),
 });
@@ -129,6 +133,7 @@ export const HighlightSchema = z.object({
 });
 
 export const LanguageSchema = z.object({
+  id,
   name: z.string().min(1).max(40),
   proficiency: z.enum(["native", "fluent", "professional", "intermediate", "basic"]).optional(),
 });

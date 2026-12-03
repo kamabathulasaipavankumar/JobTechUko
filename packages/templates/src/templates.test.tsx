@@ -105,8 +105,8 @@ describe.each(TEMPLATE_IDS)("%s template (HTML)", (id) => {
         {
           ...r.projects[0]!,
           links: [
-            { label: "Demo", url: "https://x.dev" },
-            { label: "Code", url: "https://x.dev" },
+            { id: "l-demo", label: "Demo", url: "https://x.dev" },
+            { id: "l-code", label: "Code", url: "https://x.dev" },
           ],
         },
       ],

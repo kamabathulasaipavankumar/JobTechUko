@@ -1,4 +1,4 @@
-import { ResumeSchema } from "@resumora/shared";
+import { parseStoredResume } from "@resumora/shared";
 import type { Metadata } from "next";
 import { FileWarningIcon } from "lucide-react";
 import Link from "next/link";
@@ -25,7 +25,8 @@ export default function ResumePage(props: PageProps<"/resume/[id]">) {
 async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const row = await getResume(id); // 404s if missing, invalid or not yours
-  const parsed = ResumeSchema.safeParse(row.data);
+  // Upgrades older stored versions (e.g. v1) before validating.
+  const parsed = parseStoredResume(row.data);
 
   if (!parsed.success) {
     console.error("Resume data failed validation", row.id, parsed.error.issues.slice(0, 5));

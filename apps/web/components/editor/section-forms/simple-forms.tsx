@@ -252,7 +252,7 @@ export function LanguagesForm(props: Handlers<Language>) {
     <ListSection
       section="languages"
       itemSchema={LanguageSchema}
-      newItem={() => ({ name: "" })}
+      newItem={() => ({ id: crypto.randomUUID(), name: "" })}
       summary={(item) => {
         const level = PROFICIENCY.find((p) => p.value === item.proficiency)?.label;
         return [text(item.name), level].filter(Boolean).join(" · ");

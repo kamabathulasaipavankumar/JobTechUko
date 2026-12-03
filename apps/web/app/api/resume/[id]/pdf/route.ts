@@ -1,4 +1,4 @@
-import { ResumeSchema, pdfFileName } from "@resumora/shared";
+import { parseStoredResume, pdfFileName } from "@resumora/shared";
 import { renderResumePdfStream } from "@resumora/templates/pdf";
 import { Readable } from "node:stream";
 import { getCurrentUser } from "@/lib/auth";
@@ -15,7 +15,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/resume/[id]
   // Validates the id and filters by user_id on top of RLS; 404 for a missing or foreign resume.
   const row = await getResume(id);
 
-  const parsed = ResumeSchema.safeParse(row.data);
+  // Upgrades older stored versions (e.g. v1) before validating.
+  const parsed = parseStoredResume(row.data);
   if (!parsed.success) {
     console.error("resume pdf: stored data failed ResumeSchema", { id, issues: parsed.error.issues.slice(0, 5) });
     return new Response("This resume has details that need fixing in the editor before it can be downloaded.", {

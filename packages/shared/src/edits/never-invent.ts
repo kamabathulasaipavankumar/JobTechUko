@@ -1,0 +1,107 @@
+import type { Resume } from "../schemas/resume";
+import { FACT_TERMS } from "./lexicon";
+import type { EditCore } from "./schema";
+
+/**
+ * Code-level "never invent" check for AI change proposals. A proposal may
+ * rephrase or restructure what the resume already says, and may use
+ * placeholders like "[X]%" or "[N]" where a number would help. It is rejected
+ * if its new text introduces anything that looks like a new fact:
+ * - a number (metrics, dates, years, counts) not already in the resume
+ * - an organization / degree / tool look-alike: a capitalized word mid-sentence,
+ *   an acronym, or a tech-shaped token (Node.js, C++, CI/CD) not in the resume
+ * - a known skill, degree or employer term (FACT_TERMS) not in the resume
+ * - for skills/tech stack additions: an entry the resume doesn't mention anywhere
+ * Deliberately conservative: a rejected good suggestion costs little; an
+ * invented fact on a resume costs a lot. Rejections are counted (not logged)
+ * so the rules can be tuned.
+ */
+
+export type NeverInventResult = { ok: true } | { ok: false; found: string[] };
+
+/** "[X]", "[N]%", "[number]", "[X] users": allowed placeholders. */
+const PLACEHOLDER = /\[[A-Za-z][A-Za-z ]{0,14}\]%?/g;
+const NUMBER = /\d+(?:[.,]\d+)*/g;
+
+/** Every string in the resume, lowercased and space-joined (the "facts" the AI may reuse). */
+export function resumeCorpus(resume: Resume): string {
+  const parts: string[] = [];
+  const walk = (value: unknown) => {
+    if (typeof value === "string") parts.push(value);
+    else if (typeof value === "number") parts.push(String(value));
+    else if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === "object") Object.values(value).forEach(walk);
+  };
+  walk(resume);
+  return ` ${parts.join(" \n ").toLowerCase()} `;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Whole-term match in the corpus (term boundaries: not a letter/digit on either side). */
+function corpusHas(corpus: string, term: string): boolean {
+  const t = term.toLowerCase().trim();
+  if (!t) return true;
+  return new RegExp(`(^|[^a-z0-9])${escapeRe(t)}($|[^a-z0-9])`).test(corpus);
+}
+
+function corpusNumbers(corpus: string): Set<string> {
+  return new Set((corpus.match(NUMBER) ?? []).map((n) => n.replace(/,/g, "")));
+}
+
+function isSentenceStart(words: string[], i: number): boolean {
+  if (i === 0) return true;
+  return /[.!?:;•\-–—]$/.test(words[i - 1]!);
+}
+
+const TECH_SHAPE = /^[A-Za-z][A-Za-z0-9]*([.+#/][A-Za-z0-9+#]*)+$|^[A-Za-z]+[+#]+$/;
+const ACRONYM = /^[A-Z][A-Z0-9&]{1,}s?$/;
+
+/** Words in `text` that look like new facts against `corpus`. */
+export function inventedTerms(text: string, corpus: string): string[] {
+  const found = new Set<string>();
+  const clean = text.replace(PLACEHOLDER, " ");
+
+  // 1. Numbers: every number must already appear in the resume.
+  const known = corpusNumbers(corpus);
+  for (const n of clean.match(NUMBER) ?? []) {
+    if (!known.has(n.replace(/,/g, ""))) found.add(n);
+  }
+
+  // 2. Known skill / degree / employer terms (also lowercase, multi-word).
+  const lower = ` ${clean.toLowerCase()} `;
+  for (const term of FACT_TERMS) {
+    if (corpusHas(lower, term) && !corpusHas(corpus, term)) found.add(term);
+  }
+
+  // 3. Proper-noun, acronym and tech-shaped tokens.
+  const words = clean.split(/\s+/).filter(Boolean);
+  words.forEach((raw, i) => {
+    const word = raw.replace(/^[("'“‘]+|[)"'”’,.!?:;]+$/g, "");
+    if (!word || /^\d/.test(word)) return;
+    const suspicious =
+      TECH_SHAPE.test(word) ||
+      ACRONYM.test(word) ||
+      (/^[A-Z]/.test(word) && !isSentenceStart(words, i) && word !== "I");
+    if (!suspicious) return;
+    const singular = word.replace(/s$/, "");
+    if (!corpusHas(corpus, word) && !corpusHas(corpus, singular)) found.add(word);
+  });
+
+  return [...found];
+}
+
+/** Checks one proposal against the resume it applies to. */
+export function checkNeverInvent(resume: Resume, edit: EditCore & { id?: string }): NeverInventResult {
+  if (edit.op === "remove") return { ok: true };
+  const corpus = resumeCorpus(resume);
+  const found = inventedTerms(edit.after, corpus);
+
+  // A new skill / tech-stack entry must already be mentioned somewhere in the resume.
+  const isSkillList =
+    (edit.target.section === "skills" && edit.target.field === "skills") ||
+    (edit.target.section === "projects" && edit.target.field === "techStack");
+  if (isSkillList && !corpusHas(corpus, edit.after.replace(PLACEHOLDER, "").trim())) found.push(edit.after);
+
+  return found.length > 0 ? { ok: false, found: [...new Set(found)] } : { ok: true };
+}

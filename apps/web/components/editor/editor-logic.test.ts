@@ -84,12 +84,12 @@ describe("cleanItems", () => {
   });
   it("drops untouched link rows", () => {
     const r = parseList(ProjectSchema, [
-      { id: "p1", name: "X", links: [{ label: "", url: "" }, { label: "GitHub", url: "https://github.com/a" }] },
+      { id: "p1", name: "X", links: [{ id: "l1", label: "", url: "" }, { id: "l2", label: "GitHub", url: "https://github.com/a" }] },
     ]);
     expect(r.success && (r.data as { links: unknown[] }[])[0]!.links).toHaveLength(1);
   });
   it("basics: blank optional fields are fine", () => {
-    expect(PersonalInfoSchema.safeParse(cleanObject({ fullName: "A", email: "a@b.com", phone: "", links: [{ label: "", url: "" }] })).success).toBe(true);
+    expect(PersonalInfoSchema.safeParse(cleanObject({ fullName: "A", email: "a@b.com", phone: "", links: [{ id: "l1", label: "", url: "" }] })).success).toBe(true);
   });
 });
 
@@ -99,7 +99,7 @@ describe("friendlyZodError", () => {
     [EducationSchema, { id: "e", level: "undergraduate", institution: "X", score: { type: "cgpa", value: "eight" } }, "0.score.value: Enter a number"],
     [EducationSchema, { id: "e", level: "class_12", institution: "X", score: { type: "percentage", value: "120" } }, "0.score.value: Must be 100 or less"],
     [ExperienceSchema, { id: "x", type: "internship", role: "R", organization: "O", bullets: Array(9).fill("b") }, "0.bullets: You can add up to 8"],
-    [ProjectSchema, { id: "p", name: "X", links: [{ label: "Demo", url: "not a url" }] }, "0.links.0.url: Enter a full link, e.g. https://example.com"],
+    [ProjectSchema, { id: "p", name: "X", links: [{ id: "l1", label: "Demo", url: "not a url" }] }, "0.links.0.url: Enter a full link, e.g. https://example.com"],
     [SkillGroupSchema, { id: "s", category: "Languages", skills: [""] }, "0.skills: Add at least 1"],
   ])("friendly message %#", (schema, item, expected) => {
     expect(messages(parseList(schema, [item]))).toContain(expected);
@@ -116,7 +116,7 @@ describe("friendlyZodError", () => {
       summary: "Final-year student.",
       skills: parseList(SkillGroupSchema, [{ id: "s1", category: "Languages", skills: ["Java"] }]).data,
       certifications: parseList(CertificationSchema, [{ id: "c1", name: "Java", issuer: "", credentialUrl: "" }]).data,
-      languages: parseList(LanguageSchema, [{ name: "Tamil" }]).data,
+      languages: parseList(LanguageSchema, [{ id: "lang-1", name: "Tamil" }]).data,
     };
     expect(ResumeSchema.safeParse(doc).success).toBe(true);
   });

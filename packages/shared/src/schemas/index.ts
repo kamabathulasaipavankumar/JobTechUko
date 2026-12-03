@@ -3,3 +3,4 @@ export * from "./resume-record";
 export * from "./auth";
 export * from "./landing";
 export * from "./consent";
+export * from "./upgrade";

@@ -1,0 +1,171 @@
+import { describe, expect, it } from "vitest";
+import { sampleResume } from "../fixtures/sample-resume";
+import { ResumeSchema, type Resume } from "../schemas/resume";
+import { applyResumeEdits, editStatus, invertEdit, textAt } from "./apply";
+import { diffWords } from "./diff";
+import { hashResumeContent } from "./fingerprint";
+import { checkNeverInvent, inventedTerms, resumeCorpus } from "./never-invent";
+import { ResumeEditSchema, type ResumeEdit } from "./schema";
+
+const base = (): Resume => ResumeSchema.parse(sampleResume);
+const BULLET_0 = "Built 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.";
+
+const replaceBullet = (after: string, before = BULLET_0, index = 0): ResumeEdit => ({
+  id: "e1",
+  op: "replace",
+  target: { section: "experience", itemId: "exp-1", field: "bullets", index },
+  before,
+  after,
+  reason: "Stronger verb",
+});
+
+describe("applyResumeEdits: targeting by id + field + position + expected text", () => {
+  it("replaces a list element and keeps the document valid", () => {
+    const r = applyResumeEdits(base(), [replaceBullet("Developed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.")]);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.resume.experience[0]!.bullets[0]).toMatch(/^Developed 6 REST/);
+  });
+
+  it("finds the element by its text when the position moved (reordered bullets)", () => {
+    const resume = base();
+    resume.experience[0]!.bullets.reverse();
+    const r = applyResumeEdits(resume, [replaceBullet("Developed 6 REST endpoints.", BULLET_0, 0)]);
+    expect(r.ok && r.resume.experience[0]!.bullets[1]).toBe("Developed 6 REST endpoints.");
+  });
+
+  it("refuses when the expected text no longer matches (stale) and changes nothing", () => {
+    const resume = base();
+    resume.experience[0]!.bullets[0] = "Built REST endpoints for payments.";
+    const edit = replaceBullet("Developed 6 REST endpoints.");
+    const r = applyResumeEdits(resume, [edit]);
+    expect(r).toEqual({ ok: false, failures: [{ id: "e1", reason: "stale" }] });
+    expect(editStatus(resume, edit)).toBe("stale");
+  });
+
+  it("is all-or-nothing across several edits", () => {
+    const good = replaceBullet("Developed 6 REST endpoints.");
+    const bad: ResumeEdit = { ...replaceBullet("x"), id: "e2", target: { section: "experience", itemId: "nope", field: "bullets", index: 0 } };
+    const r = applyResumeEdits(base(), [good, bad]);
+    expect(r).toEqual({ ok: false, failures: [{ id: "e2", reason: "not_found" }] });
+  });
+
+  it("only touches allow-listed fields (never names, roles, organizations or dates)", () => {
+    const sneaky = { id: "x", op: "replace", target: { section: "experience", itemId: "exp-1", field: "organization" }, before: "Example Fintech Pvt. Ltd.", after: "Google", reason: "r" } as unknown as ResumeEdit;
+    expect(applyResumeEdits(base(), [sneaky])).toEqual({ ok: false, failures: [{ id: "x", reason: "not_editable" }] });
+    const techRewrite: ResumeEdit = { id: "t", op: "replace", target: { section: "projects", itemId: "proj-1", field: "techStack", index: 0 }, before: "Next.js", after: "React", reason: "r" };
+    expect(applyResumeEdits(base(), [techRewrite])).toMatchObject({ ok: false, failures: [{ reason: "not_editable" }] });
+  });
+
+  it("replaces single-value text (headline, summary), add and remove list items", () => {
+    const resume = base();
+    const headline: ResumeEdit = { id: "h", op: "replace", target: { section: "personal", field: "headline" }, before: resume.personal.headline!, after: "Final-year B.Tech CSE student · Backend developer", reason: "r" };
+    const add: ResumeEdit = { id: "a", op: "add", target: { section: "skills", itemId: "sk-1", field: "skills" }, after: "PostgreSQL", reason: "r" };
+    const remove: ResumeEdit = { id: "d", op: "remove", target: { section: "projects", itemId: "proj-1", field: "bullets", index: 0 }, before: "Used by 400+ students across two batches.", reason: "r" };
+    const r = applyResumeEdits(resume, [headline, add, remove]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.resume.personal.headline).toBe("Final-year B.Tech CSE student · Backend developer");
+    expect(r.resume.skills[0]!.skills).toContain("PostgreSQL");
+    expect(r.resume.projects[0]!.bullets).toEqual([]);
+    expect([headline, add, remove].map((e) => editStatus(r.resume, e))).toEqual(["applied", "applied", "applied"]);
+  });
+
+  it("an edit followed by its inverse restores the original (Undo)", () => {
+    const original = base();
+    const edits: ResumeEdit[] = [
+      replaceBullet("Developed 6 REST endpoints in Node.js/Express."),
+      { id: "a", op: "add", target: { section: "skills", itemId: "sk-1", field: "skills", index: 1 }, after: "PostgreSQL", reason: "r" },
+      { id: "d", op: "remove", target: { section: "projects", itemId: "proj-1", field: "bullets", index: 0 }, before: "Used by 400+ students across two batches.", reason: "r" },
+    ];
+    const applied = applyResumeEdits(original, edits);
+    if (!applied.ok) throw new Error("apply failed");
+    const undone = applyResumeEdits(applied.resume, edits.map(invertEdit).reverse());
+    expect(undone.ok && undone.resume).toEqual(original);
+  });
+
+  it("validates the result: an over-long bullet is rejected as invalid", () => {
+    const r = applyResumeEdits(base(), [replaceBullet("x".repeat(301))]);
+    expect(r).toMatchObject({ ok: false, failures: [{ reason: "invalid" }] });
+  });
+
+  it("textAt reads the current text, using the expected text when the position moved", () => {
+    const resume = base();
+    expect(textAt(resume, { section: "summary", field: "summary" })).toBe(resume.summary);
+    resume.experience[0]!.bullets.reverse();
+    expect(textAt(resume, { section: "experience", itemId: "exp-1", field: "bullets", index: 0 }, BULLET_0)).toBe(BULLET_0);
+  });
+
+  it("the edit schema rejects unknown sections and missing reasons", () => {
+    expect(ResumeEditSchema.safeParse({ ...replaceBullet("x"), target: { section: "contact", field: "email" } }).success).toBe(false);
+    expect(ResumeEditSchema.safeParse({ ...replaceBullet("x"), reason: "" }).success).toBe(false);
+  });
+});
+
+describe("never-invent validator", () => {
+  const resume = base();
+  const check = (after: string, edit: Partial<ResumeEdit> = {}) =>
+    checkNeverInvent(resume, { ...replaceBullet(after), ...edit } as ResumeEdit);
+
+  it("allows rephrasing with words and facts already in the resume", () => {
+    expect(check("Developed 6 REST endpoints in Node.js/Express powering a UPI reconciliation dashboard.")).toEqual({ ok: true });
+    expect(check("Designed and built REST APIs for a reconciliation dashboard used by the finance team.")).toEqual({ ok: true });
+  });
+
+  it("allows placeholders where a number would help", () => {
+    expect(check("Cut report load time by [X]% for [N] daily users by adding PostgreSQL indexes.")).toEqual({ ok: true });
+  });
+
+  it("rejects new numbers, metrics and dates", () => {
+    expect(check("Built 17 REST endpoints in Node.js.")).toMatchObject({ ok: false, found: ["17"] });
+    expect(check("Cut query time by 40% using PostgreSQL indexes.")).toMatchObject({ ok: false, found: ["40"] });
+    expect(check("Built REST endpoints in 2023.")).toMatchObject({ ok: false, found: ["2023"] });
+  });
+
+  it("rejects new organizations, degrees and skills", () => {
+    expect(check("Built REST endpoints at Google for a UPI dashboard.")).toMatchObject({ ok: false });
+    expect(check("Built REST endpoints using docker and kubernetes.")).toMatchObject({ ok: false, found: expect.arrayContaining(["docker", "kubernetes"]) });
+    expect(check("Applied MBA coursework to dashboard design.")).toMatchObject({ ok: false });
+    expect(check("Built REST endpoints with GraphQL and C++.")).toMatchObject({ ok: false, found: expect.arrayContaining(["GraphQL", "C++"]) });
+  });
+
+  it("skill additions must already be mentioned somewhere in the resume", () => {
+    const addSkill = (after: string) =>
+      checkNeverInvent(resume, { id: "s", op: "add", target: { section: "skills", itemId: "sk-2", field: "skills" }, after, reason: "r" });
+    expect(addSkill("Supabase")).toEqual({ ok: true }); // in a project's tech stack
+    expect(addSkill("Docker")).toMatchObject({ ok: false });
+  });
+
+  it("removals never invent anything", () => {
+    expect(checkNeverInvent(resume, { id: "d", op: "remove", target: { section: "projects", itemId: "proj-1", field: "bullets", index: 0 }, before: "Used by 400+ students across two batches.", reason: "r" })).toEqual({ ok: true });
+  });
+
+  it("the corpus covers every string in the resume", () => {
+    const corpus = resumeCorpus(resume);
+    expect(corpus).toContain("example fintech pvt. ltd.");
+    expect(corpus).toContain("8.6");
+    expect(inventedTerms("Led the Coding Club as Technical Lead.", corpus)).toEqual([]);
+  });
+});
+
+describe("diffWords", () => {
+  it("marks removed and added words, and each side rebuilds exactly", () => {
+    const before = "Built 6 REST endpoints in Node.js.";
+    const after = "Developed 6 REST endpoints in Node.js for payments.";
+    const d = diffWords(before, after);
+    expect(d.filter((s) => s.type !== "added").map((s) => s.text).join("")).toBe(before);
+    expect(d.filter((s) => s.type !== "removed").map((s) => s.text).join("")).toBe(after);
+    expect(d.some((s) => s.type === "removed" && s.text.includes("Built"))).toBe(true);
+    expect(d.some((s) => s.type === "added" && s.text.includes("Developed"))).toBe(true);
+  });
+});
+
+describe("hashResumeContent", () => {
+  it("ignores meta (template) but changes with content", () => {
+    const a = base();
+    const b = { ...a, meta: { ...a.meta, templateId: "modern" as const } };
+    const c = { ...a, summary: `${a.summary} More.` };
+    expect(hashResumeContent(a)).toBe(hashResumeContent(b));
+    expect(hashResumeContent(a)).not.toBe(hashResumeContent(c));
+    expect(hashResumeContent(a)).toMatch(/^[0-9a-f]{14}$/);
+  });
+});

@@ -2,7 +2,7 @@ import type { ResumeInput } from "../schemas";
 
 /** Realistic fresher resume, used for demos, tests and template previews. */
 export const sampleResume = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   personal: {
     fullName: "Ananya Iyer",
     headline: "Final-year B.Tech CSE student · Aspiring backend developer",
@@ -11,8 +11,8 @@ export const sampleResume = {
     city: "Coimbatore",
     state: "Tamil Nadu",
     links: [
-      { label: "GitHub", url: "https://github.com/example" },
-      { label: "LinkedIn", url: "https://www.linkedin.com/in/example" },
+      { id: "link-github", label: "GitHub", url: "https://github.com/example" },
+      { id: "link-linkedin", label: "LinkedIn", url: "https://www.linkedin.com/in/example" },
     ],
   },
   summary:
@@ -68,5 +68,8 @@ export const sampleResume = {
   positionsOfResponsibility: [
     { id: "por-1", title: "Technical Lead", organization: "Coding Club", date: "2025" },
   ],
-  languages: [{ name: "English", proficiency: "fluent" }, { name: "Tamil", proficiency: "native" }],
+  languages: [
+    { id: "lang-1", name: "English", proficiency: "fluent" },
+    { id: "lang-2", name: "Tamil", proficiency: "native" },
+  ],
 } satisfies ResumeInput;

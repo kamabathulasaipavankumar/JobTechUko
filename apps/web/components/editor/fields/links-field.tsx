@@ -83,7 +83,7 @@ export function LinksField({
           type="button"
           variant="outline"
           disabled={links.fields.length >= max}
-          onClick={() => links.append({ label: "", url: "" }, { shouldFocus: true })}
+          onClick={() => links.append({ id: crypto.randomUUID(), label: "", url: "" }, { shouldFocus: true })}
         >
           <PlusIcon data-icon="inline-start" aria-hidden />
           Add link
