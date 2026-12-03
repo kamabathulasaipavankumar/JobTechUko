@@ -66,7 +66,7 @@ pnpm build        # turbo run build
 pnpm lint         # turbo run lint
 pnpm typecheck    # turbo run typecheck
 pnpm test         # unit tests (Vitest) in all packages
-pnpm test:e2e     # Playwright end-to-end tests (local only; needs apps/web/.env.test.local)
+pnpm test:e2e     # Playwright end-to-end tests (local only; needs apps/web/.env.test.local; always the fake AI provider)
 pnpm test:db      # database integration tests: CI only (the `db` job); never run them on the office laptop
 pnpm design:contrast  # WCAG contrast check of design tokens and template paper colors
 pnpm check:bundle  # after a build: fails if source constant names survive in production chunks (minifier bug guard)
@@ -191,7 +191,8 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 - **E2E selectors:** use roles and labels (`getByRole`, `getByLabel`). Because all editor section forms stay mounted, read fields through the `field(page, label)` helper (visible only).
 - **CI** (`.github/workflows/ci.yml`): on every push and PR it runs install, typecheck, lint, unit tests, build, `check:bundle` and the contrast check. CI uses **dummy `NEXT_PUBLIC_*` values** (the build never calls Supabase), leaves every AI variable unset (AI off; unit tests use the fake provider) and needs no secrets. Keep it that way.
 - **Database tests** (`packages/db-tests`, CI job `db`, **CI only**): the GitHub Actions runner starts a throwaway Supabase in Docker with all migrations, then `pnpm test:db` checks quotas, concurrent reservations, refund-once, India-midnight resets, the global cap, consent and that signed-in users can't call the server-only functions or write credits/`ai_usage`. They refuse to run against anything but localhost. Each test uses its own far-future day via `p_now`.
-- **E2E runs against the remote project**, so a migration the app depends on must be applied (see "Database and migrations") before running it. For AI flows without keys, set `AI_ENABLED=true AI_PROVIDER=fake` in the shell; shell variables win over `.env.local` and `.env.test.local`.
+- **E2E runs against the remote project**, so a migration the app depends on must be applied (see "Database and migrations") before running it. 
+- **E2E never calls Groq or Gemini:** `playwright.config.ts` passes `E2E_AI_ENV` (`AI_ENABLED=true`, `AI_PROVIDER=fake`, empty `GROQ_API_KEY`, Gemini off) to the test server, which overrides `.env.local`. The config refuses to run if the shell or `.env.test.local` sets one of them to anything else, and it never reuses a server it didn't start (`reuseExistingServer: false`). `.env.test.example` lists the same values. Don't weaken this.
 
 ## Production-only bugs: lessons kept
 
