@@ -2,7 +2,6 @@ import {
   ACTION_VERBS,
   AnalysisResultSchema,
   EDITABLE_FIELDS,
-  SECTION_TITLE,
   untrusted,
   untrustedDataRule,
   type AnalysisResult,
@@ -130,21 +129,28 @@ export function fakeResumeAnalysis(resume: Resume): AnalysisResult {
   const present = (["summary", "education", "experience", "projects", "skills"] as const).filter((k) =>
     k === "summary" ? Boolean(resume.summary) : resume[k].length > 0,
   );
+  const strengths = [
+    resume.education.length ? "Education details are easy to scan." : null,
+    resume.projects.length ? "Projects show hands-on work." : null,
+    resume.experience.length ? "Internship experience stands out for a fresher." : null,
+  ].filter((s): s is string => s !== null);
+  const gaps = [
+    "Few bullets show measurable results.",
+    resume.education.length ? null : "Add your education, including Class XII and your degree.",
+    resume.personal.headline ? "The headline could name the role you want." : "Add a one-line headline.",
+  ].filter((s): s is string => s !== null);
+  const FEEDBACK: Record<(typeof present)[number], string> = {
+    summary: "Keep it to 2-3 lines: who you are, your strongest skills and the role you want.",
+    education: "Put your degree first and include your CGPA or percentage.",
+    experience: "Lead each bullet with what you did and the result it had.",
+    projects: "Say what you built, with which tools, and what it achieved.",
+    skills: "Group skills by type and keep the most relevant ones first.",
+  };
   return {
-    summary:
-      "A solid fresher resume with clear education details. Make your project and internship bullets lead with results, and add numbers where you can.",
-    strengths: [
-      resume.education.length ? "Education details are complete and easy to scan." : "Clear, simple structure.",
-      resume.projects.length ? "Projects show hands-on work." : "Contact details are easy to find.",
-    ],
-    gaps: [
-      "Few bullets show measurable results.",
-      resume.personal.headline ? "The headline could name the role you want." : "Add a one-line headline.",
-    ],
-    sections: present.map((section) => ({
-      section,
-      feedback: `${SECTION_TITLE[section]}: keep it focused on what is most relevant to the roles you are applying for.`,
-    })),
+    summary: `A clear start${resume.projects.length ? " with hands-on project work" : ""}. Make your bullets lead with results, and add numbers where you can.`,
+    strengths: strengths.length ? strengths : ["Clear, simple structure."],
+    gaps,
+    sections: present.map((section) => ({ section, feedback: FEEDBACK[section] })),
     suggestions: suggestions.slice(0, 8),
   };
 }

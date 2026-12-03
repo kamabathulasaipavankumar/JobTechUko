@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sampleResume } from "../fixtures/sample-resume";
 import { ResumeSchema, type Resume } from "../schemas/resume";
 import { applyResumeEdits, editStatus, invertEdit, textAt } from "./apply";
-import { diffWords } from "./diff";
+import { diffSide, diffWords } from "./diff";
 import { hashResumeContent } from "./fingerprint";
 import { checkNeverInvent, inventedTerms, resumeCorpus } from "./never-invent";
 import { ResumeEditSchema, type ResumeEdit } from "./schema";
@@ -148,12 +148,22 @@ describe("never-invent validator", () => {
 });
 
 describe("diffWords", () => {
+  it("treats a word that only gained punctuation as unchanged", () => {
+    const before = "across two seasons";
+    const after = "across two seasons, improving results by [X]%.";
+    const d = diffWords(before, after);
+    expect(d.filter((s) => s.type === "removed")).toEqual([]);
+    expect(diffSide(d, "before")).toBe(before);
+    expect(diffSide(d, "after")).toBe(after);
+    expect(d.at(-1)).toEqual({ type: "added", text: "improving results by [X]%." });
+  });
+
   it("marks removed and added words, and each side rebuilds exactly", () => {
     const before = "Built 6 REST endpoints in Node.js.";
     const after = "Developed 6 REST endpoints in Node.js for payments.";
     const d = diffWords(before, after);
-    expect(d.filter((s) => s.type !== "added").map((s) => s.text).join("")).toBe(before);
-    expect(d.filter((s) => s.type !== "removed").map((s) => s.text).join("")).toBe(after);
+    expect(diffSide(d, "before")).toBe(before);
+    expect(diffSide(d, "after")).toBe(after);
     expect(d.some((s) => s.type === "removed" && s.text.includes("Built"))).toBe(true);
     expect(d.some((s) => s.type === "added" && s.text.includes("Developed"))).toBe(true);
   });
