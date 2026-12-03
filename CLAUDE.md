@@ -4,6 +4,15 @@ An AI resume builder for final-year students and freshers in India. Users enter 
 
 - **Web first.** `apps/web` is the product today.
 - **Mobile later.** An Expo (React Native) app will be added as `apps/mobile` and will reuse `packages/shared`. Don't put web-only code (React DOM, Next.js, Tailwind) in `packages/shared`.
+- **Requirements and roadmap:** `docs/requirements.md` covers:
+  - the feature list with status
+  - plans and quotas
+  - the AI rules (proposals, never invent)
+  - Phase 2 data model changes
+  - the gap analysis
+  - roadmap steps 2.2–2.10
+
+  Read it before starting a Phase 2 step, and update its status column when a step ships.
 
 ## Audience
 
