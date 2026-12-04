@@ -5,6 +5,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState, useSyncExt
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { renameResumeTitle, saveResumeData } from "@/app/(app)/resume/[id]/actions";
+import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-dialog";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { cn } from "@/lib/utils";
 import { AnalysisPanel } from "./analysis/analysis-panel";
@@ -78,6 +79,7 @@ export function ResumeEditor({
   // Tab roles only where tabs exist: the bottom tabs (phones) control the preview panel.
   const isMd = useMediaQuery("(min-width: 48rem)");
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [zoom, setZoom] = usePreviewZoom();
 
@@ -216,6 +218,7 @@ export function ResumeEditor({
         onOpenTemplates={() => setTemplatesOpen(true)}
         onDownloadPdf={downloadPdf}
         downloading={downloading}
+        onReportBug={() => setReportOpen(true)}
       />
 
       <div className="flex min-h-0 flex-1">
@@ -303,7 +306,7 @@ export function ResumeEditor({
             id={panelId("preview")}
             role={isMd ? undefined : "tabpanel"}
             aria-labelledby={isMd ? undefined : bottomTabId("preview")}
-            className={cn("min-w-0 bg-muted/40 p-4 pb-24 sm:p-6 md:overflow-y-auto md:pb-8", view !== "preview" && "max-md:hidden")}
+            className={cn("min-w-0 bg-muted/40 p-4 pb-24 sm:p-6 md:overflow-y-auto md:pr-14 md:pb-8", view !== "preview" && "max-md:hidden")}
           >
             <ResumePreviewPane
               resume={doc}
@@ -317,6 +320,8 @@ export function ResumeEditor({
 
       <WorkspaceBottomTabs view={view} onChange={selectView} />
       <TemplatesSheet open={templatesOpen} onOpenChange={setTemplatesOpen} resume={doc} onTemplateChange={setTemplate} />
+      <ReportBugTab onClick={() => setReportOpen(true)} />
+      <ReportBugDialog open={reportOpen} onOpenChange={setReportOpen} />
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}
       </p>

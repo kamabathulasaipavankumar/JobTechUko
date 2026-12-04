@@ -101,6 +101,37 @@ test.describe("editor workspace", () => {
     });
   });
 
+  test("Report a bug: an empty message is refused, a real one is sent", async ({ page }) => {
+    await test.step("open a new resume", async () => newResume(page));
+    const dialog = page.getByRole("dialog", { name: "Report a bug" });
+    const message = dialog.getByLabel("What happened?");
+
+    await test.step("the side tab opens the dialog with the privacy hint", async () => {
+      const tab = page.getByRole("button", { name: "Report a bug" });
+      const box = await tab.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      await tab.click();
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText("Don't include passwords.");
+    });
+
+    await test.step("an empty message shows an error under the field and isn't sent", async () => {
+      await dialog.getByRole("button", { name: "Send report" }).click();
+      await expect(dialog.getByText("Tell us a little more (at least 5 characters).")).toBeVisible();
+      await expect(message).toHaveAttribute("aria-invalid", "true");
+      await expect(message).toBeFocused();
+    });
+
+    await test.step("a real message is sent: toast, dialog closes", async () => {
+      // Messages from e2e always start with [e2e], so they're easy to filter out of the feedback table.
+      await message.fill("[e2e] Workspace feedback test: please ignore.");
+      await expect(message).not.toHaveAttribute("aria-invalid");
+      await dialog.getByRole("button", { name: "Send report" }).click();
+      await expect(page.getByText("Thanks! Your report was sent.")).toBeVisible();
+      await expect(dialog).toBeHidden();
+    });
+  });
+
   test("phones: bottom tabs switch modes, Preview is a tab, 44px targets, no sideways scroll", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await test.step("open a new resume", async () => newResume(page));
@@ -146,6 +177,17 @@ test.describe("editor workspace", () => {
       await page.keyboard.press("ArrowRight");
       await expect(tabs.getByRole("tab", { name: "Chat" })).toBeFocused();
       await expect(tabs.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
+    });
+
+    await test.step("Report a bug is in the More menu (no side tab on phones); Cancel sends nothing", async () => {
+      await expect(page.getByRole("button", { name: "Report a bug" })).toBeHidden();
+      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: "Report a bug" }).click();
+      const dialog = page.getByRole("dialog", { name: "Report a bug" });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+      await noSidewaysScroll();
     });
   });
 });

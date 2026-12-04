@@ -17,6 +17,10 @@ Overrides `MASTER.md` for pages under the `(app)` route group.
   - **Middle panel:** the active mode, half the width at md (the preview gets the other half), `minmax(20rem,28rem)` (lg), `minmax(24rem,34rem)` (xl), `minmax(40rem,48rem)` (2xl).
   - **Right:** the live preview, always visible, on a `bg-muted/40` canvas.
 - **Phones (below md):** the rail becomes a fixed **bottom tab bar** with five tabs (Analysis, Tailoring, Edit, Chat, Preview), ≥56px tall, `text-xs` labels, safe-area padding; content gets bottom padding so nothing sits under it. The top bar is sticky under the app header and keeps Back, the title, the ATS chip, Download (icon) and a "More" menu (Tailor to job, Templates & settings, Rename, Report a bug). No sideways scrolling at 375px.
+- **Report a bug:**
+  - On desktop (md and up), a vertical side tab on the right edge of the workspace: `bg-card`, a border, `rounded-l-lg`, 44px wide, with the Bug icon above vertical text. The preview column gets extra right padding (`md:pr-14`), so the tab never covers the page. On phones it's an item in the top bar's More menu.
+  - Both open a `Dialog`: the title "Report a bug", the Textarea "What happened?" with the hint "We'll include this page's address. Don't include passwords." and the buttons Cancel (outline) and Send report (primary inside the dialog). An empty or too-short message shows the error under the field (`aria-invalid`, focus moves to the field), and it re-checks as you type only while the error shows.
+  - Success shows a toast ("Thanks! Your report was sent.") and closes the dialog; other failures show an error toast.
 - **Coming-soon modes** (Tailoring, Chat): an `EmptyState` saying what the mode will do. No fake controls.
 - **Edit mode:** a native `<select>` labelled "Section" at the top of the panel (below 2xl), or a 12rem section list beside the form (2xl). Under the form: "← Previous" and "Next: Education →".
 - **Templates & settings:** a `Sheet` (right panel from sm, bottom sheet on phones) with the template picker and a short note about the page.

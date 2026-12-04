@@ -52,6 +52,7 @@ Status: **Done** (shipped on `main`), **Partial** (some parts exist), **Planned*
 | F16 | Plans and quotas: Free plan with monthly per-feature quotas, daily chat limit, usage display | Done (2.2); paid plans later (F17) | `plans`, `ai_usage`, server-only `reserve_usage`/`complete_usage`/`refund_usage`, header usage menu. |
 | F17 | Paid plans and credit top-ups | Later | Needs real legal pages and a payment provider first. |
 | F18 | DPDP consent, privacy notice, account deletion, data export | Partial: consent at sign-up + one-time prompt and interim notice done (2.2); deletion/export planned (2.10) | Full reviewed legal text before launch. |
+| F19 | Editor workspace: mode rail (Analysis, Tailoring, Edit, Chat), always-visible preview, inline rename, document undo/redo, preview zoom, phone bottom tabs, "Report a bug" | Partial (2.4b): shell, undo/redo, zoom, Edit mode and feedback done; new Analysis mode, drafts, analyzing dialog and tour in Merge 2 | Tailoring and Chat show "Coming soon" until 2.5 / 2.6. Feedback goes to the `feedback` table (insert-only for users, 20 per India day). |
 
 ### 2.1 Rules for every AI feature
 
@@ -332,6 +333,21 @@ Shipped as planned, plus: contact redaction before the AI (restored in code), co
 - **Tests:**
   - **Unit:** extraction on fixture files (a PDF rendered from `sampleResume` with our own renderer, and a DOCX); parse output validates; oversized/empty/wrong-type files are rejected with friendly messages.
   - **E2E:** import the fixture PDF with the mock parser, review, save, and land in the editor with fields filled; the file isn't stored (no Storage call; the route doesn't persist the body).
+
+### 2.4b Editor workspace (in progress)
+
+Two merges to `main`; the user approves each.
+
+- **Merge 1 (done on `step-2.4b-workspace`):**
+  - **Workspace shell:** mode rail and phone bottom tabs (`?view=analysis|tailoring|edit|chat|preview`), a top bar (inline rename, Tailor to job, Templates & settings sheet, Download menu with DOCX "Coming soon") and a preview that is always visible from md.
+  - **Document undo/redo:** a pure history core in shared; Ctrl+Z outside text fields; restores go through the same reset path as `applyEdits`.
+  - **Preview:** zoom (50–200%) and `data-target` marks on every section, entry, field and bullet (the HTML only; the PDF is unchanged).
+  - **"Report a bug":** the `feedback` table (migration `20261204071509_feedback.sql`, db-tests in CI) and a dialog opened from a side tab (desktop) or the More menu (phones).
+- **Merge 2 (planned, `step-2.4b-analysis`):**
+  - **Analysis:** AI-rated priority (prompt change), a streaming analysis route with real progress and cancel (a cancelled call is refunded but still counts toward the per-user daily cap, which needs a migration), and the new Analysis mode (score ring, cards with honest "+N pts", Active/Fixed).
+  - **Preview:** hover highlight with a connector line, and AI changes shown as drafts (Accept / Show / Decline).
+  - **Guided tour** after the first AI analysis.
+- **Tests:** e2e for rename, undo/redo, phone tabs and feedback (Merge 1); draft accept / decline / undo, hover highlight and tour (Merge 2). E2E feedback messages start with `[e2e]`.
 
 ### 2.5 Jobs + tailoring
 
