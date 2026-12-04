@@ -11,7 +11,7 @@ import {
   type StoredAnalysis,
 } from "@resumora/shared";
 import { getCurrentUser } from "@/lib/auth";
-import { filterSuggestions } from "@/lib/ai/analysis";
+import { filterSuggestions, totalDropped } from "@/lib/ai/analysis";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
 import { runAi } from "@/lib/ai/run";
 import { createClient } from "@/lib/supabase/server";
@@ -22,8 +22,9 @@ export type AnalyzeResult = { ok: true; analysis: StoredAnalysis } | { ok: false
  * "Get AI feedback" for one resume, using the analysis quota.
  * - Reads the SAVED resume (the editor flushes autosave first), owner-checked.
  * - reserve -> model -> validate -> post-filter -> complete, or refund (runAi).
- * - The post-filter drops proposals that are stale, invalid or invent facts;
- *   only their count is recorded (usage row and stored analysis).
+ * - The post-filter drops proposals that are stale, invalid, invent facts or
+ *   drop the student's skills, organizations or numbers; only counts are
+ *   recorded (total on the usage row; per reason in the log and the stored analysis).
  * - Stores the result in resumes.analysis with the content hash it was made
  *   from. It NEVER writes resumes.data (B8): accepted changes go through the
  *   editor and autosave.
@@ -54,11 +55,14 @@ export async function analyzeResume(id: string): Promise<AnalyzeResult> {
   try {
     const result = await runAi(resumeAnalysisTask, { resume }, {
       postProcess: ({ discarded, ...data }: AnalysisResult & { discarded: number }) => {
-        // `discarded`: proposals that weren't valid edits as returned by the model.
-        const { kept, dropped } = filterSuggestions(resume, data.suggestions);
-        return { data: { ...data, suggestions: kept }, droppedSuggestions: dropped + discarded };
+        const { kept, reasons } = filterSuggestions(resume, data.suggestions);
+        // `discarded`: proposals that weren't valid edits (or targeted a non-editable field) as returned.
+        const dropReasons = { ...reasons, invalidTarget: reasons.invalidTarget + discarded };
+        return { data: { ...data, suggestions: kept, dropReasons }, droppedSuggestions: totalDropped(dropReasons) };
       },
     });
+    // Counts only, never content: what the post-filter removed and why.
+    if (result.droppedSuggestions) console.info("analyzeResume dropped suggestions", result.data.dropReasons);
     analysis = StoredAnalysisSchema.parse({
       version: 1,
       summary: result.data.summary,
@@ -67,6 +71,7 @@ export async function analyzeResume(id: string): Promise<AnalyzeResult> {
       sections: result.data.sections,
       suggestions: result.data.suggestions,
       dropped: result.droppedSuggestions ?? 0,
+      dropReasons: result.data.dropReasons,
       hash: hashResumeContent(resume),
       model: result.model,
       createdAt: new Date().toISOString(),

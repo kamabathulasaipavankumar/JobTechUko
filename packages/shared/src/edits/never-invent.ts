@@ -17,14 +17,20 @@ import type { EditCore } from "./schema";
  * so the rules can be tuned.
  */
 
-export type NeverInventResult = { ok: true } | { ok: false; found: string[] };
+/** `number`: a new number; `term`: a new skill, organization, degree or tool look-alike. */
+export type NeverInventResult = { ok: true } | { ok: false; reason: "number" | "term"; found: string[] };
 
 /** "[X]", "[N]%", "[number]", "[X] users": allowed placeholders. */
-const PLACEHOLDER = /\[[A-Za-z][A-Za-z ]{0,14}\]%?/g;
-const NUMBER = /\d+(?:[.,]\d+)*/g;
+export const PLACEHOLDER = /\[[A-Za-z][A-Za-z ]{0,14}\]%?/g;
+export const NUMBER = /\d+(?:[.,]\d+)*/g;
 
 /** Every string in the resume, lowercased and space-joined (the "facts" the AI may reuse). */
 export function resumeCorpus(resume: Resume): string {
+  return corpusOf(resume);
+}
+
+/** Every string (and number) inside `value`, lowercased and space-joined. */
+export function corpusOf(value: unknown): string {
   const parts: string[] = [];
   const walk = (value: unknown) => {
     if (typeof value === "string") parts.push(value);
@@ -32,30 +38,30 @@ export function resumeCorpus(resume: Resume): string {
     else if (Array.isArray(value)) value.forEach(walk);
     else if (value && typeof value === "object") Object.values(value).forEach(walk);
   };
-  walk(resume);
+  walk(value);
   return ` ${parts.join(" \n ").toLowerCase()} `;
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Whole-term match in the corpus (term boundaries: not a letter/digit on either side). */
-function corpusHas(corpus: string, term: string): boolean {
+export function corpusHas(corpus: string, term: string): boolean {
   const t = term.toLowerCase().trim();
   if (!t) return true;
   return new RegExp(`(^|[^a-z0-9])${escapeRe(t)}($|[^a-z0-9])`).test(corpus);
 }
 
-function corpusNumbers(corpus: string): Set<string> {
+export function corpusNumbers(corpus: string): Set<string> {
   return new Set((corpus.match(NUMBER) ?? []).map((n) => n.replace(/,/g, "")));
 }
 
-function isSentenceStart(words: string[], i: number): boolean {
+export function isSentenceStart(words: string[], i: number): boolean {
   if (i === 0) return true;
   return /[.!?:;•\-–—]$/.test(words[i - 1]!);
 }
 
-const TECH_SHAPE = /^[A-Za-z][A-Za-z0-9]*([.+#/][A-Za-z0-9+#]*)+$|^[A-Za-z]+[+#]+$/;
-const ACRONYM = /^[A-Z][A-Z0-9&]{1,}s?$/;
+export const TECH_SHAPE = /^[A-Za-z][A-Za-z0-9]*([.+#/][A-Za-z0-9+#]*)+$|^[A-Za-z]+[+#]+$/;
+export const ACRONYM = /^[A-Z][A-Z0-9&]{1,}s?$/;
 
 /** Words in `text` that look like new facts against `corpus`. */
 export function inventedTerms(text: string, corpus: string): string[] {
@@ -103,5 +109,7 @@ export function checkNeverInvent(resume: Resume, edit: EditCore & { id?: string 
     (edit.target.section === "projects" && edit.target.field === "techStack");
   if (isSkillList && !corpusHas(corpus, edit.after.replace(PLACEHOLDER, "").trim())) found.push(edit.after);
 
-  return found.length > 0 ? { ok: false, found: [...new Set(found)] } : { ok: true };
+  if (found.length === 0) return { ok: true };
+  const reason = found.some((f) => /^\d/.test(f)) ? "number" : "term";
+  return { ok: false, reason, found: [...new Set(found)] };
 }

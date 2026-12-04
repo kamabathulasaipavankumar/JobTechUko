@@ -1,6 +1,7 @@
 export * from "./schema";
 export * from "./apply";
 export * from "./never-invent";
+export * from "./never-drop";
 export * from "./diff";
 export * from "./fingerprint";
-export { FACT_TERMS } from "./lexicon";
+export { CONCEPT_TERMS, FACT_TERMS } from "./lexicon";

@@ -1,6 +1,7 @@
 import {
   AnalysisResultSchema,
   ResumeSchema,
+  checkNeverDrop,
   checkNeverInvent,
   editStatus,
   sampleResume,
@@ -55,7 +56,7 @@ describe("resume analysis prompt: data minimization", () => {
 
 describe("fake analysis fixture (CI and e2e)", () => {
   for (const [name, make] of [["strong", strong], ["weak", weak]] as const) {
-    it(`${name} sample: valid, targets current text, passes never-invent`, () => {
+    it(`${name} sample: valid, targets current text, passes never-invent and never-drop`, () => {
       const resume = make();
       const result = fakeResumeAnalysis(resume);
       expect(AnalysisResultSchema.safeParse(result).success).toBe(true);
@@ -63,6 +64,7 @@ describe("fake analysis fixture (CI and e2e)", () => {
       for (const [i, s] of result.suggestions.entries()) {
         expect(editStatus(resume, { ...s, id: `s${i}` }), JSON.stringify(s.target)).toBe("pending");
         expect(checkNeverInvent(resume, s), String(s.after)).toEqual({ ok: true });
+        expect(checkNeverDrop(resume, s), String(s.after)).toEqual({ ok: true });
       }
     });
   }

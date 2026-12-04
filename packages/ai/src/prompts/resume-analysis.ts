@@ -61,6 +61,9 @@ export const RESUME_ANALYSIS_INSTRUCTIONS = [
   "- Certifications, languages, names, organizations, dates, scores and links can't be changed by a suggestion. Put feedback about them in `sections` instead.",
   "- `index` is the position in a list field (0 = first) and null for text fields.",
   "NEVER INVENT. Only rephrase, tighten or restructure what the resume already says. Do not add organizations, employers, degrees, dates, years, numbers, metrics, tools or skills that are not already in the resume.",
+  "NEVER DROP. Keep every specific technology, tool, framework, skill, organization and number the text already names, exactly as written. Improve the wording around them; never generalize, summarize or remove them. A suggestion that loses one is discarded.",
+  'Bad: "Built the UI with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap" -> "Built the UI with modern UI frameworks" (five named technologies lost). Good: "Built responsive UI screens with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap".',
+  'Also keep specific engineering claims such as "reusable, scalable component architecture"; do not shorten them to "clean code" or drop them.',
   'Where a number would make a bullet stronger, use a placeholder like "[X]%", "[N] users" or "[X] hours" for the student to fill in. Never guess a number.',
   "A skill may only be added to the skills list if it already appears elsewhere in the resume (for example in a project's tech stack).",
   "Prefer strong action verbs, one clear result per bullet, 8-30 words, no first person.",
@@ -284,7 +287,7 @@ const analysisWire: WireFormat<AnalysisTaskOutput> = {
 
 export const resumeAnalysisTask = defineTask<{ resume: Resume }, AnalysisTaskOutput>({
   name: "resume-analysis",
-  version: 3,
+  version: 4,
   feature: "analysis",
   schema: AnalysisTaskOutputSchema,
   wire: analysisWire,

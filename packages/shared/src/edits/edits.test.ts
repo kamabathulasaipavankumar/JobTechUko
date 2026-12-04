@@ -4,6 +4,7 @@ import { ResumeSchema, type Resume } from "../schemas/resume";
 import { applyResumeEdits, editStatus, invertEdit, textAt } from "./apply";
 import { diffSide, diffWords } from "./diff";
 import { hashResumeContent } from "./fingerprint";
+import { checkNeverDrop, protectedTerms } from "./never-drop";
 import { checkNeverInvent, inventedTerms, resumeCorpus } from "./never-invent";
 import { ResumeEditSchema, type ResumeEdit } from "./schema";
 
@@ -144,6 +145,94 @@ describe("never-invent validator", () => {
     expect(corpus).toContain("example fintech pvt. ltd.");
     expect(corpus).toContain("8.6");
     expect(inventedTerms("Led the Coding Club as Technical Lead.", corpus)).toEqual([]);
+  });
+});
+
+describe("never-drop validator", () => {
+  // Synthetic bullets modelled on two real cases where a "better" rewrite lost
+  // the student's specific skills (no real person's resume data).
+  const AFORV = "Built responsive web pages with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap.";
+  const NINESTARS = "Designed a reusable, scalable component architecture in React for the document workflow dashboard.";
+  const withCases = (): Resume =>
+    ResumeSchema.parse({
+      ...sampleResume,
+      experience: [
+        { id: "aforv", type: "internship", role: "Frontend Developer Intern", organization: "AFORV", bullets: [AFORV, "Fixed layout bugs reported by users."] },
+        { id: "ninestars", type: "full_time", role: "Software Engineer", organization: "Ninestars", bullets: [NINESTARS] },
+      ],
+    });
+  const bullet = (itemId: string, before: string, after: string, index = 0): ResumeEdit => ({
+    id: "e1",
+    op: "replace",
+    target: { section: "experience", itemId, field: "bullets", index },
+    before,
+    after,
+    reason: "Clearer",
+  });
+
+  it("AFORV: replacing five named technologies with a vague phrase is rejected", () => {
+    const edit = bullet("aforv", AFORV, "Built responsive web pages with modern UI frameworks.");
+    const result = checkNeverDrop(withCases(), edit);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.dropped).toEqual(
+        expect.arrayContaining(["javascript", "html5", "css3", "tailwind css", "material ui", "bootstrap"]),
+      );
+    }
+    // Losing only one of them is rejected too.
+    const one = bullet("aforv", AFORV, "Built responsive web pages with JavaScript, HTML5/CSS3, Tailwind CSS and Material UI.");
+    expect(checkNeverDrop(withCases(), one)).toEqual({ ok: false, dropped: ["bootstrap"] });
+  });
+
+  it("Ninestars: dropping \"reusable, scalable component architecture\" is rejected", () => {
+    const edit = bullet("ninestars", NINESTARS, "Designed React components for the document workflow dashboard.");
+    const result = checkNeverDrop(withCases(), edit);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.dropped).toEqual(expect.arrayContaining(["reusable", "scalable", "component architecture"]));
+  });
+
+  it("rewrites that keep every term pass (both cases; also never-invent)", () => {
+    const resume = withCases();
+    const good = [
+      bullet("aforv", AFORV, "Delivered responsive, mobile-friendly web pages using JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap, cutting load time by [X]%."),
+      bullet("aforv", AFORV, "Developed responsive pages with HTML5 and CSS3, JavaScript, Tailwind CSS, Material UI and Bootstrap."),
+      bullet("ninestars", NINESTARS, "Engineered a reusable, scalable component architecture in React, speeding up the document workflow dashboard by [X]%."),
+    ];
+    for (const edit of good) {
+      expect(checkNeverDrop(resume, edit), edit.after ?? "").toEqual({ ok: true });
+      expect(checkNeverInvent(resume, edit), edit.after ?? "").toEqual({ ok: true });
+    }
+  });
+
+  it("a term may move to another part of the same entry, but not out of it", () => {
+    const resume = withCases();
+    const moved: ResumeEdit = {
+      id: "e1",
+      op: "replace",
+      target: { section: "experience", itemId: "aforv", field: "bullets", index: 1 },
+      before: "Fixed layout bugs reported by users.",
+      after: "Fixed layout bugs that users reported.",
+      reason: "r",
+    };
+    expect(checkNeverDrop(resume, moved)).toEqual({ ok: true });
+    // Removing the AFORV bullet loses its technologies: nothing else in the entry names them.
+    const removed: ResumeEdit = { id: "e2", op: "remove", target: { section: "experience", itemId: "aforv", field: "bullets", index: 0 }, before: AFORV, reason: "r" };
+    expect(checkNeverDrop(resume, removed).ok).toBe(false);
+  });
+
+  it("numbers and organizations must survive; placeholders and additions are free", () => {
+    const resume = base();
+    expect(checkNeverDrop(resume, replaceBullet("Built REST endpoints in Node.js/Express for a UPI reconciliation dashboard."))).toEqual({
+      ok: false,
+      dropped: ["6"],
+    });
+    expect(checkNeverDrop(resume, replaceBullet("Built 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard, saving [X] hours a week.")))
+      .toEqual({ ok: true });
+    expect(protectedTerms("Led the Coding Club at PSG College of Technology", resume).terms).toEqual(
+      expect.arrayContaining(["psg college of technology", "coding", "club"]),
+    );
+    const add: ResumeEdit = { id: "e3", op: "add", target: { section: "experience", itemId: "exp-1", field: "bullets" }, after: "Wrote unit tests.", reason: "r" };
+    expect(checkNeverDrop(resume, add)).toEqual({ ok: true });
   });
 });
 

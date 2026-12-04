@@ -14,22 +14,45 @@ const replace = (after: string, before = BULLET, itemId = "exp-1"): EditCore => 
 
 describe("filterSuggestions (server post-filter for AI proposals)", () => {
   it("keeps valid proposals and gives them stable ids", () => {
-    const { kept, dropped } = filterSuggestions(resume(), [replace("Developed 6 REST endpoints in Node.js/Express, cutting load by [X]%.")]);
+    const { kept, dropped } = filterSuggestions(resume(), [replace("Developed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard, cutting load by [X]%.")]);
     expect(dropped).toBe(0);
     expect(kept).toEqual([expect.objectContaining({ id: "s1", op: "replace" })]);
   });
 
-  it("drops invented facts, stale text, unknown targets and duplicates, and counts them", () => {
-    const { kept, dropped } = filterSuggestions(resume(), [
-      replace("Built 6 REST endpoints at Google for a UPI dashboard."), // invents an employer
-      replace("Built 17 REST endpoints."), // invents a number
+  it("drops invented facts, stale text, unknown targets and duplicates, and counts them by reason", () => {
+    const VALID = "Developed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.";
+    const { kept, dropped, reasons } = filterSuggestions(resume(), [
+      replace("Built 6 REST endpoints in Node.js/Express at Google for a UPI dashboard."), // invents an employer
+      replace("Built 17 REST endpoints in Node.js/Express."), // invents a number
       replace("Developed REST endpoints.", "Some text that isn't there"), // stale
       replace("Developed REST endpoints.", BULLET, "no-such-item"), // unknown target
-      replace("Developed 6 REST endpoints for a UPI reconciliation dashboard."), // valid
-      replace("Developed 6 REST endpoints for a UPI reconciliation dashboard."), // duplicate
+      replace(VALID), // valid
+      replace(VALID), // duplicate
       { op: "replace", target: { section: "personal", field: "headline" }, before: sampleResume.personal.headline, after: "x".repeat(200), reason: "r" }, // too long once applied
+      replace("Developed 6 REST endpoints with modern backend tools for a UPI reconciliation dashboard."), // drops Node.js/Express
     ]);
     expect(kept.map((k) => k.id)).toEqual(["s5"]);
-    expect(dropped).toBe(6);
+    expect(dropped).toBe(7);
+    expect(reasons).toEqual({ neverInventNumber: 1, neverInventTerm: 1, neverDrop: 1, invalidTarget: 3, duplicate: 1 });
+  });
+
+  it("the two reported cases are dropped as never-drop; rewrites that keep every term are kept", () => {
+    const AFORV = "Built responsive web pages with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap.";
+    const NINESTARS = "Designed a reusable, scalable component architecture in React for the document workflow dashboard.";
+    const doc = ResumeSchema.parse({
+      ...sampleResume,
+      experience: [
+        { id: "aforv", type: "internship", role: "Frontend Developer Intern", organization: "AFORV", bullets: [AFORV] },
+        { id: "ninestars", type: "full_time", role: "Software Engineer", organization: "Ninestars", bullets: [NINESTARS] },
+      ],
+    });
+    const { kept, reasons } = filterSuggestions(doc, [
+      replace("Built responsive web pages with modern UI frameworks.", AFORV, "aforv"),
+      replace("Designed React components for the document workflow dashboard.", NINESTARS, "ninestars"),
+      replace("Created responsive web pages with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap for [N] users.", AFORV, "aforv"),
+      replace("Engineered a reusable, scalable component architecture in React for the document workflow dashboard.", NINESTARS, "ninestars"),
+    ]);
+    expect(kept.map((k) => k.id)).toEqual(["s3", "s4"]);
+    expect(reasons.neverDrop).toBe(2);
   });
 });
