@@ -1,13 +1,8 @@
 "use client";
 
-import {
-  createLineSplitter,
-  parseAnalysisEvent,
-  type AnalysisStep,
-  type AnalysisStreamEvent,
-  type StoredAnalysis,
-} from "@resumora/shared";
+import type { AnalysisStep, StoredAnalysis } from "@resumora/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readAnalysisStream } from "./read-analysis-stream";
 
 /** "saving" is the client's own step (autosave flush); the rest come from the server. */
 export type RunStep = "saving" | AnalysisStep;
@@ -49,8 +44,9 @@ export function useAnalysisRun({
     controllerRef.current = controller;
     let reached: RunStep = "saving";
     const advance = (step: RunStep) => {
+      if (RUN_STEPS.indexOf(step) <= RUN_STEPS.indexOf(reached) && step !== "saving") return; // never backwards
       reached = step;
-      setRun({ phase: "running", reached: step, cancelling: false });
+      setRun((current) => ({ phase: "running", reached: step, cancelling: current.phase === "running" && current.cancelling }));
     };
     const fail = (error: string) => setRun({ phase: "error", error, reached });
     advance("saving");
@@ -62,6 +58,9 @@ export function useAnalysisRun({
         return;
       }
       if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
+      // The request is on its way. A real client-side step, so the dialog moves on
+      // even if a proxy or browser holds the server's progress events until the end.
+      advance("started");
       const response = await fetch(`/api/resume/${encodeURIComponent(resumeId)}/analysis`, {
         method: "POST",
         signal: controller.signal,
@@ -72,23 +71,7 @@ export function useAnalysisRun({
         return;
       }
 
-      let final: AnalysisStreamEvent | null = null;
-      const handle = (line: string) => {
-        const event = parseAnalysisEvent(line);
-        if (!event) return;
-        if (event.type === "progress") advance(event.step);
-        else final = event;
-      };
-      const split = createLineSplitter();
-      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        split.push(value).forEach(handle);
-      }
-      split.end().forEach(handle);
-
-      const result = final as AnalysisStreamEvent | null;
+      const result = await readAnalysisStream(response.body, (event) => advance(event.step));
       if (result?.type === "done") {
         setRun({ phase: "idle" });
         onDoneRef.current(result.analysis);

@@ -137,6 +137,49 @@ test.describe("analysis mode", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   });
 
+  test("buffered progress: Cancel works while waiting; when every step arrives at once at the end, it completes normally", async ({ page }) => {
+    // Some proxies and browsers hold a streamed response until the end. Recreate that:
+    // the real route answers, but the browser only gets the whole body when we release it.
+    await resumeWithBullet(page);
+    await openMode(page, "Analysis");
+    const dialog = page.getByRole("dialog", { name: "Getting AI feedback" });
+    const ROUTE = "**/api/resume/*/analysis";
+
+    await test.step("Cancel while nothing has arrived: the dialog closes, no error, nothing sent", async () => {
+      await page.route(ROUTE, () => new Promise(() => {})); // held forever, never reaches the server
+      await page.getByRole("button", { name: "Get AI feedback" }).click();
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText("Sending your resume to the AI (in progress)")).toBeAttached();
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
+      await expect(page.locator(`[role="alert"]:not(#__next-route-announcer__)`)).toHaveCount(0); // Next.js' route announcer is role=alert too
+      await expect(page.getByRole("button", { name: "Get AI feedback" })).toBeEnabled();
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+    });
+
+    await test.step("every step arrives in one burst at the end: the dialog finishes and the result shows", async () => {
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      await page.route(ROUTE, async (route) => {
+        const response = await route.fetch(); // the real streaming route (fake provider), read to the end
+        const body = await response.text();
+        await released;
+        await route.fulfill({ response, body });
+      });
+      await page.getByRole("button", { name: "Get AI feedback" }).click();
+      await expect(dialog.getByText("Sending your resume to the AI (in progress)")).toBeAttached();
+      await page.waitForTimeout(2_000); // the wait itself is the point: no timeout, no error while held
+      await expect(dialog.getByRole("button", { name: "Cancel" })).toBeEnabled();
+      await expect(page.locator(`[role="alert"]:not(#__next-route-announcer__)`)).toHaveCount(0); // Next.js' route announcer is role=alert too
+      release();
+      await expect(dialog).toBeHidden({ timeout: 30_000 });
+      await expect(page.getByText("AI overview")).toBeVisible();
+      await expect(bulletCard(page)).toBeVisible();
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+    });
+  });
+
   test("the workspace tour runs once, after the first AI analysis", async ({ page }) => {
     await resumeWithBullet(page);
 

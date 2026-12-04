@@ -115,7 +115,7 @@ export function AnalysisMode({
 
   const cancelRun = useCallback(() => {
     cancel();
-    toast("Cancelled", { description: "Nothing was used from your monthly allowance." });
+    toast("Cancelled", { description: "Nothing is used from your monthly allowance unless the AI had already answered." });
   }, [cancel]);
 
   const outdated = analysis ? hashResumeContent(doc) !== analysis.hash : false;

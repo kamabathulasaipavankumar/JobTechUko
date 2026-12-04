@@ -22,6 +22,18 @@ import { isSameOrigin } from "@/lib/http";
 export const maxDuration = 60;
 
 const HEADERS = { "Cache-Control": "private, no-store" };
+/**
+ * The stream must reach the browser event by event: `no-transform` stops
+ * response compression (Next's gzip would otherwise hold the small progress
+ * lines until the end) and proxies from rewriting it; X-Accel-Buffering stops
+ * proxy buffering.
+ */
+const STREAM_HEADERS = {
+  "Cache-Control": "private, no-store, no-transform",
+  "Content-Type": "application/x-ndjson; charset=utf-8",
+  "X-Content-Type-Options": "nosniff",
+  "X-Accel-Buffering": "no",
+};
 
 function fail(status: number, error: string) {
   return Response.json({ type: "error", error } satisfies AnalysisStreamEvent, { status, headers: HEADERS });
@@ -36,37 +48,33 @@ export async function POST(request: Request, ctx: RouteContext<"/api/resume/[id]
   const loaded = await loadResumeForAnalysis(user.id, id);
   if (!loaded.ok) return fail(loaded.status, loaded.error);
 
+  // Return the readable side at once and write events from a separate task, so
+  // each event is flushed as it happens (work inside a ReadableStream's async
+  // start() can hold the first chunks until it resolves).
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = writable.getWriter();
   const encoder = new TextEncoder();
-  const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      let open = true;
-      const send = (event: AnalysisStreamEvent) => {
-        if (!open) return;
-        try {
-          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
-        } catch {
-          open = false; // the client went away
-        }
-      };
-      const result = await runResumeAnalysis({
-        userId: user.id,
-        id: loaded.id,
-        resume: loaded.resume,
-        signal: request.signal,
-        onStep: (step) => send({ type: "progress", step }),
-      });
-      send(result.ok ? { type: "done", analysis: result.analysis } : { type: "error", error: result.error, code: result.code });
-      if (open) {
-        try {
-          controller.close();
-        } catch {
-          // already closed by a disconnect
-        }
-      }
-    },
-  });
+  let open = true;
+  const send = async (event: AnalysisStreamEvent) => {
+    if (!open) return;
+    try {
+      await writer.write(encoder.encode(`${JSON.stringify(event)}\n`));
+    } catch {
+      open = false; // the client went away
+    }
+  };
 
-  return new Response(stream, {
-    headers: { ...HEADERS, "Content-Type": "application/x-ndjson; charset=utf-8", "X-Content-Type-Options": "nosniff" },
-  });
+  void (async () => {
+    const result = await runResumeAnalysis({
+      userId: user.id,
+      id: loaded.id,
+      resume: loaded.resume,
+      signal: request.signal,
+      onStep: (step) => void send({ type: "progress", step }),
+    });
+    await send(result.ok ? { type: "done", analysis: result.analysis } : { type: "error", error: result.error, code: result.code });
+    if (open) await writer.close().catch(() => {});
+  })();
+
+  return new Response(readable, { headers: STREAM_HEADERS });
 }
