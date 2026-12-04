@@ -17,7 +17,7 @@ import {
   XIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -184,10 +184,22 @@ function InlineTitle({
   onRename: (title: string) => Promise<RenameOutcome>;
 }) {
   const pencilRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+
+  // Focus goes back to the pencil once it's rendered again (a frame timer can
+  // fire before the re-render, leaving focus on the page body).
+  useEffect(() => {
+    if (!editing && returnFocus.current) {
+      returnFocus.current = false;
+      // Only when focus would otherwise be lost (Enter, Esc, Save): a click elsewhere keeps its focus.
+      const active = document.activeElement;
+      if (!active || active === document.body) pencilRef.current?.focus();
+    }
+  }, [editing]);
 
   function stop() {
+    returnFocus.current = true;
     setEditing(false);
-    requestAnimationFrame(() => pencilRef.current?.focus());
   }
 
   if (editing) return <TitleEditor title={title} onRename={onRename} onDone={stop} />;

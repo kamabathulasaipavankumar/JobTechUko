@@ -10,8 +10,24 @@ import { ACTION_VERBS, CLICHES } from "./action-verbs";
 export type AtsCategoryKey = "contact" | "sections" | "bullets" | "length" | "consistency";
 export type AtsTarget = { section: "personal" | SectionKey; itemId?: string; field?: string; index?: number };
 export type AtsSeverity = "high" | "medium" | "low";
+/**
+ * Stable id of the rule behind a tip (unlike `id`, which is numbered per run):
+ * keys "Fixed" tracking and the "Why and how to fix" text (ATS_RULE_HELP).
+ */
+export const ATS_RULES = [
+  "contact-phone", "contact-city", "contact-links",
+  "education-score", "education-missing", "skills-few", "skills-missing",
+  "entries-few", "entries-missing", "summary-buzzwords", "summary-missing", "headline-missing",
+  "experience-bullets-few", "project-bullets-few", "bullets-missing",
+  "bullet-verb", "bullet-number", "bullet-length", "bullet-first-person", "bullet-duplicate",
+  "length-over", "length-room", "length-short",
+  "dates-missing", "education-year", "dates-order",
+] as const;
+export type AtsRule = (typeof ATS_RULES)[number];
+
 export type AtsSuggestion = {
   id: string;
+  rule: AtsRule;
   category: AtsCategoryKey;
   severity: AtsSeverity;
   message: string;
@@ -61,18 +77,18 @@ type Bullet = { section: "experience" | "projects"; itemId: string; index: numbe
 export function scoreResume(resume: Resume): AtsResult {
   const suggestions: AtsSuggestion[] = [];
   let seq = 0;
-  const suggest = (category: AtsCategoryKey, severity: AtsSeverity, message: string, target: AtsTarget) =>
-    suggestions.push({ id: `${category}-${++seq}`, category, severity, message, target });
+  const suggest = (rule: AtsRule, category: AtsCategoryKey, severity: AtsSeverity, message: string, target: AtsTarget) =>
+    suggestions.push({ id: `${category}-${++seq}`, rule, category, severity, message, target });
 
   /* ------------------------------------------------------------ Contact (15) */
   const p = resume.personal;
   let contact = 6; // name and email are required by the schema
   if (p.phone) contact += 3;
-  else suggest("contact", "high", "Add a phone number so recruiters can call you.", { section: "personal", field: "phone" });
+  else suggest("contact-phone", "contact", "high", "Add a phone number so recruiters can call you.", { section: "personal", field: "phone" });
   if (p.city) contact += 2;
-  else suggest("contact", "low", "Add your city: many recruiters filter by location.", { section: "personal", field: "city" });
+  else suggest("contact-city", "contact", "low", "Add your city: many recruiters filter by location.", { section: "personal", field: "city" });
   if (p.links.some((l) => PROFILE_LINK.test(`${l.label} ${l.url}`))) contact += 4;
-  else suggest("contact", "medium", "Add a LinkedIn or GitHub link.", { section: "personal", field: "links" });
+  else suggest("contact-links", "contact", "medium", "Add a LinkedIn or GitHub link.", { section: "personal", field: "links" });
 
   /* ----------------------------------------------------------- Sections (25) */
   let sections = 0;
@@ -83,37 +99,37 @@ export function scoreResume(resume: Resume): AtsResult {
       resume.education[0]!;
     if (degree.score) sections += 2;
     else
-      suggest("sections", "medium", "Add your CGPA or percentage.", { section: "education", itemId: degree.id, field: "score" });
+      suggest("education-score", "sections", "medium", "Add your CGPA or percentage.", { section: "education", itemId: degree.id, field: "score" });
   } else {
-    suggest("sections", "high", "Add your education: it's the first thing fresher recruiters check.", { section: "education" });
+    suggest("education-missing", "sections", "high", "Add your education: it's the first thing fresher recruiters check.", { section: "education" });
   }
   const skillCount = resume.skills.reduce((n, g) => n + g.skills.length, 0);
   if (skillCount >= 6) sections += 6;
   else if (skillCount > 0) {
     sections += 3;
-    suggest("sections", "medium", "List at least 6 relevant skills, grouped (Languages, Frameworks, Tools).", {
+    suggest("skills-few", "sections", "medium", "List at least 6 relevant skills, grouped (Languages, Frameworks, Tools).", {
       section: "skills",
     });
-  } else suggest("sections", "high", "Add a Skills section.", { section: "skills" });
+  } else suggest("skills-missing", "sections", "high", "Add a Skills section.", { section: "skills" });
   const entries = resume.experience.length + resume.projects.length;
   if (entries >= 2) sections += 7;
   else if (entries === 1) {
     sections += 4;
-    suggest("sections", "medium", "Add another project or internship: two or more make a stronger resume.", {
+    suggest("entries-few", "sections", "medium", "Add another project or internship: two or more make a stronger resume.", {
       section: "projects",
     });
-  } else suggest("sections", "high", "Add projects or internships: they carry a fresher resume.", { section: "projects" });
+  } else suggest("entries-missing", "sections", "high", "Add projects or internships: they carry a fresher resume.", { section: "projects" });
   const summaryCliches = CLICHES.filter((c) => (resume.summary ?? "").toLowerCase().includes(c));
   if (resume.summary && summaryCliches.length === 0) sections += 3;
   else if (resume.summary) {
     sections += 1;
-    suggest("sections", "medium", `Replace buzzwords like "${summaryCliches[0]}" with a concrete skill or result.`, {
+    suggest("summary-buzzwords", "sections", "medium", `Replace buzzwords like "${summaryCliches[0]}" with a concrete skill or result.`, {
       section: "summary",
       field: "summary",
     });
-  } else suggest("sections", "low", "Add a 2–3 line summary of who you are and the role you want.", { section: "summary", field: "summary" });
+  } else suggest("summary-missing", "sections", "low", "Add a 2–3 line summary of who you are and the role you want.", { section: "summary", field: "summary" });
   if (p.headline) sections += 2;
-  else suggest("sections", "low", "Add a one-line headline under your name.", { section: "personal", field: "headline" });
+  else suggest("headline-missing", "sections", "low", "Add a one-line headline under your name.", { section: "personal", field: "headline" });
 
   /* ------------------------------------------------------------ Bullets (30) */
   const bullets: Bullet[] = [
@@ -125,12 +141,12 @@ export function scoreResume(resume: Resume): AtsResult {
   const covered = [
     ...resume.experience.map((e) => {
       const ok = e.bullets.length >= 2;
-      if (!ok) suggest("bullets", "high", `Add at least 2 bullets to "${e.role}".`, { section: "experience", itemId: e.id, field: "bullets" });
+      if (!ok) suggest("experience-bullets-few", "bullets", "high", `Add at least 2 bullets to "${e.role}".`, { section: "experience", itemId: e.id, field: "bullets" });
       return ok;
     }),
     ...resume.projects.map((pr) => {
       const ok = pr.bullets.length >= 2 || (pr.bullets.length >= 1 && Boolean(pr.description));
-      if (!ok) suggest("bullets", "medium", `Describe "${pr.name}" in 2 bullets: what you built and the result.`, { section: "projects", itemId: pr.id, field: "bullets" });
+      if (!ok) suggest("project-bullets-few", "bullets", "medium", `Describe "${pr.name}" in 2 bullets: what you built and the result.`, { section: "projects", itemId: pr.id, field: "bullets" });
       return ok;
     }),
   ];
@@ -138,9 +154,9 @@ export function scoreResume(resume: Resume): AtsResult {
 
   if (bullets.length > 0) {
     const ratio = (pred: (b: Bullet) => boolean) => bullets.filter(pred).length / bullets.length;
-    const report = (pred: (b: Bullet) => boolean, severity: AtsSeverity, message: string) => {
+    const report = (rule: AtsRule, pred: (b: Bullet) => boolean, severity: AtsSeverity, message: string) => {
       bullets.filter((b) => !pred(b)).slice(0, PER_RULE).forEach((b) =>
-        suggest("bullets", severity, message, { section: b.section, itemId: b.itemId, field: "bullets", index: b.index }),
+        suggest(rule, "bullets", severity, message, { section: b.section, itemId: b.itemId, field: "bullets", index: b.index }),
       );
     };
     const verb = (b: Bullet) => ACTION_VERBS.has(firstWord(b.text));
@@ -155,12 +171,12 @@ export function scoreResume(resume: Resume): AtsResult {
     bulletScore += 8 * Math.min(1, ratio(number) / 0.5); // half the bullets with a number is full marks
     bulletScore += 5 * ratio(length);
     bulletScore += 3 * ratio(noFirstPerson);
-    report(verb, "medium", "Start with a strong action verb (Built, Led, Improved…).");
-    report(number, "medium", "Add a number: users, time saved, % improvement (use [X] if you need to check).");
-    report(length, "low", "Aim for 8–30 words: one clear action and its result.");
-    report(noFirstPerson, "low", 'Drop "I" and "my": start with the verb.');
+    report("bullet-verb", verb, "medium", "Start with a strong action verb (Built, Led, Improved…).");
+    report("bullet-number", number, "medium", "Add a number: users, time saved, % improvement (use [X] if you need to check).");
+    report("bullet-length", length, "low", "Aim for 8–30 words: one clear action and its result.");
+    report("bullet-first-person", noFirstPerson, "low", 'Drop "I" and "my": start with the verb.');
   } else if (entries > 0) {
-    suggest("bullets", "high", "Add bullets to your projects or internships.", { section: resume.experience.length ? "experience" : "projects" });
+    suggest("bullets-missing", "bullets", "high", "Add bullets to your projects or internships.", { section: resume.experience.length ? "experience" : "projects" });
   }
 
   /* ------------------------------------------------------------- Length (15) */
@@ -168,14 +184,14 @@ export function scoreResume(resume: Resume): AtsResult {
   let length: number;
   if (fill > 1) {
     length = Math.max(0, 15 - Math.round((fill - 1) * 30));
-    suggest("length", "high", "Your resume is longer than one page: trim older or weaker points.", { section: "projects" });
+    suggest("length-over", "length", "high", "Your resume is longer than one page: trim older or weaker points.", { section: "projects" });
   } else if (fill >= 0.6) length = 15;
   else if (fill >= 0.4) {
     length = 8;
-    suggest("length", "low", "There's room on the page: add a project, certification or achievement.", { section: "projects" });
+    suggest("length-room", "length", "low", "There's room on the page: add a project, certification or achievement.", { section: "projects" });
   } else {
     length = 5;
-    suggest("length", "medium", "Your resume is quite short: add projects, skills and achievements.", { section: "projects" });
+    suggest("length-short", "length", "medium", "Your resume is quite short: add projects, skills and achievements.", { section: "projects" });
   }
 
   /* -------------------------------------------------------- Consistency (15) */
@@ -185,13 +201,13 @@ export function scoreResume(resume: Resume): AtsResult {
   resume.experience
     .filter((e) => !e.dates?.start)
     .slice(0, PER_RULE)
-    .forEach((e) => suggest("consistency", "medium", `Add dates to "${e.role}".`, { section: "experience", itemId: e.id, field: "dates" }));
+    .forEach((e) => suggest("dates-missing", "consistency", "medium", `Add dates to "${e.role}".`, { section: "experience", itemId: e.id, field: "dates" }));
   const datedEdu = resume.education.filter((e) => e.dates?.end || e.dates?.start || e.dates?.current);
   consistency += resume.education.length ? 3 * (datedEdu.length / resume.education.length) : 3;
   resume.education
     .filter((e) => !(e.dates?.end || e.dates?.start || e.dates?.current))
     .slice(0, PER_RULE)
-    .forEach((e) => suggest("consistency", "low", `Add the year for "${e.institution}".`, { section: "education", itemId: e.id, field: "dates" }));
+    .forEach((e) => suggest("education-year", "consistency", "low", `Add the year for "${e.institution}".`, { section: "education", itemId: e.id, field: "dates" }));
 
   const ranged = [
     ...resume.experience.map((e) => ({ section: "experience" as const, id: e.id, dates: e.dates })),
@@ -201,7 +217,7 @@ export function scoreResume(resume: Resume): AtsResult {
   const backwards = ranged.filter((r) => r.dates?.start && r.dates.end && r.dates.end < r.dates.start);
   consistency += backwards.length ? 0 : 3;
   backwards.slice(0, PER_RULE).forEach((r) =>
-    suggest("consistency", "high", "The end date is before the start date.", { section: r.section, itemId: r.id, field: "dates" }),
+    suggest("dates-order", "consistency", "high", "The end date is before the start date.", { section: r.section, itemId: r.id, field: "dates" }),
   );
 
   const seen = new Map<string, Bullet>();
@@ -213,7 +229,7 @@ export function scoreResume(resume: Resume): AtsResult {
   });
   consistency += duplicates.length ? 0 : 4;
   duplicates.slice(0, PER_RULE).forEach((b) =>
-    suggest("consistency", "medium", "This bullet repeats another one.", { section: b.section, itemId: b.itemId, field: "bullets", index: b.index }),
+    suggest("bullet-duplicate", "consistency", "medium", "This bullet repeats another one.", { section: b.section, itemId: b.itemId, field: "bullets", index: b.index }),
   );
 
   // Nothing to be consistent about yet: no free points for an empty resume.

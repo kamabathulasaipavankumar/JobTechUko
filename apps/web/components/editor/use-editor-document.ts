@@ -12,7 +12,6 @@ import {
   type ResumeEdit,
 } from "@resumora/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ApplyOutcome } from "./analysis/analysis-panel";
 import { createSectionRegistry } from "./section-registry";
 import { getEditorSection, type EditorSectionKey } from "./sections";
 
@@ -25,6 +24,12 @@ const FORM_KEYS: readonly EditorSectionKey[] = ["personal", ...SectionKeySchema.
  * history steps (they would wipe redo), so recording pauses briefly.
  */
 const ECHO_MS = 400;
+
+/** What applyEdits returns. */
+export type ApplyOutcome =
+  | { ok: true }
+  | { ok: false; kind: "blocked"; sections: string[] }
+  | { ok: false; kind: "failed"; message: string };
 
 export type UpdateOptions = {
   /** For undo announcements ("Undid: template change"). */

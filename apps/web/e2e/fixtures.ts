@@ -190,6 +190,28 @@ export async function openSection(page: Page, name: string) {
   await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
 }
 
+/**
+ * "Get AI feedback" (or "Re-analyze") in the Analysis mode, through the
+ * streaming route with the fake provider: waits for the analyzing dialog to
+ * close. The workspace tour opens after a user's first analysis in a browser
+ * (each test has a fresh one): `tour: "skip"` (default) skips it, "keep"
+ * leaves it open for the tour test.
+ */
+export async function runAnalysis(page: Page, { tour = "skip" }: { tour?: "skip" | "keep" } = {}) {
+  await openMode(page, "Analysis");
+  const start = page.getByRole("button", { name: "Get AI feedback" }).or(page.getByRole("button", { name: "Re-analyze" }));
+  await start.first().click();
+  const dialog = page.getByRole("dialog", { name: "Getting AI feedback" });
+  await expect(dialog).toBeHidden({ timeout: 60_000 });
+  await expect(page.getByText("AI overview")).toBeVisible();
+  if (tour === "keep") return;
+  const step = page.getByText(/^Step 1 of \d+$/);
+  if (await step.waitFor({ timeout: 3_000 }).then(() => true, () => false)) {
+    await page.keyboard.press("Escape");
+    await expect(step).toBeHidden();
+  }
+}
+
 /** Downloads the PDF from the editor's Download menu. */
 export async function downloadPdfFromEditor(page: Page) {
   const [download] = await Promise.all([

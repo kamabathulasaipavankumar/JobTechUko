@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { PageContainer } from "@/components/layout/page-container";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getCurrentUser } from "@/lib/auth";
 import { getResume } from "@/lib/resumes";
 import { getMyUsage } from "@/lib/usage";
 
@@ -25,7 +26,7 @@ export default function ResumePage(props: PageProps<"/resume/[id]">) {
 
 async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const [row, usage] = await Promise.all([getResume(id), getMyUsage()]); // getResume 404s if missing, invalid or not yours
+  const [user, row, usage] = await Promise.all([getCurrentUser(), getResume(id), getMyUsage()]); // getResume 404s if missing, invalid or not yours
   // Upgrades older stored versions (e.g. v1) before validating.
   const parsed = parseStoredResume(row.data);
 
@@ -51,6 +52,7 @@ async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">)
   return (
     <ResumeEditor
       id={row.id}
+      userId={user.id}
       title={row.title}
       initialData={parsed.data}
       initialSection={parseEditorSection(query.section)}

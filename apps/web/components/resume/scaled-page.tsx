@@ -37,6 +37,8 @@ export function ScaledPage({
   pageClassName?: string;
   /** Marks the editor's main preview page (tests target it; thumbnails don't set it). */
   "data-preview-page"?: boolean;
+  /** Shows draft marks (`[data-draft]`) on the editor's preview page. */
+  "data-show-draft"?: boolean;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);

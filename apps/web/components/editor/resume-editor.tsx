@@ -1,14 +1,27 @@
 "use client";
 
-import { scoreResume, type AtsTarget, type Resume, type StoredAnalysis, type TemplateId } from "@resumora/shared";
-import { useCallback, useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  applyResumeEdits,
+  scoreResume,
+  targetFallbacks,
+  type AtsTarget,
+  type Resume,
+  type StoredAnalysis,
+  type StoredSuggestion,
+  type TargetLike,
+  type TemplateId,
+} from "@resumora/shared";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { renameResumeTitle, saveResumeData } from "@/app/(app)/resume/[id]/actions";
 import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-dialog";
+import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { cn } from "@/lib/utils";
-import { AnalysisPanel } from "./analysis/analysis-panel";
+import { AnalysisMode } from "./analysis/analysis-mode";
+import { DraftToolbar } from "./draft-toolbar";
+import { PreviewConnector } from "./preview-connector";
 import { ResumePreviewPane } from "./resume-preview-pane";
 import { SaveStatus } from "./save-status";
 import { SectionNav } from "./section-nav";
@@ -45,6 +58,7 @@ import { WorkspaceTopBar, type RenameOutcome } from "./workspace/workspace-top-b
  */
 export function ResumeEditor({
   id,
+  userId,
   title: initialTitle,
   initialData,
   initialSection,
@@ -54,6 +68,8 @@ export function ResumeEditor({
   nextReset,
 }: {
   id: string;
+  /** For per-user browser state (the one-time workspace tour). */
+  userId: string;
   title: string;
   initialData: Resume;
   initialSection: EditorSectionKey;
@@ -82,6 +98,8 @@ export function ResumeEditor({
   const [reportOpen, setReportOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [zoom, setZoom] = usePreviewZoom();
+  /** A highlight "pinned" by a card's location label; cleared when leaving the preview. */
+  const [pinned, setPinned] = useState<TargetLike | null>(null);
 
   // Stable per-section callbacks so each form's subscription isn't torn down every render.
   const handlers = useSectionHandlers(update, setValidity);
@@ -99,6 +117,7 @@ export function ResumeEditor({
   const selectView = useCallback(
     (next: EditorView) => {
       setView(next);
+      if (next !== "preview") setPinned(null);
       syncUrl(section, next);
       if (!isMd) window.scrollTo({ top: 0 });
     },
@@ -152,6 +171,88 @@ export function ResumeEditor({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [doRedo, doUndo]);
+
+  /* ---------------------------------------------------------------- Drafts
+   * AI changes the student chose to try ("Fix with AI") are shown in the
+   * preview first. Only "Accept changes" writes them (applyEdits: B1, one undo
+   * step, autosave); "Decline changes" drops the draft: the document never changed.
+   */
+  const [draft, setDraft] = useState<StoredSuggestion[] | null>(null);
+  const [showDraftChanges, setShowDraftChanges] = useState(true);
+  const draftResult = useMemo(() => (draft ? applyResumeEdits(doc, draft) : null), [doc, draft]);
+  const previewDoc = draftResult?.ok ? draftResult.resume : doc;
+  const draftIds = useMemo(() => new Set((draft ?? []).map((e) => e.id)), [draft]);
+  const draftTargets = useMemo(() => (draft ?? []).map((e) => targetFallbacks(e.target)), [draft]);
+
+  const startDraft = useCallback(
+    (edits: StoredSuggestion[]) => {
+      const previous = draft;
+      setDraft(edits);
+      setShowDraftChanges(true);
+      announce(`${edits.length === 1 ? "The change is" : `${edits.length} changes are`} shown in the preview. Accept or decline them there.`);
+      if (previous?.length) {
+        toast("Replaced the previous draft", { action: { label: "Undo", onClick: () => setDraft(previous) } });
+      }
+      // Phones: show the result straight away (the draft toolbar is on the Preview tab).
+      if (!isMd) selectView("preview");
+    },
+    [announce, draft, isMd, selectView],
+  );
+
+  const acceptDraft = useCallback(() => {
+    if (!draft) return;
+    const outcome = applyEdits(draft, draft.length === 1 ? "AI change" : `${draft.length} AI changes`);
+    if (!outcome.ok) {
+      toast.error(outcome.kind === "blocked" ? `Fix the highlighted fields in ${outcome.sections.join(" and ")} first.` : outcome.message);
+      return;
+    }
+    const count = draft.length;
+    setDraft(null);
+    announce(count === 1 ? "Change applied." : `${count} changes applied.`);
+    toast.success(count === 1 ? "Change applied" : `${count} changes applied`, {
+      duration: 8000,
+      action: { label: "Undo", onClick: () => doUndo() },
+    });
+  }, [announce, applyEdits, doUndo, draft]);
+
+  const declineDraft = useCallback(() => {
+    setDraft(null);
+    announce("Draft declined. Your resume is unchanged.");
+  }, [announce]);
+
+  /* ---------------------------------------------------------- Highlight
+   * Hovering, focusing or tapping a suggestion highlights its exact target in
+   * the preview (and draws a connector on desktop). The card's location label
+   * "pins" the highlight (and opens the Preview tab on phones).
+   */
+  const [hover, setHover] = useState<{ target: TargetLike; from: HTMLElement | null } | null>(null);
+  const [highlightEl, setHighlightEl] = useState<HTMLElement | null>(null);
+  const highlightElRef = useRef<HTMLElement | null>(null);
+  const highlightTarget = hover?.target ?? pinned;
+  const highlightKeys = useMemo(() => (highlightTarget ? targetFallbacks(highlightTarget) : null), [highlightTarget]);
+  const onHighlightElement = useCallback((el: HTMLElement | null) => {
+    if (el === highlightElRef.current) return;
+    highlightElRef.current = el;
+    setHighlightEl(el);
+  }, []);
+  const onHighlight = useCallback((target: TargetLike | null, from: HTMLElement | null) => {
+    setHover(target ? { target, from } : null);
+  }, []);
+  const showInPreview = useCallback(
+    (target: TargetLike) => {
+      setPinned(target);
+      if (!isMd) selectView("preview");
+    },
+    [isMd, selectView],
+  );
+
+  /* The one-time workspace tour, after the user's first successful AI analysis. */
+  const tour = useWorkspaceTour(userId);
+  const { maybeStart } = tour;
+  const onAnalysisDone = useCallback(() => {
+    // Let the analyzing dialog finish closing (and focus settle) before the spotlight opens.
+    window.setTimeout(maybeStart, 300);
+  }, [maybeStart]);
 
   const deferredDoc = useDeferredValue(doc);
   const atsScore = useMemo(() => scoreResume(deferredDoc).score, [deferredDoc]);
@@ -281,7 +382,7 @@ export function ResumeEditor({
               hidden={mode !== "analysis"}
               className="p-4 sm:p-6"
             >
-              <AnalysisPanel
+              <AnalysisMode
                 resumeId={id}
                 doc={doc}
                 invalid={invalid}
@@ -289,8 +390,13 @@ export function ResumeEditor({
                 analysisUsage={analysisUsage}
                 nextReset={nextReset}
                 flushAndWait={flushAndWait}
-                applyEdits={applyEdits}
                 goTo={goTo}
+                draftIds={draftIds}
+                onDraft={startDraft}
+                onHighlight={onHighlight}
+                onShowInPreview={showInPreview}
+                onOpenTemplates={() => setTemplatesOpen(true)}
+                onAnalysisDone={onAnalysisDone}
               />
             </section>
 
@@ -309,10 +415,26 @@ export function ResumeEditor({
             className={cn("min-w-0 bg-muted/40 p-4 pb-24 sm:p-6 md:overflow-y-auto md:pr-14 md:pb-8", view !== "preview" && "max-md:hidden")}
           >
             <ResumePreviewPane
-              resume={doc}
+              resume={previewDoc}
               zoom={zoom}
               className="mx-auto w-full max-w-[52rem]"
               tools={<PreviewTools canUndo={canUndo} canRedo={canRedo} onUndo={doUndo} onRedo={doRedo} zoom={zoom} onZoom={setZoom} />}
+              banner={
+                draft ? (
+                  <DraftToolbar
+                    count={draft.length}
+                    stale={!draftResult?.ok}
+                    showChanges={showDraftChanges}
+                    onToggleShow={() => setShowDraftChanges((v) => !v)}
+                    onAccept={acceptDraft}
+                    onDecline={declineDraft}
+                  />
+                ) : null
+              }
+              highlight={highlightKeys}
+              draftTargets={draftResult?.ok ? draftTargets : undefined}
+              showDraft={showDraftChanges}
+              onHighlightElement={onHighlightElement}
             />
           </div>
         </div>
@@ -321,6 +443,18 @@ export function ResumeEditor({
       <WorkspaceBottomTabs view={view} onChange={selectView} />
       <TemplatesSheet open={templatesOpen} onOpenChange={setTemplatesOpen} resume={doc} onTemplateChange={setTemplate} />
       <ReportBugTab onClick={() => setReportOpen(true)} />
+      <PreviewConnector from={hover?.from ?? null} to={hover ? highlightEl : null} />
+      <WorkspaceTour
+        steps={tour.steps}
+        finished={tour.finished}
+        onEndSpotlight={tour.endSpotlight}
+        onSkip={tour.skip}
+        onKeepEditing={tour.closeFinish}
+        onTailor={() => {
+          tour.closeFinish();
+          selectView("tailoring");
+        }}
+      />
       <ReportBugDialog open={reportOpen} onOpenChange={setReportOpen} />
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}

@@ -3,7 +3,8 @@ import { sampleResume } from "../fixtures/sample-resume";
 import { weakSampleResume } from "../fixtures/weak-sample-resume";
 import { createEmptyResume } from "../resume-factory";
 import { ResumeSchema, type Resume } from "../schemas/resume";
-import { ATS_WEIGHTS, atsBand, scoreResume } from "./score";
+import { ATS_RULE_HELP, atsTipKey } from "./help";
+import { ATS_RULES, ATS_WEIGHTS, atsBand, scoreResume } from "./score";
 
 const strong = () => ResumeSchema.parse(sampleResume);
 const weak = () => ResumeSchema.parse(weakSampleResume);
@@ -106,3 +107,30 @@ describe("scoreResume", () => {
 function BULLET() {
   return "Cut a slow report query from 4s to 300ms by adding PostgreSQL indexes.";
 }
+
+describe("rule ids, help and tip keys", () => {
+  const weak = () => ResumeSchema.parse(weakSampleResume);
+
+  it("every tip carries a known rule with help text", () => {
+    for (const resume of [weak(), createEmptyResume({ fullName: "A B", email: "a@example.com" })]) {
+      for (const tip of scoreResume(resume).suggestions) {
+        expect(ATS_RULES).toContain(tip.rule);
+        expect(ATS_RULE_HELP[tip.rule].length).toBeGreaterThan(20);
+      }
+    }
+    expect(Object.keys(ATS_RULE_HELP).sort()).toEqual([...ATS_RULES].sort());
+  });
+
+  it("tip keys are stable across re-scores (unlike the numbered ids) and disappear when fixed", () => {
+    const resume = weak();
+    const before = scoreResume(resume).suggestions;
+    const again = scoreResume(JSON.parse(JSON.stringify(resume)) as Resume).suggestions;
+    expect(again.map(atsTipKey)).toEqual(before.map(atsTipKey));
+    expect(new Set(before.map(atsTipKey)).size).toBe(before.length);
+
+    const noPhone = { ...resume, personal: { ...resume.personal, phone: undefined } };
+    const phoneTip = scoreResume(noPhone).suggestions.find((t) => t.rule === "contact-phone");
+    expect(phoneTip).toBeDefined();
+    expect(scoreResume(resume).suggestions.map(atsTipKey)).not.toContain(atsTipKey(phoneTip!));
+  });
+});

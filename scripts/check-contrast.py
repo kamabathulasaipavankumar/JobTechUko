@@ -39,6 +39,7 @@ PAIRS = [  # (fg, bg, minimum, note)
     ("success", "background", 4.5, "editor status: saved"),
     ("brand-gradient-foreground", "brand-gradient-from", 4.5, "CTA banner text (gradient start)"),
     ("brand-gradient-foreground", "brand-gradient-to", 4.5, "CTA banner text (gradient end)"),
+    ("preview-mark-ring", "preview-mark", 3.0, "preview highlight / draft outline (non-text)"),
 ]
 bad = 0
 for theme, sel in (("light", ":root"), ("dark", ".dark")):
@@ -74,6 +75,13 @@ for root, _, files in os.walk(TEMPLATES):
                     continue
                 r = cr(paper[key], paper["paper"]); ok = r >= need; bad += not ok
                 print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= {need}) resume-{key} on resume-paper  [{note}]")
+                # Highlighted / draft text in the preview sits on the preview-mark color.
+                mark = block(":root")["preview-mark"]
+                r = cr(paper[key], mark); ok = r >= need; bad += not ok
+                print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= {need}) resume-{key} on preview-mark  [{note}, highlighted]")
+            ring = block(":root")["preview-mark-ring"]
+            r = cr(ring, paper["paper"]); ok = r >= 3.0; bad += not ok
+            print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= 3.0) preview-mark-ring on resume-paper  [highlight outline]")
             # Header band (Modern): name, headline and contact text on the band color.
             if "band" in paper or "bandInk" in paper:
                 if "band" not in paper or "bandInk" not in paper:

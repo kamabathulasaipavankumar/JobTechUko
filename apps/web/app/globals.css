@@ -108,6 +108,10 @@
   --success-foreground: #ffffff;
   --highlight: #fef3c7;
   --highlight-foreground: #92400e;
+  /* Preview marks (hover highlight, draft changes) sit on the resume paper, which is
+     always white (also in dark mode), so they keep one value in both themes. */
+  --preview-mark: #fef3c7;
+  --preview-mark-ring: #0369a1;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --destructive-hover: #b91c1c;
@@ -170,6 +174,8 @@
   --success-foreground: #052e16;
   --highlight: #422006;
   --highlight-foreground: #fde68a;
+  --preview-mark: #fef3c7;
+  --preview-mark-ring: #0369a1;
   --destructive: #f87171;
   --destructive-foreground: #450a0a;
   --destructive-hover: #fca5a5;
@@ -239,6 +245,24 @@
   [role="menuitem"] {
     touch-action: manipulation;
   }
+}
+
+/*
+ * Live preview marks (Step 2.4b). Outline and background only, so nothing moves:
+ * - data-highlight: the place a hovered/focused suggestion points at
+ * - data-draft: text changed by a draft (hidden with "Hide changes")
+ */
+[data-preview-page] [data-highlight] {
+  outline: 3px solid var(--preview-mark-ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+  background-color: var(--preview-mark);
+}
+[data-preview-page][data-show-draft] [data-draft] {
+  outline: 2px dashed var(--preview-mark-ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+  background-color: var(--preview-mark);
 }
 
 /* Respect reduced motion for CSS animations (tw-animate-css, skeleton pulse, transitions). */

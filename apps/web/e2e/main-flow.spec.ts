@@ -14,6 +14,7 @@ import {
   openSection,
   openTemplates,
   previewPage,
+  runAnalysis,
   skipTourIfShown,
   test,
   waitForSaved,
@@ -116,21 +117,25 @@ test.describe("signed-in main flow", () => {
       await page.getByRole("button", { name: /^ATS score \d+ out of 100/ }).click();
       await expect(page.getByRole("tab", { name: "Analysis", exact: true }).locator("visible=true")).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("heading", { name: "ATS score" })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "How to improve" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Suggestions", exact: true })).toBeVisible();
+      await expect(page.getByRole("group", { name: /^Tip: / }).first()).toBeVisible(); // rule-based tips, free
     });
 
-    await test.step("get AI feedback (fake provider through the real quota path)", async () => {
-      await page.getByRole("button", { name: "Get AI feedback" }).click();
-      await expect(page.getByRole("heading", { name: /^Suggested changes/ })).toBeVisible({ timeout: 30_000 });
+    await test.step("get AI feedback (streaming route, fake provider, real quota path)", async () => {
+      await runAnalysis(page);
     });
 
     const bulletCard = page.getByRole("group", { name: /^Suggested change: Projects · PlacementTracker · bullet 1/ });
     const headlineCard = page.getByRole("group", { name: "Suggested change: Basics · headline" });
 
-    await test.step("accept the bullet change: the form shows the new text at once", async () => {
-      await bulletCard.getByRole("button", { name: /^Accept/ }).click();
+    await test.step("Fix with AI shows a draft; Accept changes applies it and the form shows the new text", async () => {
+      await bulletCard.getByRole("button", { name: /^Fix with AI/ }).click();
+      await page.getByRole("region", { name: "Draft changes" }).getByRole("button", { name: /^Accept changes/ }).click();
       await expect(page.getByText("Change applied", { exact: true })).toBeVisible(); // the toast (the live region says "Change applied.")
-      await expect(bulletCard.getByText("Applied")).toBeVisible();
+      await expect(bulletCard).toHaveCount(0); // moved to the Fixed tab
+      await page.getByRole("tab", { name: /^Fixed/ }).click();
+      await expect(bulletCard.getByText("Fixed")).toBeVisible();
+      await page.getByRole("tab", { name: /^Active/ }).click();
       await expect(previewPage(page)).toContainText(ACCEPTED);
       await openMode(page, "Edit");
       await expect(field(page, "Bullet 1")).toHaveValue(ACCEPTED);
@@ -150,7 +155,7 @@ test.describe("signed-in main flow", () => {
       await waitForSaved(page);
       await openMode(page, "Analysis");
       await expect(headlineCard.getByText("This part changed since the suggestion.")).toBeVisible();
-      await expect(headlineCard.getByRole("button", { name: /^Accept/ })).toBeDisabled();
+      await expect(headlineCard.getByRole("button", { name: /^Fix with AI/ })).toBeDisabled();
       // Decline it with the keyboard.
       await headlineCard.getByRole("button", { name: /^Decline suggestion/ }).focus();
       await page.keyboard.press("Enter");
@@ -160,7 +165,7 @@ test.describe("signed-in main flow", () => {
 
     await test.step("reload: the accepted change persisted; the analysis shows again without a new call", async () => {
       await page.reload();
-      await expect(page.getByRole("heading", { name: /^Suggested changes/ })).toBeVisible();
+      await expect(page.getByText("AI overview")).toBeVisible();
       // Content changed since the analysis, so it's marked outdated (re-analysis is the user's choice).
       await expect(page.getByText("Outdated")).toBeVisible();
       await expect(page.getByRole("button", { name: "Get AI feedback" })).toHaveCount(0);
