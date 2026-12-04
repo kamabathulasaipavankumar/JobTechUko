@@ -121,3 +121,14 @@ describe("friendlyZodError", () => {
     expect(ResumeSchema.safeParse(doc).success).toBe(true);
   });
 });
+
+describe("workspace views (?view=)", () => {
+  it("accepts every mode and the phone-only preview tab; anything else is Edit", async () => {
+    const { modeOfView, parseEditorView } = await import("./sections");
+    for (const v of ["analysis", "tailoring", "edit", "chat", "preview"]) expect(parseEditorView(v)).toBe(v);
+    expect(parseEditorView("settings")).toBe("edit");
+    expect(parseEditorView(undefined)).toBe("edit");
+    expect(modeOfView("preview")).toBe("edit");
+    expect(modeOfView("chat")).toBe("chat");
+  });
+});

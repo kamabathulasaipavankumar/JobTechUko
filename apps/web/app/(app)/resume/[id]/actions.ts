@@ -2,6 +2,7 @@
 
 import { ResumeIdSchema, ResumeSchema, scoreResume } from "@resumora/shared";
 import { getCurrentUser } from "@/lib/auth";
+import { renameResumeForCurrentUser, type RenameResult } from "@/lib/resumes";
 import { createClient } from "@/lib/supabase/server";
 
 export type SaveResult = { ok: true; savedAt: string } | { ok: false; error: string };
@@ -41,4 +42,12 @@ export async function saveResumeData(id: string, data: unknown): Promise<SaveRes
     return { ok: false, error: "Resume not found. It may have been deleted." };
   }
   return { ok: true, savedAt: rows[0]!.updated_at };
+}
+
+/**
+ * Inline rename in the editor's top bar. No refresh(): the editor keeps the
+ * new title in its own state (a re-render would disturb the forms).
+ */
+export async function renameResumeTitle(id: string, title: string): Promise<RenameResult> {
+  return renameResumeForCurrentUser({ id, title });
 }

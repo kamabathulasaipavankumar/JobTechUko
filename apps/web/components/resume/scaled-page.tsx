@@ -11,6 +11,9 @@ import { cn } from "@/lib/utils";
  * - `cropHeight` (page px): show only the top of the page, with a soft fade.
  * - `overlay`: extra layers drawn in page coordinates (e.g. the page-break line).
  * - `onContentHeight`: the page's full height in page px (for the one-page check).
+ * - `zoom`: 1 = fit to the container's width (default); above 1 the page is
+ *   wider than the container and scrolls sideways; below 1 it's centered.
+ * - `pageClassName`: classes for the visible page box (shadow, ring).
  */
 export function ScaledPage({
   children,
@@ -18,7 +21,9 @@ export function ScaledPage({
   cropHeight,
   fadeColor,
   onContentHeight,
+  zoom,
   className,
+  pageClassName,
   ...rest
 }: {
   children: ReactNode;
@@ -27,14 +32,16 @@ export function ScaledPage({
   /** Paper color for the crop fade (the template's, not a theme token: paper is always white). */
   fadeColor?: string;
   onContentHeight?: (height: number) => void;
+  zoom?: number;
   className?: string;
+  pageClassName?: string;
   /** Marks the editor's main preview page (tests target it; thumbnails don't set it). */
   "data-preview-page"?: boolean;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const onHeightRef = useRef(onContentHeight);
-  const [scale, setScale] = useState(0);
+  const [fit, setFit] = useState(0);
   const [contentHeight, setContentHeight] = useState<number>(A4.heightPx);
 
   useEffect(() => {
@@ -46,7 +53,7 @@ export function ScaledPage({
     const page = pageRef.current;
     if (!frame || !page) return;
     const observer = new ResizeObserver(() => {
-      setScale(frame.clientWidth / A4.widthPx);
+      setFit(frame.clientWidth / A4.widthPx);
       const height = page.scrollHeight;
       setContentHeight(height);
       onHeightRef.current?.(height);
@@ -58,12 +65,18 @@ export function ScaledPage({
 
   const fullHeight = Math.max(A4.heightPx, contentHeight);
   const height = cropHeight ? Math.min(cropHeight, fullHeight) : fullHeight;
+  const scale = fit * (zoom ?? 1);
 
   return (
-    <div ref={frameRef} className={cn("w-full", className)} {...rest}>
+    <div ref={frameRef} className={cn("w-full", zoom !== undefined && zoom > 1 && "overflow-x-auto", className)} {...rest}>
       <div
-        className={cn("relative overflow-hidden transition-opacity duration-150", scale === 0 && "opacity-0")}
-        style={{ height: height * scale }}
+        className={cn(
+          "relative overflow-hidden transition-opacity duration-150",
+          zoom !== undefined && "mx-auto",
+          scale === 0 && "opacity-0",
+          pageClassName,
+        )}
+        style={{ height: height * scale, width: zoom !== undefined ? A4.widthPx * scale : undefined }}
       >
         <div
           className="absolute top-0 left-0 origin-top-left"

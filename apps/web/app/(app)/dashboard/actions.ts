@@ -3,15 +3,14 @@
 import {
   DEFAULT_RESUME_TITLE,
   RESUME_TITLE_MAX,
-  RenameResumeSchema,
   ResumeIdSchema,
   createEmptyResume,
   scoreResume,
 } from "@resumora/shared";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { getCurrentUser, getProfile } from "@/lib/auth";
+import { renameResumeForCurrentUser } from "@/lib/resumes";
 import { createClient } from "@/lib/supabase/server";
 
 export type ResumeActionResult =
@@ -51,29 +50,8 @@ export async function renameResume(
   _prev: ResumeActionResult | null,
   formData: FormData,
 ): Promise<ResumeActionResult> {
-  const parsed = RenameResumeSchema.safeParse({
-    id: formData.get("id"),
-    title: formData.get("title"),
-  });
-  if (!parsed.success) {
-    return { ok: false, fieldErrors: z.flattenError(parsed.error).fieldErrors };
-  }
-
-  const user = await getCurrentUser();
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("resumes")
-    .update({ title: parsed.data.title })
-    .eq("id", parsed.data.id)
-    .eq("user_id", user.id)
-    .select("id");
-
-  if (error) {
-    console.error("renameResume failed", error);
-    return { ok: false, error: GENERIC_ERROR };
-  }
-  if (data.length === 0) return { ok: false, error: NOT_FOUND };
-
+  const result = await renameResumeForCurrentUser({ id: formData.get("id"), title: formData.get("title") });
+  if (!result.ok) return result;
   refresh();
   return { ok: true };
 }

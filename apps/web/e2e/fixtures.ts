@@ -128,11 +128,70 @@ export function field(page: Page, label: string) {
   return page.getByLabel(label, { exact: true }).locator("visible=true");
 }
 
-/** Choose a template in the editor's picker (radios are visually hidden; users click the label). */
+/**
+ * Choose a template (radios are visually hidden; users click the label). In the
+ * editor the picker is in the "Templates & settings" sheet: opened first, closed after.
+ */
 export async function chooseTemplate(page: Page, label: string) {
   const radio = page.getByRole("radio", { name: label, exact: true }).locator("visible=true");
+  const inSheet = (await radio.count()) === 0;
+  if (inSheet) await openTemplates(page);
   await page.locator("label").filter({ has: radio }).click();
   await expect(radio).toBeChecked();
+  if (inSheet) {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Templates & settings" })).toBeHidden();
+  }
+}
+
+/** Opens the editor's "Templates & settings" sheet (top bar on desktop, the More menu on phones). */
+export async function openTemplates(page: Page) {
+  const button = page.getByRole("button", { name: /^Templates/ }).locator("visible=true");
+  if (await button.count()) await button.click();
+  else {
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Templates & settings" }).click();
+  }
+  await expect(page.getByRole("dialog", { name: "Templates & settings" })).toBeVisible();
+}
+
+/** Switches the workspace mode: the rail on desktop, the bottom tabs on phones. */
+export async function openMode(page: Page, name: "Analysis" | "Tailoring" | "Edit" | "Chat" | "Preview") {
+  const tab = page.getByRole("tab", { name, exact: true }).locator("visible=true");
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
+/**
+ * Opens an Edit section (and the Edit mode if needed): the section select
+ * below 2xl, the section list at 2xl. `name` is the start of the label.
+ */
+export async function openSection(page: Page, name: string) {
+  const heading = page.locator("#editor-section-heading");
+  if (!(await heading.isVisible())) await openMode(page, "Edit");
+  const nav = page.getByRole("navigation", { name: "Resume sections" });
+  if (await nav.isVisible()) {
+    await nav.getByRole("link", { name: new RegExp(`^${name}`) }).click();
+  } else {
+    const select = field(page, "Section");
+    const labels = await select.locator("option").allTextContents();
+    const label = labels.find((l) => l.startsWith(name));
+    if (!label) throw new Error(`No section starting with "${name}"`);
+    await select.selectOption({ label });
+  }
+  await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
+}
+
+/** Downloads the PDF from the editor's Download menu. */
+export async function downloadPdfFromEditor(page: Page) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    (async () => {
+      await page.getByRole("button", { name: "Download" }).click();
+      await page.getByRole("menuitem", { name: "PDF" }).click();
+    })(),
+  ]);
+  return download;
 }
 
 /** The editor's main preview page (not the picker thumbnails). */

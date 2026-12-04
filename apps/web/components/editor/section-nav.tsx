@@ -33,7 +33,10 @@ function optionLabel(label: string, value: number | boolean, hasErrors: boolean)
   return label;
 }
 
-/** Desktop: sticky sidebar of links. Mobile: native select (best on phones). */
+/**
+ * Inside the Edit panel: a native select (best on phones, compact beside the
+ * preview) below 2xl; a list of links at 2xl, where there is room for a column.
+ */
 export function SectionNav({
   resume,
   active,
@@ -49,8 +52,8 @@ export function SectionNav({
 
   return (
     <>
-      {/* Mobile */}
-      <div className="flex flex-col gap-2 lg:hidden">
+      {/* Below 2xl */}
+      <div className="flex flex-col gap-2 2xl:hidden">
         <label htmlFor={selectId} className="text-sm font-medium">
           Section
         </label>
@@ -74,8 +77,8 @@ export function SectionNav({
         </div>
       </div>
 
-      {/* Desktop */}
-      <nav aria-label="Resume sections" className="hidden lg:block">
+      {/* 2xl */}
+      <nav aria-label="Resume sections" className="hidden 2xl:block">
         <ul className="flex flex-col gap-1">
           {EDITOR_SECTIONS.map((s) => {
             const Icon = s.icon;

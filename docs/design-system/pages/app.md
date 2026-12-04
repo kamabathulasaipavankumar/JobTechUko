@@ -2,7 +2,7 @@
 
 Overrides `MASTER.md` for pages under the `(app)` route group.
 
-- **Chrome:** sticky `AppHeader` (logo → `/dashboard`, credits badge, user menu). Content goes in `PageContainer`; every page starts with a `PageHeader` (one h1, optional description, actions on the right that wrap under the title on mobile).
+- **Chrome:** sticky `AppHeader` (logo → `/dashboard`, the AI usage menu, user menu). Content goes in `PageContainer`; every page starts with a `PageHeader` (one h1, optional description, actions on the right that wrap under the title on mobile).
 - **Density:** standard (4/10). Card grid: 1 column on mobile, 2 at `sm`, 3 at `lg`, with a 16px gap.
 - **Resume cards:** document icon, title (a real link, truncated with the full title in `title`), "Updated <IST date>" in `muted-foreground`, and a ⋯ menu (Rename, Duplicate, a separator, then Delete in the destructive style). Hover lift −2px plus `shadow-md`.
 - **Empty state:** `EmptyState` with a `FileText` icon, "Create your first resume", one line of help and the primary action.
@@ -10,11 +10,18 @@ Overrides `MASTER.md` for pages under the `(app)` route group.
 - **Feedback:** toasts for action results; inline text stays as the fallback next to the card.
 - **Motion:** page fade-in on the content area; grid stagger on first render only (not on every `refresh()`).
 
-## Resume editor (`/resume/[id]`)
-- **Layout:**
-  - A sticky editor bar (under the app header) holds Back, the resume title (the page h1, truncated) and the live `SaveStatus` (Unsaved changes · Saving… · Saved · Fix highlighted fields · Error + Retry). It's always visible while scrolling, which matters on mobile.
-  - Desktop: a 15rem sticky section sidebar (44px items, icon + label + count badge or a check for complete), with the form beside it.
-  - Mobile: a native `<select>` labelled "Section", then the form below.
+## Resume editor workspace (`/resume/[id]`)
+- **Layout (md and up, ≥768px):** the workspace fills the screen under the app header (`100dvh − 4rem`); each column scrolls on its own, the page itself doesn't.
+  - **Top bar:** Back (icon button), the resume title (the page h1, truncated) with a pencil button for inline rename, the `SaveStatus` (inline from lg, on its own line below), the ATS chip, **Tailor to job** (the screen's only primary button), **Templates & settings** (outline, opens a side sheet), **Download ▾** (outline menu: PDF; DOCX disabled with "Coming soon").
+  - **Left rail:** the modes Analysis · Tailoring · Edit · Chat as a vertical `tablist` (Lucide icon + label from lg, icon only below; ≥56px tall items, arrow keys move). Selected: `bg-accent`.
+  - **Middle panel:** the active mode, `minmax(20rem,28rem)` (md), `minmax(24rem,34rem)` (xl), `minmax(40rem,48rem)` (2xl).
+  - **Right:** the live preview, always visible, on a `bg-muted/40` canvas.
+- **Phones (below md):** the rail becomes a fixed **bottom tab bar** with five tabs (Analysis, Tailoring, Edit, Chat, Preview), ≥56px tall, `text-xs` labels, safe-area padding; content gets bottom padding so nothing sits under it. The top bar is sticky under the app header and keeps Back, the title, the ATS chip, Download (icon) and a "More" menu (Tailor to job, Templates & settings, Rename, Report a bug). No sideways scrolling at 375px.
+- **Coming-soon modes** (Tailoring, Chat): an `EmptyState` saying what the mode will do. No fake controls.
+- **Edit mode:** a native `<select>` labelled "Section" at the top of the panel (below 2xl), or a 12rem section list beside the form (2xl). Under the form: "← Previous" and "Next: Education →".
+- **Templates & settings:** a `Sheet` (right panel from sm, bottom sheet on phones) with the template picker and a short note about the page.
+- **Preview tools** (above the page, right of "Live preview" and the fit status): Undo / Redo (icon buttons, `aria-keyshortcuts`), then zoom − / 100% / + (50–200%, the % resets to fit the width). Zoom is remembered per browser.
+- **Undo / Redo:** every document change (typing is grouped by section, about 1s), template changes and applied suggestions. Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl+Y work anywhere except inside text fields, which keep the browser's own undo. Each undo/redo is announced ("Undid editing Projects.").
 - **Section heading:** an `h2` that receives focus after switching sections (for screen readers), plus a one-line intro.
 - **Forms:**
   - two columns from `sm` up, one on mobile
@@ -30,8 +37,7 @@ Overrides `MASTER.md` for pages under the `(app)` route group.
   - Deleting shows a toast, `Removed "<summary>"` with **Undo** (6s); there's no confirm dialog.
 - **String lists** (bullets, skills): a small dot, then an input, then a 44px remove button. An "Add bullet" outline button with an (n/max) counter in the legend. Pasting several lines splits them into items.
 - **Live preview:**
-  - **xl (≥1280):** three columns: nav (14rem), form, and a sticky preview (22–30rem) that scrolls on its own if it's taller than the screen. The editor uses `PageContainer size="wide"` (96rem).
-  - **Below xl:** Edit / Preview tabs (`role="tablist"`, 44px, arrow keys switch) sit in the sticky editor bar. Preview replaces the form; the form stays mounted, so nothing is lost.
-  - **Page:** a white A4 page on the app background with `shadow-lg`, a hairline ring and `rounded-md`, scaled to the column width.
+  - **Page:** a white A4 page with `shadow-lg`, a hairline ring and `rounded-md`, scaled to the column width (× zoom; wider than the column scrolls sideways inside the preview only).
   - **Above the page:** "Live preview" plus a status. It reads "Fits on one page" (success) or "About 1.3 pages: trim to fit one" (highlight).
   - **Overflow:** a dashed destructive line labelled "End of page 1"; content past it is faded, not hidden.
+  - **Targets:** every section, entry, editable field and bullet carries `data-target` (from `targetKey`), for highlighting what a suggestion points at.

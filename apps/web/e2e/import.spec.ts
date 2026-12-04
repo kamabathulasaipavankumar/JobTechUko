@@ -7,6 +7,7 @@ import {
   hasCredentials,
   importsUsed,
   login,
+  openMode,
   previewPage,
   skipTourIfShown,
   test,
@@ -90,7 +91,7 @@ test.describe("resume import", () => {
       await expect(page.getByRole("heading", { level: 1, name: "Imported from PDF" })).toBeVisible();
       await expect(field(page, "Full name")).toHaveValue("Ananya Iyer");
       await expect(page.getByRole("button", { name: /^ATS score \d+ out of 100/ })).toBeVisible();
-      if ((page.viewportSize()?.width ?? 0) < 1280) await page.getByRole("tab", { name: "Preview" }).click();
+      if ((page.viewportSize()?.width ?? 0) < 768) await openMode(page, "Preview");
       const preview = previewPage(page);
       for (const text of ["PSG College of Technology", "Backend Developer Intern", "Used by 400+ students across two batches."]) {
         await expect(preview).toContainText(text);

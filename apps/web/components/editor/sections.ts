@@ -66,14 +66,26 @@ export const EDITOR_SECTIONS: readonly EditorSection[] = [
 ];
 
 /**
- * Below xl the editor shows one of: the form, the preview or the analysis.
- * At xl the form is always visible, with the preview or the analysis beside it.
+ * Workspace modes (the left rail on desktop, the bottom tabs on phones).
+ * Tailoring (Step 2.5) and Chat (Step 2.6) are "coming soon" for now.
  */
-export type EditorView = "edit" | "preview" | "analysis";
+export const WORKSPACE_MODES = ["analysis", "tailoring", "edit", "chat"] as const;
+export type WorkspaceMode = (typeof WORKSPACE_MODES)[number];
+
+/**
+ * `?view=`: a mode, or "preview" (phones only: the preview is its own tab;
+ * from md up it's always visible, so "preview" shows the Edit mode beside it).
+ */
+export type EditorView = WorkspaceMode | "preview";
 
 /** Server-safe (this module has no "use client"), so the page can parse ?view=. */
 export function parseEditorView(value: unknown): EditorView {
-  return value === "preview" || value === "analysis" ? value : "edit";
+  return value === "preview" || WORKSPACE_MODES.includes(value as WorkspaceMode) ? (value as EditorView) : "edit";
+}
+
+/** The mode shown in the middle panel for a view. */
+export function modeOfView(view: EditorView): WorkspaceMode {
+  return view === "preview" ? "edit" : view;
 }
 
 export function parseEditorSection(value: unknown): EditorSectionKey {

@@ -15,12 +15,15 @@ import { cn } from "@/lib/utils";
  */
 export function ResumePreviewPane({
   resume,
-  actions,
+  tools,
+  zoom,
   className,
 }: {
   resume: Resume;
-  /** Controls shown in the preview header (template picker). */
-  actions?: ReactNode;
+  /** Controls shown in the preview header (undo/redo, zoom). */
+  tools?: ReactNode;
+  /** 1 = fit to the column width. */
+  zoom?: number;
   className?: string;
 }) {
   // Keeps typing smooth: the page re-renders at lower priority than the form.
@@ -36,6 +39,7 @@ export function ResumePreviewPane({
   return (
     <div role="region" aria-label="Resume preview" className={cn("flex flex-col gap-3", className)}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="font-heading text-sm font-semibold">Live preview</p>
         {overflows ? (
           <p className="flex items-center gap-1.5 rounded-full bg-highlight px-2.5 py-1 text-xs font-semibold text-highlight-foreground">
@@ -48,12 +52,15 @@ export function ResumePreviewPane({
             Fits on one page
           </p>
         )}
+        </div>
+        {tools}
       </div>
-      {actions}
 
       <ScaledPage
         data-preview-page
-        className="overflow-hidden rounded-md shadow-lg ring-1 ring-foreground/10"
+        zoom={zoom}
+        pageClassName="rounded-md shadow-lg ring-1 ring-foreground/10"
+        className="pb-1"
         onContentHeight={setContentHeight}
         overlay={(height) =>
           height > A4.heightPx + 2 ? (

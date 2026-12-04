@@ -1,0 +1,151 @@
+import {
+  chooseTemplate,
+  deleteAllResumes,
+  expect,
+  field,
+  hasCredentials,
+  login,
+  openMode,
+  openSection,
+  previewPage,
+  skipTourIfShown,
+  test,
+  waitForSaved,
+} from "./fixtures";
+import type { Page } from "@playwright/test";
+
+/**
+ * The editor workspace (Step 2.4b): inline rename, document undo/redo (buttons
+ * and Ctrl+Z outside fields; the field's own undo inside them), and the phone
+ * layout (bottom tabs, Preview tab, 44px targets, no sideways scroll).
+ */
+test.describe("editor workspace", () => {
+  test.skip(!hasCredentials, "Set E2E_EMAIL and E2E_PASSWORD in apps/web/.env.test.local (see .env.test.example).");
+  test.afterAll(async ({ browser }) => deleteAllResumes(browser));
+
+  async function newResume(page: Page) {
+    await login(page);
+    await skipTourIfShown(page);
+    await page.locator('[data-tour="new-resume"]').click();
+    await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("heading", { level: 2, name: "Basics" })).toBeVisible();
+  }
+
+  test("rename inline, then undo and redo typing and a template change", async ({ page }) => {
+    const SUMMARY = "Final-year IT student who builds web apps for campus groups.";
+    const summary = () => field(page, "Professional summary");
+    const preview = () => page.getByRole("region", { name: "Resume preview" });
+
+    await test.step("open a new resume", async () => newResume(page));
+
+    await test.step("rename it from the top bar (Esc cancels, Enter saves, it persists)", async () => {
+      await page.getByRole("button", { name: "Rename resume" }).click();
+      await field(page, "Resume title").fill("Should not stick");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Untitled resume");
+
+      await page.getByRole("button", { name: "Rename resume" }).click();
+      await field(page, "Resume title").fill("Campus placements 2027");
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Campus placements 2027");
+      await expect(page.getByRole("button", { name: "Rename resume" })).toBeFocused();
+    });
+
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const redo = page.getByRole("button", { name: "Redo", exact: true });
+
+    await test.step("type a summary: it shows in the preview and saves", async () => {
+      await expect(undo).toBeDisabled(); // opening a resume (and renaming it) isn't a document change
+      await openSection(page, "Summary");
+      await summary().fill(SUMMARY);
+      await summary().blur();
+      await waitForSaved(page);
+      await expect(preview()).toContainText(SUMMARY);
+    });
+
+    await test.step("Undo removes the typing (form and preview); Redo brings it back", async () => {
+      await undo.click();
+      await expect(summary()).toHaveValue("");
+      await expect(preview()).not.toContainText(SUMMARY);
+      await expect(redo).toBeEnabled();
+      await redo.click();
+      await expect(summary()).toHaveValue(SUMMARY);
+      await expect(preview()).toContainText(SUMMARY);
+    });
+
+    await test.step("Ctrl+Z / Ctrl+Shift+Z outside a field do the same", async () => {
+      await page.locator("#editor-section-heading").focus();
+      await page.keyboard.press("Control+z");
+      await expect(summary()).toHaveValue("");
+      await page.keyboard.press("Control+Shift+z");
+      await expect(summary()).toHaveValue(SUMMARY);
+    });
+
+    await test.step("inside a field, Ctrl+Z is the field's own undo, not the document's", async () => {
+      await openSection(page, "Basics");
+      await field(page, "Headline").click();
+      await page.keyboard.press("Control+z");
+      await expect(preview()).toContainText(SUMMARY);
+    });
+
+    await test.step("a template change is one undo step, and the undone state is what gets saved", async () => {
+      await chooseTemplate(page, "Modern");
+      await expect(previewPage(page)).toHaveAttribute("data-template", "modern");
+      await undo.click();
+      await expect(previewPage(page)).toHaveAttribute("data-template", "classic");
+      await waitForSaved(page);
+      await page.reload();
+      await expect(previewPage(page)).toHaveAttribute("data-template", "classic");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Campus placements 2027");
+      await expect(preview()).toContainText(SUMMARY);
+    });
+  });
+
+  test("phones: bottom tabs switch modes, Preview is a tab, 44px targets, no sideways scroll", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await test.step("open a new resume", async () => newResume(page));
+
+    const tabs = page.getByRole("tablist", { name: "Workspace" });
+    const noSidewaysScroll = async () =>
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+
+    await test.step("five tabs, each at least 44px", async () => {
+      await expect(tabs).toBeVisible();
+      const names = await tabs.getByRole("tab").allTextContents();
+      expect(names).toEqual(["Analysis", "Tailoring", "Edit", "Chat", "Preview"]);
+      for (const box of await Promise.all((await tabs.getByRole("tab").all()).map((t) => t.boundingBox()))) {
+        expect(box!.height).toBeGreaterThanOrEqual(44);
+        expect(box!.width).toBeGreaterThanOrEqual(44);
+      }
+      await expect(page.getByRole("tablist", { name: "Workspace mode" })).toBeHidden(); // the desktop rail
+      await noSidewaysScroll();
+    });
+
+    await test.step("Analysis shows the score; Tailoring and Chat say coming soon", async () => {
+      await openMode(page, "Analysis");
+      await expect(page.getByRole("heading", { name: "ATS score" })).toBeVisible();
+      await noSidewaysScroll();
+      await openMode(page, "Tailoring");
+      await expect(page.getByRole("heading", { name: "Tailoring is coming soon" })).toBeVisible();
+      await openMode(page, "Chat");
+      await expect(page.getByRole("heading", { name: "Chat is coming soon" })).toBeVisible();
+    });
+
+    await test.step("Preview is its own tab; Edit brings the form back", async () => {
+      await openMode(page, "Preview");
+      await expect(page.getByRole("region", { name: "Resume preview" })).toBeVisible();
+      await expect(page.locator("#editor-section-heading")).toBeHidden();
+      await noSidewaysScroll();
+      await openMode(page, "Edit");
+      await expect(page.getByRole("heading", { level: 2, name: "Basics" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Resume preview" })).toBeHidden();
+    });
+
+    await test.step("arrow keys move between tabs", async () => {
+      await tabs.getByRole("tab", { name: "Edit" }).focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(tabs.getByRole("tab", { name: "Chat" })).toBeFocused();
+      await expect(tabs.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
+    });
+  });
+});

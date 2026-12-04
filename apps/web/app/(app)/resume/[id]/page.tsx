@@ -63,37 +63,35 @@ async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">)
   );
 }
 
+/** Shaped like the workspace: top bar, rail, panel and preview (no layout jump when it streams in). */
 function EditorSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading editor">
-      <div className="-mt-8 mb-6 border-b sm:-mt-10">
-        <PageContainer size="wide" className="flex h-15 items-center justify-between gap-3">
-          <Skeleton className="h-8 w-28" />
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-6 w-24" />
-        </PageContainer>
+    <div aria-busy="true" aria-label="Loading editor" className="-mt-8 -mb-8 flex flex-col sm:-mt-10 sm:-mb-10 md:h-[calc(100dvh-4rem)]">
+      <div className="flex min-h-15 items-center gap-3 border-b px-4">
+        <Skeleton className="size-9" />
+        <Skeleton className="h-6 w-48 flex-1 sm:flex-none" />
+        <Skeleton className="ml-auto hidden h-9 w-32 md:block" />
+        <Skeleton className="h-9 w-28" />
       </div>
-      <PageContainer
-        size="wide"
-        className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[14rem_minmax(0,1fr)_minmax(22rem,30rem)] xl:gap-8"
-      >
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-11 w-full lg:hidden" />
-          <div className="hidden flex-col gap-2 lg:flex">
-            {Array.from({ length: 11 }, (_, i) => (
-              <Skeleton key={i} className="h-11 w-full" />
-            ))}
-          </div>
+      <div className="flex min-h-0 flex-1">
+        <div className="hidden w-16 flex-col gap-2 border-r p-1.5 md:flex lg:w-20">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-14 w-full" />
+          ))}
         </div>
-        <div className="flex flex-col gap-5">
-          <Skeleton className="h-8 w-40" />
-          <div className="grid gap-5 sm:grid-cols-2">
-            {Array.from({ length: 6 }, (_, i) => (
+        <div className="grid min-w-0 flex-1 md:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-5 p-4 sm:p-6 md:border-r">
+            <Skeleton className="h-11 w-full" />
+            <Skeleton className="h-8 w-40" />
+            {Array.from({ length: 5 }, (_, i) => (
               <Skeleton key={i} className="h-16 w-full" />
             ))}
           </div>
+          <div className="hidden bg-muted/40 p-6 md:block">
+            <Skeleton className="mx-auto aspect-[210/297] w-full max-w-[52rem]" />
+          </div>
         </div>
-      </PageContainer>
+      </div>
     </div>
   );
 }

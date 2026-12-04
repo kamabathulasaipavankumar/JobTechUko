@@ -8,7 +8,11 @@ import {
   field,
   hasCredentials,
   deleteAllResumes,
+  downloadPdfFromEditor,
   login,
+  openMode,
+  openSection,
+  openTemplates,
   previewPage,
   skipTourIfShown,
   test,
@@ -91,7 +95,6 @@ test.describe("signed-in main flow", () => {
   test("AI analysis (fake provider): accept a change, keep typing, reload, stale suggestion", async ({ page }) => {
     const BULLET = "Built a placement tracker for students across two seasons";
     const ACCEPTED = `${BULLET}, improving results by [X]%.`; // the fake provider's rephrase
-    const nav = () => page.getByRole("navigation", { name: "Resume sections" });
 
     await test.step("create a resume with a headline and a project bullet", async () => {
       await login(page);
@@ -100,7 +103,7 @@ test.describe("signed-in main flow", () => {
       await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
       await field(page, "Full name").fill("Priya Sharma");
       await field(page, "Headline").fill("Final-year B.Tech IT student");
-      await nav().getByRole("link", { name: /^Projects/ }).click();
+      await openSection(page, "Projects");
       await page.getByRole("button", { name: "Add project" }).click();
       await field(page, "Project name").fill("PlacementTracker");
       await page.getByRole("button", { name: "Add bullet" }).click();
@@ -109,8 +112,9 @@ test.describe("signed-in main flow", () => {
       await waitForSaved(page);
     });
 
-    await test.step("the free ATS score is shown and opens the Analysis view", async () => {
+    await test.step("the free ATS score is shown and opens the Analysis mode", async () => {
       await page.getByRole("button", { name: /^ATS score \d+ out of 100/ }).click();
+      await expect(page.getByRole("tab", { name: "Analysis", exact: true }).locator("visible=true")).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("heading", { name: "ATS score" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "How to improve" })).toBeVisible();
     });
@@ -127,6 +131,8 @@ test.describe("signed-in main flow", () => {
       await bulletCard.getByRole("button", { name: /^Accept/ }).click();
       await expect(page.getByText("Change applied", { exact: true })).toBeVisible(); // the toast (the live region says "Change applied.")
       await expect(bulletCard.getByText("Applied")).toBeVisible();
+      await expect(previewPage(page)).toContainText(ACCEPTED);
+      await openMode(page, "Edit");
       await expect(field(page, "Bullet 1")).toHaveValue(ACCEPTED);
     });
 
@@ -138,10 +144,11 @@ test.describe("signed-in main flow", () => {
     });
 
     await test.step("a suggestion whose text changed is marked stale and can't be applied", async () => {
-      await nav().getByRole("link", { name: /^Basics/ }).click();
+      await openSection(page, "Basics");
       await field(page, "Headline").fill("Final-year B.Tech IT student and developer");
       await field(page, "Headline").blur();
       await waitForSaved(page);
+      await openMode(page, "Analysis");
       await expect(headlineCard.getByText("This part changed since the suggestion.")).toBeVisible();
       await expect(headlineCard.getByRole("button", { name: /^Accept/ })).toBeDisabled();
       // Decline it with the keyboard.
@@ -157,7 +164,7 @@ test.describe("signed-in main flow", () => {
       // Content changed since the analysis, so it's marked outdated (re-analysis is the user's choice).
       await expect(page.getByText("Outdated")).toBeVisible();
       await expect(page.getByRole("button", { name: "Get AI feedback" })).toHaveCount(0);
-      await nav().getByRole("link", { name: /^Projects/ }).click();
+      await openSection(page, "Projects");
       await expect(field(page, "Bullet 1")).toHaveValue(ACCEPTED);
       await expect(field(page, "Project name")).toHaveValue("PlacementTracker Pro");
     });
@@ -190,7 +197,7 @@ test.describe("signed-in main flow", () => {
     });
 
     await test.step("add one Education entry", async () => {
-      await page.getByRole("navigation", { name: "Resume sections" }).getByRole("link", { name: /^Education/ }).click();
+      await openSection(page, "Education");
       await page.getByRole("button", { name: "Add education" }).click();
       await field(page, "College / institution").fill("VIT Vellore");
       await field(page, "Degree").fill("B.Tech");
@@ -202,7 +209,7 @@ test.describe("signed-in main flow", () => {
     });
 
     await test.step("add one Project (Enter adds the next tech)", async () => {
-      await page.getByRole("navigation", { name: "Resume sections" }).getByRole("link", { name: /^Projects/ }).click();
+      await openSection(page, "Projects");
       await page.getByRole("button", { name: "Add project" }).click();
       await field(page, "Project name").fill("PlacementTracker");
       await page.getByRole("button", { name: "Add technology" }).click();
@@ -226,24 +233,23 @@ test.describe("signed-in main flow", () => {
       await page.reload();
       // The URL keeps ?section=projects, so the editor correctly reopens Projects.
       await expect(page.getByRole("heading", { level: 2, name: "Projects" })).toBeVisible();
-      await page.getByRole("navigation", { name: "Resume sections" }).getByRole("link", { name: /^Basics/ }).click();
+      await openSection(page, "Basics");
       await expect(field(page, "Full name")).toHaveValue("Priya Sharma");
       await expect(field(page, "Phone")).toHaveValue("+919876543210");
-      await page.getByRole("navigation", { name: "Resume sections" }).getByRole("link", { name: /^Education/ }).click();
+      await openSection(page, "Education");
       await expect(field(page, "College / institution")).toHaveValue("VIT Vellore");
       await expect(field(page, "CGPA")).toHaveValue("8.6");
-      await page.getByRole("navigation", { name: "Resume sections" }).getByRole("link", { name: /^Projects/ }).click();
+      await openSection(page, "Projects");
       await expect(field(page, "Project name")).toHaveValue("PlacementTracker");
       await expect(field(page, "Technology 2")).toHaveValue("Supabase");
-      await expect(page.getByRole("radio", { name: "Modern", exact: true }).locator("visible=true")).toBeChecked();
       await expect(previewPage(page)).toHaveAttribute("data-template", "modern");
+      await openTemplates(page);
+      await expect(page.getByRole("radio", { name: "Modern", exact: true }).locator("visible=true")).toBeChecked();
+      await page.keyboard.press("Escape");
     });
 
     await test.step("download the PDF from the editor: real, ATS-readable text", async () => {
-      const [download] = await Promise.all([
-        page.waitForEvent("download"),
-        page.getByRole("button", { name: "Download PDF" }).click(),
-      ]);
+      const download = await downloadPdfFromEditor(page);
       expect(download.suggestedFilename()).toBe("Priya_Sharma_Resume.pdf");
       const { text, totalPages } = await downloadedPdfText(download, test.info().outputPath("editor.pdf"));
       expect(totalPages).toBe(1);
@@ -267,11 +273,11 @@ test.describe("signed-in main flow", () => {
 
     await test.step("mobile: Preview tab, no horizontal scroll", async () => {
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.getByRole("tab", { name: "Preview" }).click();
+      await openMode(page, "Preview");
       await expect(page.getByRole("region", { name: "Resume preview" })).toContainText("Priya Sharma");
       const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
       expect(scrollWidth).toBeLessThanOrEqual(375);
-      await page.getByRole("tab", { name: "Edit" }).click();
+      await openMode(page, "Edit");
       await page.setViewportSize({ width: 1440, height: 900 });
     });
 
