@@ -24,7 +24,8 @@ export type ModelOptions = {
 export function createModels<I, O>(config: AiConfig, task: AiTask<I, O>, input: I, options: ModelOptions = {}): ModelRef[] {
   let chain: ModelRef[];
   if (config.provider === "fake") {
-    const text = JSON.stringify(task.fake(input));
+    const output = task.fake(input);
+    const text = JSON.stringify(task.wire ? task.wire.toWire(output) : output);
     chain = [fakeModel("main", text), fakeModel("fallback", text)];
   } else {
     const groq = createGroq({ apiKey: config.groq.apiKey });

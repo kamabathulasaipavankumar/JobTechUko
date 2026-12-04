@@ -3,7 +3,7 @@ import { runMeteredTask, type AiTask, type MeteredResult, type ModelOptions, typ
 import { getCurrentUser } from "@/lib/auth";
 import { getAiConfig } from "@/lib/env.server";
 import { supabaseLedger } from "./ledger";
-import { aiErrorCode, aiErrorMessage } from "./messages";
+import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "./messages";
 
 /**
  * Run an AI task for the signed-in user: reserve -> call -> validate ->
@@ -39,7 +39,7 @@ export async function runAiAction<I, O, T>(
   try {
     return { ok: true, data: map(await runAi(task, input, { modelOptions })) };
   } catch (error) {
-    console.error(`AI task ${task.name} failed`, aiErrorCode(error));
+    console.error(`AI task ${task.name} failed`, aiErrorCode(error), aiErrorAttempts(error));
     return { ok: false, error: aiErrorMessage(error) };
   }
 }

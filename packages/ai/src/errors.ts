@@ -5,18 +5,32 @@ import type { QuotaReason } from "@resumora/shared";
  * (never prompt text) and mapped to friendly messages by the app.
  * - disabled:             AI_ENABLED is off (no usage row is written)
  * - misconfigured:        AI is on but a key or model is missing (no row written)
- * - provider_unavailable: every model failed (HTTP error, rate limit, network)
+ * - provider_unavailable: every model failed (HTTP error, network)
+ * - rate_limited:         every model failed and the last one was rate limited (HTTP 429)
  * - timeout:              the model didn't answer in time
  * - invalid_output:       output didn't match the schema, even after one repair
  */
-export type AiErrorCode = "disabled" | "misconfigured" | "provider_unavailable" | "timeout" | "invalid_output";
+export type AiErrorCode =
+  | "disabled"
+  | "misconfigured"
+  | "provider_unavailable"
+  | "rate_limited"
+  | "timeout"
+  | "invalid_output";
 
 export class AiError extends Error {
   readonly code: AiErrorCode;
-  constructor(code: AiErrorCode, message?: string, options?: { cause?: unknown }) {
+  /**
+   * What each attempt ran into, safe to log: model ids, HTTP statuses, provider
+   * error codes and schema paths only (never prompt or output text), e.g.
+   * ["openai/gpt-oss-120b: schema suggestions.4.before invalid_type", "openai/gpt-oss-120b: http 429"].
+   */
+  readonly attempts: readonly string[];
+  constructor(code: AiErrorCode, message?: string, options?: { cause?: unknown; attempts?: readonly string[] }) {
     super(message ?? code, options);
     this.name = "AiError";
     this.code = code;
+    this.attempts = options?.attempts ?? [];
   }
 }
 

@@ -14,7 +14,7 @@ import {
   type ImportResponse,
 } from "@resumora/shared";
 import { getApiUser } from "@/lib/auth";
-import { aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
+import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
 import { runAi } from "@/lib/ai/run";
 import { IMPORT_ERROR_MESSAGE, IMPORT_ERROR_STATUS, ImportFileError } from "@/lib/import/errors";
 import { extractResumeText } from "@/lib/import/extract";
@@ -129,7 +129,7 @@ export async function POST(request: Request) {
     });
     return reply({ ok: true, ...result.data });
   } catch (error) {
-    console.error("import: AI failed", aiErrorCode(error));
+    console.error("import: AI failed", aiErrorCode(error), aiErrorAttempts(error));
     const status = (error as { name?: string })?.name === "QuotaError" ? 429 : 503;
     return fail("ai", aiErrorMessage(error, nextMonthlyReset(new Date())), status);
   }

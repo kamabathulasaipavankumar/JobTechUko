@@ -120,6 +120,52 @@ describe("generateStructured", () => {
     ).rejects.toMatchObject({ code: "provider_unavailable" });
   });
 
+  it("reports rate_limited when the models were rate limited (429), with a safe summary per attempt", async () => {
+    const err = await generateStructured({
+      task,
+      input: { text: "x" },
+      models: [scripted("a", [http(429)]), scripted("b", [http(429)])],
+    }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: "rate_limited", attempts: ["a: http 429", "b: http 429"] });
+  });
+
+  it("a repair call that hits a rate limit still gets the fallback model (3 calls)", async () => {
+    const main = scripted("main", [INVALID, http(429)]);
+    const fallback = scripted("fallback", [VALID]);
+    const r = await generateStructured({ task, input: { text: "x" }, models: [main, fallback] });
+    expect(r.model).toBe("fallback");
+    expect([main.mock.doGenerateCalls.length, fallback.mock.doGenerateCalls.length]).toEqual([2, 1]);
+  });
+
+  it("treats the provider's own JSON validation failure (Groq json_validate_failed) as invalid output: repair, not fallback", async () => {
+    const rejected = new APICallError({
+      message: "Failed to validate JSON",
+      url: "https://x",
+      requestBodyValues: {},
+      statusCode: 400,
+      responseBody: JSON.stringify({ error: { code: "json_validate_failed", failed_generation: "Priya's text" } }),
+      isRetryable: false,
+    });
+    const main = scripted("main", [rejected, VALID]);
+    const fallback = scripted("fallback", [VALID]);
+    const r = await generateStructured({ task, input: { text: "x" }, models: [main, fallback] });
+    expect(r.model).toBe("main");
+    expect(fallback.mock.doGenerateCalls).toHaveLength(0);
+  });
+
+  it("attempt summaries name schema paths and codes, never output text", async () => {
+    const leaky = JSON.stringify({ title: "", score: "Priya scored high" });
+    const err = (await generateStructured({
+      task,
+      input: { text: "x" },
+      models: [scripted("main", [leaky, leaky]), scripted("fallback", [VALID])],
+    }).catch((e: unknown) => e)) as AiError;
+    expect(err.code).toBe("invalid_output");
+    expect(err.attempts).toHaveLength(2);
+    expect(err.attempts[0]).toMatch(/^main: schema .*score invalid_type/);
+    expect(err.attempts.join(" ")).not.toContain("Priya");
+  });
+
   it("simulateMainFailure exercises the fallback without calling the main model", async () => {
     const models = createModels(enabled, healthCheckTask, { nonce: "abc" }, { simulateMainFailure: true });
     const r = await generateStructured({ task: healthCheckTask, input: { nonce: "abc" }, models });

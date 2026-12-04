@@ -4,7 +4,7 @@ import { healthCheckTask } from "@resumora/ai";
 import { randomUUID } from "node:crypto";
 import { getCurrentUser } from "@/lib/auth";
 import { isHealthCheckUser } from "@/lib/ai/health";
-import { aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
+import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
 import { runAi } from "@/lib/ai/run";
 
 export type HealthCheckResult =
@@ -44,7 +44,7 @@ export async function runHealthCheck(simulateMainFailure: boolean): Promise<Heal
     };
   } catch (error) {
     const code = aiErrorCode(error);
-    console.error("AI health check failed", code);
+    console.error("AI health check failed", code, aiErrorAttempts(error));
     return { ok: false, error: aiErrorMessage(error), code };
   }
 }

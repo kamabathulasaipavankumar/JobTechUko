@@ -8,9 +8,18 @@ import {
   type AnalysisResult,
 } from "@resumora/shared";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { parseAiConfig } from "./config";
 import { runMeteredTask } from "./metered";
-import { fakeResumeAnalysis, resumeAnalysisTask, slimResumeForAi } from "./prompts/resume-analysis";
+import {
+  AnalysisTaskOutputSchema,
+  AnalysisWireSchema,
+  analysisFromWire,
+  analysisToWire,
+  fakeResumeAnalysis,
+  resumeAnalysisTask,
+  slimResumeForAi,
+} from "./prompts/resume-analysis";
 import { InMemoryLedger } from "./testing";
 
 const strong = () => ResumeSchema.parse(sampleResume);
@@ -105,7 +114,77 @@ describe("runMeteredTask with post-processing and the global-cap flag", () => {
           throw new Error("filter bug");
         },
       }),
-    ).rejects.toMatchObject({ code: "provider_unavailable" });
+    ).rejects.toMatchObject({ code: "provider_unavailable", attempts: ["after model: Error"] });
     expect([ledger.count("complete"), ledger.count("refund")]).toEqual([0, 1]);
+  });
+});
+
+describe("analysis wire format (strict mode)", () => {
+  const wireEdit = (over: Partial<Record<string, unknown>> = {}) => ({
+    op: "replace",
+    target: { section: "personal", itemId: null, field: "headline", index: null },
+    before: "Old headline",
+    after: "New headline",
+    reason: "Clearer.",
+    ...over,
+  });
+  const wire = (suggestions: unknown[]) => ({
+    summary: "Good start.",
+    strengths: ["a", " ", "b", "c", "d", "e", "f"],
+    gaps: [],
+    sections: [{ section: "summary", feedback: "Shorter." }],
+    suggestions,
+  });
+
+  it("every object property is required (strict mode needs it); optional fields are null instead", () => {
+    const schema = z.toJSONSchema(AnalysisWireSchema) as Record<string, unknown>;
+    const objects: Array<{ properties: Record<string, unknown>; required?: string[] }> = [];
+    const walk = (node: unknown) => {
+      if (!node || typeof node !== "object") return;
+      const n = node as { type?: unknown; properties?: Record<string, unknown>; required?: string[] };
+      if (n.type === "object" && n.properties) objects.push(n as (typeof objects)[number]);
+      Object.values(node).forEach(walk);
+    };
+    walk(schema);
+    expect(objects.length).toBeGreaterThan(2);
+    for (const o of objects) expect(o.required?.sort()).toEqual(Object.keys(o.properties).sort());
+  });
+
+  it("round-trips the fake analysis (the fake provider answers in the wire shape)", () => {
+    for (const resume of [strong(), weak()]) {
+      const result = fakeResumeAnalysis(resume);
+      const back = AnalysisTaskOutputSchema.parse(analysisFromWire(AnalysisWireSchema.parse(analysisToWire(result))));
+      expect(back).toEqual({ ...result, discarded: 0 });
+    }
+  });
+
+  it("drops (and counts) proposals that aren't valid edits, and trims lists, without failing the analysis", () => {
+    const out = AnalysisTaskOutputSchema.parse(
+      analysisFromWire(
+        wire([
+          wireEdit(),
+          wireEdit({ before: null }), // fill an empty field: before ""
+          wireEdit({ op: "add", before: null, after: null }), // nothing to add
+          wireEdit({ op: "remove", before: null, after: null }), // nothing to remove
+          ...Array.from({ length: 9 }, () => wireEdit()),
+        ]),
+      ),
+    );
+    expect(out.strengths).toEqual(["a", "b", "c", "d", "e"]);
+    expect(out.suggestions).toHaveLength(8);
+    expect(out.suggestions[0]).toEqual({
+      op: "replace",
+      target: { section: "personal", field: "headline" },
+      before: "Old headline",
+      after: "New headline",
+      reason: "Clearer.",
+    });
+    expect(out.suggestions[1]).toMatchObject({ before: "" });
+    expect(out.discarded).toBe(2 + 3); // two invalid edits, three beyond the cap of 8
+  });
+
+  it("the task asks for the wire schema in strict mode", () => {
+    expect(resumeAnalysisTask.strictSchema).toBe(true);
+    expect(resumeAnalysisTask.wire?.schema).toBe(AnalysisWireSchema);
   });
 });

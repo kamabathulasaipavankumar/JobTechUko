@@ -22,10 +22,25 @@ export type AiTask<Input, Output> = {
   fake: (input: Input) => Output;
   maxOutputTokens?: number;
   /**
-   * Strict JSON-schema decoding on the provider. Only for schemas where every
-   * property is required (no optional fields), which strict mode demands.
+   * Strict JSON-schema decoding on the provider (the model can't produce a
+   * wrong shape or enum value). Only for schemas where every property is
+   * required (no optional fields), which strict mode demands: use `wire` when
+   * `schema` has optional fields.
    */
   strictSchema?: boolean;
+  /**
+   * A provider-facing shape, when `schema` can't be sent as is (e.g. strict
+   * mode needs `null` instead of optional fields). The model is asked for
+   * `wire.schema`; `fromWire` turns its answer into a candidate that `schema`
+   * then validates; `toWire` turns `fake()` output into the wire shape.
+   */
+  wire?: WireFormat<Output>;
+};
+
+export type WireFormat<Output> = {
+  schema: z.ZodType;
+  fromWire: (value: unknown) => unknown;
+  toWire: (output: Output) => unknown;
 };
 
 export function defineTask<Input, Output>(task: AiTask<Input, Output>): AiTask<Input, Output> {

@@ -99,6 +99,12 @@ export async function runMeteredTask<I, O, P = O>({
         (onRefundError ?? ((e) => console.error("AI usage refund failed", e)))(refundError);
       }
     }
-    throw error instanceof AiError ? error : new AiError("provider_unavailable", "AI call failed", { cause: error });
+    // Anything else is our own bug (e.g. in postProcess) or the ledger: logged by type only.
+    throw error instanceof AiError
+      ? error
+      : new AiError("provider_unavailable", "AI call failed", {
+          cause: error,
+          attempts: [`after model: ${error instanceof Error ? error.name : "unknown"}`],
+        });
   }
 }

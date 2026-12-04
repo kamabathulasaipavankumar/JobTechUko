@@ -12,7 +12,7 @@ import {
 } from "@resumora/shared";
 import { getCurrentUser } from "@/lib/auth";
 import { filterSuggestions } from "@/lib/ai/analysis";
-import { aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
+import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
 import { runAi } from "@/lib/ai/run";
 import { createClient } from "@/lib/supabase/server";
 
@@ -53,9 +53,10 @@ export async function analyzeResume(id: string): Promise<AnalyzeResult> {
   let analysis: StoredAnalysis;
   try {
     const result = await runAi(resumeAnalysisTask, { resume }, {
-      postProcess: (data: AnalysisResult) => {
+      postProcess: ({ discarded, ...data }: AnalysisResult & { discarded: number }) => {
+        // `discarded`: proposals that weren't valid edits as returned by the model.
         const { kept, dropped } = filterSuggestions(resume, data.suggestions);
-        return { data: { ...data, suggestions: kept }, droppedSuggestions: dropped };
+        return { data: { ...data, suggestions: kept }, droppedSuggestions: dropped + discarded };
       },
     });
     analysis = StoredAnalysisSchema.parse({
@@ -71,7 +72,7 @@ export async function analyzeResume(id: string): Promise<AnalyzeResult> {
       createdAt: new Date().toISOString(),
     });
   } catch (error) {
-    console.error("analyzeResume failed", aiErrorCode(error));
+    console.error("analyzeResume failed", aiErrorCode(error), aiErrorAttempts(error));
     return { ok: false, error: aiErrorMessage(error, nextMonthlyReset(new Date())) };
   }
 

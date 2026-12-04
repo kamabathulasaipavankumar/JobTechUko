@@ -6,7 +6,7 @@ import { formatResetDate, type QuotaReason } from "@resumora/shared";
  * matched by shape (`code` from AiError, `reason` from QuotaError).
  */
 
-type AiErrorLike = { name?: string; code?: unknown; reason?: unknown };
+type AiErrorLike = { name?: string; code?: unknown; reason?: unknown; attempts?: unknown };
 
 const QUOTA_MESSAGE: Record<QuotaReason, string> = {
   no_profile: "We couldn't find your account. Please log in again.",
@@ -21,6 +21,7 @@ const AI_MESSAGE: Record<string, string> = {
   disabled: "AI features are switched off right now. Please try again later.",
   misconfigured: "AI features aren't available right now. Please try again later.",
   provider_unavailable: "The AI service didn't respond. Nothing was used from your allowance. Please try again.",
+  rate_limited: "The AI is busy right now. Nothing was used from your allowance. Please try again in a minute.",
   timeout: "The AI took too long to answer. Nothing was used from your allowance. Please try again.",
   invalid_output: "The AI returned something we couldn't use. Nothing was used from your allowance. Please try again.",
 };
@@ -54,6 +55,20 @@ export function aiErrorCode(error: unknown): string {
   }
   // Anything else: the error type only (messages could echo user content).
   return error instanceof Error ? `unknown:${error.name}` : "unknown";
+}
+
+/**
+ * What each model attempt ran into, for logs: "model: http 429 | model: schema
+ * suggestions.4.before invalid_type". AiError builds these from statuses,
+ * provider error codes and schema paths only; anything else is ignored.
+ */
+export function aiErrorAttempts(error: unknown): string {
+  const e = (error ?? {}) as AiErrorLike;
+  if (e.name !== "AiError" || !Array.isArray(e.attempts)) return "";
+  return e.attempts
+    .filter((a): a is string => typeof a === "string")
+    .map((a) => a.slice(0, 200))
+    .join(" | ");
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

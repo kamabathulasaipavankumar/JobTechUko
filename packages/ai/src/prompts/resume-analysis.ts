@@ -2,13 +2,17 @@ import {
   ACTION_VERBS,
   AnalysisResultSchema,
   EDITABLE_FIELDS,
+  EDITABLE_SECTIONS,
+  EditCoreSchema,
+  SectionKeySchema,
   untrusted,
   untrustedDataRule,
   type AnalysisResult,
   type EditCore,
   type Resume,
 } from "@resumora/shared";
-import { defineTask } from "../task";
+import { z } from "zod";
+import { defineTask, type WireFormat } from "../task";
 
 /**
  * "Get AI feedback": overall summary, strengths, gaps, per-section feedback
@@ -52,8 +56,10 @@ export const RESUME_ANALYSIS_INSTRUCTIONS = [
   "Return: `summary` (2-4 sentences), up to 5 `strengths`, up to 5 `gaps`, `sections` feedback for sections that exist or are clearly missing, and up to 8 `suggestions`.",
   "Each suggestion is a change proposal with a short `reason`:",
   '- op "replace": `target` {section, itemId, field, index for list fields}, `before` = the EXACT current text, `after` = the improved text.',
-  '- op "add": add an element to a list field (`before` null); op "remove": `before` = the exact element text.',
-  `- Only these fields may be changed (section: fields): ${EDITABLE_LIST}. Use the item "id" values from the JSON as itemId; personal and summary have no itemId.`,
+  '- op "add": add an element to a list field (`before` null); op "remove": `before` = the exact element text (`after` null).',
+  '- To fill an empty text field (e.g. a missing headline or summary), use "replace" with `before` "" (an empty string, never null).',
+  `- Only these fields may be changed (section: fields): ${EDITABLE_LIST}. Use the item "id" values from the JSON as itemId; personal and summary have itemId null.`,
+  "- `index` is the position in a list field (0 = first) and null for text fields.",
   "NEVER INVENT. Only rephrase, tighten or restructure what the resume already says. Do not add organizations, employers, degrees, dates, years, numbers, metrics, tools or skills that are not already in the resume.",
   'Where a number would make a bullet stronger, use a placeholder like "[X]%", "[N] users" or "[X] hours" for the student to fill in. Never guess a number.',
   "A skill may only be added to the skills list if it already appears elsewhere in the resume (for example in a project's tech stack).",
@@ -155,13 +161,121 @@ export function fakeResumeAnalysis(resume: Resume): AnalysisResult {
   };
 }
 
-export const resumeAnalysisTask = defineTask<{ resume: Resume }, AnalysisResult>({
+/* ------------------------------------------------------- wire (strict mode) */
+
+const EDITABLE_FIELD_NAMES = [...new Set(Object.values(EDITABLE_FIELDS).flatMap((fields) => Object.keys(fields)))];
+const ANALYSIS_SECTIONS = ["personal", ...SectionKeySchema.options] as const;
+
+/**
+ * What the model is asked for, with strict JSON-schema decoding on Groq: every
+ * property required, `null` instead of optional, sections and fields as enums.
+ * So the model can't produce an unknown section, a missing key or a wrong type.
+ * Lengths and counts are checked afterwards (fromWire + AnalysisResultSchema).
+ */
+export const AnalysisWireSchema = z.object({
+  summary: z.string(),
+  strengths: z.array(z.string()),
+  gaps: z.array(z.string()),
+  sections: z.array(z.object({ section: z.enum(ANALYSIS_SECTIONS), feedback: z.string() })),
+  suggestions: z.array(
+    z.object({
+      op: z.enum(["replace", "add", "remove"]),
+      target: z.object({
+        section: z.enum(EDITABLE_SECTIONS as [string, ...string[]]),
+        itemId: z.string().nullable(),
+        field: z.enum(EDITABLE_FIELD_NAMES as [string, ...string[]]),
+        index: z.number().int().nullable(),
+      }),
+      before: z.string().nullable(),
+      after: z.string().nullable(),
+      reason: z.string(),
+    }),
+  ),
+});
+type AnalysisWire = z.infer<typeof AnalysisWireSchema>;
+
+/** The analysis plus how many proposals were unusable as returned (a count only). */
+export const AnalysisTaskOutputSchema = AnalysisResultSchema.extend({ discarded: z.number().int().min(0) });
+export type AnalysisTaskOutput = z.infer<typeof AnalysisTaskOutputSchema>;
+
+const lines = (values: readonly string[], max: number) =>
+  values.map((v) => v.trim()).filter(Boolean).slice(0, max);
+
+/**
+ * Wire -> candidate AnalysisResult. Lists are trimmed to their limits, and a
+ * proposal that isn't a valid edit (e.g. "replace" without `before`) is
+ * dropped and counted, instead of failing the whole analysis. Never adds text.
+ */
+export function analysisFromWire(value: unknown): unknown {
+  const parsed = AnalysisWireSchema.safeParse(value);
+  if (!parsed.success) return value; // let AnalysisTaskOutputSchema report it
+  const wire = parsed.data;
+  const suggestions: EditCore[] = [];
+  let discarded = 0;
+  for (const s of wire.suggestions) {
+    const target = {
+      section: s.target.section,
+      field: s.target.field,
+      ...(s.target.itemId ? { itemId: s.target.itemId } : {}),
+      ...(s.target.index !== null ? { index: s.target.index } : {}),
+    };
+    const candidate =
+      s.op === "replace"
+        ? { op: s.op, target, before: s.before ?? "", after: s.after, reason: s.reason }
+        : s.op === "add"
+          ? { op: s.op, target, after: s.after, reason: s.reason }
+          : { op: s.op, target, before: s.before, reason: s.reason };
+    const edit = EditCoreSchema.safeParse(candidate);
+    if (edit.success && suggestions.length < 8) suggestions.push(edit.data);
+    else discarded++;
+  }
+  return {
+    summary: wire.summary,
+    strengths: lines(wire.strengths, 5),
+    gaps: lines(wire.gaps, 5),
+    sections: wire.sections.filter((s) => s.feedback.trim()).slice(0, 11),
+    suggestions,
+    discarded,
+  };
+}
+
+/** AnalysisResult -> wire shape (the fake provider answers in it, like a real model). */
+export function analysisToWire(result: AnalysisResult): AnalysisWire {
+  return {
+    summary: result.summary,
+    strengths: result.strengths,
+    gaps: result.gaps,
+    sections: result.sections,
+    suggestions: result.suggestions.map((s) => ({
+      op: s.op,
+      target: {
+        section: s.target.section,
+        itemId: s.target.itemId ?? null,
+        field: s.target.field,
+        index: s.target.index ?? null,
+      },
+      before: s.before ?? null,
+      after: s.after ?? null,
+      reason: s.reason,
+    })),
+  };
+}
+
+const analysisWire: WireFormat<AnalysisTaskOutput> = {
+  schema: AnalysisWireSchema,
+  fromWire: analysisFromWire,
+  toWire: analysisToWire,
+};
+
+export const resumeAnalysisTask = defineTask<{ resume: Resume }, AnalysisTaskOutput>({
   name: "resume-analysis",
-  version: 1,
+  version: 2,
   feature: "analysis",
-  schema: AnalysisResultSchema,
+  schema: AnalysisTaskOutputSchema,
+  wire: analysisWire,
+  strictSchema: true,
   maxOutputTokens: 3_000,
   instructions: RESUME_ANALYSIS_INSTRUCTIONS,
   prompt: ({ resume }) => untrusted("resume", JSON.stringify(slimResumeForAi(resume)), 30_000),
-  fake: ({ resume }) => fakeResumeAnalysis(resume),
+  fake: ({ resume }) => ({ ...fakeResumeAnalysis(resume), discarded: 0 }),
 });

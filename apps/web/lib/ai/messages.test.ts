@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiErrorCode, aiErrorMessage, parseIdList } from "./messages";
+import { aiErrorAttempts, aiErrorCode, aiErrorMessage, parseIdList } from "./messages";
 
 const quota = (reason: string) => Object.assign(new Error("x"), { name: "QuotaError", reason });
 const ai = (code: string) => Object.assign(new Error("x"), { name: "AiError", code });
@@ -38,5 +38,20 @@ describe("parseIdList", () => {
     const id = "6b3f7c2e-1d4a-4c8b-9e2f-0a1b2c3d4e5f";
     expect([...parseIdList(` ${id.toUpperCase()} , nope,,`)]).toEqual([id]);
     expect(parseIdList(undefined).size).toBe(0);
+  });
+});
+
+describe("rate limits and attempt summaries", () => {
+  it("a rate-limited call says to wait a minute and that nothing was used", () => {
+    expect(aiErrorMessage(ai("rate_limited"))).toBe(
+      "The AI is busy right now. Nothing was used from your allowance. Please try again in a minute.",
+    );
+  });
+
+  it("aiErrorAttempts joins an AiError's attempts and ignores everything else", () => {
+    const err = Object.assign(new Error("x"), { name: "AiError", code: "rate_limited", attempts: ["a: http 429", 7, "b: http 429"] });
+    expect(aiErrorAttempts(err)).toBe("a: http 429 | b: http 429");
+    expect(aiErrorAttempts(Object.assign(new Error("x"), { attempts: ["leak"] }))).toBe("");
+    expect(aiErrorAttempts(null)).toBe("");
   });
 });
