@@ -14,7 +14,7 @@ Overrides `MASTER.md` for pages under the `(app)` route group.
 - **Layout (md and up, ≥768px):** the workspace fills the screen under the app header (`100dvh − 4rem`); each column scrolls on its own, the page itself doesn't.
   - **Top bar:** Back (icon button), the resume title (the page h1, truncated) with a pencil button for inline rename, the `SaveStatus` (inline from lg, on its own line below), the ATS chip, **Tailor to job** (the screen's only primary button), **Templates & settings** (outline, opens a side sheet), **Download ▾** (outline menu: PDF; DOCX disabled with "Coming soon").
   - **Left rail:** the modes Analysis · Tailoring · Edit · Chat as a vertical `tablist` (Lucide icon + label from lg, icon only below; ≥56px tall items, arrow keys move). Selected: `bg-accent`.
-  - **Middle panel:** the active mode, `minmax(20rem,28rem)` (md), `minmax(24rem,34rem)` (xl), `minmax(40rem,48rem)` (2xl).
+  - **Middle panel:** the active mode, half the width at md (the preview gets the other half), `minmax(20rem,28rem)` (lg), `minmax(24rem,34rem)` (xl), `minmax(40rem,48rem)` (2xl).
   - **Right:** the live preview, always visible, on a `bg-muted/40` canvas.
 - **Phones (below md):** the rail becomes a fixed **bottom tab bar** with five tabs (Analysis, Tailoring, Edit, Chat, Preview), ≥56px tall, `text-xs` labels, safe-area padding; content gets bottom padding so nothing sits under it. The top bar is sticky under the app header and keeps Back, the title, the ATS chip, Download (icon) and a "More" menu (Tailor to job, Templates & settings, Rename, Report a bug). No sideways scrolling at 375px.
 - **Coming-soon modes** (Tailoring, Chat): an `EmptyState` saying what the mode will do. No fake controls.

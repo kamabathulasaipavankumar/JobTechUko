@@ -221,7 +221,7 @@ export function ResumeEditor({
       <div className="flex min-h-0 flex-1">
         <WorkspaceRail view={view} onChange={selectView} />
 
-        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]">
+        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]">
           {/* Middle panel: the active mode. */}
           <div className={cn("min-w-0 pb-24 md:overflow-y-auto md:border-r md:pb-8", view === "preview" && "max-md:hidden")}>
             <section

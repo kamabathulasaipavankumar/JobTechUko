@@ -79,7 +79,7 @@ function EditorSkeleton() {
             <Skeleton key={i} className="h-14 w-full" />
           ))}
         </div>
-        <div className="grid min-w-0 flex-1 md:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]">
+        <div className="grid min-w-0 flex-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]">
           <div className="flex flex-col gap-5 p-4 sm:p-6 md:border-r">
             <Skeleton className="h-11 w-full" />
             <Skeleton className="h-8 w-40" />
