@@ -1,5 +1,5 @@
 import "server-only";
-import { runMeteredTask, type AiTask, type MeteredResult, type ModelOptions, type PostProcess } from "@resumora/ai";
+import { runMeteredTask, type AiProgress, type AiTask, type MeteredResult, type ModelOptions, type PostProcess } from "@resumora/ai";
 import { getCurrentUser } from "@/lib/auth";
 import { getAiConfig } from "@/lib/env.server";
 import { supabaseLedger } from "./ledger";
@@ -13,7 +13,13 @@ import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "./messages";
 export async function runAi<I, O, P = O>(
   task: AiTask<I, O>,
   input: I,
-  options: { modelOptions?: ModelOptions; postProcess?: PostProcess<O, P> } = {},
+  options: {
+    modelOptions?: ModelOptions;
+    postProcess?: PostProcess<O, P>;
+    /** The request's signal: Cancel refunds with code "cancelled" (see runMeteredTask). */
+    signal?: AbortSignal;
+    onProgress?: (step: AiProgress) => void;
+  } = {},
 ): Promise<MeteredResult<P>> {
   const user = await getCurrentUser();
   return runMeteredTask({
@@ -24,6 +30,8 @@ export async function runAi<I, O, P = O>(
     input,
     modelOptions: options.modelOptions,
     postProcess: options.postProcess,
+    signal: options.signal,
+    onProgress: options.onProgress,
   });
 }
 

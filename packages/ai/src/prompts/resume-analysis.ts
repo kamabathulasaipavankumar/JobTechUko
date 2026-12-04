@@ -7,7 +7,8 @@ import {
   untrusted,
   untrustedDataRule,
   type AnalysisResult,
-  type EditCore,
+  SuggestionPrioritySchema,
+  type AnalysisSuggestion,
   type Resume,
 } from "@resumora/shared";
 import { z } from "zod";
@@ -60,6 +61,7 @@ export const RESUME_ANALYSIS_INSTRUCTIONS = [
   `- Only these fields may be changed (section: fields): ${EDITABLE_LIST}. Use the item "id" values from the JSON as itemId; personal and summary have itemId null.`,
   "- Certifications, languages, names, organizations, dates, scores and links can't be changed by a suggestion. Put feedback about them in `sections` instead.",
   "- `index` is the position in a list field (0 = first) and null for text fields.",
+  '- `priority`: "high" = the change most likely to help this student get shortlisted (e.g. a vague bullet in their strongest internship or project), "medium" = a clear improvement, "low" = polish. Use "high" for at most 3 suggestions.',
   "NEVER INVENT. Only rephrase, tighten or restructure what the resume already says. Do not add organizations, employers, degrees, dates, years, numbers, metrics, tools or skills that are not already in the resume.",
   "NEVER DROP. Keep every specific technology, tool, framework, skill, organization and number the text already names, exactly as written. Improve the wording around them; never generalize, summarize or remove them. A suggestion that loses one is discarded.",
   'Bad: "Built the UI with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap" -> "Built the UI with modern UI frameworks" (five named technologies lost). Good: "Built responsive UI screens with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap".',
@@ -92,7 +94,7 @@ function pick<T>(list: readonly T[]): T | undefined {
  * validator: the e2e test accepts one of them and checks staleness on another.
  */
 export function fakeResumeAnalysis(resume: Resume): AnalysisResult {
-  const suggestions: EditCore[] = [];
+  const suggestions: AnalysisSuggestion[] = [];
 
   const exp = resume.experience.find((e) => e.bullets.length > 0);
   if (exp) {
@@ -102,6 +104,7 @@ export function fakeResumeAnalysis(resume: Resume): AnalysisResult {
       before: exp.bullets[0]!,
       after: strongerBullet(exp.bullets[0]!),
       reason: "Lead with an action verb and show the result; fill in the number.",
+      priority: "high",
     });
   }
   const project = resume.projects.find((p) => p.bullets.length > 0);
@@ -112,6 +115,7 @@ export function fakeResumeAnalysis(resume: Resume): AnalysisResult {
       before: project.bullets[0]!,
       after: strongerBullet(project.bullets[0]!),
       reason: "Show the impact of the project with a measurable result.",
+      priority: "high",
     });
   }
   if (resume.personal.headline) {
@@ -121,6 +125,7 @@ export function fakeResumeAnalysis(resume: Resume): AnalysisResult {
       before: resume.personal.headline,
       after: `${stripEnd(resume.personal.headline)} · open to [role] roles`,
       reason: "Say which role you're targeting.",
+      priority: "medium",
     });
   }
   const group = pick(resume.skills);
@@ -132,6 +137,7 @@ export function fakeResumeAnalysis(resume: Resume): AnalysisResult {
       target: { section: "skills", itemId: group.id, field: "skills" },
       after: missing,
       reason: `You used ${missing} in a project; list it under skills too.`,
+      priority: "low",
     });
   }
 
@@ -202,6 +208,8 @@ export const AnalysisWireSchema = z.object({
       before: z.string().nullable(),
       after: z.string().nullable(),
       reason: z.string(),
+      /** "high" | "medium" | "low"; a plain string on the wire (see above), anything else reads as "medium". */
+      priority: z.string(),
     }),
   ),
 });
@@ -223,7 +231,7 @@ export function analysisFromWire(value: unknown): unknown {
   const parsed = AnalysisWireSchema.safeParse(value);
   if (!parsed.success) return value; // let AnalysisTaskOutputSchema report it
   const wire = parsed.data;
-  const suggestions: EditCore[] = [];
+  const suggestions: AnalysisSuggestion[] = [];
   let discarded = 0;
   for (const s of wire.suggestions) {
     // Unknown op, or a section/field suggestions may not change (e.g. certifications).
@@ -244,7 +252,8 @@ export function analysisFromWire(value: unknown): unknown {
           ? { op: s.op, target, after: s.after, reason: s.reason }
           : { op: s.op, target, before: s.before, reason: s.reason };
     const edit = EditCoreSchema.safeParse(candidate);
-    if (edit.success && suggestions.length < 8) suggestions.push(edit.data);
+    const priority = SuggestionPrioritySchema.catch("medium").parse(s.priority.trim().toLowerCase());
+    if (edit.success && suggestions.length < 8) suggestions.push({ ...edit.data, priority });
     else discarded++;
   }
   return {
@@ -275,6 +284,7 @@ export function analysisToWire(result: AnalysisResult): AnalysisWire {
       before: s.before ?? null,
       after: s.after ?? null,
       reason: s.reason,
+      priority: s.priority ?? "medium",
     })),
   };
 }
@@ -287,7 +297,7 @@ const analysisWire: WireFormat<AnalysisTaskOutput> = {
 
 export const resumeAnalysisTask = defineTask<{ resume: Resume }, AnalysisTaskOutput>({
   name: "resume-analysis",
-  version: 4,
+  version: 5,
   feature: "analysis",
   schema: AnalysisTaskOutputSchema,
   wire: analysisWire,

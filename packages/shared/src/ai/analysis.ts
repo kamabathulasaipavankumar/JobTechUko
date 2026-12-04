@@ -7,13 +7,29 @@ export const AnalysisSectionSchema = z.union([z.literal("personal"), SectionKeyS
 
 const line = z.string().trim().min(1).max(300);
 
+/**
+ * How much a suggestion is likely to help an application, rated by the model
+ * (Step 2.4b). Optional: analyses stored before it show as "medium".
+ */
+export const SUGGESTION_PRIORITIES = ["high", "medium", "low"] as const;
+export const SuggestionPrioritySchema = z.enum(SUGGESTION_PRIORITIES);
+export type SuggestionPriority = z.infer<typeof SuggestionPrioritySchema>;
+const prioritized = z.object({ priority: SuggestionPrioritySchema.optional() });
+
+/** An AI suggestion: a change proposal plus its priority. */
+export const AnalysisSuggestionSchema = z.intersection(EditCoreSchema, prioritized);
+export type AnalysisSuggestion = z.infer<typeof AnalysisSuggestionSchema>;
+/** A stored suggestion: with its id (a ResumeEdit) and priority. */
+export const StoredSuggestionSchema = z.intersection(ResumeEditSchema, prioritized);
+export type StoredSuggestion = z.infer<typeof StoredSuggestionSchema>;
+
 /** What the model must return for "Get AI feedback" (validated with zod). */
 export const AnalysisResultSchema = z.object({
   summary: z.string().trim().min(1).max(600),
   strengths: z.array(line).max(5),
   gaps: z.array(line).max(5),
   sections: z.array(z.object({ section: AnalysisSectionSchema, feedback: z.string().trim().min(1).max(400) })).max(11),
-  suggestions: z.array(EditCoreSchema).max(8),
+  suggestions: z.array(AnalysisSuggestionSchema).max(8),
 });
 export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
 
@@ -44,7 +60,7 @@ export const emptyDropReasons = (): DropReasons =>
  */
 export const StoredAnalysisSchema = AnalysisResultSchema.omit({ suggestions: true }).extend({
   version: z.literal(1),
-  suggestions: z.array(ResumeEditSchema).max(8),
+  suggestions: z.array(StoredSuggestionSchema).max(8),
   dropped: z.number().int().min(0),
   /** Per-reason counts (analyses stored before this field have only `dropped`). */
   dropReasons: DropReasonsSchema.optional(),

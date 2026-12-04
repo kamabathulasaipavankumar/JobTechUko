@@ -8,6 +8,7 @@ export * from "./format/contact";
 export * from "./usage";
 export * from "./ai/untrusted";
 export * from "./ai/analysis";
+export * from "./ai/analysis-stream";
 export * from "./edits";
 export * from "./ats";
 export * from "./import";

@@ -23,17 +23,21 @@ export const DEFAULT_TIMEOUT_MS = 45_000;
  * - So at most one call per model plus that one repair: a repair that hits a
  *   rate limit still gets the fallback model (it has its own per-minute budget).
  * - The AiError carries `attempts`: a safe summary per call, for logs.
+ * - `signal` (the caller's, e.g. the request's): when it aborts, the call in
+ *   flight stops and AiError("cancelled") is thrown at once (no fallback, no repair).
  */
 export async function generateStructured<I, O>({
   task,
   input,
   models,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  signal,
 }: {
   task: AiTask<I, O>;
   input: I;
   models: ModelRef[];
   timeoutMs?: number;
+  signal?: AbortSignal;
 }): Promise<GenerateResult<O>> {
   if (models.length === 0) throw new AiError("misconfigured", "No models configured");
   const prompt = task.prompt(input);
@@ -49,6 +53,7 @@ export async function generateStructured<I, O>({
   const attempts: string[] = [];
 
   while (index < models.length && calls < maxCalls) {
+    if (signal?.aborted) throw cancelled(attempts);
     const ref = models[index]!;
     calls++;
     const started = Date.now();
@@ -60,7 +65,7 @@ export async function generateStructured<I, O>({
         output: Output.object({ schema: task.wire?.schema ?? task.schema }),
         maxRetries: 0, // retries and fallback are ours (one each)
         maxOutputTokens: task.maxOutputTokens ?? 2_000,
-        abortSignal: AbortSignal.timeout(timeoutMs),
+        abortSignal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
         providerOptions: {
           groq: { structuredOutputs: true, strictJsonSchema: task.strictSchema ?? false, reasoningEffort: "low" },
         },
@@ -78,6 +83,7 @@ export async function generateStructured<I, O>({
         latencyMs: Date.now() - started,
       };
     } catch (error) {
+      if (signal?.aborted) throw cancelled(attempts, error);
       lastError = error;
       attempts.push(`${ref.modelId}: ${describeFailure(error)}`);
       if (isInvalidOutput(error)) {
@@ -99,6 +105,10 @@ export async function generateStructured<I, O>({
   }
   const code = lastTimedOut ? "timeout" : rateLimited ? "rate_limited" : "provider_unavailable";
   throw new AiError(code, "All AI models failed", { cause: lastError, attempts });
+}
+
+function cancelled(attempts: string[], cause?: unknown): AiError {
+  return new AiError("cancelled", "Cancelled by the caller", { cause, attempts: [...attempts, "cancelled"] });
 }
 
 type Issue = { path: readonly PropertyKey[]; code?: string; message?: string };

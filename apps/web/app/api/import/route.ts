@@ -14,6 +14,7 @@ import {
   type ImportResponse,
 } from "@resumora/shared";
 import { getApiUser } from "@/lib/auth";
+import { isSameOrigin } from "@/lib/http";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
 import { runAi } from "@/lib/ai/run";
 import { IMPORT_ERROR_MESSAGE, IMPORT_ERROR_STATUS, ImportFileError } from "@/lib/import/errors";
@@ -48,14 +49,6 @@ function reply(body: ImportResponse, status = 200) {
 
 function fail(code: ImportErrorCode, error = IMPORT_ERROR_MESSAGE[code], status = IMPORT_ERROR_STATUS[code]) {
   return reply({ ok: false, code, error }, status);
-}
-
-/** Browsers: only our own pages may post here (cookies are SameSite=Lax too). Apps send no Origin. */
-function isSameOrigin(request: Request): boolean {
-  const fetchSite = request.headers.get("sec-fetch-site");
-  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") return false;
-  const origin = request.headers.get("origin");
-  return !origin || origin === new URL(request.url).origin;
 }
 
 type Input = { kind: "file"; bytes: Uint8Array } | { kind: "text"; text: string };

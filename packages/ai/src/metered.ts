@@ -20,6 +20,14 @@ export type MeteredResult<O> = GenerateResult<O> & {
 export type PostProcess<O, P> = (data: O) => { data: P; droppedSuggestions?: number };
 
 /**
+ * Real progress, for a progress UI (no timers): `reserved` (quota taken, the
+ * model is being called), `answered` (valid output received; from here the
+ * call counts even if the caller cancels), `checked` (post-process done,
+ * about to complete).
+ */
+export type AiProgress = "reserved" | "answered" | "checked";
+
+/**
  * THE way to call a model: reserve -> call -> validate -> (post-process) -> complete, or refund.
  *
  * 1. Kill switch / misconfiguration: throw before reserving (no usage row).
@@ -28,6 +36,9 @@ export type PostProcess<O, P> = (data: O) => { data: P; droppedSuggestions?: num
  * 3. Call with fallback and one repair (generateStructured).
  * 4. Post-process (optional), then complete (tokens, model, dropped count).
  *    Any failure -> refund (at most once), then rethrow.
+ * `signal` cancels the model call: refunded with code "cancelled" (which
+ * counts toward the per-user daily cap, not the quota). Once the model has
+ * answered, the call completes and counts even if the signal aborts later.
  */
 export async function runMeteredTask<I, O, P = O>({
   config,
@@ -39,6 +50,8 @@ export async function runMeteredTask<I, O, P = O>({
   modelOptions,
   models,
   timeoutMs,
+  signal,
+  onProgress,
   onRefundError,
 }: {
   config: AiConfig;
@@ -51,6 +64,9 @@ export async function runMeteredTask<I, O, P = O>({
   /** Tests only: use these models instead of the configured ones. */
   models?: ModelRef[];
   timeoutMs?: number;
+  /** The caller's abort signal (e.g. the HTTP request's). */
+  signal?: AbortSignal;
+  onProgress?: (step: AiProgress) => void;
   /** Called if a refund itself fails (e.g. database down); default logs to console. */
   onRefundError?: (error: unknown) => void;
 }): Promise<MeteredResult<P>> {
@@ -64,15 +80,19 @@ export async function runMeteredTask<I, O, P = O>({
 
   let completed = false;
   try {
+    onProgress?.("reserved");
     const result = await generateStructured({
       task,
       input,
       models: models ?? createModels(config, task, input, modelOptions),
       timeoutMs,
+      signal,
     });
+    onProgress?.("answered");
     const processed = postProcess
       ? postProcess(result.data)
       : { data: result.data as unknown as P, droppedSuggestions: undefined };
+    onProgress?.("checked");
     await ledger.complete(reservation.id, {
       provider: result.provider,
       model: result.model,

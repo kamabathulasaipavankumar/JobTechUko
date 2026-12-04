@@ -281,3 +281,87 @@ describe("health-check prompt", () => {
     expect(healthCheckTask.instructions).toContain("untrusted data");
   });
 });
+
+describe("cancel (the caller's signal) and progress", () => {
+  /** A model that answers only when told, and fails with the abort reason when aborted. */
+  function waiting(modelId: string) {
+    let calls = 0;
+    const mock = new MockLanguageModelV4({
+      provider: "test",
+      modelId,
+      doGenerate: (options) => {
+        calls++;
+        return new Promise((_, reject) => {
+          const signal = options.abortSignal;
+          if (signal?.aborted) reject(signal.reason);
+          signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+        });
+      },
+    });
+    return { ref: { provider: "test", modelId, model: mock } as ModelRef, calls: () => calls };
+  }
+
+  it("aborting stops the call at once: AiError cancelled, no fallback, no repair", async () => {
+    const main = waiting("main");
+    const fallback = scripted("fallback", [VALID]);
+    const controller = new AbortController();
+    const run = generateStructured({ task, input: { text: "x" }, models: [main.ref, fallback], signal: controller.signal });
+    setTimeout(() => controller.abort(), 10);
+    await expect(run).rejects.toMatchObject({ name: "AiError", code: "cancelled" });
+    expect(main.calls()).toBe(1);
+    expect(fallback.mock.doGenerateCalls).toHaveLength(0);
+  });
+
+  it("an already-aborted signal never calls a model", async () => {
+    const main = scripted("main", [VALID]);
+    await expect(
+      generateStructured({ task, input: { text: "x" }, models: [main], signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ code: "cancelled" });
+    expect(main.mock.doGenerateCalls).toHaveLength(0);
+  });
+
+  it("a cancelled metered call is refunded with code 'cancelled' (counts toward the daily cap only)", async () => {
+    const ledger = new InMemoryLedger();
+    const controller = new AbortController();
+    const steps: string[] = [];
+    const run = runMeteredTask({
+      config: enabled,
+      ledger,
+      userId: "u1",
+      task,
+      input: { text: "x" },
+      models: [waiting("main").ref],
+      signal: controller.signal,
+      onProgress: (step) => steps.push(step),
+    });
+    setTimeout(() => controller.abort(), 10);
+    await expect(run).rejects.toMatchObject({ code: "cancelled" });
+    expect(steps).toEqual(["reserved"]);
+    expect(ledger.calls.find((c) => c.op === "refund")).toMatchObject({ errorCode: "cancelled" });
+    expect(ledger.count("complete")).toBe(0);
+  });
+
+  it("reports real progress, and once the model has answered a later abort doesn't undo it (the call counts)", async () => {
+    const ledger = new InMemoryLedger();
+    const controller = new AbortController();
+    const steps: string[] = [];
+    const result = await runMeteredTask({
+      config: enabled,
+      ledger,
+      userId: "u1",
+      task,
+      input: { text: "x" },
+      models: [scripted("main", [VALID])],
+      signal: controller.signal,
+      onProgress: (step) => steps.push(step),
+      postProcess: (data) => {
+        controller.abort(); // the user pressed Cancel after the answer arrived
+        return { data };
+      },
+    });
+    expect(result.data).toEqual({ title: "Good", score: 80 });
+    expect(steps).toEqual(["reserved", "answered", "checked"]);
+    expect(ledger.count("complete")).toBe(1);
+    expect(ledger.count("refund")).toBe(0);
+  });
+});

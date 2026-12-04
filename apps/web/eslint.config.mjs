@@ -22,6 +22,7 @@ const serverOnlyPaths = [
   { name: "@/lib/ai/run", message: serverOnlyMessage },
   { name: "@/lib/ai/ledger", message: serverOnlyMessage },
   { name: "@/lib/ai/health", message: serverOnlyMessage },
+  { name: "@/lib/ai/analysis-run", message: serverOnlyMessage },
 ];
 // Resume import: the PDF/DOCX parsers (pdf.js is large) and the extraction code run
 // only in the import Route Handler (app/api/import), never in the browser.

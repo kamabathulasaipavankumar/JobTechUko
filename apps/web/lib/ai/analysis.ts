@@ -4,11 +4,12 @@ import {
   checkNeverInvent,
   editStatus,
   emptyDropReasons,
+  type AnalysisSuggestion,
   type DropReason,
   type DropReasons,
-  type EditCore,
   type Resume,
   type ResumeEdit,
+  type StoredSuggestion,
 } from "@resumora/shared";
 
 /**
@@ -23,12 +24,12 @@ import {
  * Returns the kept proposals (with stable ids), how many were dropped, and the
  * count per reason. Counts only: the dropped content is never logged.
  */
-export function filterSuggestions(resume: Resume, suggestions: readonly EditCore[]) {
-  const kept: ResumeEdit[] = [];
+export function filterSuggestions(resume: Resume, suggestions: readonly AnalysisSuggestion[]) {
+  const kept: StoredSuggestion[] = [];
   const seen = new Set<string>();
   const reasons = emptyDropReasons();
   suggestions.forEach((suggestion, i) => {
-    const edit = { ...suggestion, id: `s${i + 1}` } as ResumeEdit;
+    const edit = { ...suggestion, id: `s${i + 1}` } as StoredSuggestion & ResumeEdit;
     const key = JSON.stringify([edit.op, edit.target.section, edit.target.itemId, edit.target.field, edit.before ?? edit.after]);
     const reason = dropReason(resume, edit, seen.has(key));
     if (reason) {

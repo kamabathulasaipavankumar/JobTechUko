@@ -9,6 +9,8 @@ import type { QuotaReason } from "@resumora/shared";
  * - rate_limited:         every model failed and the last one was rate limited (HTTP 429)
  * - timeout:              the model didn't answer in time
  * - invalid_output:       output didn't match the schema, even after one repair
+ * - cancelled:            the caller aborted (the user pressed Cancel) before the model answered.
+ *                         Refunded, but counts toward the per-user daily cap (reserve_usage).
  */
 export type AiErrorCode =
   | "disabled"
@@ -16,7 +18,8 @@ export type AiErrorCode =
   | "provider_unavailable"
   | "rate_limited"
   | "timeout"
-  | "invalid_output";
+  | "invalid_output"
+  | "cancelled";
 
 export class AiError extends Error {
   readonly code: AiErrorCode;

@@ -173,11 +173,19 @@ export async function openSection(page: Page, name: string) {
   if (await nav.isVisible()) {
     await nav.getByRole("link", { name: new RegExp(`^${name}`) }).click();
   } else {
+    // Option labels carry a live status ("Basics ✓", "Education (1)"), so pick the
+    // option's stable value (the section key) and retry if a re-render (autosave,
+    // validity) swallowed the change.
     const select = field(page, "Section");
-    const labels = await select.locator("option").allTextContents();
-    const label = labels.find((l) => l.startsWith(name));
-    if (!label) throw new Error(`No section starting with "${name}"`);
-    await select.selectOption({ label });
+    await expect(async () => {
+      const options = await select.locator("option").evaluateAll((els) =>
+        els.map((el) => ({ value: (el as HTMLOptionElement).value, text: el.textContent ?? "" })),
+      );
+      const option = options.find((o) => o.text.startsWith(name));
+      if (!option) throw new Error(`No section starting with "${name}"`);
+      await select.selectOption(option.value);
+      await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
   }
   await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
 }

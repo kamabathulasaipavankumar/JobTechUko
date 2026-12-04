@@ -128,6 +128,7 @@ describe("analysis wire format (strict mode)", () => {
     before: "Old headline",
     after: "New headline",
     reason: "Clearer.",
+    priority: "high",
     ...over,
   });
   const wire = (suggestions: unknown[]) => ({
@@ -180,6 +181,7 @@ describe("analysis wire format (strict mode)", () => {
       before: "Old headline",
       after: "New headline",
       reason: "Clearer.",
+      priority: "high",
     });
     expect(out.suggestions[1]).toMatchObject({ before: "" });
     expect(out.discarded).toBe(2 + 3); // two invalid edits, three beyond the cap of 8
@@ -206,6 +208,20 @@ describe("analysis wire format (strict mode)", () => {
 
   it("the JSON schema sent to Groq has no enums (an enum miss would fail the whole response)", () => {
     expect(JSON.stringify(z.toJSONSchema(AnalysisWireSchema))).not.toContain('"enum"');
+  });
+
+  it("priority: the model's rating is kept; an unknown or missing value reads as medium", () => {
+    const out = AnalysisTaskOutputSchema.parse(
+      analysisFromWire(wire([wireEdit({ priority: "HIGH" }), wireEdit({ priority: "low" }), wireEdit({ priority: "urgent" })])),
+    );
+    expect(out.suggestions.map((s) => s.priority)).toEqual(["high", "low", "medium"]);
+    expect(out.discarded).toBe(0);
+  });
+
+  it("the fake analysis rates its suggestions (bullets high, headline medium, skills low)", () => {
+    const priorities = fakeResumeAnalysis(strong()).suggestions.map((s) => [s.target.field, s.priority]);
+    expect(priorities).toContainEqual(["bullets", "high"]);
+    expect(priorities).toContainEqual(["headline", "medium"]);
   });
 
   it("the task asks for the wire schema in strict mode", () => {
