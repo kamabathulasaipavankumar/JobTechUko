@@ -7,6 +7,7 @@ import {
   formatPartialDate,
   formatScore,
   orderedSections,
+  targetKey,
   type Highlight,
   type Resume,
   type SectionKey,
@@ -42,7 +43,7 @@ export function ResumeDocument({ resume, spec, p }: Ctx) {
     >
       <Header resume={resume} spec={spec} p={p} />
       {orderedSections(resume).map((key) => (
-        <p.Box key={key} style={{ rowGap: gap.entry }}>
+        <p.Box key={key} target={key} style={{ rowGap: gap.entry }}>
           <SectionHeading spec={spec} p={p}>
             {SECTION_TITLE[key]}
           </SectionHeading>
@@ -52,6 +53,8 @@ export function ResumeDocument({ resume, spec, p }: Ctx) {
     </p.Page>
   );
 }
+
+const PERSONAL = (field: string) => targetKey({ section: "personal", field });
 
 /** "+919876543210" → "+91 98765 43210"; other numbers unchanged. */
 export function formatPhone(phone: string) {
@@ -69,27 +72,32 @@ function Header({ resume, spec, p }: Ctx) {
   const location = [personal.city, personal.state].filter(Boolean).join(", ");
 
   const items: ReactNode[] = [
-    <p.Link key="email" href={`mailto:${personal.email}`} style={{ color: muted }}>
+    <p.Link key="email" target={PERSONAL("email")} href={`mailto:${personal.email}`} style={{ color: muted }}>
       {personal.email}
     </p.Link>,
   ];
   if (personal.phone) {
     items.push(
-      <p.Link key="phone" href={`tel:${personal.phone}`} style={{ color: muted }}>
+      <p.Link key="phone" target={PERSONAL("phone")} href={`tel:${personal.phone}`} style={{ color: muted }}>
         {formatPhone(personal.phone)}
       </p.Link>,
     );
   }
   if (location) {
     items.push(
-      <p.Text key="location" style={{ color: muted }}>
+      <p.Text key="location" target={PERSONAL("city")} style={{ color: muted }}>
         {location}
       </p.Text>,
     );
   }
   personal.links.forEach((link, i) => {
     items.push(
-      <p.Link key={`link-${i}`} href={link.url} style={{ color: linkColor }}>
+      <p.Link
+        key={`link-${i}`}
+        target={targetKey({ section: "personal", field: "links", index: i })}
+        href={link.url}
+        style={{ color: linkColor }}
+      >
         {displayUrl(link.url)}
       </p.Link>,
     );
@@ -126,9 +134,10 @@ function Header({ resume, spec, p }: Ctx) {
         : { paddingBottom: header.paddingBottom };
 
   return (
-    <p.Box style={{ ...box, rowGap: 2 }}>
+    <p.Box target="personal" style={{ ...box, rowGap: 2 }}>
       <p.Text
         role="name"
+        target={PERSONAL("fullName")}
         style={{
           fontSize: header.nameSize,
           fontWeight: 700,
@@ -140,7 +149,9 @@ function Header({ resume, spec, p }: Ctx) {
         {personal.fullName}
       </p.Text>
       {personal.headline ? (
-        <p.Text style={{ fontSize: header.headlineSize, color: muted }}>{personal.headline}</p.Text>
+        <p.Text target={PERSONAL("headline")} style={{ fontSize: header.headlineSize, color: muted }}>
+          {personal.headline}
+        </p.Text>
       ) : null}
       <p.Box style={{ flexDirection: "row", flexWrap: "wrap", columnGap: header.contact === "separator" ? 4.5 : 7.5, rowGap: 1.5 }}>
         {separated}
@@ -177,37 +188,58 @@ function SectionHeading({ spec, p, children }: { spec: TemplateSpec; p: Primitiv
 function Entry({
   spec,
   p,
+  target,
   title,
   date,
   details,
+  detailsTarget,
   children,
 }: {
   spec: TemplateSpec;
   p: Primitives;
+  /** The entry's place, "section:itemId". */
+  target: string;
   title: string;
   date?: string;
   details?: ReactNode;
+  /** Set when `details` is one editable field (e.g. a description). */
+  detailsTarget?: string;
   children?: ReactNode;
 }) {
   const muted = spec.paper.muted;
   return (
-    <p.Box keepTogether style={{ rowGap: spec.gap.line }}>
+    <p.Box keepTogether target={target} style={{ rowGap: spec.gap.line }}>
       <p.Box style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", columnGap: 9 }}>
         <p.Text style={{ fontWeight: 600, flexGrow: 1, flexShrink: 1, flexBasis: 0 }}>{title}</p.Text>
         {date ? <p.Text style={{ color: muted, flexShrink: 0, fontSize: spec.font.meta }}>{date}</p.Text> : null}
       </p.Box>
-      {details ? <p.Text style={{ color: muted }}>{details}</p.Text> : null}
+      {details ? (
+        <p.Text target={detailsTarget} style={{ color: muted }}>
+          {details}
+        </p.Text>
+      ) : null}
       {children}
     </p.Box>
   );
 }
 
-function Bullets({ spec, p, items }: { spec: TemplateSpec; p: Primitives; items: readonly string[] }) {
+function Bullets({
+  spec,
+  p,
+  items,
+  target,
+}: {
+  spec: TemplateSpec;
+  p: Primitives;
+  items: readonly string[];
+  /** The list field's place, "section:itemId:field"; each item adds ":index". */
+  target: string;
+}) {
   if (items.length === 0) return null;
   return (
-    <p.List style={{ rowGap: 0.75 }}>
+    <p.List target={target} style={{ rowGap: 0.75 }}>
       {items.map((item, i) => (
-        <p.ListItem key={i} style={{ flexDirection: "row", columnGap: 4 }}>
+        <p.ListItem key={i} target={`${target}:${i}`} style={{ flexDirection: "row", columnGap: 4 }}>
           <p.Text decorative style={{ color: spec.paper.muted, width: 6, flexShrink: 0 }}>
             {spec.bullet}
           </p.Text>
@@ -221,7 +253,17 @@ function Bullets({ spec, p, items }: { spec: TemplateSpec; p: Primitives; items:
 const join = (...parts: (string | false | undefined | null)[]) => parts.filter(Boolean).join(" · ");
 const titled = (a: string, b?: string) => (b ? `${a} — ${b}` : a);
 
-function Highlights({ spec, p, items }: { spec: TemplateSpec; p: Primitives; items: readonly Highlight[] }) {
+function Highlights({
+  spec,
+  p,
+  items,
+  section,
+}: {
+  spec: TemplateSpec;
+  p: Primitives;
+  items: readonly Highlight[];
+  section: "achievements" | "positionsOfResponsibility" | "extracurriculars";
+}) {
   return (
     <>
       {items.map((h) => (
@@ -229,6 +271,8 @@ function Highlights({ spec, p, items }: { spec: TemplateSpec; p: Primitives; ite
           key={h.id}
           spec={spec}
           p={p}
+          target={targetKey({ section, itemId: h.id })}
+          detailsTarget={targetKey({ section, itemId: h.id, field: "description" })}
           title={titled(h.title, h.organization)}
           date={formatPartialDate(h.date)}
           details={h.description}
@@ -242,7 +286,7 @@ function SectionBody({ resume, spec, p, section }: Ctx & { section: SectionKey }
   const accent = { color: spec.paper.accent };
   switch (section) {
     case "summary":
-      return <p.Text>{resume.summary}</p.Text>;
+      return <p.Text target={targetKey({ section: "summary", field: "summary" })}>{resume.summary}</p.Text>;
 
     case "education":
       return (
@@ -252,11 +296,17 @@ function SectionBody({ resume, spec, p, section }: Ctx & { section: SectionKey }
               key={edu.id}
               spec={spec}
               p={p}
+              target={targetKey({ section: "education", itemId: edu.id })}
               title={titled(educationTitle(edu), edu.institution)}
               date={formatDateRange(edu.dates)}
               details={join(edu.boardOrUniversity, formatScore(edu.score))}
             >
-              <Bullets spec={spec} p={p} items={edu.highlights} />
+              <Bullets
+                spec={spec}
+                p={p}
+                items={edu.highlights}
+                target={targetKey({ section: "education", itemId: edu.id, field: "highlights" })}
+              />
             </Entry>
           ))}
         </>
@@ -270,6 +320,7 @@ function SectionBody({ resume, spec, p, section }: Ctx & { section: SectionKey }
               key={exp.id}
               spec={spec}
               p={p}
+              target={targetKey({ section: "experience", itemId: exp.id })}
               title={titled(exp.role, exp.organization)}
               date={formatDateRange(exp.dates)}
               details={join(
@@ -278,7 +329,12 @@ function SectionBody({ resume, spec, p, section }: Ctx & { section: SectionKey }
                 exp.remote && "Remote",
               )}
             >
-              <Bullets spec={spec} p={p} items={exp.bullets} />
+              <Bullets
+                spec={spec}
+                p={p}
+                items={exp.bullets}
+                target={targetKey({ section: "experience", itemId: exp.id, field: "bullets" })}
+              />
             </Entry>
           ))}
         </>
@@ -292,12 +348,23 @@ function SectionBody({ resume, spec, p, section }: Ctx & { section: SectionKey }
               key={proj.id}
               spec={spec}
               p={p}
+              target={targetKey({ section: "projects", itemId: proj.id })}
               title={titled(proj.name, proj.role)}
               date={formatDateRange(proj.dates)}
               details={proj.techStack.length > 0 ? `Tech: ${proj.techStack.join(", ")}` : undefined}
+              detailsTarget={targetKey({ section: "projects", itemId: proj.id, field: "techStack" })}
             >
-              {proj.description ? <p.Text>{proj.description}</p.Text> : null}
-              <Bullets spec={spec} p={p} items={proj.bullets} />
+              {proj.description ? (
+                <p.Text target={targetKey({ section: "projects", itemId: proj.id, field: "description" })}>
+                  {proj.description}
+                </p.Text>
+              ) : null}
+              <Bullets
+                spec={spec}
+                p={p}
+                items={proj.bullets}
+                target={targetKey({ section: "projects", itemId: proj.id, field: "bullets" })}
+              />
               {proj.links.length > 0 ? (
                 <p.Box style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 7.5 }}>
                   {proj.links.map((l, i) => (
@@ -317,7 +384,7 @@ function SectionBody({ resume, spec, p, section }: Ctx & { section: SectionKey }
         return (
           <p.Text>
             {resume.skills.map((g, i) => (
-              <p.Span key={g.id}>
+              <p.Span key={g.id} target={targetKey({ section: "skills", itemId: g.id, field: "skills" })}>
                 {i > 0 ? "  |  " : ""}
                 <p.Span style={{ fontWeight: 600 }}>{`${g.category}: `}</p.Span>
                 {g.skills.join(", ")}
@@ -329,7 +396,7 @@ function SectionBody({ resume, spec, p, section }: Ctx & { section: SectionKey }
       return (
         <p.Box style={{ rowGap: 1.5 }}>
           {resume.skills.map((g) => (
-            <p.Text key={g.id}>
+            <p.Text key={g.id} target={targetKey({ section: "skills", itemId: g.id, field: "skills" })}>
               <p.Span style={{ fontWeight: 600 }}>{`${g.category}: `}</p.Span>
               {g.skills.join(", ")}
             </p.Text>
@@ -345,6 +412,7 @@ function SectionBody({ resume, spec, p, section }: Ctx & { section: SectionKey }
               key={c.id}
               spec={spec}
               p={p}
+              target={targetKey({ section: "certifications", itemId: c.id })}
               title={titled(c.name, c.issuer)}
               date={formatPartialDate(c.date)}
               details={
@@ -360,15 +428,15 @@ function SectionBody({ resume, spec, p, section }: Ctx & { section: SectionKey }
       );
 
     case "achievements":
-      return <Highlights spec={spec} p={p} items={resume.achievements} />;
+      return <Highlights spec={spec} p={p} items={resume.achievements} section="achievements" />;
     case "positionsOfResponsibility":
-      return <Highlights spec={spec} p={p} items={resume.positionsOfResponsibility} />;
+      return <Highlights spec={spec} p={p} items={resume.positionsOfResponsibility} section="positionsOfResponsibility" />;
     case "extracurriculars":
-      return <Highlights spec={spec} p={p} items={resume.extracurriculars} />;
+      return <Highlights spec={spec} p={p} items={resume.extracurriculars} section="extracurriculars" />;
 
     case "languages":
       return (
-        <p.Text>
+        <p.Text target="languages">
           {resume.languages
             .map((l) => (l.proficiency ? `${l.name} (${l.proficiency[0]!.toUpperCase()}${l.proficiency.slice(1)})` : l.name))
             .join(" · ")}

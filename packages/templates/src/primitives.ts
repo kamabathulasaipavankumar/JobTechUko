@@ -41,7 +41,13 @@ export type Style = {
 /** Unitless style keys (everything else numeric is a length in pt). */
 export const UNITLESS = new Set<keyof Style>(["flexGrow", "flexShrink", "fontWeight", "lineHeight"]);
 
-type WithChildren = { style?: Style; children?: ReactNode };
+/**
+ * `target`: where this element's content comes from in the resume, as a
+ * `targetKey` from @resumora/shared ("projects:p1:bullets:0"). The HTML
+ * renderer writes it as `data-target` so the editor can highlight what a
+ * suggestion points at; the PDF ignores it.
+ */
+type WithChildren = { style?: Style; children?: ReactNode; target?: string };
 
 /**
  * Renderer adapter. `ResumeDocument` only uses these, so the HTML preview

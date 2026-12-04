@@ -63,29 +63,47 @@ function make(embedded: boolean): Primitives {
         {children}
       </article>
     ),
-    Box: ({ style, children }) => <div style={{ ...BOX, ...toCss(style) }}>{children}</div>,
-    Text: ({ style, role, decorative, children }) => {
+    Box: ({ style, target, children }) => (
+      <div data-target={target} style={{ ...BOX, ...toCss(style) }}>
+        {children}
+      </div>
+    ),
+    Text: ({ style, role, decorative, target, children }) => {
       // Standalone/PDF-like output: h1/h2. Embedded in a host page: p/h3, so the
       // host keeps its own heading outline.
       const Tag = role === "name" ? (embedded ? "p" : "h1") : role === "heading" ? (embedded ? "h3" : "h2") : "p";
       return (
-        <Tag aria-hidden={decorative || undefined} style={{ ...TEXT, ...toCss(style) }}>
+        <Tag data-target={target} aria-hidden={decorative || undefined} style={{ ...TEXT, ...toCss(style) }}>
           {children}
         </Tag>
       );
     },
-    Span: ({ style, children }) => <span style={{ ...TEXT, ...toCss(style) }}>{children}</span>,
+    Span: ({ style, target, children }) => (
+      <span data-target={target} style={{ ...TEXT, ...toCss(style) }}>
+        {children}
+      </span>
+    ),
     // In the editor preview links are plain text, so a click can't leave the editor (review C2).
-    Link: ({ href, style, children }) =>
+    Link: ({ href, style, target, children }) =>
       embedded ? (
-        <span style={{ ...TEXT, ...toCss(style) }}>{children}</span>
+        <span data-target={target} style={{ ...TEXT, ...toCss(style) }}>
+          {children}
+        </span>
       ) : (
-        <a href={href} style={{ ...TEXT, textDecoration: "none", ...toCss(style) }}>
+        <a href={href} data-target={target} style={{ ...TEXT, textDecoration: "none", ...toCss(style) }}>
           {children}
         </a>
       ),
-    List: ({ style, children }) => <ul style={{ ...BOX, listStyle: "none", ...toCss(style) }}>{children}</ul>,
-    ListItem: ({ style, children }) => <li style={{ ...BOX, ...toCss(style) }}>{children}</li>,
+    List: ({ style, target, children }) => (
+      <ul data-target={target} style={{ ...BOX, listStyle: "none", ...toCss(style) }}>
+        {children}
+      </ul>
+    ),
+    ListItem: ({ style, target, children }) => (
+      <li data-target={target} style={{ ...BOX, ...toCss(style) }}>
+        {children}
+      </li>
+    ),
   };
 }
 

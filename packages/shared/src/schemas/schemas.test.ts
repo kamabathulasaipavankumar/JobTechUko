@@ -3,6 +3,7 @@ import { sampleResume } from "../fixtures/sample-resume";
 import { weakSampleResume } from "../fixtures/weak-sample-resume";
 import { createEmptyResume } from "../resume-factory";
 import { LoginSchema, SignUpSchema } from "./auth";
+import { FeedbackSchema, feedbackPagePath } from "./feedback";
 import { landingChoiceQuery, parseLandingChoice } from "./landing";
 import { PersonalInfoSchema, ResumeSchema } from "./resume";
 import { RenameResumeSchema, ResumeIdSchema } from "./resume-record";
@@ -113,5 +114,24 @@ describe("meta.templateId", () => {
   });
   it("rejects unknown template ids", () => {
     expect(ResumeSchema.safeParse({ ...sampleResume, meta: { templateId: "fancy" } }).success).toBe(false);
+  });
+});
+
+describe("FeedbackSchema", () => {
+  it("trims the message and enforces 5-2000 characters", () => {
+    expect(FeedbackSchema.parse({ message: "  The preview froze.  " }).message).toBe("The preview froze.");
+    expect(FeedbackSchema.safeParse({ message: " abc " }).success).toBe(false);
+    expect(FeedbackSchema.safeParse({ message: "x".repeat(2001) }).success).toBe(false);
+  });
+
+  it("only accepts a path, never a full URL", () => {
+    expect(FeedbackSchema.safeParse({ message: "Broken here", pagePath: "/resume/1?view=edit" }).success).toBe(true);
+    expect(FeedbackSchema.safeParse({ message: "Broken here", pagePath: "https://evil.example/" }).success).toBe(false);
+  });
+
+  it("feedbackPagePath keeps path + query, drops the query when too long", () => {
+    expect(feedbackPagePath("/resume/1", "?view=edit")).toBe("/resume/1?view=edit");
+    expect(feedbackPagePath("/resume/1", `?q=${"x".repeat(400)}`)).toBe("/resume/1");
+    expect(feedbackPagePath(`/${"a".repeat(400)}`)).toHaveLength(300);
   });
 });

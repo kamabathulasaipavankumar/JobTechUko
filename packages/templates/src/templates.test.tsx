@@ -74,6 +74,32 @@ describe.each(TEMPLATE_IDS)("%s template (HTML)", (id) => {
     expect(html).toContain(`data-template="${id}"`);
   });
 
+  it("marks every section, entry, editable field and bullet with data-target (editor highlights)", () => {
+    const html = renderToStaticMarkup(<ResumeTemplate resume={r} embedded />);
+    const targets = new Set([...html.matchAll(/data-target="([^"]+)"/g)].map((m) => m[1]));
+    const exp = r.experience[0]!;
+    const proj = r.projects[0]!;
+    const expected = [
+      "personal",
+      "personal::fullName",
+      "personal::email",
+      "personal::links:0",
+      ...orderedSections(r),
+      `experience:${exp.id}`,
+      `experience:${exp.id}:bullets`,
+      `experience:${exp.id}:bullets:0`,
+      `projects:${proj.id}`,
+      `projects:${proj.id}:bullets:0`,
+      `education:${r.education[0]!.id}`,
+      `skills:${r.skills[0]!.id}:skills`,
+    ];
+    if (r.personal.headline) expected.push("personal::headline");
+    if (r.personal.phone) expected.push("personal::phone");
+    if (r.summary) expected.push("summary::summary");
+    if (proj.description) expected.push(`projects:${proj.id}:description`);
+    for (const key of expected) expect(targets, key).toContain(key);
+  });
+
   it("templateId prop overrides meta.templateId", () => {
     const html = renderToStaticMarkup(<ResumeTemplate resume={resume} templateId={id} />);
     expect(html).toContain(`data-template="${id}"`);

@@ -5,3 +5,4 @@ export * from "./never-drop";
 export * from "./diff";
 export * from "./fingerprint";
 export { CONCEPT_TERMS, FACT_TERMS } from "./lexicon";
+export * from "./target-key";

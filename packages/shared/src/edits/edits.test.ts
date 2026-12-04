@@ -7,6 +7,7 @@ import { hashResumeContent } from "./fingerprint";
 import { checkNeverDrop, protectedTerms } from "./never-drop";
 import { checkNeverInvent, inventedTerms, resumeCorpus } from "./never-invent";
 import { ResumeEditSchema, type ResumeEdit } from "./schema";
+import { targetFallbacks, targetKey } from "./target-key";
 
 const base = (): Resume => ResumeSchema.parse(sampleResume);
 const BULLET_0 = "Built 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.";
@@ -266,5 +267,26 @@ describe("hashResumeContent", () => {
     expect(hashResumeContent(a)).toBe(hashResumeContent(b));
     expect(hashResumeContent(a)).not.toBe(hashResumeContent(c));
     expect(hashResumeContent(a)).toMatch(/^[0-9a-f]{14}$/);
+  });
+});
+
+describe("targetKey / targetFallbacks (preview data-target)", () => {
+  it("builds one key per place, skipping the item for single-value sections", () => {
+    expect(targetKey({ section: "projects" })).toBe("projects");
+    expect(targetKey({ section: "projects", itemId: "p1" })).toBe("projects:p1");
+    expect(targetKey({ section: "projects", itemId: "p1", field: "bullets" })).toBe("projects:p1:bullets");
+    expect(targetKey({ section: "projects", itemId: "p1", field: "bullets", index: 0 })).toBe("projects:p1:bullets:0");
+    expect(targetKey({ section: "personal", field: "headline" })).toBe("personal::headline");
+  });
+
+  it("falls back from the exact place to the field, the item and the section", () => {
+    expect(targetFallbacks({ section: "experience", itemId: "e1", field: "bullets", index: 2 })).toEqual([
+      "experience:e1:bullets:2",
+      "experience:e1:bullets",
+      "experience:e1",
+      "experience",
+    ]);
+    expect(targetFallbacks({ section: "personal", field: "phone" })).toEqual(["personal::phone", "personal"]);
+    expect(targetFallbacks({ section: "skills" })).toEqual(["skills"]);
   });
 });
