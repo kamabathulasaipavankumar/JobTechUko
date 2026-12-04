@@ -183,6 +183,29 @@ describe("analysis wire format (strict mode)", () => {
     expect(out.discarded).toBe(2 + 3); // two invalid edits, three beyond the cap of 8
   });
 
+  it("one suggestion for a non-editable section or field is dropped, not the whole analysis (Groq rejects enum misses)", () => {
+    const answer = wire([
+      wireEdit(),
+      wireEdit({ target: { section: "certifications", itemId: "c1", field: "name", index: null } }),
+      wireEdit({ target: { section: "languages", itemId: "l1", field: "proficiency", index: null } }),
+      wireEdit({ target: { section: "projects", itemId: "p1", field: "name", index: null } }), // section ok, field not
+      wireEdit({ target: { section: "toString", itemId: null, field: "headline", index: null } }), // no prototype lookups
+      wireEdit({ op: "rewrite" }),
+    ]);
+    answer.sections.push({ section: "contact", feedback: "Add a LinkedIn link." }, { section: "languages", feedback: "Fine." });
+    // The wire schema itself accepts any names, so Groq's validator can't reject the response over one item.
+    expect(AnalysisWireSchema.safeParse(answer).success).toBe(true);
+    const out = AnalysisTaskOutputSchema.parse(analysisFromWire(answer));
+    expect(out.suggestions).toHaveLength(1);
+    expect(out.suggestions[0]!.target).toEqual({ section: "personal", field: "headline" });
+    expect(out.discarded).toBe(5);
+    expect(out.sections.map((s) => s.section)).toEqual(["summary", "languages"]);
+  });
+
+  it("the JSON schema sent to Groq has no enums (an enum miss would fail the whole response)", () => {
+    expect(JSON.stringify(z.toJSONSchema(AnalysisWireSchema))).not.toContain('"enum"');
+  });
+
   it("the task asks for the wire schema in strict mode", () => {
     expect(resumeAnalysisTask.strictSchema).toBe(true);
     expect(resumeAnalysisTask.wire?.schema).toBe(AnalysisWireSchema);

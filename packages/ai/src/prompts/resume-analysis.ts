@@ -2,7 +2,6 @@ import {
   ACTION_VERBS,
   AnalysisResultSchema,
   EDITABLE_FIELDS,
-  EDITABLE_SECTIONS,
   EditCoreSchema,
   SectionKeySchema,
   untrusted,
@@ -59,6 +58,7 @@ export const RESUME_ANALYSIS_INSTRUCTIONS = [
   '- op "add": add an element to a list field (`before` null); op "remove": `before` = the exact element text (`after` null).',
   '- To fill an empty text field (e.g. a missing headline or summary), use "replace" with `before` "" (an empty string, never null).',
   `- Only these fields may be changed (section: fields): ${EDITABLE_LIST}. Use the item "id" values from the JSON as itemId; personal and summary have itemId null.`,
+  "- Certifications, languages, names, organizations, dates, scores and links can't be changed by a suggestion. Put feedback about them in `sections` instead.",
   "- `index` is the position in a list field (0 = first) and null for text fields.",
   "NEVER INVENT. Only rephrase, tighten or restructure what the resume already says. Do not add organizations, employers, degrees, dates, years, numbers, metrics, tools or skills that are not already in the resume.",
   'Where a number would make a bullet stronger, use a placeholder like "[X]%", "[N] users" or "[X] hours" for the student to fill in. Never guess a number.',
@@ -163,27 +163,37 @@ export function fakeResumeAnalysis(resume: Resume): AnalysisResult {
 
 /* ------------------------------------------------------- wire (strict mode) */
 
-const EDITABLE_FIELD_NAMES = [...new Set(Object.values(EDITABLE_FIELDS).flatMap((fields) => Object.keys(fields)))];
-const ANALYSIS_SECTIONS = ["personal", ...SectionKeySchema.options] as const;
+const ANALYSIS_SECTIONS: readonly string[] = ["personal", ...SectionKeySchema.options];
+
+/** True when `field` of `section` is one a suggestion may change (EDITABLE_FIELDS). */
+function isEditableField(section: string, field: string): boolean {
+  const fields = (EDITABLE_FIELDS as Record<string, Record<string, unknown>>)[section];
+  return Boolean(fields && Object.hasOwn(fields, field));
+}
 
 /**
- * What the model is asked for, with strict JSON-schema decoding on Groq: every
- * property required, `null` instead of optional, sections and fields as enums.
- * So the model can't produce an unknown section, a missing key or a wrong type.
- * Lengths and counts are checked afterwards (fromWire + AnalysisResultSchema).
+ * What the model is asked for, with strict JSON-schema mode on Groq: every
+ * property required, `null` instead of optional, so there are no missing keys
+ * or wrong types.
+ *
+ * Section, field and op names are plain strings on purpose. Groq checks enums
+ * AFTER generation and rejects the WHOLE response when one value is outside
+ * the list (one suggestion aimed at "certifications" failed a full analysis,
+ * and the repair call failed the same way). fromWire checks them per item and
+ * drops (and counts) only the bad ones. Lengths and counts are checked there too.
  */
 export const AnalysisWireSchema = z.object({
   summary: z.string(),
   strengths: z.array(z.string()),
   gaps: z.array(z.string()),
-  sections: z.array(z.object({ section: z.enum(ANALYSIS_SECTIONS), feedback: z.string() })),
+  sections: z.array(z.object({ section: z.string(), feedback: z.string() })),
   suggestions: z.array(
     z.object({
-      op: z.enum(["replace", "add", "remove"]),
+      op: z.string(),
       target: z.object({
-        section: z.enum(EDITABLE_SECTIONS as [string, ...string[]]),
+        section: z.string(),
         itemId: z.string().nullable(),
-        field: z.enum(EDITABLE_FIELD_NAMES as [string, ...string[]]),
+        field: z.string(),
         index: z.number().int().nullable(),
       }),
       before: z.string().nullable(),
@@ -213,6 +223,11 @@ export function analysisFromWire(value: unknown): unknown {
   const suggestions: EditCore[] = [];
   let discarded = 0;
   for (const s of wire.suggestions) {
+    // Unknown op, or a section/field suggestions may not change (e.g. certifications).
+    if (!["replace", "add", "remove"].includes(s.op) || !isEditableField(s.target.section, s.target.field)) {
+      discarded++;
+      continue;
+    }
     const target = {
       section: s.target.section,
       field: s.target.field,
@@ -233,7 +248,7 @@ export function analysisFromWire(value: unknown): unknown {
     summary: wire.summary,
     strengths: lines(wire.strengths, 5),
     gaps: lines(wire.gaps, 5),
-    sections: wire.sections.filter((s) => s.feedback.trim()).slice(0, 11),
+    sections: wire.sections.filter((s) => ANALYSIS_SECTIONS.includes(s.section) && s.feedback.trim()).slice(0, 11),
     suggestions,
     discarded,
   };
@@ -269,7 +284,7 @@ const analysisWire: WireFormat<AnalysisTaskOutput> = {
 
 export const resumeAnalysisTask = defineTask<{ resume: Resume }, AnalysisTaskOutput>({
   name: "resume-analysis",
-  version: 2,
+  version: 3,
   feature: "analysis",
   schema: AnalysisTaskOutputSchema,
   wire: analysisWire,
