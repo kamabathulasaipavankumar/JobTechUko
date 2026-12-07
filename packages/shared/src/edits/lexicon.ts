@@ -49,3 +49,27 @@ export const CONCEPT_TERMS: readonly string[] = Object.freeze([
   "design system", "lazy loading", "caching", "pagination", "real-time", "websockets", "performance optimization",
   "data structures", "algorithms", "object-oriented", "oop", "mvc", "design patterns", "version control",
 ]);
+
+/**
+ * Unverifiable praise: claims of skill level, scale or quality a reviewer
+ * can't check, which a model adds to sound impressive ("proven ability",
+ * "expert", "high-traffic"). A proposal whose new text adds one the resume
+ * doesn't already use is dropped (`unverifiedClaim`): describe only what the
+ * resume states ("about 300 orders a day", not "high-traffic"). Lowercase;
+ * hyphens and spaces are treated alike ("large-scale" = "large scale").
+ * Extend it when evals show puffery slipping through.
+ */
+export const PRAISE_TERMS: readonly string[] = Object.freeze([
+  // Skill level and experience
+  "proven", "track record", "expert", "experts", "expertise", "extensive experience", "extensive knowledge",
+  "deep knowledge", "in-depth knowledge", "deep understanding", "highly skilled", "seasoned", "mastery", "adept",
+  "well-versed", "skilled professional",
+  // Scale nobody stated
+  "high-traffic", "high-throughput", "high-performance", "high-volume", "large-scale", "massive", "enterprise-grade",
+  "enterprise-level", "production-grade", "mission-critical", "millions of users", "thousands of users",
+  // Quality superlatives
+  "industry-leading", "industry-standard", "world-class", "best-in-class", "cutting-edge", "state-of-the-art",
+  "exceptional", "outstanding", "unparalleled", "top-notch",
+  // Unmeasured magnitude
+  "significantly", "dramatically", "drastically", "substantially", "vastly",
+]);

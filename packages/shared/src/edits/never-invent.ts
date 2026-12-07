@@ -17,8 +17,33 @@ import type { EditCore } from "./schema";
  * so the rules can be tuned.
  */
 
-/** `number`: a new number; `term`: a new skill, organization, degree or tool look-alike. */
-export type NeverInventResult = { ok: true } | { ok: false; reason: "number" | "term"; found: string[] };
+/**
+ * Which sub-check found an invented value (counted per analysis, so the term
+ * rules can be tuned):
+ * - number: a number not in the resume
+ * - techShape: a tech-shaped token (Node.js, C++, CI/CD)
+ * - acronym: an all-caps token (AWS, SQL, IIT)
+ * - properNoun: a capitalized word mid-sentence
+ * - factTerm: a FACT_TERMS skill / degree / employer the token rules missed
+ *   (lowercase "docker", "machine learning"): what only the lexicon catches
+ * - skillNotInResume: a skills / tech-stack entry the resume doesn't mention
+ */
+export const NEVER_INVENT_CHECKS = ["number", "techShape", "acronym", "properNoun", "factTerm", "skillNotInResume"] as const;
+export type NeverInventCheck = (typeof NEVER_INVENT_CHECKS)[number];
+export type NeverInventCounts = Record<NeverInventCheck, number>;
+export const emptyNeverInventCounts = (): NeverInventCounts =>
+  Object.fromEntries(NEVER_INVENT_CHECKS.map((c) => [c, 0])) as NeverInventCounts;
+
+/** One invented value and the sub-check that found it. */
+export type InventedFinding = { check: NeverInventCheck; value: string };
+
+/**
+ * `number`: a new number; `term`: a new skill, organization, degree or tool
+ * look-alike. `checks`: every sub-check that fired (each once).
+ */
+export type NeverInventResult =
+  | { ok: true }
+  | { ok: false; reason: "number" | "term"; found: string[]; checks: NeverInventCheck[] };
 
 /** "[X]", "[N]%", "[number]", "[X] users": allowed placeholders. */
 export const PLACEHOLDER = /\[[A-Za-z][A-Za-z ]{0,14}\]%?/g;
@@ -65,51 +90,72 @@ export const ACRONYM = /^[A-Z][A-Z0-9&]{1,}s?$/;
 
 /** Words in `text` that look like new facts against `corpus`. */
 export function inventedTerms(text: string, corpus: string): string[] {
-  const found = new Set<string>();
+  return [...new Set(inventedFindings(text, corpus).map((f) => f.value))];
+}
+
+/** Like inventedTerms, with the sub-check that found each value (reported once, by the first check, in this order). */
+export function inventedFindings(text: string, corpus: string): InventedFinding[] {
+  // Keyed case-insensitively: "Google" caught as a proper noun isn't counted again as a fact term.
+  const found = new Map<string, InventedFinding>();
+  const add = (value: string, check: NeverInventCheck) => {
+    const key = value.toLowerCase();
+    if (!found.has(key)) found.set(key, { value, check });
+  };
   const clean = text.replace(PLACEHOLDER, " ");
 
   // 1. Numbers: every number must already appear in the resume.
   const known = corpusNumbers(corpus);
   for (const n of clean.match(NUMBER) ?? []) {
-    if (!known.has(n.replace(/,/g, ""))) found.add(n);
+    if (!known.has(n.replace(/,/g, ""))) add(n, "number");
   }
 
-  // 2. Known skill / degree / employer terms (also lowercase, multi-word).
-  const lower = ` ${clean.toLowerCase()} `;
-  for (const term of FACT_TERMS) {
-    if (corpusHas(lower, term) && !corpusHas(corpus, term)) found.add(term);
-  }
-
-  // 3. Proper-noun, acronym and tech-shaped tokens.
+  // 2. Proper-noun, acronym and tech-shaped tokens (as written).
   const words = clean.split(/\s+/).filter(Boolean);
   words.forEach((raw, i) => {
     const word = raw.replace(/^[("'“‘]+|[)"'”’,.!?:;]+$/g, "");
     if (!word || /^\d/.test(word)) return;
-    const suspicious =
-      TECH_SHAPE.test(word) ||
-      ACRONYM.test(word) ||
-      (/^[A-Z]/.test(word) && !isSentenceStart(words, i) && word !== "I");
-    if (!suspicious) return;
+    const check: NeverInventCheck | null = TECH_SHAPE.test(word)
+      ? "techShape"
+      : ACRONYM.test(word)
+        ? "acronym"
+        : /^[A-Z]/.test(word) && !isSentenceStart(words, i) && word !== "I"
+          ? "properNoun"
+          : null;
+    if (!check) return;
     const singular = word.replace(/s$/, "");
-    if (!corpusHas(corpus, word) && !corpusHas(corpus, singular)) found.add(word);
+    if (!corpusHas(corpus, word) && !corpusHas(corpus, singular)) add(word, check);
   });
 
-  return [...found];
+  // 3. Known skill / degree / employer terms the token rules missed (lowercase, multi-word).
+  const lower = ` ${clean.toLowerCase()} `;
+  const tokens = ` ${[...found.keys()].join(" \n ")} `; // "vue" inside "Vue.js" was already found
+  for (const term of FACT_TERMS) {
+    if (corpusHas(lower, term) && !corpusHas(corpus, term) && !corpusHas(tokens, term)) add(term, "factTerm");
+  }
+
+  return [...found.values()];
 }
 
 /** Checks one proposal against the resume it applies to. */
 export function checkNeverInvent(resume: Resume, edit: EditCore & { id?: string }): NeverInventResult {
   if (edit.op === "remove") return { ok: true };
   const corpus = resumeCorpus(resume);
-  const found = inventedTerms(edit.after, corpus);
+  const found = inventedFindings(edit.after, corpus);
 
   // A new skill / tech-stack entry must already be mentioned somewhere in the resume.
   const isSkillList =
     (edit.target.section === "skills" && edit.target.field === "skills") ||
     (edit.target.section === "projects" && edit.target.field === "techStack");
-  if (isSkillList && !corpusHas(corpus, edit.after.replace(PLACEHOLDER, "").trim())) found.push(edit.after);
+  if (isSkillList && !corpusHas(corpus, edit.after.replace(PLACEHOLDER, "").trim())) {
+    found.push({ value: edit.after, check: "skillNotInResume" });
+  }
 
   if (found.length === 0) return { ok: true };
-  const reason = found.some((f) => /^\d/.test(f)) ? "number" : "term";
-  return { ok: false, reason, found: [...new Set(found)] };
+  const reason = found.some((f) => f.check === "number") ? "number" : "term";
+  return {
+    ok: false,
+    reason,
+    found: [...new Set(found.map((f) => f.value))],
+    checks: NEVER_INVENT_CHECKS.filter((c) => found.some((f) => f.check === c)),
+  };
 }

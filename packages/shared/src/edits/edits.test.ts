@@ -6,7 +6,8 @@ import { diffSide, diffWords } from "./diff";
 import { hashResumeContent } from "./fingerprint";
 import { diagnoseEdit, resolveEditItem } from "./diagnose";
 import { checkNeverDrop, protectedTerms } from "./never-drop";
-import { checkNeverInvent, inventedTerms, resumeCorpus } from "./never-invent";
+import { checkNeverInvent, inventedFindings, inventedTerms, resumeCorpus } from "./never-invent";
+import { checkUnverifiedClaims } from "./unverified-claims";
 import { ResumeEditSchema, type ResumeEdit } from "./schema";
 import { targetFallbacks, targetKey } from "./target-key";
 
@@ -136,6 +137,23 @@ describe("never-invent validator", () => {
       checkNeverInvent(resume, { id: "s", op: "add", target: { section: "skills", itemId: "sk-2", field: "skills" }, after, reason: "r" });
     expect(addSkill("Supabase")).toEqual({ ok: true }); // in a project's tech stack
     expect(addSkill("Docker")).toMatchObject({ ok: false });
+  });
+
+  it("reports which sub-check fired, each word once (shape rules first, then the lexicon)", () => {
+    const corpus = resumeCorpus(resume);
+    expect(inventedFindings("Built 17 endpoints at Google with docker, GraphQL and AWS for Zeta Labs.", corpus)).toEqual([
+      { value: "17", check: "number" },
+      { value: "Google", check: "properNoun" }, // not counted again as a fact term
+      { value: "GraphQL", check: "properNoun" },
+      { value: "AWS", check: "acronym" },
+      { value: "Zeta", check: "properNoun" },
+      { value: "Labs", check: "properNoun" },
+      { value: "docker", check: "factTerm" }, // only the lexicon catches lowercase terms
+    ]);
+    expect(inventedFindings("Wrote tests with Vue.js.", corpus)).toEqual([{ value: "Vue.js", check: "techShape" }]);
+    expect(check("Built 17 REST endpoints in Node.js at Google.")).toMatchObject({ ok: false, reason: "number", checks: ["number", "properNoun"] });
+    const addSkill = checkNeverInvent(resume, { id: "s", op: "add", target: { section: "skills", itemId: "sk-2", field: "skills" }, after: "Docker", reason: "r" });
+    expect(addSkill).toMatchObject({ ok: false, reason: "term", checks: ["factTerm", "skillNotInResume"] });
   });
 
   it("removals never invent anything", () => {
@@ -367,5 +385,32 @@ describe("targetKey / targetFallbacks (preview data-target)", () => {
     ]);
     expect(targetFallbacks({ section: "personal", field: "phone" })).toEqual(["personal::phone", "personal"]);
     expect(targetFallbacks({ section: "skills" })).toEqual(["skills"]);
+  });
+});
+
+describe("no unverifiable praise (PRAISE_TERMS)", () => {
+  const resume = base();
+  const check = (after: string, op: "replace" | "remove" = "replace") =>
+    checkUnverifiedClaims(resume, { ...replaceBullet(after), op } as ResumeEdit);
+
+  it("drops praise the resume doesn't state, in any hyphenation or case", () => {
+    expect(check("Demonstrated proven ability to build REST endpoints in Node.js/Express.")).toEqual({ ok: false, found: ["proven"] });
+    expect(check("Expert in Node.js/Express; built 6 REST endpoints for a high traffic UPI dashboard.")).toEqual({
+      ok: false,
+      found: ["expert", "high-traffic"],
+    });
+    expect(check("Built large scale, industry-leading REST endpoints with extensive experience in Node.js.")).toMatchObject({
+      ok: false,
+      found: expect.arrayContaining(["large-scale", "industry-leading", "extensive experience"]),
+    });
+    expect(check("Significantly cut report load time for the finance team.")).toEqual({ ok: false, found: ["significantly"] });
+  });
+
+  it("allows plain wording, placeholders and praise the resume already uses", () => {
+    expect(check("Built 6 REST endpoints in Node.js/Express, handling about [N] orders a day.")).toEqual({ ok: true });
+    expect(check("Built 6 REST endpoints in Node.js/Express for an experienced finance team.")).toEqual({ ok: true }); // not "expert"
+    const withClaim = ResumeSchema.parse({ ...sampleResume, summary: "Large-scale data pipelines are my focus." });
+    expect(checkUnverifiedClaims(withClaim, replaceBullet("Built REST endpoints for large scale data pipelines."))).toEqual({ ok: true });
+    expect(check("", "remove")).toEqual({ ok: true });
   });
 });

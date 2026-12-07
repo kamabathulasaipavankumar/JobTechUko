@@ -1,4 +1,4 @@
-import { ResumeSchema, emptyInvalidTargetCounts, sampleResume, type EditCore } from "@resumora/shared";
+import { ResumeSchema, emptyInvalidTargetCounts, emptyNeverInventCounts, sampleResume, type EditCore } from "@resumora/shared";
 import { describe, expect, it } from "vitest";
 import { filterSuggestions } from "./analysis";
 
@@ -21,7 +21,7 @@ describe("filterSuggestions (server post-filter for AI proposals)", () => {
 
   it("drops invented facts, stale text, unknown targets and duplicates, and counts them by reason", () => {
     const VALID = "Developed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.";
-    const { kept, dropped, reasons, invalidTargets } = filterSuggestions(resume(), [
+    const { kept, dropped, reasons, invalidTargets, neverInventChecks } = filterSuggestions(resume(), [
       replace("Built 6 REST endpoints in Node.js/Express at Google for a UPI dashboard."), // invents an employer
       replace("Built 17 REST endpoints in Node.js/Express."), // invents a number
       replace("Developed REST endpoints.", "Some text that isn't there"), // stale
@@ -31,11 +31,13 @@ describe("filterSuggestions (server post-filter for AI proposals)", () => {
       { op: "replace", target: { section: "personal", field: "headline" }, before: sampleResume.personal.headline, after: "x".repeat(200), reason: "r" }, // too long once applied
       replace("Developed 6 REST endpoints with modern backend tools for a UPI reconciliation dashboard."), // drops Node.js/Express
       replace("Developed REST endpoints.", "Text that is nowhere in the resume.", "no-such-item"), // unknown item
+      replace("Built 6 high-traffic REST endpoints in Node.js/Express for a UPI reconciliation dashboard."), // unverifiable praise
     ]);
     expect(kept.map((k) => k.id)).toEqual(["s5"]);
-    expect(dropped).toBe(8);
-    expect(reasons).toEqual({ neverInventNumber: 1, neverInventTerm: 1, neverDrop: 2, invalidTarget: 3, duplicate: 1 });
+    expect(dropped).toBe(9);
+    expect(reasons).toEqual({ neverInventNumber: 1, neverInventTerm: 1, unverifiedClaim: 1, neverDrop: 2, invalidTarget: 3, duplicate: 1 });
     expect(invalidTargets).toEqual({ ...emptyInvalidTargetCounts(), beforeMismatch: 1, itemNotFound: 1, invalidResult: 1 });
+    expect(neverInventChecks).toEqual({ ...emptyNeverInventCounts(), number: 1, properNoun: 1 });
   });
 
   it("the two reported cases are dropped as never-drop; rewrites that keep every term are kept", () => {

@@ -70,7 +70,8 @@ export const RESUME_ANALYSIS_INSTRUCTIONS = [
   "NEVER DROP. Keep every specific technology, tool, framework, skill, organization and number the text already names, exactly as written. Improve the wording around them; never generalize, summarize or remove them. A suggestion that loses one is discarded.",
   'Bad: "Built the UI with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap" -> "Built the UI with modern UI frameworks" (five named technologies lost). Good: "Built responsive UI screens with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap".',
   'Also keep specific engineering claims such as "reusable, scalable component architecture"; do not shorten them to "clean code" or drop them.',
-  "A NEW or rewritten summary may only name technologies, tools and skills that already appear in the resume, by their exact names. Never use generic phrases such as \"modern UI frameworks\", \"various technologies\", \"latest tools\" or \"cutting-edge\", and no empty claims like \"track record\", \"passionate\" or \"high-throughput\" unless the resume says so.",
+  "A NEW or rewritten summary may only name technologies, tools and skills that already appear in the resume, by their exact names. Never use generic phrases such as \"modern UI frameworks\", \"various technologies\", \"latest tools\" or \"cutting-edge\", and no empty claims like \"passionate\" unless the resume says so.",
+  'NO UNVERIFIABLE PRAISE. Never add a claim the resume doesn\'t support: no skill level ("proven ability", "expert", "expertise", "extensive experience", "highly skilled", "track record"), no unstated scale ("high-traffic", "large-scale", "enterprise-grade", "millions of users") and no superlatives ("industry-leading", "world-class", "cutting-edge", "significantly"). Describe only what the resume states: "handling about 300 orders a day", not "high-traffic"; "built 6 REST endpoints", not "expert in backend development". A suggestion that adds such a phrase is discarded.',
   'Where a number would make a bullet stronger, use a placeholder like "[X]%", "[N] users" or "[X] hours" for the student to fill in. Never guess a number.',
   "A skill may only be added to the skills list if it already appears elsewhere in the resume (for example in a project's tech stack).",
   "Prefer strong action verbs, one clear result per bullet, 8-30 words, no first person.",
@@ -302,7 +303,7 @@ const analysisWire: WireFormat<AnalysisTaskOutput> = {
 
 export const resumeAnalysisTask = defineTask<{ resume: Resume }, AnalysisTaskOutput>({
   name: "resume-analysis",
-  version: 6,
+  version: 7,
   feature: "analysis",
   schema: AnalysisTaskOutputSchema,
   wire: analysisWire,

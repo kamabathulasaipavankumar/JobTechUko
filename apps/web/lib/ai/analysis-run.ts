@@ -55,8 +55,9 @@ export async function loadResumeForAnalysis(userId: string, id: string): Promise
  * - `signal` (the request's): Cancel before the model answers refunds with
  *   code "cancelled" (no monthly quota; counts toward the daily cap).
  * - `onStep` reports REAL progress: started, answered, checked, stored.
- * - The post-filter drops proposals that are stale, invalid, invent facts or
- *   drop the student's skills, organizations or numbers; counts only (total
+ * - The post-filter drops proposals that are stale, invalid, invent facts, add
+ *   unverifiable praise or drop the student's skills, organizations or
+ *   numbers; counts only (total
  *   on the usage row; per reason in the log and the stored analysis).
  * - Stores the result in resumes.analysis with the content hash it was made
  *   from. NEVER writes resumes.data (B8): accepted changes go through the
@@ -90,14 +91,21 @@ export async function runResumeAnalysis({
         const invalidTargets = addInvalidTargets(filtered.invalidTargets, discarded);
         const dropReasons = { ...filtered.reasons, invalidTarget: filtered.reasons.invalidTarget + totalDropped(discarded) };
         return {
-          data: { ...data, suggestions: filtered.kept, dropReasons, invalidTargets },
+          data: { ...data, suggestions: filtered.kept, dropReasons, invalidTargets, neverInventChecks: filtered.neverInventChecks },
           droppedSuggestions: totalDropped(dropReasons),
         };
       },
     });
     // Counts only, never content: what the post-filter removed and why.
     if (result.droppedSuggestions) {
-      console.info("analysis dropped suggestions", result.data.dropReasons, "invalid targets", result.data.invalidTargets);
+      console.info(
+        "analysis dropped suggestions",
+        result.data.dropReasons,
+        "invalid targets",
+        result.data.invalidTargets,
+        "never-invent checks",
+        result.data.neverInventChecks,
+      );
     }
     analysis = StoredAnalysisSchema.parse({
       version: 1,
@@ -109,6 +117,7 @@ export async function runResumeAnalysis({
       dropped: result.droppedSuggestions ?? 0,
       dropReasons: result.data.dropReasons,
       invalidTargets: result.data.invalidTargets,
+      neverInventChecks: result.data.neverInventChecks,
       hash: hashResumeContent(resume),
       model: result.model,
       createdAt: new Date().toISOString(),
