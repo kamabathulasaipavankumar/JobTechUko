@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INVALID_TARGET_REASONS, type InvalidTargetReason } from "../edits/diagnose";
 import { EditCoreSchema, ResumeEditSchema } from "../edits/schema";
 import { SectionKeySchema } from "../schemas/resume";
 
@@ -53,6 +54,11 @@ export type DropReasons = Record<DropReason, number>;
 export const emptyDropReasons = (): DropReasons =>
   Object.fromEntries(DROP_REASONS.map((r) => [r, 0])) as DropReasons;
 
+/** The `invalidTarget` drops split by why (see INVALID_TARGET_REASONS). Counts only. */
+export const InvalidTargetsSchema = z.object(
+  Object.fromEntries(INVALID_TARGET_REASONS.map((r) => [r, z.number().int().min(0)])) as Record<InvalidTargetReason, z.ZodNumber>,
+);
+
 /**
  * Stored in resumes.analysis: the result after the server's post-filter, with
  * proposal ids, how many suggestions were dropped (a number only), and the
@@ -64,6 +70,8 @@ export const StoredAnalysisSchema = AnalysisResultSchema.omit({ suggestions: tru
   dropped: z.number().int().min(0),
   /** Per-reason counts (analyses stored before this field have only `dropped`). */
   dropReasons: DropReasonsSchema.optional(),
+  /** Why `invalidTarget` drops happened (analyses stored before this field don't have it). */
+  invalidTargets: InvalidTargetsSchema.optional(),
   hash: z.string().min(1).max(64),
   model: z.string().max(100),
   createdAt: z.iso.datetime(),

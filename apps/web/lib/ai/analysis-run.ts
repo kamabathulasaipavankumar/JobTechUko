@@ -8,10 +8,11 @@ import {
   parseStoredResume,
   type AnalysisResult,
   type AnalysisStep,
+  type InvalidTargetCounts,
   type Resume,
   type StoredAnalysis,
 } from "@resumora/shared";
-import { filterSuggestions, totalDropped } from "@/lib/ai/analysis";
+import { addInvalidTargets, filterSuggestions, totalDropped } from "@/lib/ai/analysis";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
 import { runAi } from "@/lib/ai/run";
 import { createClient } from "@/lib/supabase/server";
@@ -83,15 +84,21 @@ export async function runResumeAnalysis({
         else if (step === "answered") onStep?.("answered");
         else onStep?.("checked");
       },
-      postProcess: ({ discarded, ...data }: AnalysisResult & { discarded: number }) => {
-        const { kept, reasons } = filterSuggestions(resume, data.suggestions);
-        // `discarded`: proposals that weren't valid edits (or targeted a non-editable field) as returned.
-        const dropReasons = { ...reasons, invalidTarget: reasons.invalidTarget + discarded };
-        return { data: { ...data, suggestions: kept, dropReasons }, droppedSuggestions: totalDropped(dropReasons) };
+      postProcess: ({ discarded, ...data }: AnalysisResult & { discarded: InvalidTargetCounts }) => {
+        const filtered = filterSuggestions(resume, data.suggestions);
+        // `discarded`: proposals that weren't usable as returned (non-editable section/field, bad shape), by reason.
+        const invalidTargets = addInvalidTargets(filtered.invalidTargets, discarded);
+        const dropReasons = { ...filtered.reasons, invalidTarget: filtered.reasons.invalidTarget + totalDropped(discarded) };
+        return {
+          data: { ...data, suggestions: filtered.kept, dropReasons, invalidTargets },
+          droppedSuggestions: totalDropped(dropReasons),
+        };
       },
     });
     // Counts only, never content: what the post-filter removed and why.
-    if (result.droppedSuggestions) console.info("analysis dropped suggestions", result.data.dropReasons);
+    if (result.droppedSuggestions) {
+      console.info("analysis dropped suggestions", result.data.dropReasons, "invalid targets", result.data.invalidTargets);
+    }
     analysis = StoredAnalysisSchema.parse({
       version: 1,
       summary: result.data.summary,
@@ -101,6 +108,7 @@ export async function runResumeAnalysis({
       suggestions: result.data.suggestions,
       dropped: result.droppedSuggestions ?? 0,
       dropReasons: result.data.dropReasons,
+      invalidTargets: result.data.invalidTargets,
       hash: hashResumeContent(resume),
       model: result.model,
       createdAt: new Date().toISOString(),

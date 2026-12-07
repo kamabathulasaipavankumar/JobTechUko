@@ -3,6 +3,7 @@ import {
   ResumeSchema,
   checkNeverDrop,
   checkNeverInvent,
+  emptyInvalidTargetCounts,
   editStatus,
   sampleResume,
   weakSampleResume,
@@ -18,6 +19,7 @@ import {
   analysisFromWire,
   analysisToWire,
   fakeResumeAnalysis,
+  RESUME_ANALYSIS_INSTRUCTIONS,
   resumeAnalysisTask,
   slimResumeForAi,
 } from "./prompts/resume-analysis";
@@ -157,7 +159,7 @@ describe("analysis wire format (strict mode)", () => {
     for (const resume of [strong(), weak()]) {
       const result = fakeResumeAnalysis(resume);
       const back = AnalysisTaskOutputSchema.parse(analysisFromWire(AnalysisWireSchema.parse(analysisToWire(result))));
-      expect(back).toEqual({ ...result, discarded: 0 });
+      expect(back).toEqual({ ...result, discarded: emptyInvalidTargetCounts() });
     }
   });
 
@@ -184,7 +186,8 @@ describe("analysis wire format (strict mode)", () => {
       priority: "high",
     });
     expect(out.suggestions[1]).toMatchObject({ before: "" });
-    expect(out.discarded).toBe(2 + 3); // two invalid edits, three beyond the cap of 8
+    // add/remove on a text field (the headline): fieldNotEditable; three beyond the cap of 8: invalidShape
+    expect(out.discarded).toEqual({ ...emptyInvalidTargetCounts(), fieldNotEditable: 2, invalidShape: 3 });
   });
 
   it("one suggestion for a non-editable section or field is dropped, not the whole analysis (Groq rejects enum misses)", () => {
@@ -202,7 +205,8 @@ describe("analysis wire format (strict mode)", () => {
     const out = AnalysisTaskOutputSchema.parse(analysisFromWire(answer));
     expect(out.suggestions).toHaveLength(1);
     expect(out.suggestions[0]!.target).toEqual({ section: "personal", field: "headline" });
-    expect(out.discarded).toBe(5);
+    // certifications + languages: section; projects.name: field; toString: section (no prototype lookups); rewrite: shape
+    expect(out.discarded).toEqual({ ...emptyInvalidTargetCounts(), sectionNotEditable: 3, fieldNotEditable: 1, invalidShape: 1 });
     expect(out.sections.map((s) => s.section)).toEqual(["summary", "languages"]);
   });
 
@@ -215,13 +219,21 @@ describe("analysis wire format (strict mode)", () => {
       analysisFromWire(wire([wireEdit({ priority: "HIGH" }), wireEdit({ priority: "low" }), wireEdit({ priority: "urgent" })])),
     );
     expect(out.suggestions.map((s) => s.priority)).toEqual(["high", "low", "medium"]);
-    expect(out.discarded).toBe(0);
+    expect(out.discarded).toEqual(emptyInvalidTargetCounts());
   });
 
   it("the fake analysis rates its suggestions (bullets high, headline medium, skills low)", () => {
     const priorities = fakeResumeAnalysis(strong()).suggestions.map((s) => [s.target.field, s.priority]);
     expect(priorities).toContainEqual(["bullets", "high"]);
     expect(priorities).toContainEqual(["headline", "medium"]);
+  });
+
+  it("prompt v6: summaries reuse the resume's own technologies, no generic phrases; ids copied exactly", () => {
+    const text = RESUME_ANALYSIS_INSTRUCTIONS;
+    expect(text).toContain("may only name technologies, tools and skills that already appear in the resume");
+    for (const phrase of ["modern UI frameworks", "various technologies"]) expect(text).toContain(phrase);
+    expect(text).toContain(`Copy each item's "id" exactly`);
+    expect(resumeAnalysisTask.version).toBe(6);
   });
 
   it("the task asks for the wire schema in strict mode", () => {

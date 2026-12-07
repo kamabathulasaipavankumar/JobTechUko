@@ -4,6 +4,7 @@ import { ResumeSchema, type Resume } from "../schemas/resume";
 import { applyResumeEdits, editStatus, invertEdit, textAt } from "./apply";
 import { diffSide, diffWords } from "./diff";
 import { hashResumeContent } from "./fingerprint";
+import { diagnoseEdit, resolveEditItem } from "./diagnose";
 import { checkNeverDrop, protectedTerms } from "./never-drop";
 import { checkNeverInvent, inventedTerms, resumeCorpus } from "./never-invent";
 import { ResumeEditSchema, type ResumeEdit } from "./schema";
@@ -234,6 +235,84 @@ describe("never-drop validator", () => {
     );
     const add: ResumeEdit = { id: "e3", op: "add", target: { section: "experience", itemId: "exp-1", field: "bullets" }, after: "Wrote unit tests.", reason: "r" };
     expect(checkNeverDrop(resume, add)).toEqual({ ok: true });
+  });
+});
+
+describe("diagnoseEdit: why a proposal's target is invalid (counts for tuning)", () => {
+  const e = (over: Partial<ResumeEdit> & { target: ResumeEdit["target"] }): ResumeEdit =>
+    ({ id: "x", op: "replace", before: BULLET_0, after: "Shipped 6 REST endpoints in Node.js/Express.", reason: "r", ...over }) as ResumeEdit;
+
+  it("a valid proposal has no problem", () => {
+    expect(diagnoseEdit(base(), replaceBullet("Shipped 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard."))).toBeNull();
+  });
+
+  it("names each kind of invalid target", () => {
+    const r = base();
+    const cases: Array<[ResumeEdit, string]> = [
+      [e({ target: { section: "certifications" as never, itemId: "cert-1", field: "name" } }), "sectionNotEditable"],
+      [e({ target: { section: "experience", itemId: "exp-1", field: "role" } }), "fieldNotEditable"],
+      [e({ op: "remove", target: { section: "personal", field: "headline" }, before: "x" } as never), "fieldNotEditable"],
+      [e({ target: { section: "experience", itemId: "no-such", field: "bullets", index: 0 } }), "itemNotFound"],
+      [e({ target: { section: "experience", field: "bullets", index: 0 } }), "itemNotFound"],
+      [e({ target: { section: "personal", itemId: "p1", field: "headline" } }), "itemNotFound"],
+      [e({ target: { section: "experience", itemId: "exp-1", field: "bullets", index: 9 }, before: "Text that isn't there." }), "indexOutOfRange"],
+      [e({ target: { section: "experience", itemId: "exp-1", field: "bullets", index: 0 }, before: "Built six endpoints." }), "beforeMismatch"],
+      [e({ target: { section: "personal", field: "headline" }, before: "Some other headline" }), "beforeMismatch"],
+      [e({ op: "add", target: { section: "skills", itemId: "sk-1", field: "skills" }, after: "Java", before: undefined } as never), "alreadyApplied"],
+      [e({ target: { section: "experience", itemId: "exp-1", field: "bullets", index: 0 }, after: "x".repeat(400) }), "invalidResult"],
+    ];
+    for (const [edit, reason] of cases) expect(diagnoseEdit(r, edit), JSON.stringify(edit.target)).toBe(reason);
+  });
+
+  it("the text found at another position still counts as valid (the list was reordered)", () => {
+    expect(diagnoseEdit(base(), replaceBullet("Shipped 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.", BULLET_0, 5))).toBeNull();
+  });
+});
+
+describe("resolveEditItem: repairs a wrong item id only when the text proves it", () => {
+  const bullet = (itemId: string | undefined, before: string, index = 0): ResumeEdit => ({
+    id: "x",
+    op: "replace",
+    target: { section: "experience", ...(itemId ? { itemId } : {}), field: "bullets", index },
+    before,
+    after: "Shipped it.",
+    reason: "r",
+  });
+
+  it("an unknown or missing id is resolved when exactly one item holds the expected text (with its position)", () => {
+    const r = base();
+    const second = r.experience[0]!.bullets[1]!;
+    for (const id of ["exp-9", undefined]) {
+      const fixed = resolveEditItem(r, bullet(id, second, 0));
+      expect(fixed.target).toEqual({ section: "experience", itemId: "exp-1", field: "bullets", index: 1 });
+      expect(diagnoseEdit(r, fixed)).toBeNull();
+    }
+  });
+
+  it("leaves it alone when the id exists, the text matches nothing, or it matches several items", () => {
+    const r = base();
+    const ok = bullet("exp-1", BULLET_0);
+    expect(resolveEditItem(r, ok)).toBe(ok);
+    const nowhere = bullet("exp-9", "Text that isn't in the resume.");
+    expect(resolveEditItem(r, nowhere)).toBe(nowhere);
+    const twice = ResumeSchema.parse({
+      ...sampleResume,
+      experience: [
+        { ...sampleResume.experience[0], id: "a", bullets: ["Same bullet here."] },
+        { ...sampleResume.experience[0], id: "b", bullets: ["Same bullet here."] },
+      ],
+    });
+    const ambiguous = bullet("zzz", "Same bullet here.");
+    expect(resolveEditItem(twice, ambiguous)).toBe(ambiguous);
+  });
+
+  it("drops an item id on Basics and the summary (they have no items)", () => {
+    const r = base();
+    const headline: ResumeEdit = { id: "h", op: "replace", target: { section: "personal", itemId: "p1", field: "headline" }, before: r.personal.headline ?? "", after: "New headline", reason: "r" };
+    expect(diagnoseEdit(r, headline)).toBe("itemNotFound");
+    const fixed = resolveEditItem(r, headline);
+    expect(fixed.target).toEqual({ section: "personal", field: "headline" });
+    expect(diagnoseEdit(r, fixed)).toBeNull();
   });
 });
 
