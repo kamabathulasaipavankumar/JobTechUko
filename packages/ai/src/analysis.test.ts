@@ -3,6 +3,7 @@ import {
   ResumeSchema,
   checkNeverDrop,
   checkNeverInvent,
+  checkUnverifiedClaims,
   emptyInvalidTargetCounts,
   editStatus,
   sampleResume,
@@ -58,7 +59,7 @@ describe("resume analysis prompt: data minimization", () => {
 
 describe("fake analysis fixture (CI and e2e)", () => {
   for (const [name, make] of [["strong", strong], ["weak", weak]] as const) {
-    it(`${name} sample: valid, targets current text, passes never-invent and never-drop`, () => {
+    it(`${name} sample: valid, targets current text, passes never-invent, no-praise and never-drop`, () => {
       const resume = make();
       const result = fakeResumeAnalysis(resume);
       expect(AnalysisResultSchema.safeParse(result).success).toBe(true);
@@ -66,6 +67,7 @@ describe("fake analysis fixture (CI and e2e)", () => {
       for (const [i, s] of result.suggestions.entries()) {
         expect(editStatus(resume, { ...s, id: `s${i}` }), JSON.stringify(s.target)).toBe("pending");
         expect(checkNeverInvent(resume, s), String(s.after)).toEqual({ ok: true });
+        expect(checkUnverifiedClaims(resume, s), String(s.after)).toEqual({ ok: true });
         expect(checkNeverDrop(resume, s), String(s.after)).toEqual({ ok: true });
       }
     });
@@ -233,7 +235,16 @@ describe("analysis wire format (strict mode)", () => {
     expect(text).toContain("may only name technologies, tools and skills that already appear in the resume");
     for (const phrase of ["modern UI frameworks", "various technologies"]) expect(text).toContain(phrase);
     expect(text).toContain(`Copy each item's "id" exactly`);
-    expect(resumeAnalysisTask.version).toBe(6);
+  });
+
+  it("prompt v7: no unverifiable praise, with a stated-facts example", () => {
+    const text = RESUME_ANALYSIS_INSTRUCTIONS;
+    expect(text).toContain("NO UNVERIFIABLE PRAISE");
+    for (const phrase of ["proven ability", "expert", "extensive experience", "high-traffic", "large-scale", "industry-leading"]) {
+      expect(text).toContain(phrase);
+    }
+    expect(text).toContain('"handling about 300 orders a day", not "high-traffic"');
+    expect(resumeAnalysisTask.version).toBe(7);
   });
 
   it("the task asks for the wire schema in strict mode", () => {

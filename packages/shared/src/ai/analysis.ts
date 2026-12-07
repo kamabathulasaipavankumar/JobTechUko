@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { INVALID_TARGET_REASONS, type InvalidTargetReason } from "../edits/diagnose";
+import { NEVER_INVENT_CHECKS, type NeverInventCheck } from "../edits/never-invent";
 import { EditCoreSchema, ResumeEditSchema } from "../edits/schema";
 import { SectionKeySchema } from "../schemas/resume";
 
@@ -39,16 +40,27 @@ export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
  * the server and stored with the analysis, so the rules can be tuned.
  * - neverInventNumber / neverInventTerm: the new text adds a number, or a
  *   skill / organization / degree / tool the resume doesn't have
+ * - unverifiedClaim: the new text adds unverifiable praise (PRAISE_TERMS:
+ *   "proven ability", "expert", "high-traffic", ...) the resume doesn't use
  * - neverDrop: the new text removes a skill, technology, organization or
  *   number that the entry no longer has anywhere
  * - invalidTarget: not a valid edit as returned, an unknown or non-editable
  *   target, stale `before` text, or a result that fails the resume schema
  * - duplicate: the same change proposed twice
  */
-export const DROP_REASONS = ["neverInventNumber", "neverInventTerm", "neverDrop", "invalidTarget", "duplicate"] as const;
+export const DROP_REASONS = [
+  "neverInventNumber",
+  "neverInventTerm",
+  "unverifiedClaim",
+  "neverDrop",
+  "invalidTarget",
+  "duplicate",
+] as const;
 export type DropReason = (typeof DROP_REASONS)[number];
+/** A count; 0 when missing, so analyses stored before a reason existed still parse. */
+const count = () => z.number().int().min(0).default(0);
 export const DropReasonsSchema = z.object(
-  Object.fromEntries(DROP_REASONS.map((r) => [r, z.number().int().min(0)])) as Record<DropReason, z.ZodNumber>,
+  Object.fromEntries(DROP_REASONS.map((r) => [r, count()])) as Record<DropReason, ReturnType<typeof count>>,
 );
 export type DropReasons = Record<DropReason, number>;
 export const emptyDropReasons = (): DropReasons =>
@@ -57,6 +69,15 @@ export const emptyDropReasons = (): DropReasons =>
 /** The `invalidTarget` drops split by why (see INVALID_TARGET_REASONS). Counts only. */
 export const InvalidTargetsSchema = z.object(
   Object.fromEntries(INVALID_TARGET_REASONS.map((r) => [r, z.number().int().min(0)])) as Record<InvalidTargetReason, z.ZodNumber>,
+);
+
+/**
+ * Which never-invent sub-checks fired on the dropped proposals (one count per
+ * sub-check per proposal, so a proposal with a new number AND a new tool counts
+ * twice; the sum can exceed neverInventNumber + neverInventTerm). Counts only.
+ */
+export const NeverInventChecksSchema = z.object(
+  Object.fromEntries(NEVER_INVENT_CHECKS.map((c) => [c, count()])) as Record<NeverInventCheck, ReturnType<typeof count>>,
 );
 
 /**
@@ -72,6 +93,8 @@ export const StoredAnalysisSchema = AnalysisResultSchema.omit({ suggestions: tru
   dropReasons: DropReasonsSchema.optional(),
   /** Why `invalidTarget` drops happened (analyses stored before this field don't have it). */
   invalidTargets: InvalidTargetsSchema.optional(),
+  /** Which never-invent sub-checks fired (analyses stored before this field don't have it). */
+  neverInventChecks: NeverInventChecksSchema.optional(),
   hash: z.string().min(1).max(64),
   model: z.string().max(100),
   createdAt: z.iso.datetime(),
