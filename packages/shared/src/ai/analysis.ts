@@ -51,6 +51,10 @@ export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
  *   number that the entry no longer has anywhere
  * - invalidTarget: not a valid edit as returned, an unknown or non-editable
  *   target, stale `before` text, or a result that fails the resume schema
+ * - addedItem: adds a line, item or section the resume doesn't have
+ *   ("Relevant coursework", a new achievement, a new bullet); only a skill
+ *   (skills list, tech stack) or an empty headline / summary may be added
+ * - badRewrite: a text rewrite that is a single word ("Express" as a bullet)
  * - duplicate: the same change proposed twice
  */
 export const DROP_REASONS = [
@@ -60,6 +64,8 @@ export const DROP_REASONS = [
   "unverifiedOutcome",
   "neverDrop",
   "invalidTarget",
+  "addedItem",
+  "badRewrite",
   "duplicate",
 ] as const;
 export type DropReason = (typeof DROP_REASONS)[number];

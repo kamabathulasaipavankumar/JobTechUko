@@ -4,6 +4,7 @@ export * from "./never-invent";
 export * from "./never-drop";
 export * from "./unverified-claims";
 export * from "./unverified-outcomes";
+export * from "./rewrite-rules";
 export * from "./diagnose";
 export * from "./diff";
 export * from "./fingerprint";

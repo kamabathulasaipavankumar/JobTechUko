@@ -1,4 +1,4 @@
-import { ResumeSchema, emptyInvalidTargetCounts, emptyNeverInventCounts, sampleResume, type EditCore } from "@resumora/shared";
+import { ResumeSchema, emptyDropReasons, emptyInvalidTargetCounts, emptyNeverInventCounts, sampleResume, type EditCore } from "@resumora/shared";
 import { describe, expect, it } from "vitest";
 import { filterSuggestions } from "./analysis";
 
@@ -35,7 +35,7 @@ describe("filterSuggestions (server post-filter for AI proposals)", () => {
     ]);
     expect(kept.map((k) => k.id)).toEqual(["s5"]);
     expect(dropped).toBe(9);
-    expect(reasons).toEqual({ neverInventNumber: 1, neverInventTerm: 1, unverifiedClaim: 1, unverifiedOutcome: 0, neverDrop: 2, invalidTarget: 3, duplicate: 1 });
+    expect(reasons).toEqual({ ...emptyDropReasons(), neverInventNumber: 1, neverInventTerm: 1, unverifiedClaim: 1, neverDrop: 2, invalidTarget: 3, duplicate: 1 });
     expect(invalidTargets).toEqual({ ...emptyInvalidTargetCounts(), beforeMismatch: 1, itemNotFound: 1, invalidResult: 1 });
     expect(neverInventChecks).toEqual({ ...emptyNeverInventCounts(), number: 1, properNoun: 1 });
   });
@@ -71,5 +71,19 @@ describe("filterSuggestions (server post-filter for AI proposals)", () => {
     ]);
     expect(dropped).toBe(2); // removed suggestions only; the cut one was kept
     expect(reasons).toMatchObject({ unverifiedOutcome: 2, invalidTarget: 1 });
+  });
+
+  it("drops added lines (addedItem) and one-word rewrites (badRewrite) before any text check; skill additions stay", () => {
+    const { kept, dropped, reasons } = filterSuggestions(resume(), [
+      // A coursework line nobody wrote: counted as addedItem, not as an invented term.
+      { op: "add", target: { section: "education", itemId: "edu-1", field: "highlights" }, after: "Relevant coursework: Data Structures, Operating Systems.", reason: "r" },
+      { op: "add", target: { section: "experience", itemId: "exp-1", field: "bullets" }, after: "Wrote unit tests for the reconciliation dashboard.", reason: "r" },
+      replace("Express"), // one word for a whole bullet
+      { op: "add", target: { section: "skills", itemId: "sk-2", field: "skills" }, after: "Supabase", reason: "r" }, // in a tech stack: fine
+      { op: "add", target: { section: "education", itemId: "no-such-item", field: "highlights" }, after: "Coursework.", reason: "r" }, // invalid target first
+    ]);
+    expect(kept.map((k) => k.after)).toEqual(["Supabase"]);
+    expect(dropped).toBe(4);
+    expect(reasons).toEqual({ ...emptyDropReasons(), addedItem: 2, badRewrite: 1, invalidTarget: 1 });
   });
 });
