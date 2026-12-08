@@ -9,6 +9,7 @@ import { checkNeverDrop, protectedTerms } from "./never-drop";
 import { checkNeverInvent, inventedFindings, inventedTerms, resumeCorpus } from "./never-invent";
 import { checkUnverifiedClaims } from "./unverified-claims";
 import { cutUnverifiedOutcomes, trimUnverifiedOutcome } from "./unverified-outcomes";
+import { isAddedItem, isBadRewrite } from "./rewrite-rules";
 import { ResumeEditSchema, type ResumeEdit } from "./schema";
 import { targetFallbacks, targetKey } from "./target-key";
 
@@ -526,5 +527,42 @@ describe("no unverified outcomes (trailing outcome clauses)", () => {
   it("leaves removals and skill / tech-stack entries alone", () => {
     const add = { id: "a", op: "add", target: { section: "skills", itemId: "sk-2", field: "skills" }, after: "Supabase", reason: "r" } as ResumeEdit;
     expect(trim(add)).toEqual({ status: "unchanged", edit: add });
+  });
+});
+
+describe("shape rules: addedItem and badRewrite", () => {
+  const edit = (e: Partial<ResumeEdit> & Pick<ResumeEdit, "op" | "target">) => ({ id: "r", reason: "r", ...e }) as ResumeEdit;
+
+  it("addedItem: a new line, item or section the resume doesn't have", () => {
+    // "Relevant coursework" as a new education highlight; a new bullet; text in an empty description.
+    expect(isAddedItem(edit({ op: "add", target: { section: "education", itemId: "edu-1", field: "highlights" }, after: "Relevant coursework: DBMS, OS." }))).toBe(true);
+    expect(isAddedItem(edit({ op: "add", target: { section: "experience", itemId: "exp-1", field: "bullets" }, after: "Wrote unit tests." }))).toBe(true);
+    expect(isAddedItem(edit({ op: "replace", target: { section: "positionsOfResponsibility", itemId: "por-1", field: "description" }, before: "", after: "Led a team of 8." }))).toBe(true);
+  });
+
+  it("addedItem: skills, tech stacks and an empty headline or summary may grow; rewrites never count", () => {
+    expect(isAddedItem(edit({ op: "add", target: { section: "skills", itemId: "sk-2", field: "skills" }, after: "Express" }))).toBe(false);
+    expect(isAddedItem(edit({ op: "add", target: { section: "projects", itemId: "proj-1", field: "techStack" }, after: "Supabase" }))).toBe(false);
+    expect(isAddedItem(edit({ op: "replace", target: { section: "summary", field: "summary" }, before: "", after: "CSE student building REST APIs." }))).toBe(false);
+    expect(isAddedItem(edit({ op: "replace", target: { section: "personal", field: "headline" }, before: "", after: "B.Tech CSE student" }))).toBe(false);
+    expect(isAddedItem(replaceBullet("Developed 6 REST endpoints in Node.js/Express."))).toBe(false);
+  });
+
+  it("badRewrite: a one-word rewrite of a bullet or summary; skill entries are fine", () => {
+    expect(isBadRewrite(replaceBullet("Express"))).toBe(true);
+    expect(isBadRewrite(edit({ op: "replace", target: { section: "summary", field: "summary" }, before: "x y z", after: " Backend " }))).toBe(true);
+    expect(isBadRewrite(replaceBullet("Developed 6 REST endpoints."))).toBe(false);
+    expect(isBadRewrite(edit({ op: "add", target: { section: "skills", itemId: "sk-2", field: "skills" }, after: "Express" }))).toBe(false);
+    expect(isBadRewrite(edit({ op: "replace", target: { section: "skills", itemId: "sk-2", field: "skills", index: 0 }, before: "Node.js", after: "Node" }))).toBe(false);
+  });
+
+  it("a word after a headline separator (· or |) isn't a proper noun: 'Aspiring' may change, 'CSE' may not", () => {
+    const resume = base();
+    const headline = (after: string): ResumeEdit =>
+      edit({ op: "replace", target: { section: "personal", field: "headline" }, before: resume.personal.headline!, after });
+    expect(protectedTerms(resume.personal.headline!, resume).terms).not.toContain("aspiring");
+    expect(checkNeverDrop(resume, headline("Final-year B.Tech CSE student · Backend developer (Node.js, PostgreSQL)"))).toEqual({ ok: true });
+    expect(checkNeverDrop(resume, headline("Final-year B.Tech Computer Science student · Backend developer"))).toEqual({ ok: false, dropped: ["cse"] });
+    expect(inventedTerms("Final-year B.Tech CSE student | Backend developer", resumeCorpus(resume))).toEqual([]);
   });
 });

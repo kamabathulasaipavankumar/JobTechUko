@@ -85,15 +85,20 @@ export async function runResumeAnalysis({
         else if (step === "answered") onStep?.("answered");
         else onStep?.("checked");
       },
-      postProcess: ({ discarded, ...data }: AnalysisResult & { discarded: InvalidTargetCounts }) => {
+      postProcess: ({ discarded, addedItems, ...data }: AnalysisResult & { discarded: InvalidTargetCounts; addedItems: number }) => {
         const filtered = filterSuggestions(resume, data.suggestions);
         // `discarded`: proposals that weren't usable as returned (non-editable section/field, bad shape), by reason.
         const invalidTargets = addInvalidTargets(filtered.invalidTargets, discarded);
-        const dropReasons = { ...filtered.reasons, invalidTarget: filtered.reasons.invalidTarget + totalDropped(discarded) };
+        // `addedItems`: new items / sections the model tried to add where nothing can be added (e.g. a new achievement).
+        const dropReasons = {
+          ...filtered.reasons,
+          invalidTarget: filtered.reasons.invalidTarget + totalDropped(discarded),
+          addedItem: filtered.reasons.addedItem + addedItems,
+        };
         return {
           data: { ...data, suggestions: filtered.kept, dropReasons, invalidTargets, neverInventChecks: filtered.neverInventChecks },
           // Removed suggestions only: a cut outcome clause keeps its suggestion.
-          droppedSuggestions: filtered.dropped + totalDropped(discarded),
+          droppedSuggestions: filtered.dropped + totalDropped(discarded) + addedItems,
         };
       },
     });

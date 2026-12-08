@@ -26,6 +26,7 @@ import {
   slimResumeForAi,
 } from "./prompts/resume-analysis";
 import { InMemoryLedger } from "./testing";
+import { editableTargets } from "./prompts/editable-targets";
 
 const strong = () => ResumeSchema.parse(sampleResume);
 const weak = () => ResumeSchema.parse(weakSampleResume);
@@ -163,7 +164,7 @@ describe("analysis wire format (strict mode)", () => {
     for (const resume of [strong(), weak()]) {
       const result = fakeResumeAnalysis(resume);
       const back = AnalysisTaskOutputSchema.parse(analysisFromWire(AnalysisWireSchema.parse(analysisToWire(result))));
-      expect(back).toEqual({ ...result, discarded: emptyInvalidTargetCounts() });
+      expect(back).toEqual({ ...result, discarded: emptyInvalidTargetCounts(), addedItems: 0 });
     }
   });
 
@@ -190,8 +191,9 @@ describe("analysis wire format (strict mode)", () => {
       priority: "high",
     });
     expect(out.suggestions[1]).toMatchObject({ before: "" });
-    // add/remove on a text field (the headline): fieldNotEditable; three beyond the cap of 8: invalidShape
-    expect(out.discarded).toEqual({ ...emptyInvalidTargetCounts(), fieldNotEditable: 2, invalidShape: 3 });
+    // add on the headline: a new item (addedItem); remove on a text field: fieldNotEditable; three beyond the cap of 8: invalidShape
+    expect(out.discarded).toEqual({ ...emptyInvalidTargetCounts(), fieldNotEditable: 1, invalidShape: 3 });
+    expect(out.addedItems).toBe(1);
   });
 
   it("one suggestion for a non-editable section or field is dropped, not the whole analysis (Groq rejects enum misses)", () => {
@@ -248,12 +250,58 @@ describe("analysis wire format (strict mode)", () => {
     expect(text).toContain('"handling about 300 orders a day", not "high-traffic"');
   });
 
+  it("prompt v9: edit only the listed targets, never add lines, keep the student's terms, no one-word rewrites", () => {
+    const text = RESUME_ANALYSIS_INSTRUCTIONS;
+    expect(text).toContain("EDIT ONLY THE TARGETS LISTED IN <editable_targets>");
+    expect(text).toContain("Never edit names, dates, college, contact details or grades.");
+    expect(text).toContain("NEVER ADD A NEW LINE, SECTION OR ITEM (e.g. Relevant coursework, Achievements");
+    expect(text).toContain("Only rewrite existing text.");
+    expect(text).toContain('("data structures" lost)');
+    expect(text).toContain("never a single word");
+    expect(text).toContain('"6 REST endpoints", never "six RESTful endpoints"');
+    expect(text).toContain("at most 8 `suggestions` (never more");
+    expect(text).toContain("<editable_targets>"); // covered by the untrusted-data rule
+    expect(resumeAnalysisTask.version).toBe(9);
+  });
+
+  it("the prompt carries the editable targets generated from THIS resume (ids, fields, index ranges; no text)", () => {
+    const resume = strong();
+    const prompt = resumeAnalysisTask.prompt({ resume });
+    expect(prompt).toContain("<editable_targets>");
+    const targets = editableTargets(resume);
+    expect(targets.split("\n")).toEqual(
+      expect.arrayContaining([
+        "personal (itemId null): headline (replace)",
+        'experience itemId "exp-1": bullets index 0-1 (replace or remove)',
+        'projects itemId "proj-1": description (replace); bullets index 0 (replace or remove); techStack (add a skill already elsewhere in the resume)',
+      ]),
+    );
+    // An empty description or highlights list isn't offered: filling it would add a line.
+    const withEmpty = ResumeSchema.parse({ ...sampleResume, projects: [{ ...sampleResume.projects[0]!, id: "p-empty", description: undefined, bullets: [] }] });
+    expect(editableTargets(withEmpty)).toContain('projects itemId "p-empty": techStack (add a skill already elsewhere in the resume)');
+    expect(targets).not.toMatch(/education|Ananya|example\.com/); // no highlights to rewrite here; never resume text
+  });
+
+  it("an 'add' outside a skills list or tech stack is counted as an added item on the wire", () => {
+    const out = AnalysisTaskOutputSchema.parse(
+      analysisFromWire(
+        wire([
+          wireEdit({ op: "add", before: null, after: "Received Dean's List award.", target: { section: "achievements", itemId: null, field: "description", index: null } }),
+          wireEdit({ op: "add", before: null, after: "Relevant coursework: DBMS.", target: { section: "education", itemId: "edu-1", field: "highlights", index: null } }),
+          wireEdit({ op: "add", before: null, after: "Express", target: { section: "skills", itemId: "sk-2", field: "skills", index: null } }),
+        ]),
+      ),
+    );
+    expect(out.addedItems).toBe(2);
+    expect(out.discarded).toEqual(emptyInvalidTargetCounts());
+    expect(out.suggestions.map((s) => s.after)).toEqual(["Express"]);
+  });
+
   it("prompt v8: state only outcomes the resume gives, with a bad/good example", () => {
     const text = RESUME_ANALYSIS_INSTRUCTIONS;
     expect(text).toContain("Only state an outcome or result if the resume already states it.");
     expect(text).toContain("Describe what the student did, not what it achieved, unless the resume gives the result.");
     expect(text).toContain(", improving performance.");
-    expect(resumeAnalysisTask.version).toBe(8);
   });
 
   it("the task asks for the wire schema in strict mode", () => {
