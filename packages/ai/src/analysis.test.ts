@@ -4,6 +4,7 @@ import {
   checkNeverDrop,
   checkNeverInvent,
   checkUnverifiedClaims,
+  trimUnverifiedOutcome,
   emptyInvalidTargetCounts,
   editStatus,
   sampleResume,
@@ -59,7 +60,7 @@ describe("resume analysis prompt: data minimization", () => {
 
 describe("fake analysis fixture (CI and e2e)", () => {
   for (const [name, make] of [["strong", strong], ["weak", weak]] as const) {
-    it(`${name} sample: valid, targets current text, passes never-invent, no-praise and never-drop`, () => {
+    it(`${name} sample: valid, targets current text, passes never-invent, no-praise, no-outcome and never-drop`, () => {
       const resume = make();
       const result = fakeResumeAnalysis(resume);
       expect(AnalysisResultSchema.safeParse(result).success).toBe(true);
@@ -68,6 +69,7 @@ describe("fake analysis fixture (CI and e2e)", () => {
         expect(editStatus(resume, { ...s, id: `s${i}` }), JSON.stringify(s.target)).toBe("pending");
         expect(checkNeverInvent(resume, s), String(s.after)).toEqual({ ok: true });
         expect(checkUnverifiedClaims(resume, s), String(s.after)).toEqual({ ok: true });
+        expect(trimUnverifiedOutcome(resume, s).status, String(s.after)).toBe("unchanged");
         expect(checkNeverDrop(resume, s), String(s.after)).toEqual({ ok: true });
       }
     });
@@ -75,7 +77,7 @@ describe("fake analysis fixture (CI and e2e)", () => {
 
   it("includes a bullet rephrase with a placeholder and a headline change (used by e2e)", () => {
     const result = fakeResumeAnalysis(strong());
-    expect(result.suggestions.some((s) => s.target.field === "bullets" && String(s.after).includes("[X]%"))).toBe(true);
+    expect(result.suggestions.some((s) => s.target.field === "bullets" && String(s.after).includes("[N] users"))).toBe(true);
     expect(result.suggestions.some((s) => s.target.section === "personal")).toBe(true);
   });
 });
@@ -244,7 +246,14 @@ describe("analysis wire format (strict mode)", () => {
       expect(text).toContain(phrase);
     }
     expect(text).toContain('"handling about 300 orders a day", not "high-traffic"');
-    expect(resumeAnalysisTask.version).toBe(7);
+  });
+
+  it("prompt v8: state only outcomes the resume gives, with a bad/good example", () => {
+    const text = RESUME_ANALYSIS_INSTRUCTIONS;
+    expect(text).toContain("Only state an outcome or result if the resume already states it.");
+    expect(text).toContain("Describe what the student did, not what it achieved, unless the resume gives the result.");
+    expect(text).toContain(", improving performance.");
+    expect(resumeAnalysisTask.version).toBe(8);
   });
 
   it("the task asks for the wire schema in strict mode", () => {

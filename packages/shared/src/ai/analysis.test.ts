@@ -15,10 +15,12 @@ const stored = {
 };
 
 describe("StoredAnalysisSchema: analyses stored before a drop reason existed", () => {
-  it("reads older dropReasons without unverifiedClaim (as 0) and without neverInventChecks", () => {
+  it("reads older dropReasons without unverifiedClaim / unverifiedOutcome (as 0) and without neverInventChecks", () => {
+    // Shape stored before v7 / v8: no unverifiedClaim, no unverifiedOutcome.
     const old = { neverInventNumber: 1, neverInventTerm: 0, neverDrop: 1, invalidTarget: 0, duplicate: 0 };
     const parsed = StoredAnalysisSchema.parse({ ...stored, dropReasons: old });
     expect(parsed.dropReasons).toEqual({ ...emptyDropReasons(), neverInventNumber: 1, neverDrop: 1 });
+    expect(parsed.dropReasons?.unverifiedOutcome).toBe(0);
     expect(parsed.neverInventChecks).toBeUndefined();
   });
 });

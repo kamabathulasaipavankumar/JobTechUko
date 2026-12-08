@@ -21,7 +21,7 @@ import {
  * and the one-time workspace tour.
  */
 const BULLET = "Built a placement tracker for students across two seasons";
-const ACCEPTED = `${BULLET}, improving results by [X]%.`; // the fake provider's rephrase
+const ACCEPTED = `${BULLET} for [N] users.`; // the fake provider's rephrase (no outcome clause since v8)
 
 test.describe("analysis mode", () => {
   test.skip(!hasCredentials, "Set E2E_EMAIL and E2E_PASSWORD in apps/web/.env.test.local (see .env.test.example).");

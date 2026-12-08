@@ -42,6 +42,11 @@ export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
  *   skill / organization / degree / tool the resume doesn't have
  * - unverifiedClaim: the new text adds unverifiable praise (PRAISE_TERMS:
  *   "proven ability", "expert", "high-traffic", ...) the resume doesn't use
+ * - unverifiedOutcome: the new text ended in an outcome clause the entry
+ *   doesn't state (", improving dashboard responsiveness"). The clause is CUT
+ *   and the suggestion kept; it's dropped only when nothing meaningful is left.
+ *   So this counts cuts, kept or not, and the reasons can add up to more than
+ *   `dropped` (which counts removed suggestions only).
  * - neverDrop: the new text removes a skill, technology, organization or
  *   number that the entry no longer has anywhere
  * - invalidTarget: not a valid edit as returned, an unknown or non-editable
@@ -52,6 +57,7 @@ export const DROP_REASONS = [
   "neverInventNumber",
   "neverInventTerm",
   "unverifiedClaim",
+  "unverifiedOutcome",
   "neverDrop",
   "invalidTarget",
   "duplicate",

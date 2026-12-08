@@ -35,7 +35,7 @@ describe("filterSuggestions (server post-filter for AI proposals)", () => {
     ]);
     expect(kept.map((k) => k.id)).toEqual(["s5"]);
     expect(dropped).toBe(9);
-    expect(reasons).toEqual({ neverInventNumber: 1, neverInventTerm: 1, unverifiedClaim: 1, neverDrop: 2, invalidTarget: 3, duplicate: 1 });
+    expect(reasons).toEqual({ neverInventNumber: 1, neverInventTerm: 1, unverifiedClaim: 1, unverifiedOutcome: 0, neverDrop: 2, invalidTarget: 3, duplicate: 1 });
     expect(invalidTargets).toEqual({ ...emptyInvalidTargetCounts(), beforeMismatch: 1, itemNotFound: 1, invalidResult: 1 });
     expect(neverInventChecks).toEqual({ ...emptyNeverInventCounts(), number: 1, properNoun: 1 });
   });
@@ -58,5 +58,18 @@ describe("filterSuggestions (server post-filter for AI proposals)", () => {
     ]);
     expect(kept.map((k) => k.id)).toEqual(["s3", "s4"]);
     expect(reasons.neverDrop).toBe(2);
+  });
+
+  it("cuts an unverified outcome clause and keeps the suggestion; drops one that was only a clause", () => {
+    const { kept, dropped, reasons } = filterSuggestions(resume(), [
+      replace("Designed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard, enabling real-time transaction matching."),
+      replace(`${BULLET.replace(/\.$/, "")}, improving performance.`), // only the clause is new
+      replace("Developed REST endpoints, improving speed.", "Some text that isn't there"), // stale first: invalidTarget
+    ]);
+    expect(kept).toEqual([
+      expect.objectContaining({ id: "s1", after: "Designed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard." }),
+    ]);
+    expect(dropped).toBe(2); // removed suggestions only; the cut one was kept
+    expect(reasons).toMatchObject({ unverifiedOutcome: 2, invalidTarget: 1 });
   });
 });
