@@ -12,3 +12,6 @@ next-env.d.ts
 .vercel
 __pycache__/
 *.pyc
+
+# AI eval reports (packages/ai/eval): real model answers, never committed
+packages/ai/eval/reports/

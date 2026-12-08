@@ -18,6 +18,9 @@ export const SuggestionPrioritySchema = z.enum(SUGGESTION_PRIORITIES);
 export type SuggestionPriority = z.infer<typeof SuggestionPrioritySchema>;
 const prioritized = z.object({ priority: SuggestionPrioritySchema.optional() });
 
+/** Suggestions shown per analysis. The post-filter keeps at most this many (highest priority first). */
+export const MAX_SUGGESTIONS = 8;
+
 /** An AI suggestion: a change proposal plus its priority. */
 export const AnalysisSuggestionSchema = z.intersection(EditCoreSchema, prioritized);
 export type AnalysisSuggestion = z.infer<typeof AnalysisSuggestionSchema>;
@@ -31,7 +34,7 @@ export const AnalysisResultSchema = z.object({
   strengths: z.array(line).max(5),
   gaps: z.array(line).max(5),
   sections: z.array(z.object({ section: AnalysisSectionSchema, feedback: z.string().trim().min(1).max(400) })).max(11),
-  suggestions: z.array(AnalysisSuggestionSchema).max(8),
+  suggestions: z.array(AnalysisSuggestionSchema).max(MAX_SUGGESTIONS),
 });
 export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
 
@@ -56,6 +59,8 @@ export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
  *   (skills list, tech stack) or an empty headline / summary may be added
  * - badRewrite: a text rewrite that is a single word ("Express" as a bullet)
  * - duplicate: the same change proposed twice
+ * - overLimit: a usable proposal beyond MAX_SUGGESTIONS (lowest priority
+ *   first), or beyond the wire's hard cap of returned proposals
  */
 export const DROP_REASONS = [
   "neverInventNumber",
@@ -67,6 +72,7 @@ export const DROP_REASONS = [
   "addedItem",
   "badRewrite",
   "duplicate",
+  "overLimit",
 ] as const;
 export type DropReason = (typeof DROP_REASONS)[number];
 /** A count; 0 when missing, so analyses stored before a reason existed still parse. */
@@ -99,7 +105,7 @@ export const NeverInventChecksSchema = z.object(
  */
 export const StoredAnalysisSchema = AnalysisResultSchema.omit({ suggestions: true }).extend({
   version: z.literal(1),
-  suggestions: z.array(StoredSuggestionSchema).max(8),
+  suggestions: z.array(StoredSuggestionSchema).max(MAX_SUGGESTIONS),
   dropped: z.number().int().min(0),
   /** Per-reason counts (analyses stored before this field have only `dropped`). */
   dropReasons: DropReasonsSchema.optional(),

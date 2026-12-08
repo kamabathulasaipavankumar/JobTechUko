@@ -1,27 +1,21 @@
+import { applyResumeEdits, editStatus } from "../edits/apply";
+import { diagnoseEdit, emptyInvalidTargetCounts, resolveEditItem, type InvalidTargetCounts } from "../edits/diagnose";
+import { normalizeDashes } from "../edits/dashes";
+import { checkNeverDrop } from "../edits/never-drop";
+import { checkNeverInvent, emptyNeverInventCounts, type NeverInventCheck, type NeverInventCounts } from "../edits/never-invent";
+import { isAddedItem, isBadRewrite } from "../edits/rewrite-rules";
+import type { ResumeEdit } from "../edits/schema";
+import { checkUnverifiedClaims } from "../edits/unverified-claims";
+import { trimUnverifiedOutcome } from "../edits/unverified-outcomes";
+import type { Resume } from "../schemas/resume";
 import {
-  applyResumeEdits,
-  checkNeverDrop,
-  checkNeverInvent,
-  checkUnverifiedClaims,
-  diagnoseEdit,
-  editStatus,
-  isAddedItem,
-  isBadRewrite,
+  MAX_SUGGESTIONS,
   emptyDropReasons,
-  emptyInvalidTargetCounts,
-  emptyNeverInventCounts,
-  resolveEditItem,
-  trimUnverifiedOutcome,
   type AnalysisSuggestion,
   type DropReason,
   type DropReasons,
-  type InvalidTargetCounts,
-  type NeverInventCheck,
-  type NeverInventCounts,
-  type Resume,
-  type ResumeEdit,
   type StoredSuggestion,
-} from "@resumora/shared";
+} from "./analysis";
 
 /**
  * Server-side post-filter for AI change proposals (pure, unit-tested). First
@@ -44,6 +38,10 @@ import {
  * suggestions only; a cut that keeps the suggestion isn't a drop), the
  * count per reason, the invalid-target drops split by why (diagnoseEdit) and
  * the never-invent drops split by sub-check (each sub-check once per proposal).
+ * Dashes (U+2010–U+2015, U+2212) become "-" before any check, so the kept
+ * text uses "-" too. At most MAX_SUGGESTIONS survive, highest priority first;
+ * the rest count as overLimit (capped AFTER filtering, so a dropped proposal
+ * never takes a slot).
  * Counts only: the dropped content is never logged.
  */
 export function filterSuggestions(resume: Resume, suggestions: readonly AnalysisSuggestion[]) {
@@ -53,8 +51,10 @@ export function filterSuggestions(resume: Resume, suggestions: readonly Analysis
   const invalidTargets = emptyInvalidTargetCounts();
   const neverInventChecks = emptyNeverInventCounts();
   suggestions.forEach((suggestion, i) => {
+    // Dashes first: models write U+2011 "real‑time" and U+2013/U+2212 for "-"; every check and the kept text use "-".
+    const normalized = withPlainDashes(suggestion);
     // Repair a wrong item id when the expected text pins down exactly one item (never a guess).
-    const resolved = resolveEditItem(resume, { ...suggestion, id: `s${i + 1}` } as StoredSuggestion & ResumeEdit);
+    const resolved = resolveEditItem(resume, { ...normalized, id: `s${i + 1}` } as StoredSuggestion & ResumeEdit);
     const count = (reason: DropReason, edit: ResumeEdit, checks: readonly NeverInventCheck[] = []) => {
       reasons[reason]++;
       if (reason === "invalidTarget") invalidTargets[diagnoseEdit(resume, edit) ?? "invalidResult"]++;
@@ -74,7 +74,21 @@ export function filterSuggestions(resume: Resume, suggestions: readonly Analysis
     seen.add(key);
     kept.push(edit);
   });
-  return { kept, dropped: suggestions.length - kept.length, reasons, invalidTargets, neverInventChecks };
+  // At most MAX_SUGGESTIONS survivors, highest priority first (stable): the rest count as overLimit.
+  const capped = [...kept].sort((a, b) => PRIORITY_RANK[a.priority ?? "medium"] - PRIORITY_RANK[b.priority ?? "medium"]);
+  const shown = new Set(capped.slice(0, MAX_SUGGESTIONS));
+  reasons.overLimit += capped.length - shown.size;
+  const final = kept.filter((k) => shown.has(k));
+  return { kept: final, dropped: suggestions.length - final.length, reasons, invalidTargets, neverInventChecks };
+}
+
+const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
+
+function withPlainDashes(s: AnalysisSuggestion): AnalysisSuggestion {
+  const out: Record<string, unknown> = { ...s };
+  if (typeof s.before === "string") out.before = normalizeDashes(s.before);
+  if (typeof s.after === "string") out.after = normalizeDashes(s.after);
+  return out as AnalysisSuggestion;
 }
 
 type Drop = { reason: DropReason | null; checks: readonly NeverInventCheck[] };
@@ -106,4 +120,37 @@ export function totalDropped(reasons: DropReasons | InvalidTargetCounts | NeverI
 /** Adds two sets of invalid-target counts. */
 export function addInvalidTargets(a: InvalidTargetCounts, b: InvalidTargetCounts): InvalidTargetCounts {
   return Object.fromEntries(Object.entries(a).map(([k, n]) => [k, n + b[k as keyof InvalidTargetCounts]])) as InvalidTargetCounts;
+}
+
+/** What the analysis task returns besides the result: proposals unusable as returned, by why (counts only). */
+export type AnalysisWireDrops = {
+  /** Not a valid edit as returned (non-editable section/field, bad shape), by reason. */
+  discarded: InvalidTargetCounts;
+  /** Adds where nothing can be added (a new achievement, a coursework line). */
+  addedItems: number;
+  /** Beyond the wire's hard cap of returned proposals. */
+  overLimit: number;
+};
+
+/**
+ * The whole post-filter for one analysis: filterSuggestions plus the drops the
+ * wire parser already counted. Used by the analysis route and the eval harness,
+ * so both measure the same thing. `droppedSuggestions` counts removed
+ * suggestions only (a cut outcome clause keeps its suggestion).
+ */
+export function postFilterAnalysis(resume: Resume, suggestions: readonly AnalysisSuggestion[], wire: AnalysisWireDrops) {
+  const filtered = filterSuggestions(resume, suggestions);
+  const dropReasons: DropReasons = {
+    ...filtered.reasons,
+    invalidTarget: filtered.reasons.invalidTarget + totalDropped(wire.discarded),
+    addedItem: filtered.reasons.addedItem + wire.addedItems,
+    overLimit: filtered.reasons.overLimit + wire.overLimit,
+  };
+  return {
+    suggestions: filtered.kept,
+    dropReasons,
+    invalidTargets: addInvalidTargets(filtered.invalidTargets, wire.discarded),
+    neverInventChecks: filtered.neverInventChecks,
+    droppedSuggestions: filtered.dropped + totalDropped(wire.discarded) + wire.addedItems + wire.overLimit,
+  };
 }

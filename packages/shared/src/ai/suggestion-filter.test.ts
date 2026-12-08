@@ -1,6 +1,11 @@
-import { ResumeSchema, emptyDropReasons, emptyInvalidTargetCounts, emptyNeverInventCounts, sampleResume, type EditCore } from "@resumora/shared";
 import { describe, expect, it } from "vitest";
-import { filterSuggestions } from "./analysis";
+import { emptyInvalidTargetCounts } from "../edits/diagnose";
+import { emptyNeverInventCounts } from "../edits/never-invent";
+import type { EditCore } from "../edits/schema";
+import { sampleResume } from "../fixtures/sample-resume";
+import { ResumeSchema } from "../schemas/resume";
+import { emptyDropReasons, type AnalysisSuggestion } from "./analysis";
+import { filterSuggestions, postFilterAnalysis } from "./suggestion-filter";
 
 const resume = () => ResumeSchema.parse(sampleResume);
 const BULLET = "Built 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.";
@@ -85,5 +90,59 @@ describe("filterSuggestions (server post-filter for AI proposals)", () => {
     expect(kept.map((k) => k.after)).toEqual(["Supabase"]);
     expect(dropped).toBe(4);
     expect(reasons).toEqual({ ...emptyDropReasons(), addedItem: 2, badRewrite: 1, invalidTarget: 1 });
+  });
+
+  it("normalises U+2010–U+2015 and U+2212 to '-' before every check and in the kept text", () => {
+    // The model copied the bullet with U+2011 / U+2013 dashes and wrote one in the new text: still the same text, kept with "-".
+    const doc = ResumeSchema.parse({ ...sampleResume, experience: [{ ...sampleResume.experience[0]!, bullets: ["Built a real-time UPI reconciliation dashboard in Node.js/Express."] }] });
+    const { kept, reasons } = filterSuggestions(doc, [
+      replace("Developed a real\u2011time UPI reconciliation dashboard in Node.js/Express \u2013 with [N] REST endpoints.", "Built a real\u2011time UPI reconciliation dashboard in Node.js/Express."),
+    ]);
+    expect(reasons).toEqual(emptyDropReasons());
+    expect(kept.map((k) => [k.before, k.after])).toEqual([
+      ["Built a real-time UPI reconciliation dashboard in Node.js/Express.", "Developed a real-time UPI reconciliation dashboard in Node.js/Express - with [N] REST endpoints."],
+    ]);
+    for (const ch of ["\u2010", "\u2012", "\u2014", "\u2015", "\u2212"]) {
+      expect(filterSuggestions(doc, [replace(`Developed a real${ch}time UPI reconciliation dashboard in Node.js/Express.`, "Built a real-time UPI reconciliation dashboard in Node.js/Express.")]).kept[0]?.after).toBe(
+        "Developed a real-time UPI reconciliation dashboard in Node.js/Express.",
+      );
+    }
+  });
+
+  it("keeps at most 8 survivors, highest priority first; extras count as overLimit (after filtering)", () => {
+    const doc = ResumeSchema.parse({
+      ...sampleResume,
+      experience: [{ ...sampleResume.experience[0]!, bullets: Array.from({ length: 8 }, (_, n) => `Built REST endpoint number ${n + 1} in Node.js/Express.`) }],
+      projects: [{ ...sampleResume.projects[0]!, bullets: ["Used by 400+ students across two batches.", "Shipped the portal in two batches."] }],
+    });
+    const bullet = (n: number, priority: "high" | "medium" | "low"): AnalysisSuggestion => ({
+      ...replace(`Developed REST endpoint number ${n} in Node.js/Express.`, `Built REST endpoint number ${n} in Node.js/Express.`),
+      target: { section: "experience", itemId: "exp-1", field: "bullets", index: n - 1 },
+      priority,
+    });
+    const suggestions = [
+      ...[1, 2, 3, 4, 5, 6, 7].map((n) => bullet(n, "low")),
+      bullet(8, "high"),
+      { ...replace("Express"), priority: "high" as const }, // dropped (its bullet isn't in this resume): takes no slot
+      { op: "replace", target: { section: "projects", itemId: "proj-1", field: "bullets", index: 0 }, before: "Used by 400+ students across two batches.", after: "Adopted by 400+ students across two batches.", reason: "r", priority: "medium" },
+    ] as AnalysisSuggestion[];
+    const { kept, dropped, reasons } = filterSuggestions(doc, suggestions);
+    expect(kept).toHaveLength(8);
+    expect(kept.map((k) => k.priority)).toEqual(["low", "low", "low", "low", "low", "low", "high", "medium"]); // model order kept
+    expect(kept.map((k) => k.id)).not.toContain("s7"); // the last low one went
+    expect(reasons).toEqual({ ...emptyDropReasons(), invalidTarget: 1, overLimit: 1 });
+    expect(dropped).toBe(2);
+  });
+
+  it("postFilterAnalysis adds the wire's drops to the filter's counts", () => {
+    const out = postFilterAnalysis(resume(), [replace("Express")], {
+      discarded: { ...emptyInvalidTargetCounts(), fieldNotEditable: 2 },
+      addedItems: 1,
+      overLimit: 3,
+    });
+    expect(out.suggestions).toEqual([]);
+    expect(out.dropReasons).toEqual({ ...emptyDropReasons(), badRewrite: 1, invalidTarget: 2, addedItem: 1, overLimit: 3 });
+    expect(out.invalidTargets).toEqual({ ...emptyInvalidTargetCounts(), fieldNotEditable: 2 });
+    expect(out.droppedSuggestions).toBe(7);
   });
 });
