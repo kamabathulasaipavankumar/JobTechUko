@@ -1,7 +1,7 @@
 import { SECTION_TITLE, TEMPLATE_IDS, orderedSections, type Resume, type TemplateId } from "@resumora/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getDocumentProxy } from "unpdf";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { A4_HEIGHT_PT } from "./spec";
 import {
   MAX_PAGE_BREAKS,
@@ -244,9 +244,66 @@ describe.each(TEMPLATE_IDS)("%s template: multi-page PDF", (id) => {
     expect(pageOf(pages, r.experience.at(-1)!.bullets.at(-1)!.slice(0, 40))).toBe(0);
   });
 
-  it("ignores breaks that don't fit this resume", async () => {
-    const r = withTemplate(onePageResume, id);
-    const pages = await pdfPages(await renderResumePdf(r, { breaks: [10_000] }));
-    expect(pages).toHaveLength(1);
+  it("ignores breaks that don't fit this resume, and breaks the pages itself", async () => {
+    const one = withTemplate(onePageResume, id);
+    expect(await pdfPages(await renderResumePdf(one, { breaks: [10_000] }))).toHaveLength(1);
+    // Two-page resume: whatever bad breaks arrive, the PDF is its own 2-page flow.
+    const r = withTemplate(twoPageResume, id);
+    const natural = (await pdfPages(await renderResumePdf(r))).map((lines) => lines.map((l) => l.text));
+    const count = htmlBlocks(r).length;
+    for (const bad of [[0], [count], [count + 5], [12, 6], [6, 6], [6.5], [-3], [NaN]]) {
+      const pages = (await pdfPages(await renderResumePdf(r, { breaks: bad }))).map((lines) => lines.map((l) => l.text));
+      expect(pages, JSON.stringify(bad)).toEqual(natural);
+    }
+  });
+});
+
+/**
+ * Worst case: every field at its schema maximum, and lists the schema doesn't
+ * cap (skill groups, languages) far longer than any real resume. No block may
+ * be taller than a page: react-pdf would overflow it (it can't split an
+ * unbreakable block), and the preview would draw past the page.
+ */
+describe("a block never outgrows a page", () => {
+  const long = (n: number, word = "Example") => Array.from({ length: Math.ceil(n / (word.length + 1)) }, () => word).join(" ").slice(0, n);
+  const worst = (templateId: TemplateId): Resume => ({
+    ...twoPageResume,
+    summary: long(600),
+    skills: Array.from({ length: 14 }, (_, g) => ({
+      id: `sk-${g}`,
+      category: long(50, "Category"),
+      skills: Array.from({ length: 25 }, (_, i) => `${long(36, "Skill")} ${g}-${i}`),
+    })),
+    languages: Array.from({ length: 200 }, (_, i) => ({ id: `lang-${i}`, name: `${long(34, "Language")} ${i}`, proficiency: "fluent" as const })),
+    meta: { ...twoPageResume.meta, templateId },
+  });
+
+  it.each(TEMPLATE_IDS)("%s: maximal content splits across pages, inside the margins", async (id) => {
+    const spec = getTemplateSpec(id);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const r = worst(id);
+      const pages = await pdfPages(await renderResumePdf(r));
+      // react-pdf warns when an unbreakable node is taller than the page.
+      expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes("bigger than available page height"))).toEqual([]);
+      expect(pages.length).toBeGreaterThan(2);
+      pages.forEach((lines, i) =>
+        lines.forEach((line) => {
+          expect(line.y, `page ${i + 1}: "${line.text.slice(0, 30)}"`).toBeGreaterThanOrEqual(spec.page.paddingY);
+          expect(line.y, `page ${i + 1}: "${line.text.slice(0, 30)}"`).toBeLessThanOrEqual(A4_HEIGHT_PT - spec.page.paddingY);
+        }),
+      );
+      // Nothing cut off: the last skill and the last language are there.
+      const all = pages.flat().map((l) => l.text).join(" ");
+      expect(all).toContain("13-24");
+      expect(all).toContain(" 199");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("paginate gives an oversized block its own page and terminates", () => {
+    expect(paginate([{ gap: 0, height: 50 }, { gap: 5, height: 5000 }, { gap: 5, height: 50 }], 700)).toEqual([1, 2]);
+    expect(paginate([{ gap: 0, height: 5000 }, { gap: 0, height: 5000 }], 700)).toEqual([1]);
   });
 });

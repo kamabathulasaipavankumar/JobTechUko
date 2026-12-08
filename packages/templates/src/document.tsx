@@ -458,18 +458,23 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
 
     case "skills":
       if (spec.skills === "inline") {
-        return single(
-          "skills",
-          <p.Text>
-            {resume.skills.map((g, i) => (
-              <p.Span key={g.id} target={targetKey({ section: "skills", itemId: g.id, field: "skills" })}>
-                {i > 0 ? "  |  " : ""}
-                <p.Span style={{ fontWeight: 600 }}>{`${g.category}: `}</p.Span>
-                {g.skills.join(", ")}
-              </p.Span>
-            ))}
-          </p.Text>,
-        );
+        // One paragraph; a very long one splits between groups (see chunkByLength).
+        return chunkByLength(resume.skills, (g) => g.category.length + g.skills.join(", ").length + 5).map((groups, c) => ({
+          key: `skills:${c}`,
+          path: [wrap],
+          gap: c === 0 ? spec.gap.entry : SKILLS_GAP,
+          content: (
+            <p.Text>
+              {groups.map((g, i) => (
+                <p.Span key={g.id} target={targetKey({ section: "skills", itemId: g.id, field: "skills" })}>
+                  {i > 0 ? "  |  " : ""}
+                  <p.Span style={{ fontWeight: 600 }}>{`${g.category}: `}</p.Span>
+                  {g.skills.join(", ")}
+                </p.Span>
+              ))}
+            </p.Text>
+          ),
+        }));
       }
       // One block per line, so a long skills list can split between lines.
       return resume.skills.map((g, i) => ({
@@ -511,16 +516,45 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
         })),
       );
 
-    case "languages":
-      return single(
-        "languages",
-        <p.Text target="languages">
-          {resume.languages
-            .map((l) => (l.proficiency ? `${l.name} (${l.proficiency[0]!.toUpperCase()}${l.proficiency.slice(1)})` : l.name))
-            .join(" · ")}
-        </p.Text>,
+    case "languages": {
+      const names = resume.languages.map((l) =>
+        l.proficiency ? `${l.name} (${l.proficiency[0]!.toUpperCase()}${l.proficiency.slice(1)})` : l.name,
       );
+      // One line of text; a very long one splits between languages.
+      return chunkByLength(names, (n) => n.length + 3).map((chunk, c) => ({
+        key: `languages:${c}`,
+        path: [wrap],
+        gap: c === 0 ? spec.gap.entry : SKILLS_GAP,
+        content: <p.Text target="languages">{chunk.join(" · ")}</p.Text>,
+      }));
+    }
   }
+}
+
+/**
+ * Characters of running text one block may hold before it splits. Every other
+ * block is bounded by the schema's field limits (the longest, an entry head
+ * with a 500-character description and a 300-character bullet, is ~15 lines),
+ * but the schema doesn't cap how many skill groups or languages a resume has,
+ * and a block taller than a page can't be split by react-pdf (it would run
+ * past the bottom margin). Real resumes stay well under this: one block.
+ */
+const MAX_BLOCK_CHARS = 700;
+
+/** Splits items into runs of at most MAX_BLOCK_CHARS (an item longer than that gets a run of its own). Empty in, empty out. */
+function chunkByLength<T>(items: readonly T[], length: (item: T) => number): T[][] {
+  const chunks: T[][] = [];
+  let size = Infinity;
+  for (const item of items) {
+    const n = length(item);
+    if (size + n > MAX_BLOCK_CHARS) {
+      chunks.push([]);
+      size = 0;
+    }
+    chunks.at(-1)!.push(item);
+    size += n;
+  }
+  return chunks;
 }
 
 /** An entry's blocks: the head (title row, details, body, first bullet), each later bullet, then the footer. */
