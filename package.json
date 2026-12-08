@@ -11,7 +11,8 @@
     "test": "turbo run test",
     "test:e2e": "pnpm --filter @resumora/web test:e2e",
     "test:db": "pnpm --filter @resumora/db-tests test:db",
-    "check:bundle": "node scripts/check-bundle.mjs"
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "eval:ai": "pnpm --filter @resumora/ai eval"
   },
   "packageManager": "pnpm@12.23.0",
   "devDependencies": {

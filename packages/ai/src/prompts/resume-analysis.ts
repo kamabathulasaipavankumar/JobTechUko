@@ -1,6 +1,7 @@
 import {
   ACTION_VERBS,
   AnalysisResultSchema,
+  AnalysisSuggestionSchema,
   EditCoreSchema,
   SectionKeySchema,
   untrusted,
@@ -217,10 +218,20 @@ export const AnalysisWireSchema = z.object({
 type AnalysisWire = z.infer<typeof AnalysisWireSchema>;
 
 /** The analysis plus why proposals were unusable as returned (counts only, per INVALID_TARGET_REASONS). */
+/**
+ * Usable proposals passed from the wire to the post-filter. More than the 8
+ * shown (MAX_SUGGESTIONS): the cap is applied AFTER filtering, so a proposal
+ * the filter drops doesn't take a slot. Beyond this: counted as overLimit.
+ */
+export const WIRE_MAX_SUGGESTIONS = 20;
+
 export const AnalysisTaskOutputSchema = AnalysisResultSchema.extend({
+  suggestions: z.array(AnalysisSuggestionSchema).max(WIRE_MAX_SUGGESTIONS),
   discarded: InvalidTargetsSchema,
   /** Proposals that tried to add a line, item or section the resume doesn't have, where nothing can be added. */
   addedItems: z.number().int().min(0),
+  /** Usable proposals beyond WIRE_MAX_SUGGESTIONS. */
+  overLimit: z.number().int().min(0),
 });
 export type AnalysisTaskOutput = z.infer<typeof AnalysisTaskOutputSchema>;
 
@@ -239,6 +250,7 @@ export function analysisFromWire(value: unknown): unknown {
   const suggestions: AnalysisSuggestion[] = [];
   const discarded = emptyInvalidTargetCounts();
   let addedItems = 0;
+  let overLimit = 0;
   for (const s of wire.suggestions) {
     // Unknown op, or a section/field suggestions may not change (e.g. certifications).
     if (!["replace", "add", "remove"].includes(s.op)) {
@@ -269,9 +281,10 @@ export function analysisFromWire(value: unknown): unknown {
           : { op: s.op, target, before: s.before, reason: s.reason };
     const edit = EditCoreSchema.safeParse(candidate);
     const priority = SuggestionPrioritySchema.catch("medium").parse(s.priority.trim().toLowerCase());
-    // Not a valid edit as returned, or beyond the limit of 8: counted as invalidShape.
-    if (edit.success && suggestions.length < 8) suggestions.push({ ...edit.data, priority });
-    else discarded.invalidShape++;
+    if (!edit.success) discarded.invalidShape++; // not a valid edit as returned
+    // A hard cap on what's passed on; the post-filter keeps at most MAX_SUGGESTIONS of the survivors.
+    else if (suggestions.length >= WIRE_MAX_SUGGESTIONS) overLimit++;
+    else suggestions.push({ ...edit.data, priority });
   }
   return {
     summary: wire.summary,
@@ -281,6 +294,7 @@ export function analysisFromWire(value: unknown): unknown {
     suggestions,
     discarded,
     addedItems,
+    overLimit,
   };
 }
 
@@ -327,5 +341,5 @@ export const resumeAnalysisTask = defineTask<{ resume: Resume }, AnalysisTaskOut
       untrusted("resume", JSON.stringify(slimResumeForAi(resume)), 30_000),
       untrusted("editable_targets", editableTargets(resume), 10_000),
     ].join("\n"),
-  fake: ({ resume }) => ({ ...fakeResumeAnalysis(resume), discarded: emptyInvalidTargetCounts(), addedItems: 0 }),
+  fake: ({ resume }) => ({ ...fakeResumeAnalysis(resume), discarded: emptyInvalidTargetCounts(), addedItems: 0, overLimit: 0 }),
 });

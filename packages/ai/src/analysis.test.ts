@@ -18,6 +18,7 @@ import { runMeteredTask } from "./metered";
 import {
   AnalysisTaskOutputSchema,
   AnalysisWireSchema,
+  WIRE_MAX_SUGGESTIONS,
   analysisFromWire,
   analysisToWire,
   fakeResumeAnalysis,
@@ -164,7 +165,7 @@ describe("analysis wire format (strict mode)", () => {
     for (const resume of [strong(), weak()]) {
       const result = fakeResumeAnalysis(resume);
       const back = AnalysisTaskOutputSchema.parse(analysisFromWire(AnalysisWireSchema.parse(analysisToWire(result))));
-      expect(back).toEqual({ ...result, discarded: emptyInvalidTargetCounts(), addedItems: 0 });
+      expect(back).toEqual({ ...result, discarded: emptyInvalidTargetCounts(), addedItems: 0, overLimit: 0 });
     }
   });
 
@@ -176,12 +177,14 @@ describe("analysis wire format (strict mode)", () => {
           wireEdit({ before: null }), // fill an empty field: before ""
           wireEdit({ op: "add", before: null, after: null }), // nothing to add
           wireEdit({ op: "remove", before: null, after: null }), // nothing to remove
-          ...Array.from({ length: 9 }, () => wireEdit()),
+          ...Array.from({ length: 20 }, () => wireEdit()),
         ]),
       ),
     );
     expect(out.strengths).toEqual(["a", "b", "c", "d", "e"]);
-    expect(out.suggestions).toHaveLength(8);
+    // Up to WIRE_MAX_SUGGESTIONS pass on (the post-filter keeps 8 of the survivors); the rest are overLimit.
+    expect(out.suggestions).toHaveLength(WIRE_MAX_SUGGESTIONS);
+    expect(out.overLimit).toBe(2);
     expect(out.suggestions[0]).toEqual({
       op: "replace",
       target: { section: "personal", field: "headline" },
@@ -191,8 +194,8 @@ describe("analysis wire format (strict mode)", () => {
       priority: "high",
     });
     expect(out.suggestions[1]).toMatchObject({ before: "" });
-    // add on the headline: a new item (addedItem); remove on a text field: fieldNotEditable; three beyond the cap of 8: invalidShape
-    expect(out.discarded).toEqual({ ...emptyInvalidTargetCounts(), fieldNotEditable: 1, invalidShape: 3 });
+    // add on the headline: a new item (addedItem); remove on a text field: fieldNotEditable; extras aren't invalidShape any more
+    expect(out.discarded).toEqual({ ...emptyInvalidTargetCounts(), fieldNotEditable: 1 });
     expect(out.addedItems).toBe(1);
   });
 

@@ -6,13 +6,13 @@ import {
   hashResumeContent,
   nextMonthlyReset,
   parseStoredResume,
+  postFilterAnalysis,
   type AnalysisResult,
   type AnalysisStep,
-  type InvalidTargetCounts,
+  type AnalysisWireDrops,
   type Resume,
   type StoredAnalysis,
 } from "@resumora/shared";
-import { addInvalidTargets, filterSuggestions, totalDropped } from "@/lib/ai/analysis";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
 import { runAi } from "@/lib/ai/run";
 import { createClient } from "@/lib/supabase/server";
@@ -85,20 +85,18 @@ export async function runResumeAnalysis({
         else if (step === "answered") onStep?.("answered");
         else onStep?.("checked");
       },
-      postProcess: ({ discarded, addedItems, ...data }: AnalysisResult & { discarded: InvalidTargetCounts; addedItems: number }) => {
-        const filtered = filterSuggestions(resume, data.suggestions);
-        // `discarded`: proposals that weren't usable as returned (non-editable section/field, bad shape), by reason.
-        const invalidTargets = addInvalidTargets(filtered.invalidTargets, discarded);
-        // `addedItems`: new items / sections the model tried to add where nothing can be added (e.g. a new achievement).
-        const dropReasons = {
-          ...filtered.reasons,
-          invalidTarget: filtered.reasons.invalidTarget + totalDropped(discarded),
-          addedItem: filtered.reasons.addedItem + addedItems,
-        };
+      postProcess: ({ discarded, addedItems, overLimit, ...data }: AnalysisResult & AnalysisWireDrops) => {
+        const filtered = postFilterAnalysis(resume, data.suggestions, { discarded, addedItems, overLimit });
         return {
-          data: { ...data, suggestions: filtered.kept, dropReasons, invalidTargets, neverInventChecks: filtered.neverInventChecks },
+          data: {
+            ...data,
+            suggestions: filtered.suggestions,
+            dropReasons: filtered.dropReasons,
+            invalidTargets: filtered.invalidTargets,
+            neverInventChecks: filtered.neverInventChecks,
+          },
           // Removed suggestions only: a cut outcome clause keeps its suggestion.
-          droppedSuggestions: filtered.dropped + totalDropped(discarded) + addedItems,
+          droppedSuggestions: filtered.droppedSuggestions,
         };
       },
     });

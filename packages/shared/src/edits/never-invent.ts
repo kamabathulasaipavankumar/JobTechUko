@@ -1,4 +1,5 @@
 import type { Resume } from "../schemas/resume";
+import { normalizeDashes } from "./dashes";
 import { FACT_TERMS } from "./lexicon";
 import type { EditCore } from "./schema";
 
@@ -64,7 +65,7 @@ export function corpusOf(value: unknown): string {
     else if (value && typeof value === "object") Object.values(value).forEach(walk);
   };
   walk(value);
-  return ` ${parts.join(" \n ").toLowerCase()} `;
+  return ` ${normalizeDashes(parts.join(" \n ")).toLowerCase()} `;
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
