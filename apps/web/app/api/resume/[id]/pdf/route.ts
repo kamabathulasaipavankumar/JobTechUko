@@ -1,4 +1,5 @@
 import { parseStoredResume, pdfFileName } from "@resumora/shared";
+import { parsePageBreaks } from "@resumora/templates";
 import { renderResumePdfStream } from "@resumora/templates/pdf";
 import { Readable } from "node:stream";
 import { getCurrentUser } from "@/lib/auth";
@@ -7,8 +8,12 @@ import { getResume } from "@/lib/resumes";
 /**
  * GET /api/resume/:id/pdf: the signed-in user's resume as an A4 PDF, in the
  * template stored in `data.meta.templateId`. Downloads are free (no credits).
+ *
+ * `?breaks=14,31`: the editor preview's page breaks (block indexes), so each
+ * PDF page holds what the preview showed. Malformed or out-of-range breaks are
+ * ignored and react-pdf breaks the pages itself, with the same rules.
  */
-export async function GET(_request: Request, ctx: RouteContext<"/api/resume/[id]/pdf">) {
+export async function GET(request: Request, ctx: RouteContext<"/api/resume/[id]/pdf">) {
   // Redirects to /login without a valid session (proxy.ts is not the security boundary).
   await getCurrentUser();
   const { id } = await ctx.params;
@@ -28,7 +33,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/resume/[id]
   const resume = parsed.data;
   let stream: NodeJS.ReadableStream;
   try {
-    stream = await renderResumePdfStream(resume);
+    const breaks = parsePageBreaks(new URL(request.url).searchParams.get("breaks"));
+    stream = await renderResumePdfStream(resume, { breaks });
   } catch (error) {
     console.error("resume pdf: render failed", { id, error });
     return new Response("Couldn't create the PDF. Please try again.", {

@@ -66,3 +66,6 @@ export type TemplateSpec = {
 
 /** Points → CSS px (96 dpi). */
 export const PT_TO_PX = 4 / 3;
+
+/** A4 height in PDF points (react-pdf's "A4" is 595.28 × 841.89pt). */
+export const A4_HEIGHT_PT = 841.89;

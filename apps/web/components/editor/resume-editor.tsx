@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { AnalysisMode } from "./analysis/analysis-mode";
 import { DraftToolbar } from "./draft-toolbar";
 import { PreviewConnector } from "./preview-connector";
-import { ResumePreviewPane } from "./resume-preview-pane";
+import { ResumePreviewPane, type PreviewPagination } from "./resume-preview-pane";
 import { SaveStatus } from "./save-status";
 import { SectionNav } from "./section-nav";
 import { SectionRegistryProvider } from "./section-registry";
@@ -275,6 +275,13 @@ export function ResumeEditor({
     [announce, id],
   );
 
+  // The preview's page breaks: sent with a download when they were measured on
+  // the document being saved (not a draft, not a deferred older version).
+  const paginationRef = useRef<PreviewPagination | null>(null);
+  const onPagination = useCallback((pagination: PreviewPagination) => {
+    paginationRef.current = pagination;
+  }, []);
+
   const [downloading, setDownloading] = useState(false);
   const downloadPdf = useCallback(async () => {
     setDownloading(true);
@@ -284,7 +291,8 @@ export function ResumeEditor({
         toast.error("Couldn't save your latest changes, so the PDF can't include them. Check your connection and try again.");
         return;
       }
-      await downloadResumePdf(id);
+      const pagination = paginationRef.current;
+      await downloadResumePdf(id, { breaks: pagination?.resume === docRef.current ? pagination.breaks : undefined });
       if (invalid.size > 0) {
         toast.info("Downloaded. Sections that need fixing use their last valid version.");
       }
@@ -293,7 +301,7 @@ export function ResumeEditor({
     } finally {
       setDownloading(false);
     }
-  }, [flushAndWait, id, invalid]);
+  }, [docRef, flushAndWait, id, invalid]);
 
   const current = getEditorSection(section);
   const invalidLabels = EDITOR_SECTIONS.filter((s) => invalid.has(s.key)).map((s) => s.label);
@@ -435,6 +443,7 @@ export function ResumeEditor({
               draftTargets={draftResult?.ok ? draftTargets : undefined}
               showDraft={showDraftChanges}
               onHighlightElement={onHighlightElement}
+              onPagination={onPagination}
             />
           </div>
         </div>

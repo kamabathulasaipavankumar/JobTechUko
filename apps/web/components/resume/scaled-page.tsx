@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  *
  * - `cropHeight` (page px): show only the top of the page, with a soft fade.
  * - `overlay`: extra layers drawn in page coordinates (e.g. the page-break line).
- * - `onContentHeight`: the page's full height in page px (for the one-page check).
+ * - `onContentHeight`: the page's full height in page px.
  * - `zoom`: 1 = fit to the container's width (default); above 1 the page is
  *   wider than the container and scrolls sideways; below 1 it's centered.
  * - `pageClassName`: classes for the visible page box (shadow, ring).
@@ -24,7 +24,6 @@ export function ScaledPage({
   zoom,
   className,
   pageClassName,
-  ...rest
 }: {
   children: ReactNode;
   overlay?: (contentHeight: number) => ReactNode;
@@ -35,10 +34,6 @@ export function ScaledPage({
   zoom?: number;
   className?: string;
   pageClassName?: string;
-  /** Marks the editor's main preview page (tests target it; thumbnails don't set it). */
-  "data-preview-page"?: boolean;
-  /** Shows draft marks (`[data-draft]`) on the editor's preview page. */
-  "data-show-draft"?: boolean;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -70,7 +65,7 @@ export function ScaledPage({
   const scale = fit * (zoom ?? 1);
 
   return (
-    <div ref={frameRef} className={cn("w-full", zoom !== undefined && zoom > 1 && "overflow-x-auto", className)} {...rest}>
+    <div ref={frameRef} className={cn("w-full", zoom !== undefined && zoom > 1 && "overflow-x-auto", className)}>
       <div
         className={cn(
           "relative overflow-hidden transition-opacity duration-150",

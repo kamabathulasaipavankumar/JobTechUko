@@ -1,17 +1,25 @@
 "use client";
 
 import type { Resume, TemplateId } from "@resumora/shared";
-import { A4, ResumeTemplate, estimatePages, getTemplatePaper } from "@resumora/templates";
-import { CheckIcon, TriangleAlertIcon } from "lucide-react";
-import { useDeferredValue, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ResumeTemplate, getTemplateSpec, measureBlocks, pageCapacity, paginate } from "@resumora/templates";
+import { CheckIcon, FileTextIcon, TriangleAlertIcon } from "lucide-react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ScaledPage } from "@/components/resume/scaled-page";
 import { cn } from "@/lib/utils";
 
 /**
+ * The page breaks the preview shows, and the resume they were measured for.
+ * The editor sends them with a download only when `resume` is the document
+ * being downloaded, so the PDF's pages hold exactly what the preview showed.
+ */
+export type PreviewPagination = { resume: Resume; breaks: readonly number[] };
+
+/**
  * Live A4 preview: renders the resume template at its true page size
- * (794×1123 px) and scales it down to the column width. Shows whether the
- * content fits on one page; overflow stays visible (faded) past a page-break line.
- * The PDF renders the same template spec, so this is what the download looks like.
+ * (794×1123 px per page) and scales it to the column width. Pages break
+ * exactly where the PDF does: the template's blocks are measured and split by
+ * `paginate()`, the same rule react-pdf applies, and the download sends these
+ * breaks so the PDF follows them.
  */
 export function ResumePreviewPane({
   resume,
@@ -22,6 +30,7 @@ export function ResumePreviewPane({
   draftTargets,
   showDraft = true,
   onHighlightElement,
+  onPagination,
   className,
 }: {
   resume: Resume;
@@ -42,12 +51,16 @@ export function ResumePreviewPane({
   showDraft?: boolean;
   /** The highlighted element (or null), for the connector line. */
   onHighlightElement?: (element: HTMLElement | null) => void;
+  /** The page breaks shown, whenever they change (the editor sends them with a download). */
+  onPagination?: (pagination: PreviewPagination) => void;
   className?: string;
 }) {
   // Keeps typing smooth: the page re-renders at lower priority than the form.
   const deferred = useDeferredValue(resume);
-  const [contentHeight, setContentHeight] = useState<number>(A4.heightPx);
+  const templateId: TemplateId = deferred.meta.templateId;
+  const [pagination, setPagination] = useState<PreviewPagination>({ resume: deferred, breaks: [] });
   const regionRef = useRef<HTMLDivElement>(null);
+  const pagesRef = useRef<HTMLDivElement>(null);
   const scrolledTo = useRef<HTMLElement | null>(null);
 
   // Marks are DOM attributes on the template's own elements (so the template
@@ -55,19 +68,22 @@ export function ResumePreviewPane({
   useLayoutEffect(() => {
     const page = regionRef.current?.querySelector<HTMLElement>("[data-preview-page]");
     if (!page) return;
-    const find = (keys: readonly string[]) => {
+    // Every element of the first key found: an entry split across two pages
+    // (or its head and later bullets) has the same target on each part.
+    const find = (keys: readonly string[]): HTMLElement[] => {
       for (const key of keys) {
-        const el = page.querySelector<HTMLElement>(`[data-target="${CSS.escape(key)}"]`);
-        if (el) return el;
+        const found = [...page.querySelectorAll<HTMLElement>(`[data-target="${CSS.escape(key)}"]`)];
+        if (found.length > 0) return found;
       }
-      return null;
+      return [];
     };
     page.querySelectorAll("[data-highlight]").forEach((el) => el.removeAttribute("data-highlight"));
     page.querySelectorAll("[data-draft]").forEach((el) => el.removeAttribute("data-draft"));
-    for (const keys of draftTargets ?? []) find(keys)?.setAttribute("data-draft", "");
+    for (const keys of draftTargets ?? []) find(keys).forEach((el) => el.setAttribute("data-draft", ""));
 
-    const target = highlight?.length ? find(highlight) : null;
-    target?.setAttribute("data-highlight", "");
+    const marked = highlight?.length ? find(highlight) : [];
+    marked.forEach((el) => el.setAttribute("data-highlight", ""));
+    const target = marked[0] ?? null;
     onHighlightElement?.(target);
     if (target && target !== scrolledTo.current && target.offsetParent !== null) {
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -76,66 +92,109 @@ export function ResumePreviewPane({
     scrolledTo.current = target;
   });
 
-  // C3: rounded up, so an overflow never reads "1.0 pages".
-  const { overflows, pages } = estimatePages(contentHeight);
-  const templateId: TemplateId = deferred.meta.templateId;
-  // C7: fade with the active template's paper color.
-  const paper = getTemplatePaper(templateId).paper;
+  // Pagination: measure the rendered blocks and split them into pages. Block
+  // heights don't depend on where the pages break, so this settles after one
+  // extra render; runs before paint, so the old split never flashes.
+  const measure = useCallback(() => {
+    const root = pagesRef.current;
+    const sizes = root ? measureBlocks(root) : null;
+    if (!sizes) return; // hidden (the phone's Edit tab) or not laid out yet
+    const breaks = paginate(sizes, pageCapacity(getTemplateSpec(templateId)));
+    setPagination((prev) =>
+      prev.resume === deferred && sameBreaks(prev.breaks, breaks) ? prev : { resume: deferred, breaks },
+    );
+  }, [deferred, templateId]);
+  useLayoutEffect(measure);
+  // Also when the pages are first scaled or become visible (the phone's Preview
+  // tab), and once web fonts have loaded: none of these re-render this pane.
+  useEffect(() => {
+    let live = true;
+    void document.fonts?.ready.then(() => live && measure());
+    const root = pagesRef.current;
+    const observer = root ? new ResizeObserver(() => measure()) : null;
+    if (root) observer?.observe(root);
+    return () => {
+      live = false;
+      observer?.disconnect();
+    };
+  }, [measure]);
+
+  const onPaginationRef = useRef(onPagination);
+  useEffect(() => {
+    onPaginationRef.current = onPagination;
+  }, [onPagination]);
+  useEffect(() => {
+    onPaginationRef.current?.(pagination);
+  }, [pagination]);
+
+  const pageCount = pagination.breaks.length + 1;
 
   return (
     <div ref={regionRef} role="region" aria-label="Resume preview" data-tour="live-preview" className={cn("flex flex-col gap-3", className)}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="font-heading text-sm font-semibold">Live preview</p>
-        {overflows ? (
-          <p className="flex items-center gap-1.5 rounded-full bg-highlight px-2.5 py-1 text-xs font-semibold text-highlight-foreground">
-            <TriangleAlertIcon className="size-3.5" aria-hidden />
-            About {pages.toFixed(1)} pages: trim to fit one
-          </p>
-        ) : (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-success">
-            <CheckIcon className="size-3.5" aria-hidden />
-            Fits on one page
-          </p>
-        )}
+          <p className="font-heading text-sm font-semibold">Live preview</p>
+          <PageCountChip count={pageCount} />
         </div>
         {tools}
       </div>
       {banner}
 
-      <ScaledPage
+      {/* data-preview-page: the pages the highlight and draft marks apply to (thumbnails don't have it). */}
+      <div
+        ref={pagesRef}
         data-preview-page
         data-show-draft={showDraft || undefined}
-        zoom={zoom}
-        pageClassName="rounded-md shadow-lg ring-1 ring-foreground/10"
-        className="pb-1"
-        onContentHeight={setContentHeight}
-        overlay={(height) =>
-          height > A4.heightPx + 2 ? (
-            <>
-              {/* Fade what won't fit on page 1 (paper color, not a theme token: the page is always white). */}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 bottom-0"
-                style={{ top: A4.heightPx, background: `${paper}99` }}
-              />
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 flex items-center gap-3 px-6"
-                style={{ top: A4.heightPx - 1 }}
-              >
-                <span className="h-0 flex-1 border-t-2 border-dashed border-destructive" />
-                <span className="rounded-full bg-destructive px-3 py-1 text-[13px] font-semibold text-destructive-foreground">
-                  End of page 1
-                </span>
-                <span className="h-0 flex-1 border-t-2 border-dashed border-destructive" />
-              </div>
-            </>
-          ) : null
-        }
+        data-page-count={pageCount}
+        className="flex flex-col gap-6 pb-1"
       >
-        <ResumeTemplate resume={deferred} embedded />
-      </ScaledPage>
+        <ResumeTemplate
+          resume={deferred}
+          embedded
+          breaks={pagination.breaks}
+          frame={(node, index, count) => (
+            <div className="flex flex-col gap-2">
+              <ScaledPage zoom={zoom} pageClassName="rounded-md shadow-lg ring-1 ring-foreground/10">
+                {node}
+              </ScaledPage>
+              {count > 1 ? (
+                <p className="text-center text-xs font-medium text-muted-foreground">
+                  Page {index + 1} of {count}
+                </p>
+              ) : null}
+            </div>
+          )}
+        />
+      </div>
     </div>
+  );
+}
+
+function sameBreaks(a: readonly number[], b: readonly number[]) {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+/** Page count above the preview. One page is the goal for most freshers; two is fine; three or more gets a gentle note. */
+function PageCountChip({ count }: { count: number }) {
+  if (count === 1) {
+    return (
+      <p className="flex items-center gap-1.5 text-xs font-medium text-success">
+        <CheckIcon className="size-3.5" aria-hidden />
+        Fits on one page
+      </p>
+    );
+  }
+  if (count === 2) {
+    return (
+      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <FileTextIcon className="size-3.5" aria-hidden />2 pages
+      </p>
+    );
+  }
+  return (
+    <p className="flex items-center gap-1.5 rounded-full bg-highlight px-2.5 py-1 text-xs font-semibold text-highlight-foreground">
+      <TriangleAlertIcon className="size-3.5" aria-hidden />
+      {count} pages: most fresher resumes fit on one or two
+    </p>
   );
 }

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { A4 } from "./page";
-import { UNITLESS, type Primitives, type Style } from "./primitives";
+import { UNITLESS, type BlockMark, type Primitives, type Style } from "./primitives";
 import { PT_TO_PX } from "./spec";
 
 /** Spec styles (pt) → inline CSS (px). React appends "px" to plain numbers. */
@@ -41,11 +41,17 @@ const TEXT: CSSProperties = {
   overflowWrap: "anywhere",
 };
 
+/** `data-block` (index) and `data-gap` (space above, pt) for the preview's pagination (`measureBlocks`). */
+function blockAttrs(block: BlockMark | undefined) {
+  return block ? { "data-block": block.index, "data-gap": block.gap } : {};
+}
+
 function make(embedded: boolean): Primitives {
   return {
-    Page: ({ style, templateId, children }) => (
+    Page: ({ style, templateId, pageNumber, children }) => (
       <article
         data-template={templateId}
+        data-page={pageNumber}
         style={{
           ...BOX,
           ...toCss(style),
@@ -63,8 +69,8 @@ function make(embedded: boolean): Primitives {
         {children}
       </article>
     ),
-    Box: ({ style, target, children }) => (
-      <div data-target={target} style={{ ...BOX, ...toCss(style) }}>
+    Box: ({ style, target, block, children }) => (
+      <div data-target={target} {...blockAttrs(block)} style={{ ...BOX, ...toCss(style) }}>
         {children}
       </div>
     ),
@@ -99,8 +105,8 @@ function make(embedded: boolean): Primitives {
         {children}
       </ul>
     ),
-    ListItem: ({ style, target, children }) => (
-      <li data-target={target} style={{ ...BOX, ...toCss(style) }}>
+    ListItem: ({ style, target, block, children }) => (
+      <li data-target={target} {...blockAttrs(block)} style={{ ...BOX, ...toCss(style) }}>
         {children}
       </li>
     ),

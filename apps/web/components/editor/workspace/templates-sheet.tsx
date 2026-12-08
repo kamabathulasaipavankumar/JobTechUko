@@ -32,7 +32,7 @@ export function TemplatesSheet({
             Page
           </h3>
           <p className="text-muted-foreground">
-            A4, one page. The preview says whether your content fits; anything past the dashed line goes to page 2.
+            A4. The preview shows each page exactly as it downloads. One page suits most freshers; two is fine when you have more to show.
           </p>
         </section>
       </SheetContent>

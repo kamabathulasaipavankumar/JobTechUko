@@ -3,7 +3,7 @@ import type { Resume } from "@resumora/shared";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ResumeDocument } from "./document";
+import { ResumeDocument, blockCount, splitPages, type PageBreaks } from "./document";
 import type { Primitives } from "./primitives";
 import { getTemplateSpec } from "./templates";
 
@@ -71,8 +71,8 @@ export const PDF_PRIMITIVES: Primitives = Object.freeze({
       {children}
     </Page>
   ),
-  Box: ({ style, keepTogether, keepWithNext, children }) => (
-    <View style={style} wrap={keepTogether ? false : undefined} minPresenceAhead={keepWithNext ? 30 : undefined}>
+  Box: ({ style, keepTogether, children }) => (
+    <View style={style} wrap={keepTogether ? false : undefined}>
       {children}
     </View>
   ),
@@ -84,13 +84,29 @@ export const PDF_PRIMITIVES: Primitives = Object.freeze({
     </Link>
   ),
   List: ({ style, children }) => <View style={style}>{children}</View>,
-  ListItem: ({ style, children }) => <View style={style}>{children}</View>,
+  ListItem: ({ style, keepTogether, children }) => (
+    <View style={style} wrap={keepTogether ? false : undefined}>
+      {children}
+    </View>
+  ),
 } satisfies Primitives);
 
+export type PdfOptions = {
+  /**
+   * The editor preview's page breaks (`paginate()`), so every PDF page holds
+   * exactly what the preview showed on it: one react-pdf Page per preview page.
+   * Ignored unless they're valid for this resume (`splitPages`); then react-pdf
+   * breaks the pages itself, with the same rules and the same slack.
+   */
+  breaks?: PageBreaks;
+};
+
 /** The resume as a react-pdf document, in the template named by `resume.meta.templateId`. */
-export function ResumePdf({ resume }: { resume: Resume }) {
+export function ResumePdf({ resume, breaks }: { resume: Resume } & PdfOptions) {
   registerFonts();
   const name = resume.personal.fullName;
+  const spec = getTemplateSpec(resume.meta.templateId);
+  const valid = breaks && breaks.length > 0 && splitPages(blockCount({ resume, spec, p: PDF_PRIMITIVES }), breaks).length > 1;
   return (
     <Document
       title={`${name} – Resume`}
@@ -100,17 +116,17 @@ export function ResumePdf({ resume }: { resume: Resume }) {
       producer="Resumora"
       language="en-IN"
     >
-      <ResumeDocument resume={resume} spec={getTemplateSpec(resume.meta.templateId)} p={PDF_PRIMITIVES} />
+      <ResumeDocument resume={resume} spec={spec} p={PDF_PRIMITIVES} breaks={valid ? breaks : undefined} flowSlack={!valid} />
     </Document>
   );
 }
 
 /** Whole PDF in memory (tests, small documents). `resume` must be schema-valid. */
-export function renderResumePdf(resume: Resume): Promise<Buffer> {
-  return renderToBuffer(<ResumePdf resume={resume} />);
+export function renderResumePdf(resume: Resume, options: PdfOptions = {}): Promise<Buffer> {
+  return renderToBuffer(<ResumePdf resume={resume} {...options} />);
 }
 
 /** PDF as a Node stream (route handlers). `resume` must be schema-valid. */
-export function renderResumePdfStream(resume: Resume): Promise<NodeJS.ReadableStream> {
-  return renderToStream(<ResumePdf resume={resume} />);
+export function renderResumePdfStream(resume: Resume, options: PdfOptions = {}): Promise<NodeJS.ReadableStream> {
+  return renderToStream(<ResumePdf resume={resume} {...options} />);
 }
