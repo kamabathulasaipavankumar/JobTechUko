@@ -95,7 +95,7 @@ test.describe("signed-in main flow", () => {
 
   test("AI analysis (fake provider): accept a change, keep typing, reload, stale suggestion", async ({ page }) => {
     const BULLET = "Built a placement tracker for students across two seasons";
-    const ACCEPTED = `${BULLET}, improving results by [X]%.`; // the fake provider's rephrase
+    const ACCEPTED = `${BULLET} for [N] users.`; // the fake provider's rephrase (no outcome clause since v8)
 
     await test.step("create a resume with a headline and a project bullet", async () => {
       await login(page);

@@ -3,6 +3,7 @@ export * from "./apply";
 export * from "./never-invent";
 export * from "./never-drop";
 export * from "./unverified-claims";
+export * from "./unverified-outcomes";
 export * from "./diagnose";
 export * from "./diff";
 export * from "./fingerprint";

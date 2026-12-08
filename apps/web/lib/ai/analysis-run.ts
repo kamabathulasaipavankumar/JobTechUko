@@ -55,9 +55,9 @@ export async function loadResumeForAnalysis(userId: string, id: string): Promise
  * - `signal` (the request's): Cancel before the model answers refunds with
  *   code "cancelled" (no monthly quota; counts toward the daily cap).
  * - `onStep` reports REAL progress: started, answered, checked, stored.
- * - The post-filter drops proposals that are stale, invalid, invent facts, add
- *   unverifiable praise or drop the student's skills, organizations or
- *   numbers; counts only (total
+ * - The post-filter cuts outcome clauses the resume doesn't state, and drops
+ *   proposals that are stale, invalid, invent facts, add unverifiable praise
+ *   or drop the student's skills, organizations or numbers; counts only (total
  *   on the usage row; per reason in the log and the stored analysis).
  * - Stores the result in resumes.analysis with the content hash it was made
  *   from. NEVER writes resumes.data (B8): accepted changes go through the
@@ -92,12 +92,13 @@ export async function runResumeAnalysis({
         const dropReasons = { ...filtered.reasons, invalidTarget: filtered.reasons.invalidTarget + totalDropped(discarded) };
         return {
           data: { ...data, suggestions: filtered.kept, dropReasons, invalidTargets, neverInventChecks: filtered.neverInventChecks },
-          droppedSuggestions: totalDropped(dropReasons),
+          // Removed suggestions only: a cut outcome clause keeps its suggestion.
+          droppedSuggestions: filtered.dropped + totalDropped(discarded),
         };
       },
     });
     // Counts only, never content: what the post-filter removed and why.
-    if (result.droppedSuggestions) {
+    if (result.droppedSuggestions || result.data.dropReasons.unverifiedOutcome) {
       console.info(
         "analysis dropped suggestions",
         result.data.dropReasons,

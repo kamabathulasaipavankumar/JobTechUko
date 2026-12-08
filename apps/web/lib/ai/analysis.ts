@@ -9,6 +9,7 @@ import {
   emptyInvalidTargetCounts,
   emptyNeverInventCounts,
   resolveEditItem,
+  trimUnverifiedOutcome,
   type AnalysisSuggestion,
   type DropReason,
   type DropReasons,
@@ -23,7 +24,10 @@ import {
 /**
  * Server-side post-filter for AI change proposals (pure, unit-tested). First
  * repairs a wrong item id where the text proves which item is meant
- * (resolveEditItem), then keeps a proposal only if:
+ * (resolveEditItem), then cuts a trailing outcome clause the entry doesn't
+ * state (trimUnverifiedOutcome: ", improving dashboard responsiveness"; counted
+ * as unverifiedOutcome, dropped only when nothing meaningful is left), then
+ * keeps a proposal only if:
  * - its target exists, is editable and still holds the expected text,
  * - applying it alone yields a valid resume,
  * - it passes the never-invent check (no new numbers or facts),
@@ -31,7 +35,8 @@ import {
  * - it passes the never-drop check (no skill, technology, organization or
  *   number removed from the entry),
  * - it isn't a duplicate of an earlier proposal for the same target.
- * Returns the kept proposals (with stable ids), how many were dropped, the
+ * Returns the kept proposals (with stable ids), how many were dropped (removed
+ * suggestions only; a cut that keeps the suggestion isn't a drop), the
  * count per reason, the invalid-target drops split by why (diagnoseEdit) and
  * the never-invent drops split by sub-check (each sub-check once per proposal).
  * Counts only: the dropped content is never logged.
@@ -44,7 +49,14 @@ export function filterSuggestions(resume: Resume, suggestions: readonly Analysis
   const neverInventChecks = emptyNeverInventCounts();
   suggestions.forEach((suggestion, i) => {
     // Repair a wrong item id when the expected text pins down exactly one item (never a guess).
-    const edit = resolveEditItem(resume, { ...suggestion, id: `s${i + 1}` } as StoredSuggestion & ResumeEdit);
+    const resolved = resolveEditItem(resume, { ...suggestion, id: `s${i + 1}` } as StoredSuggestion & ResumeEdit);
+    const outcome = trimUnverifiedOutcome(resume, resolved);
+    // Only an outcome clause: rejected as such, unless its target was already invalid.
+    if (outcome.status === "empty" && dropReason(resume, resolved, false).reason !== "invalidTarget") {
+      reasons.unverifiedOutcome++;
+      return;
+    }
+    const edit = outcome.status === "cut" ? outcome.edit : resolved;
     const key = JSON.stringify([edit.op, edit.target.section, edit.target.itemId, edit.target.field, edit.before ?? edit.after]);
     const { reason, checks } = dropReason(resume, edit, seen.has(key));
     if (reason) {
@@ -53,10 +65,11 @@ export function filterSuggestions(resume: Resume, suggestions: readonly Analysis
       for (const check of checks) neverInventChecks[check]++;
       return;
     }
+    if (outcome.status === "cut") reasons.unverifiedOutcome++;
     seen.add(key);
     kept.push(edit);
   });
-  return { kept, dropped: totalDropped(reasons), reasons, invalidTargets, neverInventChecks };
+  return { kept, dropped: suggestions.length - kept.length, reasons, invalidTargets, neverInventChecks };
 }
 
 type Drop = { reason: DropReason | null; checks: readonly NeverInventCheck[] };

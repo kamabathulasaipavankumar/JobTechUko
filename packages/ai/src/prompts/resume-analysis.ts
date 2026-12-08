@@ -72,7 +72,9 @@ export const RESUME_ANALYSIS_INSTRUCTIONS = [
   'Also keep specific engineering claims such as "reusable, scalable component architecture"; do not shorten them to "clean code" or drop them.',
   "A NEW or rewritten summary may only name technologies, tools and skills that already appear in the resume, by their exact names. Never use generic phrases such as \"modern UI frameworks\", \"various technologies\", \"latest tools\" or \"cutting-edge\", and no empty claims like \"passionate\" unless the resume says so.",
   'NO UNVERIFIABLE PRAISE. Never add a claim the resume doesn\'t support: no skill level ("proven ability", "expert", "expertise", "extensive experience", "highly skilled", "track record"), no unstated scale ("high-traffic", "large-scale", "enterprise-grade", "millions of users") and no superlatives ("industry-leading", "world-class", "cutting-edge", "significantly"). Describe only what the resume states: "handling about 300 orders a day", not "high-traffic"; "built 6 REST endpoints", not "expert in backend development". A suggestion that adds such a phrase is discarded.',
-  'Where a number would make a bullet stronger, use a placeholder like "[X]%", "[N] users" or "[X] hours" for the student to fill in. Never guess a number.',
+  "Only state an outcome or result if the resume already states it. Describe what the student did, not what it achieved, unless the resume gives the result.",
+  'Example. Original: "Built a REST API for the college library system using Node.js." Bad: "Developed a REST API for the college library system using Node.js, improving performance." (the resume never says performance improved). Good: "Developed a REST API for the college library system using Node.js." A clause like that is cut.',
+  'Where a number would make a bullet stronger, use a placeholder like "[N] users", "[N] endpoints" or "[X] hours" for the student to fill in, but only to count something the resume already states; never add a result just to hold one (no ", improving speed by [X]%"). Never guess a number.',
   "A skill may only be added to the skills list if it already appears elsewhere in the resume (for example in a project's tech stack).",
   "Prefer strong action verbs, one clear result per bullet, 8-30 words, no first person.",
 ].join("\n");
@@ -82,12 +84,12 @@ export const RESUME_ANALYSIS_INSTRUCTIONS = [
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean);
 const stripEnd = (s: string) => s.trim().replace(/[.!;,\s]+$/, "");
 
-/** Deterministic rephrase of a bullet that only reuses its own words + placeholders. */
+/** Deterministic rephrase of a bullet that only reuses its own words + a placeholder; no outcome clause (v8). */
 function strongerBullet(text: string): string {
   const parts = words(stripEnd(text));
   const first = (parts[0] ?? "").toLowerCase().replace(/[^a-z]/g, "");
   const body = ACTION_VERBS.has(first) ? parts : ["Delivered", ...parts.slice(1)];
-  return `${body.join(" ")}, improving results by [X]%.`;
+  return `${body.join(" ")} for [N] users.`;
 }
 
 function pick<T>(list: readonly T[]): T | undefined {
@@ -109,7 +111,7 @@ export function fakeResumeAnalysis(resume: Resume): AnalysisResult {
       target: { section: "experience", itemId: exp.id, field: "bullets", index: 0 },
       before: exp.bullets[0]!,
       after: strongerBullet(exp.bullets[0]!),
-      reason: "Lead with an action verb and show the result; fill in the number.",
+      reason: "Lead with an action verb and say how many people used it; fill in the number.",
       priority: "high",
     });
   }
@@ -120,7 +122,7 @@ export function fakeResumeAnalysis(resume: Resume): AnalysisResult {
       target: { section: "projects", itemId: project.id, field: "bullets", index: 0 },
       before: project.bullets[0]!,
       after: strongerBullet(project.bullets[0]!),
-      reason: "Show the impact of the project with a measurable result.",
+      reason: "Say how many people used the project; fill in the number.",
       priority: "high",
     });
   }
@@ -303,7 +305,7 @@ const analysisWire: WireFormat<AnalysisTaskOutput> = {
 
 export const resumeAnalysisTask = defineTask<{ resume: Resume }, AnalysisTaskOutput>({
   name: "resume-analysis",
-  version: 7,
+  version: 8,
   feature: "analysis",
   schema: AnalysisTaskOutputSchema,
   wire: analysisWire,
