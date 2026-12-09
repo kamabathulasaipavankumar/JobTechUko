@@ -12,6 +12,7 @@ import {
   skipTourIfShown,
   test,
   waitForSaved,
+  newResume,
 } from "./fixtures";
 
 /**
@@ -31,7 +32,7 @@ test.describe("analysis mode", () => {
   async function resumeWithBullet(page: Page) {
     await login(page);
     await skipTourIfShown(page);
-    await page.locator('[data-tour="new-resume"]').click();
+    await newResume(page);
     await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
     await field(page, "Full name").fill("Asha Verma");
     await field(page, "Headline").fill("Final-year B.Tech IT student");

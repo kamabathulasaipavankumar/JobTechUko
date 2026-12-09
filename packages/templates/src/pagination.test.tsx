@@ -6,13 +6,16 @@ import { A4_HEIGHT_PT } from "./spec";
 import {
   MAX_PAGE_BREAKS,
   ResumeTemplate,
+  countResumeBlocks,
   formatPageBreaks,
   getTemplateSpec,
   pageCapacity,
   paginate,
   parsePageBreaks,
 } from "./index";
-import { splitPages } from "./document";
+import { blockCount, splitPages } from "./document";
+import { PDF_PRIMITIVES } from "./pdf";
+import { getResumeSpec } from "./templates";
 import { renderResumePdf } from "./pdf";
 import { onePageResume, threePageResume, twoPageResume } from "./test-fixtures";
 
@@ -106,6 +109,14 @@ describe("page capacity", () => {
 
 describe.each(TEMPLATE_IDS)("%s template: blocks (HTML)", (id) => {
   const r = withTemplate(twoPageResume, id);
+
+  it("countResumeBlocks matches the rendered blocks and the PDF's count", () => {
+    for (const resume of [onePageResume, twoPageResume, threePageResume].map((x) => withTemplate(x, id))) {
+      const n = countResumeBlocks(resume);
+      expect(n).toBe(htmlBlocks(resume).length);
+      expect(n).toBe(blockCount({ resume, spec: getResumeSpec(resume), p: PDF_PRIMITIVES }));
+    }
+  });
 
   it("numbers every block once, in reading order, with a gap", () => {
     const blocks = htmlBlocks(r);
@@ -230,7 +241,8 @@ describe.each(TEMPLATE_IDS)("%s template: multi-page PDF", (id) => {
         expect(pages[titlePage]!.some((l) => l.text.includes(entry.bullets[0]!.slice(0, 40))), `summary ${chars}: ${title}`).toBe(true);
       }
     }
-  });
+    // 24 PDF renders (the first also registers the font): ~5 s locally, over Vitest's 5 s default.
+  }, 30_000);
 
   it("follows the preview's breaks: each page starts with the block the preview put there", async () => {
     const r = withTemplate(twoPageResume, id);

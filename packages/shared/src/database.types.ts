@@ -154,6 +154,7 @@ export type Database = {
           created_at: string
           credits: number
           full_name: string | null
+          getting_started_dismissed_at: string | null
           graduation_year: number | null
           id: string
           plan_id: string
@@ -167,6 +168,7 @@ export type Database = {
           created_at?: string
           credits?: number
           full_name?: string | null
+          getting_started_dismissed_at?: string | null
           graduation_year?: number | null
           id: string
           plan_id?: string
@@ -179,6 +181,7 @@ export type Database = {
           created_at?: string
           credits?: number
           full_name?: string | null
+          getting_started_dismissed_at?: string | null
           graduation_year?: number | null
           id?: string
           plan_id?: string
@@ -200,9 +203,11 @@ export type Database = {
           analysis_hash: string | null
           analyzed_at: string | null
           ats_score: number | null
+          card: Json | null
           created_at: string
           data: NonNullable<Json>
           id: string
+          page_breaks: Json | null
           template_id: string | null
           title: string
           updated_at: string
@@ -214,9 +219,11 @@ export type Database = {
           analysis_hash?: string | null
           analyzed_at?: string | null
           ats_score?: number | null
+          card?: Json | null
           created_at?: string
           data: NonNullable<Json>
           id?: string
+          page_breaks?: Json | null
           template_id?: string | null
           title: string
           updated_at?: string
@@ -227,9 +234,11 @@ export type Database = {
           analysis_hash?: string | null
           analyzed_at?: string | null
           ats_score?: number | null
+          card?: Json | null
           created_at?: string
           data?: NonNullable<Json>
           id?: string
+          page_breaks?: Json | null
           template_id?: string | null
           title?: string
           updated_at?: string

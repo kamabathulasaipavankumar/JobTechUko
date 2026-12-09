@@ -2,7 +2,7 @@
 
 import { PRODUCT_NAME } from "@jobtechuko/shared";
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { LogoMark } from "@/components/layout/logo";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -73,7 +73,7 @@ export function OnboardingTour({ userId }: { userId: string }) {
       <Dialog open={phase === "welcome"} onOpenChange={(open) => !open && finish()}>
         <DialogContent showCloseButton={false} className="sm:max-w-md">
           <DialogHeader className="items-center text-center">
-            <LogoMark className="mb-2 size-12 rounded-xl" />
+            <BrandLogo variant="mark" size="xl" className="mb-2" />
             <DialogTitle className="font-heading text-xl">Welcome to {PRODUCT_NAME}</DialogTitle>
             <DialogDescription>
               Let&apos;s take a 30-second tour of your dashboard so you know where everything is.

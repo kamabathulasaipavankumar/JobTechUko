@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboardIcon, LogOutIcon } from "lucide-react";
+import { ChevronDownIcon, LayoutDashboardIcon, LogOutIcon } from "lucide-react";
 import Link from "next/link";
 import { useTransition } from "react";
 import { logout } from "@/app/(auth)/actions";
@@ -15,11 +15,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0]?.[0] ?? "";
-  const last = parts.length > 1 ? (parts.at(-1)?.[0] ?? "") : "";
-  return (first + last).toUpperCase() || "?";
+/** "Priya" for "Priya Sharma" (the menu trigger shows the first name from sm). */
+export function firstName(name: string) {
+  return name.trim().split(/\s+/)[0] ?? name;
+}
+
+/** One letter in the avatar: the first name's initial. */
+export function initial(name: string) {
+  return (name.trim()[0] ?? "?").toUpperCase();
 }
 
 export function UserMenu({ name, email }: { name: string; email: string | null }) {
@@ -31,16 +34,19 @@ export function UserMenu({ name, email }: { name: string; email: string | null }
         render={
           <Button
             variant="ghost"
-            size="icon"
-            className="rounded-full"
+            className="min-w-11 gap-2 rounded-full px-1 sm:pr-2"
             aria-label={`Account menu for ${name}`}
             data-tour="account-menu"
           />
         }
       >
-        <span className="inline-flex size-8 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
-          {initials(name)}
+        <span className="inline-flex size-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+          {initial(name)}
         </span>
+        <span aria-hidden className="hidden max-w-32 truncate text-sm font-medium sm:inline">
+          {firstName(name)}
+        </span>
+        <ChevronDownIcon className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuGroup>

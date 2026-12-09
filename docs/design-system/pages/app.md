@@ -2,13 +2,27 @@
 
 Overrides `MASTER.md` for pages under the `(app)` route group.
 
-- **Chrome:** sticky `AppHeader` (logo → `/dashboard`, the AI usage menu, user menu). Content goes in `PageContainer`; every page starts with a `PageHeader` (one h1, optional description, actions on the right that wrap under the title on mobile).
-- **Density:** standard (4/10). Card grid: 1 column on mobile, 2 at `sm`, 3 at `lg`, with a 16px gap.
-- **Resume cards:** document icon, title (a real link, truncated with the full title in `title`), "Updated <IST date>" in `muted-foreground`, and a ⋯ menu (Rename, Duplicate, a separator, then Delete in the destructive style). Hover lift −2px plus `shadow-md`.
-- **Empty state:** `EmptyState` with a `FileText` icon, "Create your first resume", one line of help and the primary action.
-- **Loading:** `Skeleton` grid shaped like cards inside `<Suspense>`.
-- **Feedback:** toasts for action results; inline text stays as the fallback next to the card.
-- **Motion:** page fade-in on the content area; grid stagger on first render only (not on every `refresh()`).
+- **Chrome:** sticky `AppHeader` (`bg-card/95` with a backdrop blur, 64px): the `BrandLogo` wordmark on the left links to `/dashboard` (accessible name "JobTechUko — Dashboard"); on the right, resume search (from lg, 224–256px), the **AI usage pill** and the account menu. No navigation items until there are more real pages (Tailoring, Cover letters).
+  - **AI usage pill:** an outline, fully rounded button: an 18px `ProgressRing` and "AI uses: **63% left** (5/8)" (analyses + imports this month, the AI features that work today); on phones just "5/8". Its accessible name says the numbers ("AI uses: 5 of 8 left this month"). It opens the full usage popover.
+  - **Account menu:** a 32px `bg-primary` circle with the first name's initial, then the first name and a chevron from sm.
+- Content goes in `PageContainer`; every page starts with one h1 (`PageHeader`, or the dashboard's welcome card).
+
+## Dashboard (`/dashboard`)
+
+- **Background:** three large, soft radial gradients (`primary` 14%, `brand-accent` 12%, `success` 7%, mixed into transparent) behind the content; no blur filter (cheap on phones), `aria-hidden`.
+- **Welcome card** (`SURFACE` = `rounded-xl border bg-card shadow-sm`): the h1 "Welcome back, Priya" (just "Welcome" before the first resume) with a waving hand (`aria-hidden`), a summary line ("4 resumes · best strength 86 · 2 placeholders to fill"), then **Import resume** (outline) and **New resume ▾** (the screen's only solid primary: Create blank, Import a PDF or DOCX, Duplicate an existing resume ▸).
+- **Tiles** (2 columns, 4 from lg; each a link with a −2px hover lift): Overall score (best strength /100 with a 44px ring; opens that resume), Resumes (count, "N Strong" and a 3-colour band bar; jumps to the list), Average ATS score (/100 with its band badge; opens the lowest one's Analysis), AI analyses (run this month · left, "AI" badge). Numbers count up once.
+- **Getting started** (until dismissed with ×, stored on the profile, or both steps are done): three steps in a row from md: Build your resume (strength 60+), Get AI feedback, Tailor to a job ("Coming soon", dashed). The next step has `border-ring` + `bg-accent/40` and a link to the latest resume.
+- **Your resumes:** the h2 with a count pill, then a toolbar that wraps: filter links in a segmented control (All · Recent · Strong · Needs work, `aria-current`), search (below lg; the header has it from lg), a native sort select (Last updated · Name), and a grid/list toggle (`aria-pressed`, remembered in this browser). Everything except the layout is in the URL (`?q=&filter=&sort=&limit=`).
+- **Resume card** (1 column, 2 at md, 3 at xl): a grid with the page-1 thumbnail on the left (the trimmed copy in `resumes.card`, in the app font, `aria-hidden` + `inert`) carrying a 48px strength ring ("SCORE" + number) over its corner and the band badge under it (Strong: `bg-success`; Good: `bg-primary`; Needs work: `bg-highlight`); the title (h3, a real link whose `::after` covers the card, so the whole card opens it), "Updated 2 hours ago" (`<time>`, the full date in `title`), chips (template; "1 page" / "2 pages" when the stored breaks match; "N placeholders to fill" in `bg-highlight`). Actions: **Edit** (tinted primary: `bg-accent` + `ring-primary/25`), **Improve** (outline, opens Analysis), ⋯ (Duplicate, Rename (inline: Enter or blur saves, Esc cancels), Download PDF, Tailor to job ("Coming soon", disabled), then Delete). On phones the actions span the card's full width under the thumbnail. The most recently edited card (default order only) gets `border-ring ring-4 ring-ring/15` and "Last edited".
+- **List view:** the same data in rows inside one card: a small thumbnail, title, "Template · pages · Updated …", the placeholder chip, a 36px ring with the band (from sm), Edit (from md) and ⋯.
+- **Create card** (grid, unfiltered): dashed `border-ring/40`, a gradient plus circle, "Create new resume", opening the same menu as New resume.
+- **Delete:** an `AlertDialog` naming the resume, then the card disappears with a 6s **Undo** toast; focus goes to the "Your resumes" heading. The server delete runs when the toast ends, or at once if the student leaves the page; closing the tab within the 6s keeps the resume.
+- **Download** from a card with placeholders asks first (the editor's dialog: **Open to fill** opens `?fill=1`, which jumps to the first blank; Download anyway).
+- **Recommendations:** two cards side by side from lg: "Suggested fixes" (placeholders first, then each card's top strength hints with "+N pts", as 44px rows linking to the exact section) and "Coming next" (Tailor to a job, Cover letters, Job tracker, each "Coming soon"; no fake actions).
+- **Empty state** (no resumes): the welcome card ("Welcome"), then a dashed card with the full logo, "Let's build your first resume", one line, **Create your first resume** (large primary) and "or import a PDF or DOCX" (link). A search or filter with no results says so and offers "Show all resumes".
+- **Loading:** a skeleton shaped like the welcome card, the tiles and three cards. **Errors:** the route's error boundary keeps the header and offers Retry.
+- **Motion** (CSS, runs from the first paint, before hydration): cards and tiles rise 8px and fade in, 320ms, staggered 40ms (at most 8 steps); rings fill and numbers count up once (600ms). Reduced motion: everything appears at once.
 
 ## Resume editor workspace (`/resume/[id]`)
 - **Layout (md and up, ≥768px):** the workspace fills the screen under the app header (`100dvh − 4rem`); each column scrolls on its own, the page itself doesn't.

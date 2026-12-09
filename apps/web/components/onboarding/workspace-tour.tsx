@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { LogoMark } from "@/components/layout/logo";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spotlight, availableSteps, readSeen, writeSeen, type TourStep } from "./guided-tour";
@@ -88,7 +88,7 @@ export function WorkspaceTour({
       <Dialog open={finished} onOpenChange={(open) => !open && onKeepEditing()}>
         <DialogContent showCloseButton={false} className="sm:max-w-md">
           <DialogHeader className="items-center text-center">
-            <LogoMark className="mb-2 size-12 rounded-xl" />
+            <BrandLogo variant="mark" size="xl" className="mb-2" />
             <DialogTitle className="font-heading text-xl">You&apos;re all set</DialogTitle>
             <DialogDescription>
               Work through the suggestions at your own pace. When you have a job in mind, tailor your resume to it.

@@ -39,7 +39,13 @@ PAIRS = [  # (fg, bg, minimum, note)
     ("success", "background", 4.5, "editor status: saved"),
     ("brand-gradient-foreground", "brand-gradient-from", 4.5, "CTA banner text (gradient start)"),
     ("brand-gradient-foreground", "brand-gradient-to", 4.5, "CTA banner text (gradient end)"),
+    ("brand-accent", "background", 4.5, "logo \"Uko\" on the page"),
+    ("brand-accent", "accent", 4.5, "logo \"Uko\" on the hero and auth tint (worst case: full accent)"),
+    ("brand-accent", "card", 4.5, "logo \"Uko\" in the header, footer and dialogs"),
     ("preview-mark-ring", "preview-mark", 3.0, "preview highlight / draft outline (non-text)"),
+    ("highlight-foreground", "card", 3.0, "dashboard strength ring: Needs work (non-text)"),
+    ("primary", "muted", 3.0, "dashboard strength ring: Good, over its track (non-text)"),
+    ("success", "muted", 3.0, "dashboard strength ring: Strong, over its track (non-text)"),
 ]
 bad = 0
 for theme, sel in (("light", ":root"), ("dark", ".dark")):

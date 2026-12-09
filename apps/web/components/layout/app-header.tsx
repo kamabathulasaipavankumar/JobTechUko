@@ -1,28 +1,41 @@
+import { PRODUCT_NAME } from "@jobtechuko/shared";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser, getProfile } from "@/lib/auth";
 import { getMyUsage } from "@/lib/usage";
-import { Logo } from "./logo";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { PageContainer } from "./page-container";
+import { ResumeSearch } from "./resume-search";
 import { UsageMenu } from "./usage-menu";
 import { UserMenu } from "./user-menu";
 
-/** Sticky header for signed-in pages. The account part reads the session, so it streams. */
+/**
+ * Sticky header for signed-in pages: the logo (links to the dashboard), resume
+ * search (from lg; the dashboard toolbar has it below lg), the AI usage pill
+ * and the account menu. No navigation items until there are more real pages
+ * (Tailoring, Cover letters). The account part reads the session, so it streams.
+ */
 export function AppHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b bg-card/90 backdrop-blur supports-backdrop-filter:bg-card/75">
-      <PageContainer className="flex h-16 items-center justify-between gap-4">
-        <Logo href="/dashboard" />
-        <Suspense
-          fallback={
-            <div className="flex items-center gap-3" aria-hidden>
-              <Skeleton className="h-8 w-24 rounded-full" />
-              <Skeleton className="size-9 rounded-full" />
-            </div>
-          }
-        >
-          <HeaderAccount />
-        </Suspense>
+    <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur supports-backdrop-filter:bg-card/90">
+      <PageContainer className="flex h-16 items-center gap-3">
+        <BrandLogo href="/dashboard" size="header" label={`${PRODUCT_NAME} — Dashboard`} />
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          {/* useSearchParams: renders on the client, so it needs its own boundary. */}
+          <Suspense fallback={<Skeleton className="hidden h-9 w-56 rounded-lg lg:block xl:w-64" />}>
+            <ResumeSearch className="hidden lg:block" inputClassName="w-56 xl:w-64" />
+          </Suspense>
+          <Suspense
+            fallback={
+              <div className="flex items-center gap-3" aria-hidden>
+                <Skeleton className="h-9 w-24 rounded-full sm:w-44" />
+                <Skeleton className="size-9 rounded-full sm:w-24" />
+              </div>
+            }
+          >
+            <HeaderAccount />
+          </Suspense>
+        </div>
       </PageContainer>
     </header>
   );

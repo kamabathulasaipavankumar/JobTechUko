@@ -30,7 +30,12 @@ export async function getApiUser(): Promise<CurrentUser | null> {
   return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null };
 }
 
-export type Profile = { fullName: string | null; consentVersion: string | null };
+export type Profile = {
+  fullName: string | null;
+  consentVersion: string | null;
+  /** When the dashboard's "Getting started" strip was hidden, or null. */
+  gettingStartedDismissedAt: string | null;
+};
 
 /** Plan usage and top-up credits come from getMyUsage() (lib/usage.ts). */
 export async function getProfile(): Promise<Profile> {
@@ -38,9 +43,13 @@ export async function getProfile(): Promise<Profile> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("full_name, consent_version")
+    .select("full_name, consent_version, getting_started_dismissed_at")
     .eq("id", user.id)
     .single();
   if (error) throw new Error(`Could not load profile: ${error.message}`);
-  return { fullName: data.full_name, consentVersion: data.consent_version };
+  return {
+    fullName: data.full_name,
+    consentVersion: data.consent_version,
+    gettingStartedDismissedAt: data.getting_started_dismissed_at,
+  };
 }

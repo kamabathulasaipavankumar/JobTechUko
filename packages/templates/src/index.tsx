@@ -1,6 +1,6 @@
 import { TEMPLATE_IDS, hashResumeLayout, type Resume, type TemplateId } from "@jobtechuko/shared";
 import { DOM_PRIMITIVES, DOM_PRIMITIVES_EMBEDDED } from "./dom";
-import { ResumeDocument, pageCapacity, pageSlack, type PageBreaks, type PageFrame } from "./document";
+import { ResumeDocument, blockCount, pageCapacity, pageSlack, type PageBreaks, type PageFrame } from "./document";
 import { A4, MAX_PAGE_BREAKS, formatPageBreaks, measureBlocks, paginate, parsePageBreaks, type BlockSize } from "./page";
 import {
   DEFAULT_FONT_ID,
@@ -58,6 +58,15 @@ export type { BlockSize, FitResult, PageBreaks, PageFrame, ResumeFont, TemplateI
  */
 export function layoutKey(resume: Resume): string {
   return hashResumeLayout(resume, LAYOUT_VERSION);
+}
+
+/**
+ * How many unbreakable blocks this resume has in its template (with its style):
+ * page breaks must be below it. The server validates breaks a client wants to
+ * store with this (`validPageBreaks` in @jobtechuko/shared).
+ */
+export function countResumeBlocks(resume: Resume): number {
+  return blockCount({ resume, spec: getResumeSpec(resume), p: DOM_PRIMITIVES });
 }
 
 export type TemplateProps = {

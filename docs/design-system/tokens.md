@@ -29,6 +29,7 @@ Contrast ratios are WCAG 2.x, computed with the check script used in planning. *
 | `destructive-foreground` | `#FFFFFF` | `#450A0A` | 4.8 / 5.8 on destructive | delete buttons and focused destructive menu items (solid) |
 | `destructive-hover` | `#B91C1C` | `#FCA5A5` | 6.5 / 8.5 with destructive-foreground | delete button hover |
 | `overlay` | `rgb(15 23 42 / 0.45)` | `rgb(0 0 0 / 0.6)` | n/a | dialog backdrop (scrim) |
+| `brand-accent` | `#2563EB` | `#60A5FA` | 4.9 on background, 5.2 on card, 4.5 on accent / 7.4, 6.8, 5.8 | the logo's "Uko" (`text-brand-accent`); logo only |
 | `brand-gradient-from` → `brand-gradient-to` | `#0369A1` → `#4338CA` | `#075985` → `#3730A3` | white text 5.9 / 7.9 (light), 7.6 / 9.9 (dark) at both stops | final CTA banner, headline underline (`from-brand-from to-brand-to`) |
 | `brand-gradient-foreground` | `#FFFFFF` | `#FFFFFF` | as above | text on the brand gradient |
 | `border` | `#E2E8F0` | `#1E293B` | decorative | dividers, card outlines |
@@ -40,7 +41,7 @@ Rejected:
 - shadcn's default `text-destructive` on a `destructive/10` tint for delete buttons and focused menu items: about 4.2:1. These now use solid `destructive` with `destructive-foreground`.
 - `hover:bg-primary/80`: transparency lowers the contrast of the white label. `primary-hover` is used instead.
 
-All 23 UI pairs × 2 themes are re-checked by parsing `globals.css`. The script is described in CLAUDE.md under "Design rules", and the latest run passed all 46.
+All 32 UI pairs × 2 themes are re-checked by parsing `globals.css` (including the dashboard strength rings: `highlight-foreground` on card, `primary` and `success` on their `muted` track, 3:1 non-text). The script is described in CLAUDE.md under "Design rules", and the latest run passed all 64.
 
 ## Radius
 

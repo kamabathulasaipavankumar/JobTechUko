@@ -1,9 +1,10 @@
 "use server";
 
-import { ResumeSchema, ResumeTitleSchema, TemplateIdSchema, scoreResume } from "@jobtechuko/shared";
+import { ResumeSchema, ResumeTitleSchema, TemplateIdSchema } from "@jobtechuko/shared";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
+import { resumeMetadata } from "@/lib/resume-card";
 import { createClient } from "@/lib/supabase/server";
 
 const CreateImportedSchema = z.object({
@@ -36,8 +37,7 @@ export async function createImportedResume(input: unknown): Promise<CreateImport
       user_id: user.id,
       title,
       data: resume,
-      template_id: templateId,
-      ats_score: scoreResume(resume).score,
+      ...resumeMetadata(resume),
     })
     .select("id")
     .single();

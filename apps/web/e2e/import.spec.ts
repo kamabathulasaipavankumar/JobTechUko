@@ -35,7 +35,8 @@ test.describe("resume import", () => {
     });
 
     await test.step("the dashboard's Import resume button opens the import page", async () => {
-      await page.getByRole("link", { name: "Import resume" }).first().click();
+      // "Import resume" in the welcome card, or "or import a PDF or DOCX" in the empty state.
+      await page.getByRole("link", { name: /^Import resume$|import a PDF or DOCX/ }).first().click();
       await expect(page.getByRole("heading", { level: 1, name: "Import your resume" })).toBeVisible();
       await expect(page.getByText(/import counts even if you cancel/)).toBeVisible();
     });

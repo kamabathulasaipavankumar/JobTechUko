@@ -11,6 +11,7 @@ import {
   skipTourIfShown,
   test,
   waitForSaved,
+  newResume as createBlankResume,
 } from "./fixtures";
 import type { Page } from "@playwright/test";
 
@@ -26,8 +27,7 @@ test.describe("editor workspace", () => {
   async function newResume(page: Page) {
     await login(page);
     await skipTourIfShown(page);
-    await page.locator('[data-tour="new-resume"]').click();
-    await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
+    await createBlankResume(page);
     await expect(page.getByRole("heading", { level: 2, name: "Basics" })).toBeVisible();
   }
 

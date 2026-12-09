@@ -1,14 +1,27 @@
 "use client";
 
-import { ATS_BAND_LABEL, atsBand } from "@jobtechuko/shared";
-import { CopyIcon, DownloadIcon, EllipsisVerticalIcon, FileTextIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { STRENGTH_BAND_LABEL } from "@jobtechuko/shared";
+import { ResumeTemplate, getTemplateSpec } from "@jobtechuko/templates";
+import {
+  CircleAlertIcon,
+  CopyIcon,
+  DownloadIcon,
+  EllipsisIcon,
+  FilePenLineIcon,
+  FileTextIcon,
+  PencilIcon,
+  SparklesIcon,
+  TargetIcon,
+  Trash2Icon,
+} from "lucide-react";
 import Link from "next/link";
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Field } from "@/components/forms/field";
-import { HoverLift } from "@/components/motion/hover-card";
+import { BAND_BADGE, ProgressRing } from "@/components/dashboard/progress-ring";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
-import { cn } from "@/lib/utils";
+import { PlaceholderDownloadDialog } from "@/components/resume/placeholder-download-dialog";
+import { ScaledPage } from "@/components/resume/scaled-page";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -18,16 +31,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,224 +39,425 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { deleteResume, duplicateResume, renameResume, type ResumeActionResult } from "./actions";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { duplicateResume, renameResume } from "./actions";
+import { usePendingDeletes } from "./pending-deletes";
+import type { DashboardItem } from "./types";
 
-type Props = {
-  id: string;
-  title: string;
-  updatedLabel: string;
-  /** Rule-based ATS score saved with the resume (null until it's saved once after Step 2.3). */
-  atsScore?: number | null;
-};
+export const SURFACE = "rounded-xl border bg-card shadow-sm";
+/** Edit: a tinted primary, so "New resume" stays the screen's only solid primary button. */
+const TINTED_PRIMARY = "bg-accent text-accent-foreground ring-1 ring-primary/25 hover:bg-accent hover:ring-primary/50";
 
-export function ResumeCard({ id, title, updatedLabel, atsScore = null }: Props) {
-  const [renameOpen, setRenameOpen] = useState(false);
+const pagesLabel = (n: number) => (n === 1 ? "1 page" : `${n} pages`);
+const placeholdersLabel = (n: number) => (n === 1 ? "1 placeholder to fill" : `${n} placeholders to fill`);
+
+/**
+ * Card actions shared by the grid card and the list row: inline rename,
+ * duplicate, download (asks first when placeholders are left), delete
+ * (confirmation, then Undo for 6s).
+ */
+function useCardActions(item: DashboardItem) {
+  const router = useRouter();
+  const { remove } = usePendingDeletes();
+  const [renaming, setRenaming] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [placeholderOpen, setPlaceholderOpen] = useState(false);
+  const [busy, startTransition] = useTransition();
 
-  function run(
-    action: () => Promise<ResumeActionResult>,
-    { success, onDone }: { success: string; onDone?: () => void },
-  ) {
-    setError(null);
-    startTransition(async () => {
-      const result = await action();
-      if (result.ok) {
-        onDone?.();
-        toast.success(success);
-      } else {
-        const message = result.error ?? "Something went wrong. Please try again.";
-        setError(message);
-        toast.error(message);
-      }
-    });
-  }
-
-  function downloadPdf() {
-    setError(null);
-    toast.promise(downloadResumePdf(id), {
+  const download = () => {
+    toast.promise(downloadResumePdf(item.id), {
       loading: "Preparing your PDF…",
-      // The editor warns before downloading; here the card has no resume data, so warn after.
-      success: ({ placeholders }) =>
-        placeholders > 0
-          ? `PDF downloaded, but it still has ${placeholders === 1 ? "a blank" : `${placeholders} blanks`} like [X]. Open the resume to fill ${placeholders === 1 ? "it" : "them"} in.`
-          : "PDF downloaded",
-      error: (e: unknown) => {
-        const message = e instanceof Error ? e.message : "Couldn't download the PDF. Please try again.";
-        setError(message);
-        return message;
-      },
+      success: "PDF downloaded",
+      error: (e: unknown) => (e instanceof Error ? e.message : "Couldn't download the PDF. Please try again."),
     });
-  }
+  };
 
-  return (
-    <HoverLift className="h-full">
-      <Card
-        aria-busy={isPending || undefined}
-        className={cn(
-          "h-full transition-[box-shadow,opacity] duration-150 hover:shadow-md",
-          isPending && "opacity-60",
-        )}
-      >
-        <CardHeader className="gap-y-2">
-          <CardTitle className="flex min-w-0 items-center gap-3">
-            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-              <FileTextIcon className="size-5" aria-hidden />
-            </span>
-            <Link
-              href={`/resume/${id}`}
-              className="min-w-0 truncate rounded-sm hover:text-primary hover:underline underline-offset-4"
-              title={title}
-            >
-              {title}
-            </Link>
-          </CardTitle>
-          <CardDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-13">
-            <span>Updated {updatedLabel}</span>
-            {atsScore !== null ? (
-              <span
-                className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-foreground tabular-nums"
-                aria-label={`ATS score ${atsScore} out of 100, ${ATS_BAND_LABEL[atsBand(atsScore)]}`}
-              >
-                <span aria-hidden>
-                  ATS {atsScore} · {ATS_BAND_LABEL[atsBand(atsScore)]}
-                </span>
-              </span>
-            ) : null}
-          </CardDescription>
-          <CardAction>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                disabled={isPending}
-                render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${title}`} data-tour="resume-menu" />}
-              >
-                <EllipsisVerticalIcon aria-hidden />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={downloadPdf}>
-                  <DownloadIcon aria-hidden />
-                  Download PDF
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setRenameOpen(true)}>
-                  <PencilIcon aria-hidden />
-                  Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => run(() => duplicateResume(id), { success: "Resume duplicated" })}
-                >
-                  <CopyIcon aria-hidden />
-                  Duplicate
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
-                  <Trash2Icon aria-hidden />
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </CardAction>
-          {error ? (
-            <p role="alert" className="col-span-full text-sm text-destructive">
-              {error}
-            </p>
-          ) : null}
-        </CardHeader>
-
-        <RenameDialog id={id} title={title} open={renameOpen} onOpenChange={setRenameOpen} />
-
+  return {
+    busy,
+    renaming,
+    setRenaming,
+    menu: {
+      onRename: () => setRenaming(true),
+      onDuplicate: () =>
+        startTransition(async () => {
+          const result = await duplicateResume(item.id);
+          if (result.ok) toast.success("Resume duplicated");
+          else toast.error(result.error ?? "Couldn't duplicate the resume. Please try again.");
+        }),
+      // Placeholders are checked BEFORE downloading (the card knows how many are left).
+      onDownload: () => ((item.card?.placeholders ?? 0) > 0 ? setPlaceholderOpen(true) : download()),
+      onDelete: () => setDeleteOpen(true),
+    },
+    dialogs: (
+      <>
         <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete &ldquo;{title}&rdquo;?</AlertDialogTitle>
+              <AlertDialogTitle>Delete “{item.title}”?</AlertDialogTitle>
               <AlertDialogDescription>
-                This permanently deletes the resume. This can&apos;t be undone.
+                The resume and its AI feedback are deleted. You can undo for a few seconds.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <Button
                 variant="destructive"
-                disabled={isPending}
-                onClick={() =>
-                  run(() => deleteResume(id), {
-                    success: "Resume deleted",
-                    onDone: () => setDeleteOpen(false),
-                  })
-                }
+                onClick={() => {
+                  setDeleteOpen(false);
+                  remove(item.id, item.title);
+                }}
               >
-                {isPending ? "Deleting…" : "Delete"}
+                Delete
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </Card>
-    </HoverLift>
-  );
+        <PlaceholderDownloadDialog
+          open={placeholderOpen}
+          onOpenChange={setPlaceholderOpen}
+          count={item.card?.placeholders ?? 0}
+          token={item.card?.firstPlaceholder ?? null}
+          fillLabel="Open to fill"
+          onFill={() => router.push(`/resume/${item.id}?fill=1`)}
+          onDownloadAnyway={download}
+        />
+      </>
+    ),
+  };
 }
 
-function RenameDialog({
-  id,
-  title,
-  open,
-  onOpenChange,
-}: {
-  id: string;
-  title: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
+type MenuHandlers = ReturnType<typeof useCardActions>["menu"];
+
+function CardMenu({ title, busy, handlers }: { title: string; busy: boolean; handlers: MenuHandlers }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Rename resume</DialogTitle>
-          <DialogDescription>Give it a name you&apos;ll recognise, e.g. the role or company.</DialogDescription>
-        </DialogHeader>
-        {/* Remount per open so the form state and input reset each time. */}
-        {open ? <RenameForm id={id} title={title} onDone={() => onOpenChange(false)} /> : null}
-      </DialogContent>
-    </Dialog>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        disabled={busy}
+        render={
+          <Button
+            variant="outline"
+            size="icon-sm"
+            className="bg-card"
+            aria-label={`More actions for ${title}`}
+            data-tour="resume-menu"
+          />
+        }
+      >
+        <EllipsisIcon aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuItem onClick={handlers.onDuplicate}>
+          <CopyIcon aria-hidden />
+          Duplicate
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={handlers.onRename}>
+          <PencilIcon aria-hidden />
+          Rename
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={handlers.onDownload}>
+          <DownloadIcon aria-hidden />
+          Download PDF
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled>
+          <TargetIcon aria-hidden />
+          Tailor to job
+          <span className="ml-auto rounded-full bg-muted px-1.5 text-xs font-semibold text-muted-foreground">
+            Coming soon
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onClick={handlers.onDelete}>
+          <Trash2Icon aria-hidden />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-function RenameForm({ id, title, onDone }: { id: string; title: string; onDone: () => void }) {
-  const [state, action, pending] = useActionState<ResumeActionResult | null, FormData>(
-    renameResume,
-    null,
-  );
+/** The title as an input: Enter or leaving the field saves, Esc cancels. */
+function InlineRename({ id, title, onDone }: { id: string; title: string; onDone: () => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [value, setValue] = useState(title);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const done = useRef(false);
 
   useEffect(() => {
-    if (state?.ok) {
-      toast.success("Resume renamed");
-      onDone();
-    }
-  }, [state, onDone]);
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, []);
 
-  const failed = state && !state.ok ? state : null;
+  const finish = () => {
+    done.current = true;
+    onDone();
+  };
 
+  const save = () => {
+    if (done.current || pending) return;
+    const next = value.trim();
+    if (next === title) return finish();
+    startTransition(async () => {
+      const result = await renameResume(id, next);
+      if (result.ok) {
+        toast.success("Resume renamed");
+        finish();
+      } else {
+        setError(result.error ?? "Couldn't rename. Please try again.");
+        inputRef.current?.focus();
+      }
+    });
+  };
+
+  const errorId = `rename-error-${id}`;
   return (
-    <form action={action} className="flex flex-col gap-4">
-      <input type="hidden" name="id" value={id} />
-      <Field
-        name="title"
-        label="Title"
-        defaultValue={title}
+    <form
+      className="relative z-10 flex flex-col gap-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <label htmlFor={`rename-${id}`} className="sr-only">
+        Resume title
+      </label>
+      <Input
+        ref={inputRef}
+        id={`rename-${id}`}
+        value={value}
         maxLength={200}
-        required
-        autoFocus
-        errors={failed?.fieldErrors?.title}
+        disabled={pending}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        onChange={(e) => {
+          setValue(e.target.value);
+          setError(null);
+        }}
+        onBlur={() => {
+          if (!error) save();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            finish();
+          }
+        }}
       />
-      {failed?.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {failed.error}
+      {error ? (
+        <p id={errorId} role="alert" className="text-sm text-destructive">
+          {error}
         </p>
       ) : null}
-      <DialogFooter>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
-      </DialogFooter>
     </form>
+  );
+}
+
+/** Page 1 of the resume (the card's trimmed copy), in the app font. Decorative: the title names the card. */
+function Thumb({ item, className }: { item: DashboardItem; className?: string }) {
+  if (!item.card) {
+    return (
+      <div
+        aria-hidden
+        className={cn("flex aspect-[794/1123] items-center justify-center rounded-md bg-muted text-muted-foreground", className)}
+      >
+        <FileTextIcon className="size-6" />
+      </div>
+    );
+  }
+  return (
+    <div aria-hidden inert className={className}>
+      <ScaledPage pageClassName="rounded-md bg-card shadow-sm ring-1 ring-foreground/10" cropHeight={1123}>
+        <ResumeTemplate resume={item.card.thumb} embedded />
+      </ScaledPage>
+    </div>
+  );
+}
+
+function Chips({ item }: { item: DashboardItem }) {
+  const card = item.card;
+  if (!card) return <p className="text-xs text-muted-foreground">Open it to see its score.</p>;
+  return (
+    <ul className="flex flex-wrap gap-1.5 text-xs" aria-label="Details">
+      <li className="rounded-full border bg-accent/50 px-2 py-0.5 font-medium text-accent-foreground">
+        {getTemplateSpec(card.templateId).label}
+      </li>
+      {item.pages !== null ? <li className="rounded-full border px-2 py-0.5 font-medium">{pagesLabel(item.pages)}</li> : null}
+      {card.placeholders > 0 ? (
+        <li className="inline-flex items-center gap-1 rounded-full bg-highlight px-2 py-0.5 font-semibold text-highlight-foreground">
+          <CircleAlertIcon className="size-3" aria-hidden />
+          {placeholdersLabel(card.placeholders)}
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
+function Updated({ item }: { item: DashboardItem }) {
+  return (
+    <time dateTime={item.updatedAt} title={item.updatedTitle}>
+      Updated {item.updatedLabel}
+    </time>
+  );
+}
+
+/** The whole card opens the resume (the link's ::after covers it); the buttons sit above it. */
+function TitleLink({ item, className, children }: { item: DashboardItem; className?: string; children: ReactNode }) {
+  return (
+    <Link
+      href={`/resume/${item.id}`}
+      className={cn("rounded-sm after:absolute after:inset-0 after:rounded-xl hover:text-primary", className)}
+    >
+      {children}
+    </Link>
+  );
+}
+
+function StrengthText({ item }: { item: DashboardItem }) {
+  return item.card ? (
+    <span className="sr-only">
+      Strength {item.card.strength} out of 100, {STRENGTH_BAND_LABEL[item.card.band]}.
+    </span>
+  ) : null;
+}
+
+export function ResumeCard({ item, latest, index }: { item: DashboardItem; latest?: boolean; index: number }) {
+  const { busy, renaming, setRenaming, menu, dialogs } = useCardActions(item);
+  const card = item.card;
+  return (
+    <article
+      aria-busy={busy || undefined}
+      className={cn(
+        SURFACE,
+        "group relative grid h-full animate-rise grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-3 p-4 transition-[transform,box-shadow,opacity] duration-150 [grid-template-areas:'thumb_info'_'actions_actions'] hover:-translate-y-0.5 hover:shadow-md sm:grid-cols-[7rem_minmax(0,1fr)] sm:grid-rows-[1fr_auto] sm:[grid-template-areas:'thumb_info'_'thumb_actions']",
+        latest && "border-ring ring-4 ring-ring/15",
+        busy && "opacity-60",
+      )}
+      style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
+    >
+      {/* Thumbnail with the strength ring over its corner and the band under it. */}
+      <div className="relative self-start pb-4 [grid-area:thumb]">
+        <Thumb item={item} />
+        {card ? (
+          <span aria-hidden className="absolute -right-3 bottom-0 flex flex-col items-center">
+            <span className="rounded-full bg-card p-0.5 shadow-sm">
+              <ProgressRing value={card.strength} size={48} stroke={4.5} band={card.band}>
+                <span className="flex flex-col items-center leading-none">
+                  <span className="text-[0.55rem] font-semibold tracking-wide text-muted-foreground">SCORE</span>
+                  <span className="font-heading text-sm font-bold tabular-nums">{card.strength}</span>
+                </span>
+              </ProgressRing>
+            </span>
+            <span
+              className={cn(
+                "-mt-1.5 rounded-full px-1.5 py-px text-[0.65rem] font-semibold whitespace-nowrap shadow-xs",
+                BAND_BADGE[card.band],
+              )}
+            >
+              {STRENGTH_BAND_LABEL[card.band]}
+            </span>
+          </span>
+        ) : null}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 [grid-area:info]">
+        {latest ? <p className="text-xs font-semibold text-primary">Last edited</p> : null}
+        {renaming ? (
+          <InlineRename id={item.id} title={item.title} onDone={() => setRenaming(false)} />
+        ) : (
+          <h3 className="font-heading text-[0.95rem] leading-snug font-semibold">
+            <TitleLink item={item} className="line-clamp-2 break-words">
+              {item.title}
+            </TitleLink>
+          </h3>
+        )}
+        <StrengthText item={item} />
+        <p className="text-xs text-muted-foreground">
+          <Updated item={item} />
+        </p>
+        <Chips item={item} />
+      </div>
+
+      <div className="relative z-10 flex items-end gap-2 [grid-area:actions] *:[a]:flex-1 sm:*:[a]:flex-none">
+        <Link
+          href={`/resume/${item.id}`}
+          className={cn(buttonVariants({ size: "sm" }), TINTED_PRIMARY)}
+          aria-label={`Edit ${item.title}`}
+        >
+          <FilePenLineIcon data-icon="inline-start" aria-hidden />
+          Edit
+        </Link>
+        <Link
+          href={`/resume/${item.id}?view=analysis`}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "bg-card")}
+          aria-label={`Improve ${item.title}`}
+        >
+          <SparklesIcon data-icon="inline-start" aria-hidden />
+          Improve
+        </Link>
+        <CardMenu title={item.title} busy={busy} handlers={menu} />
+      </div>
+      {dialogs}
+    </article>
+  );
+}
+
+export function ResumeRow({ item, latest }: { item: DashboardItem; latest?: boolean }) {
+  const { busy, renaming, setRenaming, menu, dialogs } = useCardActions(item);
+  const card = item.card;
+  return (
+    <div
+      aria-busy={busy || undefined}
+      className={cn(
+        "group relative flex items-center gap-3 px-3 py-3 transition-colors hover:bg-muted/50 sm:gap-4 sm:px-4",
+        latest && "bg-accent/30",
+        busy && "opacity-60",
+      )}
+    >
+      <Thumb item={item} className="w-10 shrink-0 sm:w-12" />
+      <div className="min-w-0 flex-1">
+        {renaming ? (
+          <InlineRename id={item.id} title={item.title} onDone={() => setRenaming(false)} />
+        ) : (
+          <h3 className="truncate text-base font-medium">
+            <TitleLink item={item}>{item.title}</TitleLink>
+          </h3>
+        )}
+        <StrengthText item={item} />
+        <p className="truncate text-xs text-muted-foreground">
+          {card ? `${getTemplateSpec(card.templateId).label} · ` : ""}
+          {item.pages !== null ? `${pagesLabel(item.pages)} · ` : ""}
+          <Updated item={item} />
+        </p>
+        {card && card.placeholders > 0 ? (
+          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-highlight px-2 py-0.5 text-xs font-semibold text-highlight-foreground">
+            <CircleAlertIcon className="size-3" aria-hidden />
+            {placeholdersLabel(card.placeholders)}
+          </span>
+        ) : null}
+      </div>
+      {card ? (
+        <span aria-hidden className="flex items-center gap-2">
+          <ProgressRing value={card.strength} size={36} stroke={4} band={card.band}>
+            <span className="text-xs font-bold tabular-nums">{card.strength}</span>
+          </ProgressRing>
+          <span className={cn("hidden rounded-full px-2 py-0.5 text-xs font-semibold sm:inline", BAND_BADGE[card.band])}>
+            {STRENGTH_BAND_LABEL[card.band]}
+          </span>
+        </span>
+      ) : null}
+      <div className="relative z-10 flex items-center gap-2">
+        <Link
+          href={`/resume/${item.id}`}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "hidden bg-card md:inline-flex")}
+          aria-label={`Edit ${item.title}`}
+        >
+          <FilePenLineIcon data-icon="inline-start" aria-hidden />
+          Edit
+        </Link>
+        <CardMenu title={item.title} busy={busy} handlers={menu} />
+      </div>
+      {dialogs}
+    </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import {
   applyResumeEdits,
+  currentPageBreaks,
   findResumePlaceholders,
   hasPlaceholder,
   scoreResume,
@@ -18,20 +19,11 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, us
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { layoutKey } from "@jobtechuko/templates";
-import { renameResumeTitle, saveResumeData } from "@/app/(app)/resume/[id]/actions";
+import { renameResumeTitle, savePageBreaks, saveResumeData } from "@/app/(app)/resume/[id]/actions";
 import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-dialog";
 import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { PlaceholderDownloadDialog } from "@/components/resume/placeholder-download-dialog";
 import { cn } from "@/lib/utils";
 import { AnalysisMode } from "./analysis/analysis-mode";
 import { DraftToolbar } from "./draft-toolbar";
@@ -82,6 +74,8 @@ export function ResumeEditor({
   initialAnalysis = null,
   analysisUsage = null,
   nextReset,
+  initialPageBreaks = null,
+  fill = false,
 }: {
   id: string;
   /** For per-user browser state (the one-time workspace tour). */
@@ -95,8 +89,32 @@ export function ResumeEditor({
   analysisUsage?: { used: number; limit: number } | null;
   /** "YYYY-MM-DD" of the next monthly quota reset (India time). */
   nextReset: string;
+  /** The stored `page_breaks` (raw), to tell whether they still match this layout. */
+  initialPageBreaks?: unknown;
+  /** `?fill=1` (the dashboard's "Open to fill"): jump to the first placeholder on open. */
+  fill?: boolean;
 }) {
-  const save = useCallback((data: Resume) => saveResumeData(id, data), [id]);
+  // The preview's page breaks. Autosave sends them with the document when they
+  // were measured on that exact document with its font loaded (final), so the
+  // dashboard can show the page count and download the same pages.
+  const paginationRef = useRef<PreviewPagination | null>(null);
+  // The saved layout and the breaks stored for it (JSON, or null when none fit it).
+  const [initialStored] = useState(() => {
+    const key = layoutKey(initialData);
+    const breaks = currentPageBreaks(initialPageBreaks, key);
+    return { key, breaks: breaks ? JSON.stringify(breaks) : null };
+  });
+  const storedRef = useRef(initialStored);
+  const save = useCallback(
+    async (data: Resume) => {
+      const p = paginationRef.current;
+      const breaks = p?.final && (p.resume === data || layoutKey(p.resume) === layoutKey(data)) ? [...p.breaks] : undefined;
+      const result = await saveResumeData(id, data, breaks);
+      if (result.ok) storedRef.current = { key: layoutKey(data), breaks: breaks ? JSON.stringify(breaks) : null };
+      return result;
+    },
+    [id],
+  );
   const autosave = useAutosave(save);
   const { schedule, flush, flushAndWait } = autosave;
   const { doc, docRef, invalid, registry, update, setValidity, applyEdits, undo, redo, canUndo, canRedo } = useEditorDocument({
@@ -205,6 +223,16 @@ export function ResumeEditor({
     },
     [flush, registry],
   );
+
+  // ?fill=1 (the dashboard's "Open to fill"): straight to the first placeholder, once.
+  const fillDone = useRef(false);
+  useEffect(() => {
+    if (!fill || fillDone.current) return;
+    fillDone.current = true;
+    const first = findResumePlaceholders(docRef.current)[0];
+    if (first) goTo(first.target);
+    else syncUrl(initialSection, initialView);
+  }, [docRef, fill, goTo, initialSection, initialView]);
 
   const announce = useCallback((text: string) => {
     // Clear first so the same message is announced again.
@@ -416,14 +444,26 @@ export function ResumeEditor({
     [announce, id],
   );
 
-  // The preview's page breaks: sent with a download when they were measured on
-  // the document being saved (not a draft, not a deferred older version).
-  const paginationRef = useRef<PreviewPagination | null>(null);
+  // The preview's page breaks are also sent with a download when they were
+  // measured on the document being saved (not a draft, not a deferred older version).
   const [pageCount, setPageCount] = useState(1);
-  const onPagination = useCallback((pagination: PreviewPagination) => {
-    paginationRef.current = pagination;
-    setPageCount(pagination.breaks.length + 1);
-  }, []);
+  const onPagination = useCallback(
+    (pagination: PreviewPagination) => {
+      paginationRef.current = pagination;
+      setPageCount(pagination.breaks.length + 1);
+      // The font finished loading after the last save (or the stored breaks
+      // are from an older layout): store the final breaks for the saved row.
+      if (!pagination.final) return;
+      const json = JSON.stringify(pagination.breaks);
+      const stored = storedRef.current;
+      if (stored.breaks === json) return;
+      const key = layoutKey(pagination.resume);
+      if (key !== stored.key) return; // unsaved changes or a draft: the next save carries them
+      storedRef.current = { key, breaks: json };
+      void savePageBreaks(id, key, [...pagination.breaks]).catch(() => undefined);
+    },
+    [id],
+  );
 
   // Safety net: "[X]"-style placeholders left anywhere in the resume (the top
   // bar chip, and a warning before a download).
@@ -642,37 +682,15 @@ export function ResumeEditor({
 
       {design ? null : <WorkspaceBottomTabs view={view} onChange={selectView} />}
       <ReportBugTab onClick={() => setReportOpen(true)} />
-      <AlertDialog open={placeholderWarning} onOpenChange={setPlaceholderWarning}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Your resume still contains {placeholders[0]?.token ?? "[X]"}. Fill it in first?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {placeholders.length === 1
-                ? "This blank would appear in your PDF exactly like that."
-                : `${placeholders.length} blanks would appear in your PDF exactly like that.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel
-              onClick={() => {
-                void downloadPdf();
-              }}
-            >
-              Download anyway
-            </AlertDialogCancel>
-            <Button
-              onClick={() => {
-                setPlaceholderWarning(false);
-                showPlaceholder();
-              }}
-            >
-              Fill it in
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <PlaceholderDownloadDialog
+        open={placeholderWarning}
+        onOpenChange={setPlaceholderWarning}
+        count={placeholders.length}
+        token={placeholders[0]?.token ?? null}
+        fillLabel="Fill it in"
+        onFill={showPlaceholder}
+        onDownloadAnyway={() => void downloadPdf()}
+      />
       <PreviewConnector from={hover?.from ?? null} to={hover ? highlightEl : null} />
       <WorkspaceTour
         steps={tour.steps}

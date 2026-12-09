@@ -1,7 +1,7 @@
 import { PRODUCT_NAME } from "@jobtechuko/shared";
 import { cacheLife } from "next/cache";
 import Link from "next/link";
-import { Logo } from "./logo";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { PageContainer } from "./page-container";
 
 const LINKS = [
@@ -16,7 +16,7 @@ export function SiteFooter() {
     <footer className="border-t bg-card">
       <PageContainer className="flex flex-col gap-6 py-10 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-2">
-          <Logo />
+          <BrandLogo href="/" size="header" className="self-start" />
           <p className="text-sm text-muted-foreground">Made in India for students and freshers.</p>
         </div>
         <nav aria-label="Legal and contact">

@@ -6,28 +6,64 @@ import {
   formatResetDate,
   type UsageSummary,
 } from "@jobtechuko/shared";
-import { GaugeIcon } from "lucide-react";
+import { ProgressRing } from "@/components/dashboard/progress-ring";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
+/** The AI features that work today and count toward the header pill. */
+const PILL_FEATURES = ["analysis", "import"] as const;
+
+/** What's left this month of the features that work today (analyses + imports). */
+export function aiUsesLeft(usage: UsageSummary): { left: number; total: number; percent: number } {
+  let left = 0;
+  let total = 0;
+  for (const feature of PILL_FEATURES) {
+    const { used, limit } = usage.monthly[feature];
+    total += limit;
+    left += Math.max(0, limit - used);
+  }
+  return { left, total, percent: total > 0 ? Math.round((left / total) * 100) : 0 };
+}
+
 /**
- * Header usage display: what's left of the plan's AI allowance this month
- * (tailorings, analyses, cover letters, imports) and today (chat messages).
+ * Header usage pill ("AI uses: 63% left (5/8)": analyses + imports this
+ * month), opening the full breakdown: what's left of the plan's AI allowance
+ * this month (tailorings, analyses, cover letters, imports) and today (chat).
  * Numbers come from get_my_usage(); this component only renders them.
  */
 export function UsageMenu({ usage }: { usage: UsageSummary | null }) {
+  const pill = usage ? aiUsesLeft(usage) : null;
   return (
     <Popover>
       <PopoverTrigger
         render={
-          <Button variant="ghost" className="min-w-11 rounded-full px-3" aria-label="AI usage" data-tour="usage" />
+          <Button
+            variant="outline"
+            className="min-w-11 gap-2 rounded-full bg-card px-3 shadow-xs"
+            aria-label={pill ? `AI uses: ${pill.left} of ${pill.total} left this month` : "AI usage"}
+            data-tour="usage"
+          />
         }
       >
-        <GaugeIcon aria-hidden />
-        <span className="hidden sm:inline" aria-hidden>
-          AI usage
-        </span>
+        <ProgressRing value={pill?.percent ?? 0} size={18} stroke={3} band="good" />
+        {pill ? (
+          <>
+            <span aria-hidden className="hidden font-normal sm:inline">
+              AI uses: <span className="font-semibold">{pill.percent}% left</span>{" "}
+              <span className="text-muted-foreground tabular-nums">
+                ({pill.left}/{pill.total})
+              </span>
+            </span>
+            <span aria-hidden className="font-semibold tabular-nums sm:hidden">
+              {pill.left}/{pill.total}
+            </span>
+          </>
+        ) : (
+          <span aria-hidden className="hidden sm:inline">
+            AI usage
+          </span>
+        )}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] gap-3 p-4">
         <div className="flex flex-col gap-0.5">
