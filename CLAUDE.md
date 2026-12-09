@@ -52,7 +52,7 @@ packages/templates/ resume templates: one spec per template, rendered as HTML (p
 packages/ai/        server-only AI layer: Vercel AI SDK, Groq main + fallback, fake provider, runMeteredTask
 packages/db-tests/  database integration tests; run in CI only (GitHub Actions `db` job)
 supabase/           Supabase CLI project: config.jsonc + migrations/
-scripts/            repo scripts (gen-db-types.mjs, check-contrast.py, build-resume-fonts.py, build-brand-icons.py)
+scripts/            repo scripts (gen-db-types.mjs, check-contrast.py, build-resume-fonts.py, build-brand-icons.py, build-og-fonts.py)
 docs/design-system/ design system: MASTER.md, tokens.md, pages/*.md
 docs/brand/         brand sources: icon-1024.png, wordmark-light.png (README only)
 turbo.json          task pipeline
@@ -281,7 +281,7 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 
 ## Testing and CI
 
-- **Unit tests (Vitest):** `*.test.ts(x)` next to the code, in each package, run by `pnpm test` (turbo `test` task). Web tests run in a Node environment, for pure modules only (no DOM). Every bug fix to a pure function gets a test that fails without the fix: `lib/redirect.test.ts` keeps the open-redirect bypasses (S1).
+- **Unit tests (Vitest):** `*.test.ts(x)` next to the code, in each package, run by `pnpm test` (turbo `test` task). Web tests run in a Node environment, for pure modules and server-rendered markup (`renderToStaticMarkup`, e.g. `brand-logo.test.tsx`; no DOM). Every bug fix to a pure function gets a test that fails without the fix: `lib/redirect.test.ts` keeps the open-redirect bypasses (S1).
 - **E2E (Playwright, `apps/web/e2e/`):**
   - runs `next build && next start` on **port 3100**, using the **installed Chrome** (`channel: "chrome"`), so it never clashes with `pnpm dev` on 3000
   - credentials come from `apps/web/.env.test.local` (gitignored; template `.env.test.example`) and must belong to a **dedicated, confirmed test account**, because the clean-up hook deletes all of its resumes
@@ -322,8 +322,9 @@ Both bugs below passed typecheck, lint, unit tests and the build, and broke only
 
 The design system lives in `docs/design-system/`: `MASTER.md` covers style and rules, `tokens.md` the values and contrast ratios, and `pages/*.md` page-specific overrides (a page file overrides MASTER). Read them before building UI. Style: **Friendly Minimal**, professional and trustworthy but warm, mobile-first, with light theme now and dark tokens ready (the `.dark` class).
 
-- **Brand assets:** the logo mark is `apps/web/public/brand/icon.svg` (~1 KB, redrawn as a vector from `docs/brand/icon-1024.png`), shown by `LogoMark` (`components/layout/logo.tsx`) next to `PRODUCT_NAME`. `scripts/build-brand-icons.py` makes `app/icon.png` (192px), `app/apple-icon.png` (180px, on white), `app/favicon.ico` (16/32/48) and `assets/brand/og-icon.png` (read by the OG image at build time, not served) from the 1024px source; re-run it after changing the icon. The wordmark is for the README only: never put it in `public/`.
-- **Exception: generated images.** `app/opengraph-image.tsx` (`next/og`) can't read CSS variables, so its colors mirror the tokens in one `TOKENS` object; keep them in sync.
+- **Brand (logo):** one component, **`BrandLogo`** (`components/brand/brand-logo.tsx`), variants `mark` (icon), `wordmark` (icon + name) and `full` (icon + name + tagline); rules in MASTER.md "Brand". The name is live text (Plus Jakarta Sans 800): "JobTech" in `foreground`, "Uko" in `brand-accent`, from `PRODUCT_NAME_PARTS`; the tagline is `PRODUCT_TAGLINE` (both in `brand.ts`). With `href` it's a 44px link named `PRODUCT_NAME`; the icon is always `alt=""`. Never draw a logo any other way.
+- **Brand assets:** the icon is `apps/web/public/brand/icon.svg` (~1 KB, redrawn as a vector from `docs/brand/icon-1024.png`). `scripts/build-brand-icons.py` makes `app/icon.png` (192px), `app/apple-icon.png` (180px, on white), `app/favicon.ico` (16/32/48) and `assets/brand/og-icon.png` from the 1024px source; re-run it after changing the icon. `scripts/build-og-fonts.py` makes the OG image's Plus Jakarta Sans 400/800 TTFs (`assets/brand/`, ASCII subset, OFL). `assets/` is read at build time and never served. The wordmark PNG is for the README only: never put it in `public/`.
+- **Exception: generated images.** `app/opengraph-image.tsx` (`next/og`) can't read CSS variables, so its colors mirror the light-theme tokens (including `brand-accent`) in one `TOKENS` object; keep them in sync.
 - **Exception: resume paper colors.** Templates define their own paper colors (`<NAME>_PAPER` in each template spec), because the printed page must look the same in dark mode and in the PDF. `pnpm design:contrast` checks them.
 - **Tokens only.** Use the semantic utilities (`bg-primary`, `text-muted-foreground`, `bg-highlight`, `text-success`, `border-input`, `shadow-sm`, `rounded-xl`, …). Never raw hex, `rgb()`, or Tailwind palette classes (`bg-blue-600`, `text-zinc-500`) in components. Token values live only in `apps/web/app/globals.css`.
 - **New colors:** add the token in both `:root` and `.dark`, add the pair to `scripts/check-contrast.py`, run `pnpm design:contrast` (WCAG AA: text at least 4.5:1, UI borders and focus at least 3:1), and record it in `tokens.md`. For hover states use a `*-hover` token, not opacity.

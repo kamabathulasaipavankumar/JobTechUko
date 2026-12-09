@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser, getProfile } from "@/lib/auth";
 import { getMyUsage } from "@/lib/usage";
-import { Logo } from "./logo";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { PageContainer } from "./page-container";
 import { UsageMenu } from "./usage-menu";
 import { UserMenu } from "./user-menu";
@@ -12,7 +12,7 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-40 border-b bg-card/90 backdrop-blur supports-backdrop-filter:bg-card/75">
       <PageContainer className="flex h-16 items-center justify-between gap-4">
-        <Logo href="/dashboard" />
+        <BrandLogo href="/dashboard" size="header" />
         <Suspense
           fallback={
             <div className="flex items-center gap-3" aria-hidden>

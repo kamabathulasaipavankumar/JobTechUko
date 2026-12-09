@@ -129,3 +129,24 @@ Hero (headline, subline, primary CTA, secondary "Log in", and a live resume prev
 - [ ] Reduced motion: no movement, content visible immediately
 - [ ] Loading skeletons in Suspense; empty and error states present
 - [ ] `cursor-pointer` and a hover/press state on every clickable element
+
+## 12. Brand
+
+The official logo is `docs/brand/wordmark-light.png` (README only, never shipped). The app draws it with one component, **`BrandLogo`** (`apps/web/components/brand/brand-logo.tsx`); never build a logo by hand.
+
+- **Parts:** the icon (`apps/web/public/brand/icon.svg`: blue rounded square, white resume page, teal growth-arrow badge), the name **"JobTech"** + **"Uko"**, and the tagline "Your first job starts with an honest resume". Name and tagline come from `PRODUCT_NAME_PARTS` and `PRODUCT_TAGLINE` in `packages/shared/src/brand.ts`.
+- **Colours:** "JobTech" uses `foreground` (`#0F172A` light, `#E2E8F0` dark); "Uko" uses `brand-accent` (`#2563EB` light, `#60A5FA` dark); the tagline uses `muted-foreground`. The icon keeps its own colours in both themes.
+- **Type:** live text in Plus Jakarta Sans, weight 800, tight tracking, line height 1. Never an image of the name.
+- **Variants:**
+
+| Variant | What | Where |
+|---|---|---|
+| `mark` | icon only | onboarding and workspace tour dialogs |
+| `wordmark` | icon + name | app and marketing headers, footer, 404 and error pages |
+| `full` | icon + name + tagline | landing hero, log-in and sign-up pages, the dashboard's empty state, the OG image |
+
+- **Sizes** (icon height): header 24px on phones, 28px from `sm`; `md` 28px; `lg` 40px; `xl` 48px. **Minimum:** the mark 20px, the wordmark 24px (below that "Uko" is hard to read). As a link it is at least 44px tall (tap target) and named "JobTechUko"; the icon is always decorative (`alt=""`).
+- **Clear space:** at least half the icon's height on every side, free of other text, icons or edges.
+- **Don't:** recolour any part, stretch or squash it, rotate it, add shadows, glows, gradients or outlines to the name, set the name in another font or weight, or separate "JobTech" and "Uko".
+- **Cost:** the only download is the ~1 KB SVG; the name uses the app font already loaded.
+- **OG image** (`app/opengraph-image.tsx`): the same lockup on white, with Plus Jakarta Sans 400 and 800 TTFs from `scripts/build-og-fonts.py` (read at build time from `apps/web/assets/brand/`, never served).

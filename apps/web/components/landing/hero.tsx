@@ -1,5 +1,6 @@
 import { PRODUCT_NAME } from "@jobtechuko/shared";
 import { CheckIcon, SparklesIcon } from "lucide-react";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { PageContainer } from "@/components/layout/page-container";
 import { FloatingGlow } from "./floating-glow";
 import { HeadlineUnderline } from "./headline-underline";
@@ -11,6 +12,7 @@ export function Hero() {
     <section aria-labelledby="hero-heading" className="relative overflow-hidden bg-gradient-to-b from-accent/70 to-background">
       <PageContainer className="grid grid-cols-[minmax(0,1fr)] items-start gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:gap-16 lg:py-24">
         <div className="flex min-w-0 flex-col items-start gap-6 lg:pt-8">
+          <BrandLogo variant="full" size="lg" />
           <p className="inline-flex items-center gap-2 rounded-full bg-highlight px-3 py-1 text-sm font-semibold text-highlight-foreground">
             <SparklesIcon className="size-4" aria-hidden />
             Free for students

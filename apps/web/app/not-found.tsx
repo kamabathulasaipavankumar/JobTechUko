@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { FileQuestionIcon } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { Logo } from "@/components/layout/logo";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { PageContainer } from "@/components/layout/page-container";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -13,7 +13,7 @@ export default function NotFound() {
   return (
     <main id="main" tabIndex={-1} className="flex flex-1 flex-col items-center justify-center py-16 outline-none">
       <PageContainer size="narrow" className="flex flex-col items-center gap-8">
-        <Logo />
+        <BrandLogo href="/" size="md" />
         <EmptyState
           icon={FileQuestionIcon}
           headingLevel="h2"

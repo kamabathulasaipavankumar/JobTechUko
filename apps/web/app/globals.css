@@ -39,6 +39,7 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-hover: var(--destructive-hover);
   --color-overlay: var(--overlay);
+  --color-brand-accent: var(--brand-accent);
   --color-brand-from: var(--brand-gradient-from);
   --color-brand-to: var(--brand-gradient-to);
   --color-brand-foreground: var(--brand-gradient-foreground);
@@ -118,6 +119,8 @@
 
   --overlay: rgb(15 23 42 / 0.45);
   /* Brand gradient (CTA banner, headline underline). White text passes at both stops. */
+  /* Logo: the "Uko" half of the wordmark ("JobTech" uses foreground). */
+  --brand-accent: #2563eb;
   --brand-gradient-from: #0369a1;
   --brand-gradient-to: #4338ca;
   --brand-gradient-foreground: #ffffff;
@@ -181,6 +184,7 @@
   --destructive-hover: #fca5a5;
 
   --overlay: rgb(0 0 0 / 0.6);
+  --brand-accent: #60a5fa;
   --brand-gradient-from: #075985;
   --brand-gradient-to: #3730a3;
   --brand-gradient-foreground: #ffffff;
