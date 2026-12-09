@@ -20,10 +20,11 @@ export const CLASSIC_SPEC: TemplateSpec = Object.freeze<TemplateSpec>({
   description: "Timeless and safe for every company.",
   paper: CLASSIC_PAPER,
   page: { paddingX: 36, paddingY: 33 },
-  font: { body: 8.5, lineHeight: 1.45, meta: 8.5 },
+  font: { body: 8.5, lineHeight: 1.45, meta: 8.5, family: "plus-jakarta-sans" },
   gap: { section: 10.5, entry: 4.5, line: 1.5 },
   header: { variant: "rule", nameSize: 16.5, headlineSize: 9, paddingBottom: 9, contact: "gap" },
   heading: { variant: "rule", size: 8.5, letterSpacing: 0.66, color: "accent" },
   skills: "lines",
   bullet: "•",
+  dateFormat: "short",
 });

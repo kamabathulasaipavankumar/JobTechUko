@@ -6,6 +6,7 @@ import {
   targetFallbacks,
   type AtsTarget,
   type Resume,
+  type ResumeStyle,
   type StoredAnalysis,
   type StoredSuggestion,
   type TargetLike,
@@ -14,6 +15,7 @@ import {
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
+import { layoutKey } from "@resumora/templates";
 import { renameResumeTitle, saveResumeData } from "@/app/(app)/resume/[id]/actions";
 import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-dialog";
 import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";
@@ -39,7 +41,8 @@ import { useAutosave } from "./use-autosave";
 import { useEditorDocument } from "./use-editor-document";
 import { ComingSoonMode } from "./workspace/coming-soon-mode";
 import { PreviewTools, usePreviewZoom } from "./workspace/preview-tools";
-import { TemplatesSheet } from "./workspace/templates-sheet";
+import type { StyleField } from "./workspace/style-panel";
+import { TemplatesSheet, type SheetTab } from "./workspace/templates-sheet";
 import { WorkspaceBottomTabs, WorkspaceRail, bottomTabId, panelId, railTabId } from "./workspace/workspace-nav";
 import { WorkspaceTopBar, type RenameOutcome } from "./workspace/workspace-top-bar";
 
@@ -95,6 +98,7 @@ export function ResumeEditor({
   // Tab roles only where tabs exist: the bottom tabs (phones) control the preview panel.
   const isMd = useMediaQuery("(min-width: 48rem)");
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [sheetTab, setSheetTab] = useState<SheetTab>("templates");
   const [reportOpen, setReportOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [zoom, setZoom] = usePreviewZoom();
@@ -262,6 +266,23 @@ export function ResumeEditor({
     [docRef, update],
   );
 
+  // Style settings (meta.style): one undo step per control per burst of changes
+  // (a slider drag, repeated + clicks); a reset is one step.
+  const setStyle = useCallback(
+    (field: StyleField, value: ResumeStyle[StyleField]) => {
+      const meta = docRef.current.meta;
+      const style: ResumeStyle = { ...meta.style, [field]: value };
+      if (value === undefined) delete style[field];
+      update({ meta: { ...meta, style } }, { label: "style change", group: `style:${field}` });
+    },
+    [docRef, update],
+  );
+  const resetStyle = useCallback(() => {
+    const { style: _style, ...meta } = docRef.current.meta;
+    void _style;
+    update({ meta }, { label: "style reset" });
+  }, [docRef, update]);
+
   const rename = useCallback(
     async (next: string): Promise<RenameOutcome> => {
       const result = await renameResumeTitle(id, next);
@@ -278,8 +299,10 @@ export function ResumeEditor({
   // The preview's page breaks: sent with a download when they were measured on
   // the document being saved (not a draft, not a deferred older version).
   const paginationRef = useRef<PreviewPagination | null>(null);
+  const [pageCount, setPageCount] = useState(1);
   const onPagination = useCallback((pagination: PreviewPagination) => {
     paginationRef.current = pagination;
+    setPageCount(pagination.breaks.length + 1);
   }, []);
 
   const [downloading, setDownloading] = useState(false);
@@ -291,8 +314,11 @@ export function ResumeEditor({
         toast.error("Couldn't save your latest changes, so the PDF can't include them. Check your connection and try again.");
         return;
       }
+      // Only final breaks (chosen font loaded) measured on this same layout
+      // (content, template, style): never a draft or an older render.
       const pagination = paginationRef.current;
-      await downloadResumePdf(id, { breaks: pagination?.resume === docRef.current ? pagination.breaks : undefined });
+      const current = pagination?.final && (pagination.resume === docRef.current || layoutKey(pagination.resume) === layoutKey(docRef.current));
+      await downloadResumePdf(id, { breaks: current ? pagination.breaks : undefined });
       if (invalid.size > 0) {
         toast.info("Downloaded. Sections that need fixing use their last valid version.");
       }
@@ -450,7 +476,17 @@ export function ResumeEditor({
       </div>
 
       <WorkspaceBottomTabs view={view} onChange={selectView} />
-      <TemplatesSheet open={templatesOpen} onOpenChange={setTemplatesOpen} resume={doc} onTemplateChange={setTemplate} />
+      <TemplatesSheet
+        open={templatesOpen}
+        onOpenChange={setTemplatesOpen}
+        tab={sheetTab}
+        onTabChange={setSheetTab}
+        resume={doc}
+        pageCount={pageCount}
+        onTemplateChange={setTemplate}
+        onStyleChange={setStyle}
+        onStyleReset={resetStyle}
+      />
       <ReportBugTab onClick={() => setReportOpen(true)} />
       <PreviewConnector from={hover?.from ?? null} to={hover ? highlightEl : null} />
       <WorkspaceTour

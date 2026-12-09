@@ -1,11 +1,12 @@
-import { Document, Font, Link, Page, Text, View, renderToBuffer, renderToStream } from "@react-pdf/renderer";
-import type { Resume } from "@resumora/shared";
+import { Document, Font, Link, Page, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import type { Resume, ResumeFontId } from "@resumora/shared";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ResumeDocument, blockCount, splitPages, type PageBreaks } from "./document";
 import type { Primitives } from "./primitives";
-import { getTemplateSpec } from "./templates";
+import { getResumeFont } from "./fonts";
+import { getResumeSpec } from "./templates";
 
 /**
  * PDF entry (`@resumora/templates/pdf`, server only). Renders the same
@@ -13,14 +14,10 @@ import { getTemplateSpec } from "./templates";
  * selectable text, clickable links, embedded TTF fonts, A4.
  */
 
-export const PDF_FONT_FAMILY = "PlusJakartaSans";
-
-const FONT_FILES = [
-  { file: "PlusJakartaSans-Regular.ttf", fontWeight: 400, fontStyle: "normal" },
-  { file: "PlusJakartaSans-Italic.ttf", fontWeight: 400, fontStyle: "italic" },
-  { file: "PlusJakartaSans-SemiBold.ttf", fontWeight: 600, fontStyle: "normal" },
-  { file: "PlusJakartaSans-Bold.ttf", fontWeight: 700, fontStyle: "normal" },
-] as const;
+/** react-pdf family name of a resume font. */
+export function pdfFontFamily(id: ResumeFontId): string {
+  return `Resumora-${id}`;
+}
 
 /**
  * packages/templates/fonts, wherever this code runs: next to the source (tests),
@@ -42,32 +39,53 @@ function fontDir(): string {
     path.join(process.cwd(), "packages/templates/fonts"),
     path.join(process.cwd(), "node_modules/@resumora/templates/fonts"),
   ];
+  const marker = path.join("plus-jakarta-sans", "PlusJakartaSans-Regular.ttf");
   // turbopackIgnore: these dynamic paths would otherwise make Next trace the whole
   // project into the server bundle; the fonts are shipped explicitly through
   // `outputFileTracingIncludes` in apps/web/next.config.ts.
   for (const dir of candidates) {
-    if (dir && existsSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, FONT_FILES[0].file))) return dir;
+    if (dir && existsSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, marker))) return dir;
   }
   throw new Error(`Resume fonts not found (looked in: ${candidates.filter(Boolean).join(", ")})`);
 }
 
-let fontsRegistered = false;
-function registerFonts() {
-  if (fontsRegistered) return;
-  const dir = fontDir();
+const registered = new Set<ResumeFontId>();
+let hyphenationOff = false;
+
+/**
+ * Registers ONE font's files with react-pdf, the first time a PDF uses it
+ * (lazily: a request never registers the other six). react-pdf reads a file
+ * only when text is set in that face.
+ */
+export function registerResumeFont(id: ResumeFontId) {
+  if (!hyphenationOff) {
+    // No automatic hyphenation: wrap like the browser preview, and keep words whole for ATS text extraction.
+    Font.registerHyphenationCallback((word) => [word]);
+    hyphenationOff = true;
+  }
+  const font = getResumeFont(id);
+  if (registered.has(font.id)) return;
+  const dir = path.join(/*turbopackIgnore: true*/ fontDir(), font.dir);
   Font.register({
-    family: PDF_FONT_FAMILY,
-    fonts: FONT_FILES.map((f) => ({ src: path.join(/*turbopackIgnore: true*/ dir, f.file), fontWeight: f.fontWeight, fontStyle: f.fontStyle })),
+    family: pdfFontFamily(font.id),
+    fonts: font.faces.map((f) => ({
+      src: path.join(/*turbopackIgnore: true*/ dir, `${f.file}.ttf`),
+      fontWeight: f.weight,
+      fontStyle: f.italic ? "italic" : "normal",
+    })),
   });
-  // No automatic hyphenation: wrap like the browser preview, and keep words whole for ATS text extraction.
-  Font.registerHyphenationCallback((word) => [word]);
-  fontsRegistered = true;
+  registered.add(font.id);
+}
+
+/** Fonts registered so far in this process (tests: registration is lazy). */
+export function registeredResumeFonts(): ResumeFontId[] {
+  return [...registered];
 }
 
 /** react-pdf primitives. Frozen: passed whole AND read by property (CLAUDE.md minifier rule). */
 export const PDF_PRIMITIVES: Primitives = Object.freeze({
-  Page: ({ style, children }) => (
-    <Page size="A4" style={{ fontFamily: PDF_FONT_FAMILY, ...style }}>
+  Page: ({ style, font, children }) => (
+    <Page size="A4" style={{ fontFamily: pdfFontFamily(font), ...style }}>
       {children}
     </Page>
   ),
@@ -101,12 +119,12 @@ export type PdfOptions = {
   breaks?: PageBreaks;
 };
 
-/** The resume as a react-pdf document, in the template named by `resume.meta.templateId`. */
+/** The resume as a react-pdf document: its template with its style (`getResumeSpec`). */
 export function ResumePdf({ resume, breaks }: { resume: Resume } & PdfOptions) {
-  registerFonts();
+  const spec = getResumeSpec(resume);
+  registerResumeFont(spec.font.family);
   const name = resume.personal.fullName;
-  const spec = getTemplateSpec(resume.meta.templateId);
-  const valid = breaks && breaks.length > 0 && splitPages(blockCount({ resume, spec, p: PDF_PRIMITIVES }), breaks).length > 1;
+  const valid = validBreaks(resume, breaks);
   return (
     <Document
       title={`${name} – Resume`}
@@ -121,12 +139,53 @@ export function ResumePdf({ resume, breaks }: { resume: Resume } & PdfOptions) {
   );
 }
 
-/** Whole PDF in memory (tests, small documents). `resume` must be schema-valid. */
-export function renderResumePdf(resume: Resume, options: PdfOptions = {}): Promise<Buffer> {
-  return renderToBuffer(<ResumePdf resume={resume} {...options} />);
+function validBreaks(resume: Resume, breaks: PageBreaks | undefined): breaks is PageBreaks {
+  return !!breaks && breaks.length > 0 && splitPages(blockCount({ resume, spec: getResumeSpec(resume), p: PDF_PRIMITIVES }), breaks).length > 1;
 }
 
-/** PDF as a Node stream (route handlers). `resume` must be schema-valid. */
-export function renderResumePdfStream(resume: Resume, options: PdfOptions = {}): Promise<NodeJS.ReadableStream> {
-  return renderToStream(<ResumePdf resume={resume} {...options} />);
+/**
+ * Number of pages in a PDF react-pdf wrote (pdfkit: one `/Type /Page` object
+ * per page; object dictionaries are never compressed).
+ */
+export function pdfPageCount(pdf: Uint8Array): number {
+  return Buffer.from(pdf).toString("latin1").match(/\/Type\s*\/Page(?![A-Za-z])/g)?.length ?? 0;
+}
+
+export type RenderedPdf = {
+  pdf: Buffer;
+  pages: number;
+  /**
+   * How the pages were broken: "breaks" (the ones sent, honoured exactly),
+   * "natural" (react-pdf's own: none sent, invalid ones, or ones that overflowed).
+   */
+  layout: "breaks" | "natural";
+  /** Breaks were sent and valid but didn't fit in react-pdf, so they were discarded. */
+  overflowed: boolean;
+};
+
+/**
+ * The PDF, honouring `breaks` only when every page they describe FITS in
+ * react-pdf. Breaks measured by another browser (Safari, Firefox) can put more
+ * on a page than react-pdf's text layout fits; react-pdf would then push the
+ * rest to an extra page (a near-empty page in the middle of the resume). So a
+ * render with breaks that comes out with more pages than breaks + 1 is
+ * discarded and the resume is rendered with react-pdf's own breaking (same
+ * rules, same slack; content never lost or overlapping). Applies to any breaks
+ * from outside this process (the editor's download, stored breaks).
+ */
+export async function renderResumePdfChecked(resume: Resume, options: PdfOptions = {}): Promise<RenderedPdf> {
+  if (validBreaks(resume, options.breaks)) {
+    const pdf = await renderToBuffer(<ResumePdf resume={resume} breaks={options.breaks} />);
+    const pages = pdfPageCount(pdf);
+    if (pages === options.breaks.length + 1) return { pdf, pages, layout: "breaks", overflowed: false };
+    const natural = await renderToBuffer(<ResumePdf resume={resume} />);
+    return { pdf: natural, pages: pdfPageCount(natural), layout: "natural", overflowed: true };
+  }
+  const pdf = await renderToBuffer(<ResumePdf resume={resume} />);
+  return { pdf, pages: pdfPageCount(pdf), layout: "natural", overflowed: false };
+}
+
+/** Whole PDF in memory, with the overflow guard (`renderResumePdfChecked`). `resume` must be schema-valid. */
+export async function renderResumePdf(resume: Resume, options: PdfOptions = {}): Promise<Buffer> {
+  return (await renderResumePdfChecked(resume, options)).pdf;
 }

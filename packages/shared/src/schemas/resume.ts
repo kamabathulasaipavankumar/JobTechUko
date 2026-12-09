@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResumeStyleSchema } from "./style";
 
 /**
  * Canonical resume data model. Every resume is stored and exchanged as JSON
@@ -187,6 +188,8 @@ export const ResumeSchema = z.object({
       ]),
       /** Target role used to tailor AI suggestions. */
       targetRole: z.string().max(100).optional(),
+      /** Font, sizes, spacing, margins, accent, date format; missing = template defaults (schemas/style.ts). */
+      style: ResumeStyleSchema.optional(),
     })
     .prefault({}),
 });

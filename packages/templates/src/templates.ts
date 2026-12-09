@@ -1,8 +1,9 @@
-import type { TemplateId } from "@resumora/shared";
+import type { Resume, TemplateId } from "@resumora/shared";
 import { CLASSIC_SPEC } from "./classic/classic-spec";
 import { COMPACT_SPEC } from "./compact/compact-spec";
 import { MODERN_SPEC } from "./modern/modern-spec";
 import type { TemplateSpec } from "./spec";
+import { resolveSpec } from "./style";
 
 /** All templates, in picker order. */
 export const TEMPLATES: readonly TemplateSpec[] = Object.freeze([CLASSIC_SPEC, MODERN_SPEC, COMPACT_SPEC]);
@@ -21,4 +22,13 @@ export function getTemplateSpec(templateId: TemplateId | string | undefined): Te
     default:
       return CLASSIC_SPEC;
   }
+}
+
+/**
+ * The spec a resume renders with: its template (or `templateId`) with its
+ * `meta.style` applied (`resolveSpec`). Use this everywhere a resume is laid
+ * out (preview, PDF, pagination), never the bare template spec.
+ */
+export function getResumeSpec(resume: Resume, templateId?: TemplateId): TemplateSpec {
+  return resolveSpec(getTemplateSpec(templateId ?? resume.meta.templateId), resume.meta.style);
 }

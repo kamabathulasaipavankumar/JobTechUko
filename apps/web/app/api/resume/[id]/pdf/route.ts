@@ -1,7 +1,6 @@
 import { parseStoredResume, pdfFileName } from "@resumora/shared";
 import { parsePageBreaks } from "@resumora/templates";
-import { renderResumePdfStream } from "@resumora/templates/pdf";
-import { Readable } from "node:stream";
+import { renderResumePdfChecked } from "@resumora/templates/pdf";
 import { getCurrentUser } from "@/lib/auth";
 import { getResume } from "@/lib/resumes";
 
@@ -11,7 +10,9 @@ import { getResume } from "@/lib/resumes";
  *
  * `?breaks=14,31`: the editor preview's page breaks (block indexes), so each
  * PDF page holds what the preview showed. Malformed or out-of-range breaks are
- * ignored and react-pdf breaks the pages itself, with the same rules.
+ * ignored, and so are breaks whose pages don't fit in react-pdf (measured in
+ * another browser, say): react-pdf then breaks the pages itself, with the same
+ * rules (`renderResumePdfChecked`).
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/resume/[id]/pdf">) {
   // Redirects to /login without a valid session (proxy.ts is not the security boundary).
@@ -31,10 +32,13 @@ export async function GET(request: Request, ctx: RouteContext<"/api/resume/[id]/
   }
 
   const resume = parsed.data;
-  let stream: NodeJS.ReadableStream;
+  let pdf: Buffer;
   try {
     const breaks = parsePageBreaks(new URL(request.url).searchParams.get("breaks"));
-    stream = await renderResumePdfStream(resume, { breaks });
+    const rendered = await renderResumePdfChecked(resume, { breaks });
+    // Counts only: how often a browser's breaks didn't fit react-pdf.
+    if (rendered.overflowed) console.info("resume pdf: sent breaks overflowed, used natural breaks", { pages: rendered.pages });
+    pdf = rendered.pdf;
   } catch (error) {
     console.error("resume pdf: render failed", { id, error });
     return new Response("Couldn't create the PDF. Please try again.", {
@@ -44,9 +48,10 @@ export async function GET(request: Request, ctx: RouteContext<"/api/resume/[id]/
   }
 
   const fileName = pdfFileName(resume.personal.fullName);
-  return new Response(Readable.toWeb(stream as Readable) as ReadableStream<Uint8Array>, {
+  return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
+      "Content-Length": String(pdf.byteLength),
       "Content-Disposition": `attachment; filename="${fileName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",

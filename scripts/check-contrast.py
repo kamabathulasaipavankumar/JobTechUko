@@ -52,6 +52,7 @@ import os
 TEMPLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "packages", "templates", "src")
 PAPER_PAIRS = [("ink", 4.5, "body text"), ("muted", 4.5, "dates, details"), ("accent", 4.5, "section titles, links")]
 palettes = 0
+papers = []  # every palette, for the accent colours below
 for root, _, files in os.walk(TEMPLATES):
     for name in files:
         # Paper colors may live in .ts or .tsx files; tests are skipped.
@@ -64,6 +65,7 @@ for root, _, files in os.walk(TEMPLATES):
             palettes += 1
             paper = dict(re.findall(r"(\w+):\s*\"(#[0-9a-fA-F]{6})\"", m.group(2)))
             print(f"--- template {name} ({m.group(1)})")
+            papers.append((m.group(1), paper))
             if "paper" not in paper:
                 bad += 1
                 print("BAD  missing 'paper' color")
@@ -90,6 +92,27 @@ for root, _, files in os.walk(TEMPLATES):
                 else:
                     r = cr(paper["bandInk"], paper["band"]); ok = r >= 4.5; bad += not ok
                     print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= 4.5) resume-bandInk on resume-band  [header band text]")
+# Style accents (packages/templates/src/style.ts, ACCENT_COLORS): they replace a
+# template's accent (headings, rules, links) and Modern's band, on every paper.
+style_src = open(os.path.join(TEMPLATES, "style.ts"), encoding="utf-8").read()
+am = re.search(r"ACCENT_COLORS\b.*?=\s*Object\.freeze\(\{(.*?)\n\}\);", style_src, re.S)
+accents = re.findall(r"(\w+):\s*Object\.freeze\(\{\s*label:\s*\"[^\"]*\",\s*color:\s*\"(#[0-9a-fA-F]{6})\"", am.group(1)) if am else []
+if not accents:
+    bad += 1
+    print("BAD  no style accents found in style.ts (ACCENT_COLORS)")
+mark = block(":root")["preview-mark"]
+for accent_id, color in accents:
+    print(f"--- style accent {accent_id} ({color})")
+    for pname, paper in papers:
+        if "paper" not in paper:
+            continue
+        r = cr(color, paper["paper"]); ok = r >= 4.5; bad += not ok
+        print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= 4.5) accent on {pname} paper  [section titles, links]")
+        r = cr(color, mark); ok = r >= 4.5; bad += not ok
+        print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= 4.5) accent on preview-mark  [highlighted]")
+        if "bandInk" in paper:
+            r = cr(paper["bandInk"], color); ok = r >= 4.5; bad += not ok
+            print(f"{'OK ' if ok else 'BAD'} {r:5.2f}:1 (>= 4.5) {pname} bandInk on accent band  [header band text]")
 if palettes == 0:
     # Never pass silently: a regex that stops matching would otherwise skip every template.
     bad += 1

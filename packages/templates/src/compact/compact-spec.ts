@@ -16,10 +16,11 @@ export const COMPACT_SPEC: TemplateSpec = Object.freeze<TemplateSpec>({
   description: "Tighter spacing to fit more on one page.",
   paper: COMPACT_PAPER,
   page: { paddingX: 28, paddingY: 26 },
-  font: { body: 8, lineHeight: 1.35, meta: 8 },
+  font: { body: 8, lineHeight: 1.35, meta: 8, family: "plus-jakarta-sans" },
   gap: { section: 7, entry: 3, line: 1 },
   header: { variant: "rule", nameSize: 14, headlineSize: 8.5, paddingBottom: 6, contact: "separator" },
   heading: { variant: "plain", size: 8, letterSpacing: 0.5, color: "muted" },
   skills: "inline",
   bullet: "•",
+  dateFormat: "short",
 });

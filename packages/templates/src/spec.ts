@@ -1,4 +1,4 @@
-import type { TemplateId } from "@resumora/shared";
+import type { DateFormat, ResumeFontId, TemplateId } from "@resumora/shared";
 
 /**
  * Paper colors of a template. Deliberately NOT the app's theme tokens: the page
@@ -31,7 +31,13 @@ export type TemplateSpec = {
   readonly description: string;
   readonly paper: TemplatePaper;
   readonly page: { readonly paddingX: number; readonly paddingY: number };
-  readonly font: { readonly body: number; readonly lineHeight: number; readonly meta: number };
+  readonly font: {
+    readonly body: number;
+    readonly lineHeight: number;
+    readonly meta: number;
+    /** Font (fonts.ts): embedded in the PDF, loaded by the preview. */
+    readonly family: ResumeFontId;
+  };
   readonly gap: {
     /** Between sections. */
     readonly section: number;
@@ -62,6 +68,8 @@ export type TemplateSpec = {
   /** lines: one group per line; inline: groups run together, separated by " | ". */
   readonly skills: "lines" | "inline";
   readonly bullet: string;
+  /** How dates print ("Aug 2024", "08/2024", "2024"). */
+  readonly dateFormat: DateFormat;
 };
 
 /** Points → CSS px (96 dpi). */

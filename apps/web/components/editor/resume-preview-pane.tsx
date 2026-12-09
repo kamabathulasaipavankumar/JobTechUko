@@ -1,18 +1,21 @@
 "use client";
 
-import type { Resume, TemplateId } from "@resumora/shared";
-import { ResumeTemplate, getTemplateSpec, measureBlocks, pageCapacity, paginate } from "@resumora/templates";
+import type { Resume } from "@resumora/shared";
+import { ResumeTemplate, getResumeSpec, measureBlocks, pageCapacity, paginate } from "@resumora/templates";
 import { CheckIcon, FileTextIcon, TriangleAlertIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useResumeFont } from "@/components/resume/resume-font";
 import { ScaledPage } from "@/components/resume/scaled-page";
 import { cn } from "@/lib/utils";
 
 /**
  * The page breaks the preview shows, and the resume they were measured for.
- * The editor sends them with a download only when `resume` is the document
- * being downloaded, so the PDF's pages hold exactly what the preview showed.
+ * The editor sends them with a download only when they are `final` (measured
+ * with the chosen font loaded) and `resume` has the same layout key as the
+ * document being downloaded (`layoutKey`: content, template, style), so the
+ * PDF's pages hold exactly what the preview showed.
  */
-export type PreviewPagination = { resume: Resume; breaks: readonly number[] };
+export type PreviewPagination = { resume: Resume; breaks: readonly number[]; final: boolean };
 
 /**
  * Live A4 preview: renders the resume template at its true page size
@@ -57,8 +60,11 @@ export function ResumePreviewPane({
 }) {
   // Keeps typing smooth: the page re-renders at lower priority than the form.
   const deferred = useDeferredValue(resume);
-  const templateId: TemplateId = deferred.meta.templateId;
-  const [pagination, setPagination] = useState<PreviewPagination>({ resume: deferred, breaks: [] });
+  const spec = getResumeSpec(deferred);
+  // The chosen font (lazily loaded); measurements before it loads aren't final.
+  const { ready: fontReady } = useResumeFont(spec.font.family);
+  const capacity = pageCapacity(spec);
+  const [pagination, setPagination] = useState<PreviewPagination>({ resume: deferred, breaks: [], final: false });
   const regionRef = useRef<HTMLDivElement>(null);
   const pagesRef = useRef<HTMLDivElement>(null);
   const scrolledTo = useRef<HTMLElement | null>(null);
@@ -99,11 +105,13 @@ export function ResumePreviewPane({
     const root = pagesRef.current;
     const sizes = root ? measureBlocks(root) : null;
     if (!sizes) return; // hidden (the phone's Edit tab) or not laid out yet
-    const breaks = paginate(sizes, pageCapacity(getTemplateSpec(templateId)));
+    const breaks = paginate(sizes, capacity);
     setPagination((prev) =>
-      prev.resume === deferred && sameBreaks(prev.breaks, breaks) ? prev : { resume: deferred, breaks },
+      prev.resume === deferred && prev.final === fontReady && sameBreaks(prev.breaks, breaks)
+        ? prev
+        : { resume: deferred, breaks, final: fontReady },
     );
-  }, [deferred, templateId]);
+  }, [deferred, capacity, fontReady]);
   useLayoutEffect(measure);
   // Also when the pages are first scaled or become visible (the phone's Preview
   // tab), and once web fonts have loaded: none of these re-render this pane.

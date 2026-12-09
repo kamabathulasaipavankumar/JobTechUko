@@ -1,3 +1,4 @@
+import type { ResumeFontId } from "@resumora/shared";
 import type { ReactNode } from "react";
 
 /**
@@ -68,7 +69,7 @@ export type Primitives = {
    * One A4 page. The PDF adds more pages when content overflows. `pageNumber`
    * is set when the document is split into pages (1-based).
    */
-  Page: (props: WithChildren & { templateId: string; pageNumber?: number }) => ReactNode;
+  Page: (props: WithChildren & { templateId: string; font: ResumeFontId; pageNumber?: number }) => ReactNode;
   /** Layout box (a flex column unless `flexDirection` says otherwise). */
   Box: (props: WithChildren & Unbreakable) => ReactNode;
   /**

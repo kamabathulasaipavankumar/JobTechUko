@@ -1,4 +1,5 @@
 export * from "./resume";
+export * from "./style";
 export * from "./resume-record";
 export * from "./auth";
 export * from "./landing";

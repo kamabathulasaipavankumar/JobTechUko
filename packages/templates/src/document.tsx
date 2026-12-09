@@ -100,7 +100,7 @@ export function ResumeDocument({
       {pages.map(([from, to], i) => {
         if (page !== undefined && page !== i) return null;
         const node = (
-          <p.Page key={i} templateId={spec.id} pageNumber={pages.length > 1 ? i + 1 : undefined} style={style}>
+          <p.Page key={i} templateId={spec.id} font={font.family} pageNumber={pages.length > 1 ? i + 1 : undefined} style={style}>
             {renderBlocks({ p, spec }, blocks.slice(from, to), from, 0, false)}
           </p.Page>
         );
@@ -413,7 +413,7 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
         resume.education.map((edu) => ({
           target: targetKey({ section: "education", itemId: edu.id }),
           title: titled(educationTitle(edu), edu.institution),
-          date: formatDateRange(edu.dates),
+          date: formatDateRange(edu.dates, spec.dateFormat),
           details: join(edu.boardOrUniversity, formatScore(edu.score)) || undefined,
           bullets: { target: targetKey({ section: "education", itemId: edu.id, field: "highlights" }), items: edu.highlights },
         })),
@@ -424,7 +424,7 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
         resume.experience.map((exp) => ({
           target: targetKey({ section: "experience", itemId: exp.id }),
           title: titled(exp.role, exp.organization),
-          date: formatDateRange(exp.dates),
+          date: formatDateRange(exp.dates, spec.dateFormat),
           details:
             join(exp.type !== "full_time" && EXPERIENCE_TYPE_LABEL[exp.type], exp.location, exp.remote && "Remote") || undefined,
           bullets: { target: targetKey({ section: "experience", itemId: exp.id, field: "bullets" }), items: exp.bullets },
@@ -436,7 +436,7 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
         resume.projects.map((proj) => ({
           target: targetKey({ section: "projects", itemId: proj.id }),
           title: titled(proj.name, proj.role),
-          date: formatDateRange(proj.dates),
+          date: formatDateRange(proj.dates, spec.dateFormat),
           details: proj.techStack.length > 0 ? `Tech: ${proj.techStack.join(", ")}` : undefined,
           detailsTarget: targetKey({ section: "projects", itemId: proj.id, field: "techStack" }),
           body: proj.description ? (
@@ -494,7 +494,7 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
         resume.certifications.map((c) => ({
           target: targetKey({ section: "certifications", itemId: c.id }),
           title: titled(c.name, c.issuer),
-          date: formatPartialDate(c.date),
+          date: formatPartialDate(c.date, spec.dateFormat),
           details: c.credentialUrl ? (
             <p.Link href={c.credentialUrl} style={accent}>
               {displayUrl(c.credentialUrl)}
@@ -510,7 +510,7 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
         (resume[section] as readonly Highlight[]).map((h) => ({
           target: targetKey({ section, itemId: h.id }),
           title: titled(h.title, h.organization),
-          date: formatPartialDate(h.date),
+          date: formatPartialDate(h.date, spec.dateFormat),
           details: h.description,
           detailsTarget: targetKey({ section, itemId: h.id, field: "description" }),
         })),
