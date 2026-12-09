@@ -19,10 +19,10 @@
 -- only) is unchanged, so writing them never bumps updated_at.
 
 -- CHECK constraints pass on NULL, and `jsonb_typeof(x -> 'missing')` is NULL,
--- so every condition below tests presence explicitly (`?`) and the whole
--- expression is wrapped in coalesce(..., false): a missing field is refused,
--- never waved through. `case` guarantees jsonb_array_length only ever sees an
--- array (AND doesn't promise evaluation order).
+-- so each whole condition is wrapped in coalesce(..., false): a missing field
+-- (NULL) is refused, never waved through, and so is a JSON null ('null' is not
+-- 'number' / 'string' / 'array'). `case` guarantees jsonb_array_length only
+-- ever sees an array (AND doesn't promise evaluation order).
 
 alter table public.resumes
   add column card jsonb
@@ -30,7 +30,6 @@ alter table public.resumes
       card is null
       or coalesce(
         jsonb_typeof(card) = 'object'
-        and card ? 'v'
         and jsonb_typeof(card -> 'v') = 'number'
         and octet_length(card::text) <= 16384,
         false
@@ -42,8 +41,6 @@ alter table public.resumes
       or coalesce(
         case
           when jsonb_typeof(page_breaks) = 'object'
-            and page_breaks ? 'key'
-            and page_breaks ? 'breaks'
             and jsonb_typeof(page_breaks -> 'key') = 'string'
             and jsonb_typeof(page_breaks -> 'breaks') = 'array'
           then jsonb_array_length(page_breaks -> 'breaks') <= 50
