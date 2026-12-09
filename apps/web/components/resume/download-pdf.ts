@@ -8,8 +8,14 @@ import { formatPageBreaks } from "@resumora/templates";
  * `breaks`: the editor preview's page breaks for the saved document, so the
  * PDF's pages hold exactly what the preview showed. Without them the server
  * breaks the pages itself, with the same rules.
+ *
+ * Resolves with the number of "[X]"-style placeholders still in the resume
+ * (from the route's `X-Resume-Placeholders`), so the caller can warn.
  */
-export async function downloadResumePdf(id: string, { breaks }: { breaks?: readonly number[] } = {}): Promise<void> {
+export async function downloadResumePdf(
+  id: string,
+  { breaks }: { breaks?: readonly number[] } = {},
+): Promise<{ placeholders: number }> {
   const query = breaks && breaks.length > 0 ? `?breaks=${formatPageBreaks(breaks)}` : "";
   let response: Response;
   try {
@@ -42,4 +48,5 @@ export async function downloadResumePdf(id: string, { breaks }: { breaks?: reado
     // Let the browser start the download before releasing the blob.
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
+  return { placeholders: Number(response.headers.get("X-Resume-Placeholders")) || 0 };
 }

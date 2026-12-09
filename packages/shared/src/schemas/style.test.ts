@@ -48,6 +48,13 @@ describe("meta.style", () => {
     expect(withStyle(style).success).toBe(false);
   });
 
+  it("header alignment: left or center only", () => {
+    expect(withStyle({ headerAlign: "left" }).success).toBe(true);
+    expect(withStyle({ headerAlign: "center" }).success).toBe(true);
+    expect(withStyle({ headerAlign: "right" }).success).toBe(false);
+    expect(withStyle({ headerAlign: "CENTER" }).success).toBe(false);
+  });
+
   it("drops unknown keys", () => {
     expect(ResumeStyleSchema.parse({ font: "arimo", color: "red" })).toEqual({ font: "arimo" });
   });

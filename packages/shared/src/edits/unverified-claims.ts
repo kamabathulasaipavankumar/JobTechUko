@@ -1,6 +1,7 @@
 import type { Resume } from "../schemas/resume";
 import { PRAISE_TERMS } from "./lexicon";
-import { PLACEHOLDER, corpusHas, resumeCorpus } from "./never-invent";
+import { corpusHas, resumeCorpus } from "./never-invent";
+import { PLACEHOLDER } from "./placeholders";
 import type { EditCore } from "./schema";
 
 /**

@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 export type Style = {
   flexDirection?: "row" | "column";
   flexWrap?: "wrap" | "nowrap";
-  justifyContent?: "flex-start" | "space-between";
+  justifyContent?: "flex-start" | "center" | "space-between";
   alignItems?: "flex-start" | "baseline" | "center";
   flexGrow?: number;
   flexShrink?: number;
@@ -30,6 +30,7 @@ export type Style = {
   fontStyle?: "normal" | "italic";
   lineHeight?: number;
   letterSpacing?: number;
+  textAlign?: "left" | "center";
   textTransform?: "uppercase" | "none";
   color?: string;
   backgroundColor?: string;

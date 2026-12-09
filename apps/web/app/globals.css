@@ -259,6 +259,7 @@
   background-color: var(--preview-mark);
 }
 [data-preview-page][data-show-draft] [data-draft] {
+  cursor: pointer;
   outline: 2px dashed var(--preview-mark-ring);
   outline-offset: 2px;
   border-radius: 2px;

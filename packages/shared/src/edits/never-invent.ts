@@ -1,5 +1,6 @@
 import type { Resume } from "../schemas/resume";
 import { FACT_TERMS } from "./lexicon";
+import { PLACEHOLDER } from "./placeholders";
 import type { EditCore } from "./schema";
 
 /**
@@ -45,8 +46,6 @@ export type NeverInventResult =
   | { ok: true }
   | { ok: false; reason: "number" | "term"; found: string[]; checks: NeverInventCheck[] };
 
-/** "[X]", "[N]%", "[number]", "[X] users": allowed placeholders. */
-export const PLACEHOLDER = /\[[A-Za-z][A-Za-z ]{0,14}\]%?/g;
 export const NUMBER = /\d+(?:[.,]\d+)*/g;
 
 /** Every string in the resume, lowercased and space-joined (the "facts" the AI may reuse). */

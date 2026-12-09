@@ -93,6 +93,7 @@ export function resolveSpec(base: TemplateSpec, style: ResumeStyle | undefined):
       nameSize: round(base.header.nameSize * headingFactor),
       headlineSize: round(base.header.headlineSize * bodyFactor),
       paddingBottom: round(base.header.paddingBottom * spacing),
+      align: style.headerAlign ?? base.header.align,
     },
     heading: {
       ...base.heading,

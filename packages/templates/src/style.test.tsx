@@ -166,6 +166,59 @@ describe("HTML preview applies the style", () => {
   });
 });
 
+describe("header alignment", () => {
+  /** The line on page 1 holding `text` (every run at its height): left edge and centre (pt). */
+  async function line(pdf: Buffer, text: string) {
+    const doc = await getDocumentProxy(new Uint8Array(pdf));
+    const items = ((await (await doc.getPage(1)).getTextContent()).items as { str: string; transform: number[]; width: number }[]).filter(
+      (i) => i.str.trim(),
+    );
+    const it = items.find((i) => i.str.includes(text) || text.startsWith(i.str.trim()));
+    if (!it) throw new Error(`no text run for ${text}`);
+    const row = items.filter((i) => Math.abs(i.transform[5]! - it.transform[5]!) < 0.5);
+    const left = Math.min(...row.map((i) => i.transform[4]!));
+    const right = Math.max(...row.map((i) => i.transform[4]! + i.width));
+    return { left, centre: (left + right) / 2 };
+  }
+  const PAGE_CENTRE = 595.28 / 2;
+
+  it("defaults to the template's look (left) and Reset (no style) clears it", () => {
+    for (const id of TEMPLATE_IDS) {
+      expect(getTemplateSpec(id).header.align).toBe("left");
+      expect(getResumeSpec(styled(onePageResume, id, { headerAlign: "center" })).header.align).toBe("center");
+      expect(getResumeSpec(styled(onePageResume, id, undefined)).header.align).toBe("left");
+    }
+  });
+
+  it("is part of the layout key", () => {
+    expect(layoutKey(styled(onePageResume, "classic", { headerAlign: "center" }))).not.toBe(layoutKey(styled(onePageResume, "classic", {})));
+  });
+
+  it.each(TEMPLATE_IDS)("%s: the preview centres name, headline and contact line", (id) => {
+    const left = renderToStaticMarkup(<ResumeTemplate resume={styled(onePageResume, id, {})} embedded />);
+    const centre = renderToStaticMarkup(<ResumeTemplate resume={styled(onePageResume, id, { headerAlign: "center" })} embedded />);
+    expect(left).not.toContain("text-align:center");
+    expect(left).not.toContain("justify-content:center");
+    expect(centre).toMatch(/data-target="personal::fullName"[^>]*text-align:center/);
+    expect(centre).toMatch(/data-target="personal::headline"[^>]*text-align:center/);
+    expect(centre.match(/justify-content:center/g)).toHaveLength(1);
+  });
+
+  it.each(TEMPLATE_IDS)("%s: the PDF puts the name, headline and contact line on the left or centred", async (id) => {
+    const { fullName, headline, email } = onePageResume.personal;
+    const leftPdf = await renderResumePdf(styled(onePageResume, id, {}));
+    const centrePdf = await renderResumePdf(styled(onePageResume, id, { headerAlign: "center" }));
+    const margin = getResumeSpec(styled(onePageResume, id, {})).page.paddingX;
+    for (const text of [fullName, headline!, email]) {
+      const l = await line(leftPdf, text);
+      const c = await line(centrePdf, text);
+      expect(l.left, text).toBeCloseTo(margin, 0);
+      expect(c.left, text).toBeGreaterThan(l.left + 5);
+      expect(Math.abs(c.centre - PAGE_CENTRE), text).toBeLessThan(2);
+    }
+  });
+});
+
 describe("the PDF honours each setting", () => {
   it.each(RESUME_FONT_IDS)("embeds %s (and no other resume font)", async (font) => {
     const pdf = await renderResumePdf(styled(onePageResume, "classic", { font }));

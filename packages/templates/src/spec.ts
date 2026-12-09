@@ -55,6 +55,8 @@ export type TemplateSpec = {
     readonly paddingBottom: number;
     /** Contact items: "gap" uses spacing, "separator" prints " | " between items. */
     readonly contact: "gap" | "separator";
+    /** Name, headline and contact line: left-aligned or centred (`meta.style.headerAlign` overrides). */
+    readonly align: "left" | "center";
   };
   readonly heading: {
     /** rule: line under the title; bar: accent bar on the left; plain: title only. */

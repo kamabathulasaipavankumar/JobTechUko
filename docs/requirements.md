@@ -38,12 +38,12 @@ Status: **Done** (shipped on `main`), **Partial** (some parts exist), **Planned*
 | F2 | Resume editor: 11 sections, autosave, validation, reorder, undo delete | Done; partial for customization | Accepting AI changes goes through the editor (B1/B8 fixed in 2.3). No UI for section order/visibility or target role yet (2.9). |
 | F3 | Live A4 preview: separate A4 pages, page count, page breaks identical to the downloaded PDF | Done | Multi-page fixed (`fix-multipage`): headings never end a page, an entry's title stays with its first bullet, long lists split between bullets. The editor sends the preview's breaks with the download; dashboard downloads break by the same rules (rarely one block differs). |
 | F4 | Templates: Classic, Modern, Compact (single-column, ATS-friendly) | Done | Same spec renders HTML and PDF. |
-| F5 | Template customization (accent color, font size, spacing, section order and visibility) | Partly done (PR B: font, text/heading size, line/section spacing, margins, accent, date format and "Fit to one page" in design mode's Style tab (`?view=design`, settings beside the live preview); section order and visibility still planned) | `meta.style`, `resolveSpec` |
+| F5 | Template customization (accent color, font size, spacing, section order and visibility) | Partly done (PR B: font, text/heading size, line/section spacing, margins, accent, date format, header alignment (left / center) and "Fit to one page" in design mode's Style tab (`?view=design`, settings beside the live preview); section order and visibility still planned) | `meta.style`, `resolveSpec` |
 | F6 | PDF export | Done | Free, no quota. |
 | F7 | DOCX export | Planned (2.9) | |
 | F8 | Upload and parse an existing resume (PDF, DOCX, pasted text) into `ResumeSchema` | Done (2.4) | `POST /api/import` + review screen at `/resume/import`. Contacts are redacted before the AI; values not in the file are dropped in code. The landing page still never uploads (the student picks the file again after sign-up). |
 | F9 | Rule-based ATS score (free, instant, no AI) | Done (2.3) | `scoreResume` in shared (5 weighted categories, targeted tips); live in the editor, badge on dashboard cards (`resumes.ats_score`). |
-| F10 | AI resume analysis (section-by-section feedback with suggested edits) | Done (2.3; reworked in 2.4b) | Metered (analysis quota). Proposals pass code-level never-invent and never-drop filters; latest result stored with a content hash. 2.4b: streamed progress with Cancel, AI-rated priority, drafts in the preview. |
+| F10 | AI resume analysis (section-by-section feedback with suggested edits) | Done (2.3; reworked in 2.4b) | Metered (analysis quota). Proposals pass code-level never-invent and never-drop filters; latest result stored with a content hash. 2.4b: streamed progress with Cancel, AI-rated priority, drafts in the preview. PR B: every card is editable (inline Edit, also from a click on its draft), Accept applies the student's version directly; placeholders ("[X]%") get fill-in inputs (numbers only where a number goes) and block Accept until filled, or "Accept without this part"; a top-bar chip and a download warning catch any placeholder left in the resume. |
 | F11 | Jobs: save a JD (title, company, link, text) | Planned (2.5) | The same table backs the tracker (F15). |
 | F12 | JD tailoring with keyword handling and clarifying questions | Planned (2.5) | Metered. See §2.1. |
 | F13 | AI chat assistant in the editor that proposes structured edits as accept / decline / edit cards | Planned (2.6) | Daily message limit. |
@@ -205,7 +205,7 @@ Full CRUD for the owner. Cap: 50 per user.
 - **`TailoringResultSchema`:** keyword findings, questions, edits, a short summary.
 - **`AnalysisResultSchema`:** a score by section, issues, edits.
 - **`CoverLetterSchema`.**
-- **`ResumeSchema.meta` additions** (non-breaking, defaults keep v1 valid): `style` for F5 (**done**, `schemas/style.ts`: `font`, `bodySize`/`headingSize`/`lineSpacing`/`sectionSpacing` as % of the template, `marginX`/`marginY` in inches, `accent` from a curated list, `dateFormat`; every field optional = template default). Use the existing `sectionOrder`/`targetRole`; hidden sections stay "not listed in `sectionOrder`".
+- **`ResumeSchema.meta` additions** (non-breaking, defaults keep v1 valid): `style` for F5 (**done**, `schemas/style.ts`: `font`, `bodySize`/`headingSize`/`lineSpacing`/`sectionSpacing` as % of the template, `marginX`/`marginY` in inches, `accent` from a curated list, `dateFormat`, `headerAlign`; every field optional = template default). Use the existing `sectionOrder`/`targetRole`; hidden sections stay "not listed in `sectionOrder`".
 
 ### 5.7 Profile additions for privacy
 

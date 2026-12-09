@@ -4,13 +4,13 @@ import { CONCEPT_TERMS, FACT_TERMS } from "./lexicon";
 import {
   ACRONYM,
   NUMBER,
-  PLACEHOLDER,
   TECH_SHAPE,
   corpusHas,
   corpusNumbers,
   corpusOf,
   isSentenceStart,
 } from "./never-invent";
+import { PLACEHOLDER } from "./placeholders";
 import type { EditCore, ResumeEdit } from "./schema";
 
 /**

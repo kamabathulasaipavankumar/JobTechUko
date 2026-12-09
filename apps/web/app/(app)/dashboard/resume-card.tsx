@@ -73,7 +73,11 @@ export function ResumeCard({ id, title, updatedLabel, atsScore = null }: Props) 
     setError(null);
     toast.promise(downloadResumePdf(id), {
       loading: "Preparing your PDF…",
-      success: "PDF downloaded",
+      // The editor warns before downloading; here the card has no resume data, so warn after.
+      success: ({ placeholders }) =>
+        placeholders > 0
+          ? `PDF downloaded, but it still has ${placeholders === 1 ? "a blank" : `${placeholders} blanks`} like [X]. Open the resume to fill ${placeholders === 1 ? "it" : "them"} in.`
+          : "PDF downloaded",
       error: (e: unknown) => {
         const message = e instanceof Error ? e.message : "Couldn't download the PDF. Please try again.";
         setError(message);

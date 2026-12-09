@@ -283,6 +283,7 @@ function Header({ resume, spec, p }: Ctx): ReactNode {
         )
       : items;
 
+  const center = header.align === "center";
   const box: Style =
     header.variant === "band"
       ? {
@@ -310,16 +311,25 @@ function Header({ resume, spec, p }: Ctx): ReactNode {
           lineHeight: 1.15,
           letterSpacing: -0.01 * header.nameSize,
           color: ink,
+          textAlign: header.align,
         }}
       >
         {personal.fullName}
       </p.Text>
       {personal.headline ? (
-        <p.Text target={PERSONAL("headline")} style={{ fontSize: header.headlineSize, color: muted }}>
+        <p.Text target={PERSONAL("headline")} style={{ fontSize: header.headlineSize, color: muted, textAlign: header.align }}>
           {personal.headline}
         </p.Text>
       ) : null}
-      <p.Box style={{ flexDirection: "row", flexWrap: "wrap", columnGap: header.contact === "separator" ? 4.5 : 7.5, rowGap: 1.5 }}>
+      <p.Box
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: center ? "center" : "flex-start",
+          columnGap: header.contact === "separator" ? 4.5 : 7.5,
+          rowGap: 1.5,
+        }}
+      >
         {separated}
       </p.Box>
     </p.Box>

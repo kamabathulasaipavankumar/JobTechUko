@@ -32,6 +32,7 @@ export function ResumePreviewPane({
   highlight,
   draftTargets,
   showDraft = true,
+  onDraftClick,
   onHighlightElement,
   onPagination,
   className,
@@ -52,6 +53,8 @@ export function ResumePreviewPane({
   draftTargets?: readonly (readonly string[])[];
   /** false: hide the draft marks ("Hide changes"), to see the clean result. */
   showDraft?: boolean;
+  /** A click on a draft change in the page (its index in `draftTargets`): the editor opens its card's editor. */
+  onDraftClick?: (index: number) => void;
   /** The highlighted element (or null), for the connector line. */
   onHighlightElement?: (element: HTMLElement | null) => void;
   /** The page breaks shown, whenever they change (the editor sends them with a download). */
@@ -85,7 +88,19 @@ export function ResumePreviewPane({
     };
     page.querySelectorAll("[data-highlight]").forEach((el) => el.removeAttribute("data-highlight"));
     page.querySelectorAll("[data-draft]").forEach((el) => el.removeAttribute("data-draft"));
-    for (const keys of draftTargets ?? []) find(keys).forEach((el) => el.setAttribute("data-draft", ""));
+    page.querySelectorAll("[data-draft-index]").forEach((el) => {
+      el.removeAttribute("data-draft-index");
+      el.removeAttribute("title");
+    });
+    (draftTargets ?? []).forEach((keys, index) =>
+      find(keys).forEach((el) => {
+        el.setAttribute("data-draft", "");
+        if (onDraftClick) {
+          el.setAttribute("data-draft-index", String(index));
+          el.setAttribute("title", "Edit this change");
+        }
+      }),
+    );
 
     const marked = highlight?.length ? find(highlight) : [];
     marked.forEach((el) => el.setAttribute("data-highlight", ""));
@@ -154,6 +169,11 @@ export function ResumePreviewPane({
         data-preview-page
         data-show-draft={showDraft || undefined}
         data-page-count={pageCount}
+        // Mouse shortcut only: each draft's card has the same "Edit" as a button.
+        onClick={(e) => {
+          const mark = (e.target as HTMLElement).closest<HTMLElement>("[data-draft-index]");
+          if (mark && showDraft && onDraftClick) onDraftClick(Number(mark.dataset.draftIndex));
+        }}
         className="flex flex-col gap-6 pb-1"
       >
         <ResumeTemplate

@@ -1,9 +1,17 @@
 "use client";
 
-import type { SuggestionPriority } from "@resumora/shared";
-import { CheckIcon, CircleAlertIcon, EyeIcon, PencilIcon, SparklesIcon, WrenchIcon, XIcon } from "lucide-react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import {
+  fillPlaceholders,
+  findPlaceholders,
+  placeholderValueError,
+  removePlaceholderParts,
+  type PlaceholderSlot,
+  type SuggestionPriority,
+} from "@resumora/shared";
+import { CheckIcon, CircleAlertIcon, EyeIcon, PencilIcon, ScissorsIcon, SparklesIcon, WrenchIcon, XIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -27,9 +35,13 @@ type Actions =
   | {
       kind: "ai";
       op: "replace" | "add" | "remove";
+      /** The text it changes (a replace): "Accept without this part" isn't offered when it would leave that text as it is. */
+      before?: string | null;
       after: string | null | undefined;
-      /** Shows the change as a draft in the preview (optionally with the student's own text). */
+      /** Shows the change as a draft in the preview (with the student's text: placeholders filled, edits made). */
       onFixWithAi: (text: string) => void;
+      /** Applies the change with this text straight away (one undo step). Never called with a placeholder left. */
+      onAccept: (text: string) => void;
       onDecline: () => void;
     };
 
@@ -40,6 +52,13 @@ type Actions =
  * improve", "Why and how to fix" and its actions. Hovering, focusing or
  * tapping it highlights the exact place in the preview (`onHighlight`).
  * Knows nothing about resumes, so tailoring and chat can reuse it.
+ *
+ * The student is always in control of the text: "Edit" opens the AI's version
+ * for editing (also while it's a draft in the preview), and every placeholder
+ * ("[X]%", "[N]") gets its own input ("Fill in: [X]% → 40"). Accept and "Fix
+ * with AI" stay disabled until each one is filled (numbers only where a number
+ * goes); "Accept without this part" drops the clause that needs it instead.
+ * A placeholder never reaches the resume from here.
  */
 export function SuggestionCard({
   id,
@@ -54,6 +73,7 @@ export function SuggestionCard({
   onShowInPreview,
   onHighlight,
   tour,
+  editRequest,
 }: {
   id: string;
   /** "Experience · R&D Software Engineer, Ninestars · bullet 1" */
@@ -70,13 +90,54 @@ export function SuggestionCard({
   onHighlight: (element: HTMLElement | null) => void;
   /** Marks this card (and its main button) for the guided tour. */
   tour?: boolean;
+  /** Changes when something outside asks to edit this card (a click on its draft in the preview). */
+  editRequest?: number;
 }) {
   const ref = useRef<HTMLElement>(null);
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(actions.kind === "ai" ? (actions.after ?? "") : "");
-  const editId = useId();
-  const canAct = status === "pending" && !blockedReason;
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isAi = actions.kind === "ai";
+  const aiAfter = actions.kind === "ai" ? (actions.after ?? "") : "";
+  const [editing, setEditing] = useState(false);
+  // The student's version: the AI's text until they fill a placeholder or edit it.
+  const [text, setText] = useState(aiAfter);
+  const [values, setValues] = useState<string[]>([]);
+  const editId = useId();
+  const canAct = (status === "pending" || status === "draft") && !blockedReason;
+  const takesText = actions.kind === "ai" && actions.op !== "remove";
+
+  const slots = takesText ? findPlaceholders(text) : [];
+  const filled = slots.length === 0 || slots.every((slot, i) => placeholderValueError(slot, values[i] ?? "") === null);
+  const result = takesText ? fillPlaceholders(text, values).trim() : aiAfter;
+  const ready = canAct && filled && (!takesText || result.length > 0);
+  const trimmed = slots.length > 0 ? removePlaceholderParts(fillPlaceholders(text, values)) : null;
+  const withoutPart = trimmed !== null && trimmed !== (actions.kind === "ai" ? actions.before?.trim() : undefined) ? trimmed : null;
+
+  const startEditing = () => {
+    // Values filled so far become part of the text being edited.
+    setText(fillPlaceholders(text, values));
+    setValues([]);
+    setEditing(true);
+  };
+  // A new edit request (a click on this draft in the preview) opens the editor
+  // (adjusted during render), then scrolls to it and focuses the text.
+  const [seenRequest, setSeenRequest] = useState(editRequest);
+  if (editRequest !== seenRequest) {
+    setSeenRequest(editRequest);
+    if (takesText && !editing) startEditing();
+  }
+  const focusedRequest = useRef(editRequest);
+  useEffect(() => {
+    if (editRequest === focusedRequest.current) return;
+    focusedRequest.current = editRequest;
+    ref.current?.scrollIntoView({ block: "nearest" });
+    textareaRef.current?.focus();
+  }, [editRequest]);
+
+  const accept = (value: string) => {
+    if (actions.kind !== "ai") return;
+    actions.onAccept(value);
+    setEditing(false);
+  };
 
   return (
     <section
@@ -139,17 +200,39 @@ export function SuggestionCard({
         <h4 className="text-sm font-semibold">
           What to improve
         </h4>
-        {editing && isAi ? (
+        {editing && takesText ? (
           <div className="flex flex-col gap-2">
             <label htmlFor={editId} className="text-sm font-medium">
               Your version
             </label>
-            <Textarea id={editId} value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={600} autoFocus />
-            <p className="text-xs text-muted-foreground">Fill in any placeholder like [X] with your real number.</p>
+            <Textarea
+              ref={textareaRef}
+              id={editId}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              rows={3}
+              maxLength={600}
+              autoFocus
+            />
+            <p className="text-xs text-muted-foreground">Change anything you like. It goes into your resume exactly as you write it.</p>
           </div>
         ) : (
           <div className="text-sm">{whatToImprove}</div>
         )}
+        {slots.length > 0 && status !== "fixed" && status !== "stale" ? (
+          <PlaceholderInputs
+            slots={slots}
+            values={values}
+            onChange={(i, v) => setValues((prev) => Object.assign([...prev], { [i]: v }))}
+            disabled={!canAct}
+          />
+        ) : null}
+        {slots.length > 0 && !editing && filled ? (
+          <p className="text-sm">
+            <span className="font-medium">Will read: </span>
+            {result}
+          </p>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-1">
@@ -170,65 +253,165 @@ export function SuggestionCard({
         </p>
       ) : null}
 
-      {status === "fixed" ? null : status === "draft" ? (
-        <p className="text-sm text-muted-foreground">Shown in the preview as a draft. Accept or decline it there.</p>
-      ) : actions.kind === "rule" ? (
+      {status === "fixed" || status === "stale" ? null : actions.kind === "rule" ? (
         <Button variant="outline" className="w-full sm:w-auto sm:self-start" onClick={actions.onFix} aria-label={`Fix: ${location}`}>
           <WrenchIcon data-icon="inline-start" aria-hidden />
           Fix
         </Button>
-      ) : editing ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Button
-            variant="outline"
-            className="w-full sm:w-auto"
-            disabled={!canAct || !text.trim()}
-            onClick={() => {
-              actions.onFixWithAi(text.trim());
-              setEditing(false);
-            }}
-          >
-            <EyeIcon data-icon="inline-start" aria-hidden />
-            Preview my version
-          </Button>
-          <Button variant="ghost" className="w-full sm:w-auto" onClick={() => setEditing(false)}>
-            Cancel
-          </Button>
-        </div>
       ) : (
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Button
-            variant="outline"
-            className="w-full sm:w-auto"
-            disabled={!canAct}
-            aria-label={`Fix with AI: ${location}`}
-            data-tour={tour ? "fix-with-ai" : undefined}
-            onClick={() => actions.onFixWithAi(actions.after ?? "")}
-          >
-            <SparklesIcon data-icon="inline-start" aria-hidden />
-            Fix with AI
-          </Button>
-          {actions.op !== "remove" ? (
-            <Button
-              variant="ghost"
-              className="w-full sm:w-auto"
-              disabled={!canAct}
-              aria-label={`Edit, then preview: ${location}`}
-              onClick={() => {
-                setText(actions.after ?? "");
-                setEditing(true);
-              }}
-            >
-              <PencilIcon data-icon="inline-start" aria-hidden />
-              Edit
-            </Button>
+        <div className="flex flex-col gap-2">
+          {status === "draft" && !editing ? (
+            <p className="text-sm text-muted-foreground">Shown in the preview as a draft. Accept or decline it there, or edit it here.</p>
           ) : null}
-          <Button variant="ghost" className="w-full sm:w-auto" aria-label={`Decline suggestion: ${location}`} onClick={actions.onDecline}>
-            <XIcon data-icon="inline-start" aria-hidden />
-            Decline
-          </Button>
+          {slots.length > 0 && !filled && canAct ? (
+            <p className="text-xs text-muted-foreground" id={`${editId}-why-disabled`}>
+              Fill in {slots.length === 1 ? "the blank" : "every blank"} to accept, or accept without that part.
+            </p>
+          ) : null}
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            {editing || status === "pending" ? (
+              <Button
+                variant="outline"
+                className="w-full sm:w-auto"
+                disabled={!ready}
+                aria-describedby={slots.length > 0 && !filled ? `${editId}-why-disabled` : undefined}
+                aria-label={`Accept${editing ? " my version" : ""}: ${location}`}
+                onClick={() => accept(result)}
+              >
+                <CheckIcon data-icon="inline-start" aria-hidden />
+                {editing ? "Accept my version" : "Accept"}
+              </Button>
+            ) : null}
+            {withoutPart && canAct ? (
+              <Button
+                variant="ghost"
+                className="w-full sm:w-auto"
+                aria-label={`Accept without this part: ${location}`}
+                title={withoutPart}
+                onClick={() => accept(withoutPart)}
+              >
+                <ScissorsIcon data-icon="inline-start" aria-hidden />
+                Accept without this part
+              </Button>
+            ) : null}
+            {editing ? (
+              <>
+                <Button
+                  variant="ghost"
+                  className="w-full sm:w-auto"
+                  disabled={!ready}
+                  onClick={() => {
+                    actions.onFixWithAi(result);
+                    setEditing(false);
+                  }}
+                >
+                  <EyeIcon data-icon="inline-start" aria-hidden />
+                  Preview my version
+                </Button>
+                <Button variant="ghost" className="w-full sm:w-auto" onClick={() => setEditing(false)}>
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <>
+                {status === "pending" ? (
+                  <Button
+                    variant="ghost"
+                    className="w-full sm:w-auto"
+                    disabled={!ready}
+                    aria-label={`Fix with AI: ${location}`}
+                    data-tour={tour ? "fix-with-ai" : undefined}
+                    onClick={() => actions.onFixWithAi(result)}
+                  >
+                    <SparklesIcon data-icon="inline-start" aria-hidden />
+                    Fix with AI
+                  </Button>
+                ) : null}
+                {takesText ? (
+                  <Button
+                    variant="ghost"
+                    className="w-full sm:w-auto"
+                    disabled={!canAct}
+                    aria-label={`Edit: ${location}`}
+                    onClick={startEditing}
+                  >
+                    <PencilIcon data-icon="inline-start" aria-hidden />
+                    Edit
+                  </Button>
+                ) : null}
+                {status === "pending" ? (
+                  <Button variant="ghost" className="w-full sm:w-auto" aria-label={`Decline suggestion: ${location}`} onClick={actions.onDecline}>
+                    <XIcon data-icon="inline-start" aria-hidden />
+                    Decline
+                  </Button>
+                ) : null}
+              </>
+            )}
+          </div>
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * "Fill in: [X]% → [ 40 ]%": one input per placeholder. A number slot takes
+ * numbers only (the error shows as soon as something else is typed).
+ */
+function PlaceholderInputs({
+  slots,
+  values,
+  onChange,
+  disabled,
+}: {
+  slots: PlaceholderSlot[];
+  values: readonly string[];
+  onChange: (index: number, value: string) => void;
+  disabled: boolean;
+}) {
+  const id = useId();
+  return (
+    <fieldset className="mt-1 flex flex-col gap-2 rounded-lg border border-dashed p-3" disabled={disabled}>
+      <legend className="px-1 text-sm font-medium">Fill in</legend>
+      {slots.map((slot, i) => {
+        const value = values[i] ?? "";
+        const error = value.trim() ? placeholderValueError(slot, value) : null;
+        const inputId = `${id}-${i}`;
+        return (
+          <div key={`${slot.start}-${slot.token}`} className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <label htmlFor={inputId} className="font-mono text-xs font-semibold">
+                <span className="sr-only">Fill in </span>
+                {slot.token}
+              </label>
+              <span aria-hidden className="text-muted-foreground">
+                →
+              </span>
+              <Input
+                id={inputId}
+                value={value}
+                onChange={(e) => onChange(i, e.target.value)}
+                inputMode={slot.numeric ? "decimal" : "text"}
+                placeholder={slot.numeric ? "Your number" : `Your ${slot.name.toLowerCase()}`}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `${inputId}-error` : undefined}
+                maxLength={60}
+                className={cn("w-auto min-w-0 flex-1", slot.numeric && "max-w-40")}
+              />
+              {slot.percent ? (
+                <span aria-hidden className="text-muted-foreground">
+                  %
+                </span>
+              ) : null}
+            </div>
+            {error ? (
+              <p id={`${inputId}-error`} className="text-xs font-medium text-destructive">
+                {error}
+              </p>
+            ) : null}
+          </div>
+        );
+      })}
+    </fieldset>
   );
 }

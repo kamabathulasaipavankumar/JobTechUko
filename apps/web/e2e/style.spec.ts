@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { extractText } from "unpdf";
+import { extractText, getDocumentProxy } from "unpdf";
 import {
   deleteAllResumes,
   downloadPdfFromEditor,
@@ -53,7 +53,11 @@ test.describe("style settings", () => {
       await sheet.getByTitle("Navy").click();
       await expect(sheet.getByRole("radio", { name: "Navy" })).toBeChecked();
       await sheet.locator("label").filter({ hasText: /^2024$/ }).click();
+      await sheet.locator("label").filter({ hasText: /^Center$/ }).click();
+      await expect(sheet.getByRole("radio", { name: "Center" })).toBeChecked();
       await closeSheet();
+      const name = previewPage(page).first().locator('[data-target="personal::fullName"]');
+      await expect(name).toHaveCSS("text-align", "center");
 
       const article = previewPage(page).first();
       await expect(article).toHaveAttribute("data-font", "tinos");
@@ -69,6 +73,7 @@ test.describe("style settings", () => {
       await expect(sheet.getByLabel("Font")).toHaveValue("tinos");
       await expect(sheet.getByText(/^110% · 9\.\dpt$/)).toBeVisible();
       await expect(sheet.getByRole("radio", { name: "Navy" })).toBeChecked();
+      await expect(sheet.getByRole("radio", { name: "Center" })).toBeChecked();
       await closeSheet();
     });
 
@@ -81,12 +86,19 @@ test.describe("style settings", () => {
       expect(bytes.toString("latin1")).not.toContain("+PlusJakartaSans");
       const { text } = await extractText(new Uint8Array(bytes), { mergePages: true });
       expect(text).toContain("Kavya Reddy");
+      // Centred header: the name starts well right of the left margin.
+      const doc = await getDocumentProxy(new Uint8Array(bytes));
+      const items = (await (await doc.getPage(1)).getTextContent()).items as { str: string; transform: number[]; width: number }[];
+      const nameItem = items.find((i) => i.str.includes("Kavya"));
+      expect(nameItem).toBeDefined();
+      expect(Math.abs(nameItem!.transform[4]! + nameItem!.width / 2 - 595.28 / 2)).toBeLessThan(40);
     });
 
     await test.step("Reset to template defaults, then Undo brings the style back", async () => {
       await openStyle();
       await sheet.getByRole("button", { name: "Reset to template defaults" }).click();
       await expect(sheet.getByLabel("Font")).toHaveValue("plus-jakarta-sans");
+      await expect(sheet.getByRole("radio", { name: "Left" })).toBeChecked();
       await expect(sheet.getByRole("button", { name: "Reset to template defaults" })).toBeDisabled();
       await closeSheet();
       await expect(previewPage(page).first()).toHaveAttribute("data-font", "plus-jakarta-sans");

@@ -2,6 +2,8 @@
 
 import {
   applyResumeEdits,
+  findResumePlaceholders,
+  hasPlaceholder,
   scoreResume,
   targetFallbacks,
   type AtsTarget,
@@ -20,6 +22,16 @@ import { renameResumeTitle, saveResumeData } from "@/app/(app)/resume/[id]/actio
 import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-dialog";
 import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AnalysisMode } from "./analysis/analysis-mode";
 import { DraftToolbar } from "./draft-toolbar";
@@ -256,6 +268,11 @@ export function ResumeEditor({
 
   const acceptDraft = useCallback(() => {
     if (!draft) return;
+    // Safety net: cards never draft a placeholder, but never write one unnoticed either.
+    if (draft.some((e) => hasPlaceholder(e.after))) {
+      toast.error("Fill in the [X]-style blanks on the suggestion card first.");
+      return;
+    }
     const outcome = applyEdits(draft, draft.length === 1 ? "AI change" : `${draft.length} AI changes`);
     if (!outcome.ok) {
       toast.error(outcome.kind === "blocked" ? `Fix the highlighted fields in ${outcome.sections.join(" and ")} first.` : outcome.message);
@@ -269,6 +286,42 @@ export function ResumeEditor({
       action: { label: "Undo", onClick: () => doUndo() },
     });
   }, [announce, applyEdits, doUndo, draft]);
+
+  /** "Accept" on a card: apply one AI change with the student's text now (B1, one undo step). */
+  const acceptSuggestion = useCallback(
+    (edit: StoredSuggestion) => {
+      if (hasPlaceholder(edit.after)) {
+        toast.error("Fill in every blank first.");
+        return false;
+      }
+      const outcome = applyEdits([edit], "AI change");
+      if (!outcome.ok) {
+        toast.error(outcome.kind === "blocked" ? `Fix the highlighted fields in ${outcome.sections.join(" and ")} first.` : outcome.message);
+        return false;
+      }
+      // The same change shown as a draft is done now.
+      setDraft((d) => {
+        const rest = d?.filter((e) => e.id !== edit.id) ?? null;
+        return rest?.length ? rest : null;
+      });
+      announce("Change applied. You can edit it any time in Edit mode.");
+      toast.success("Change applied", { duration: 8000, action: { label: "Undo", onClick: () => doUndo() } });
+      return true;
+    },
+    [announce, applyEdits, doUndo],
+  );
+
+  // A click on a draft in the preview opens that suggestion's editor (Analysis mode).
+  const [editRequest, setEditRequest] = useState<{ id: string; n: number } | null>(null);
+  const onDraftClick = useCallback(
+    (index: number) => {
+      const edit = draft?.[index];
+      if (!edit || edit.op === "remove") return;
+      setEditRequest((r) => ({ id: edit.id, n: (r?.n ?? 0) + 1 }));
+      selectView("analysis");
+    },
+    [draft, selectView],
+  );
 
   const declineDraft = useCallback(() => {
     setDraft(null);
@@ -372,6 +425,15 @@ export function ResumeEditor({
     setPageCount(pagination.breaks.length + 1);
   }, []);
 
+  // Safety net: "[X]"-style placeholders left anywhere in the resume (the top
+  // bar chip, and a warning before a download).
+  const placeholders = useMemo(() => findResumePlaceholders(doc), [doc]);
+  const [placeholderWarning, setPlaceholderWarning] = useState(false);
+  const showPlaceholder = useCallback(() => {
+    const first = placeholders[0];
+    if (first) goTo(first.target);
+  }, [goTo, placeholders]);
+
   const [downloading, setDownloading] = useState(false);
   const downloadPdf = useCallback(async () => {
     setDownloading(true);
@@ -395,6 +457,10 @@ export function ResumeEditor({
       setDownloading(false);
     }
   }, [docRef, flushAndWait, id, invalid]);
+  const requestDownload = useCallback(() => {
+    if (findResumePlaceholders(docRef.current).length > 0) setPlaceholderWarning(true);
+    else void downloadPdf();
+  }, [docRef, downloadPdf]);
 
   const current = getEditorSection(section);
   const invalidLabels = EDITOR_SECTIONS.filter((s) => invalid.has(s.key)).map((s) => s.label);
@@ -415,11 +481,13 @@ export function ResumeEditor({
         onRename={rename}
         saveStatus={<SaveStatus status={autosave.status} invalidSections={invalidLabels} onRetry={autosave.retry} />}
         atsScore={atsScore}
+        placeholderCount={placeholders.length}
+        onShowPlaceholder={showPlaceholder}
         onOpenAnalysis={() => selectView("analysis")}
         onTailor={() => selectView("tailoring")}
         onOpenTemplates={openDesign}
         designOpen={design}
-        onDownloadPdf={downloadPdf}
+        onDownloadPdf={requestDownload}
         downloading={downloading}
         onReportBug={() => setReportOpen(true)}
       />
@@ -516,6 +584,8 @@ export function ResumeEditor({
                 goTo={goTo}
                 draftIds={draftIds}
                 onDraft={startDraft}
+                onAccept={acceptSuggestion}
+                editRequest={editRequest}
                 onHighlight={onHighlight}
                 onShowInPreview={showInPreview}
                 onOpenTemplates={openDesign}
@@ -562,6 +632,7 @@ export function ResumeEditor({
               highlight={highlightKeys}
               draftTargets={draftResult?.ok ? draftTargets : undefined}
               showDraft={showDraftChanges}
+              onDraftClick={onDraftClick}
               onHighlightElement={onHighlightElement}
               onPagination={onPagination}
             />
@@ -571,6 +642,37 @@ export function ResumeEditor({
 
       {design ? null : <WorkspaceBottomTabs view={view} onChange={selectView} />}
       <ReportBugTab onClick={() => setReportOpen(true)} />
+      <AlertDialog open={placeholderWarning} onOpenChange={setPlaceholderWarning}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Your resume still contains {placeholders[0]?.token ?? "[X]"}. Fill it in first?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {placeholders.length === 1
+                ? "This blank would appear in your PDF exactly like that."
+                : `${placeholders.length} blanks would appear in your PDF exactly like that.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={() => {
+                void downloadPdf();
+              }}
+            >
+              Download anyway
+            </AlertDialogCancel>
+            <Button
+              onClick={() => {
+                setPlaceholderWarning(false);
+                showPlaceholder();
+              }}
+            >
+              Fill it in
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <PreviewConnector from={hover?.from ?? null} to={hover ? highlightEl : null} />
       <WorkspaceTour
         steps={tour.steps}

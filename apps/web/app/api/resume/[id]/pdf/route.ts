@@ -1,4 +1,4 @@
-import { parseStoredResume, pdfFileName } from "@resumora/shared";
+import { findResumePlaceholders, parseStoredResume, pdfFileName } from "@resumora/shared";
 import { parsePageBreaks } from "@resumora/templates";
 import { renderResumePdfChecked } from "@resumora/templates/pdf";
 import { getCurrentUser } from "@/lib/auth";
@@ -13,6 +13,9 @@ import { getResume } from "@/lib/resumes";
  * ignored, and so are breaks whose pages don't fit in react-pdf (measured in
  * another browser, say): react-pdf then breaks the pages itself, with the same
  * rules (`renderResumePdfChecked`).
+ *
+ * `X-Resume-Placeholders`: how many "[X]"-style blanks are still in the
+ * resume, so a download from outside the editor (the dashboard) can warn.
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/resume/[id]/pdf">) {
   // Redirects to /login without a valid session (proxy.ts is not the security boundary).
@@ -55,6 +58,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/resume/[id]/
       "Content-Disposition": `attachment; filename="${fileName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
+      "X-Resume-Placeholders": String(findResumePlaceholders(resume).length),
     },
   });
 }

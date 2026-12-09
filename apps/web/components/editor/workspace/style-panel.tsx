@@ -3,9 +3,11 @@
 import {
   ACCENT_IDS,
   DATE_FORMATS,
+  HEADER_ALIGNS,
   STYLE_LIMITS,
   type AccentId,
   type DateFormat,
+  type HeaderAlign,
   type Resume,
   type ResumeFontId,
   type ResumeStyle,
@@ -22,6 +24,7 @@ import { SELECT_CLASS } from "../fields/field-utils";
 export type StyleField = keyof ResumeStyle;
 
 const DATE_LABEL: Record<DateFormat, string> = { short: "Aug 2024", numeric: "08/2024", year: "2024" };
+const ALIGN_LABEL: Record<HeaderAlign, string> = { left: "Left", center: "Center" };
 const MM_PER_INCH = 25.4;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -127,6 +130,15 @@ export function StylePanel({
         <p className="text-xs text-muted-foreground">All fonts are embedded in your PDF, so it looks the same everywhere.</p>
       </div>
 
+      <Segmented
+        legend="Header alignment"
+        hint="Your name, headline and contact line."
+        name="resume-header-align"
+        options={HEADER_ALIGNS.map((a) => ({ value: a, label: ALIGN_LABEL[a] }))}
+        value={style.headerAlign ?? base.header.align}
+        onChange={(a) => change("headerAlign", a)}
+      />
+
       <StepperSlider
         label="Text size"
         value={style.bodySize ?? 100}
@@ -199,27 +211,13 @@ export function StylePanel({
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium">Dates</legend>
-        <div className="grid grid-cols-3 gap-2">
-          {DATE_FORMATS.map((f) => (
-            <label
-              key={f}
-              className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border bg-card px-2 text-sm font-medium transition-colors duration-150 hover:border-primary has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background sm:min-h-9"
-            >
-              <input
-                type="radio"
-                name="resume-date-format"
-                value={f}
-                checked={(style.dateFormat ?? base.dateFormat) === f}
-                onChange={() => change("dateFormat", f)}
-                className="sr-only"
-              />
-              {DATE_LABEL[f]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <Segmented
+        legend="Dates"
+        name="resume-date-format"
+        options={DATE_FORMATS.map((f) => ({ value: f, label: DATE_LABEL[f] }))}
+        value={style.dateFormat ?? base.dateFormat}
+        onChange={(f) => change("dateFormat", f)}
+      />
 
       <div className="border-t pt-4">
         <Button
@@ -326,5 +324,40 @@ function Swatch({ name, checked, label, color, onSelect }: { name: string; check
       {/* Paper colour from the template palette (contrast-checked), not a UI token. */}
       <span aria-hidden className="size-7 rounded-full ring-1 ring-foreground/10" style={{ backgroundColor: color }} />
     </label>
+  );
+}
+
+/** A row of choices (radio group styled as a segmented control; 44px tall on phones). */
+function Segmented<T extends string>({
+  legend,
+  hint,
+  name,
+  options,
+  value,
+  onChange,
+}: {
+  legend: string;
+  hint?: string;
+  name: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">{legend}</legend>
+      {hint ? <p className="-mt-1 mb-1 text-xs text-muted-foreground">{hint}</p> : null}
+      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border bg-card px-2 text-sm font-medium transition-colors duration-150 hover:border-primary has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background sm:min-h-9"
+          >
+            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="sr-only" />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

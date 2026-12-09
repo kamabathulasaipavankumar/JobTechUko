@@ -40,6 +40,11 @@ export const DATE_FORMATS = ["short", "numeric", "year"] as const;
 export const DateFormatSchema = z.enum(DATE_FORMATS);
 export type DateFormat = z.output<typeof DateFormatSchema>;
 
+/** Where the name, headline and contact line sit. Missing = the template's own. */
+export const HEADER_ALIGNS = ["left", "center"] as const;
+export const HeaderAlignSchema = z.enum(HEADER_ALIGNS);
+export type HeaderAlign = z.output<typeof HeaderAlignSchema>;
+
 /** Slider limits, shared by the schema and the editor's controls. */
 export const STYLE_LIMITS = Object.freeze({
   /** % of the template's body size. */
@@ -69,5 +74,6 @@ export const ResumeStyleSchema = z.object({
   marginY: inches,
   accent: AccentIdSchema.optional(),
   dateFormat: DateFormatSchema.optional(),
+  headerAlign: HeaderAlignSchema.optional(),
 });
 export type ResumeStyle = z.output<typeof ResumeStyleSchema>;

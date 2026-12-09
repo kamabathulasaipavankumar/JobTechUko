@@ -6,7 +6,8 @@ import {
   atsTipKey,
   editStatus,
   formatResetDate,
-  hashResumeContent,
+    hashResumeContent,
+  hasPlaceholder,
   scoreResume,
   type AtsSuggestion,
   type AtsTarget,
@@ -29,6 +30,9 @@ import { locationLabel } from "./locations";
 import { ScoreRing } from "./score-ring";
 import { useAnalysisRun } from "./use-analysis-run";
 
+/** The suggestion with the student's text (a removal has none). */
+const withText = (s: StoredSuggestion, text: string) => (s.op === "remove" ? s : ({ ...s, after: text } as StoredSuggestion));
+
 const PRIORITY_ORDER: Record<SuggestionPriority, number> = { high: 0, medium: 1, low: 2 };
 /** Re-scoring is cheap, but bounded anyway. */
 const MAX_RESCORES = 8;
@@ -43,7 +47,10 @@ type Card =
  * tabs, sorted by priority.
  * - "Fix" on a rule tip jumps to the field (Edit mode).
  * - "Fix with AI" shows the AI change as a DRAFT in the preview (`onDraft`);
- *   only the draft toolbar's Accept changes the document (B1, one undo step).
+ *   the draft toolbar's Accept changes the document (B1, one undo step).
+ * - "Accept" on a card applies it at once (`onAccept`, also B1 and one undo
+ *   step), with the student's text: placeholders filled in, or edited freely.
+ *   The student's version is what the card then counts as "Fixed".
  * - "+N pts" appears only when re-scoring the resume with that change applied
  *   actually raises the score.
  * - Hover / focus / tap highlights the exact target in the preview.
@@ -59,6 +66,8 @@ export function AnalysisMode({
   goTo,
   draftIds,
   onDraft,
+  onAccept,
+  editRequest,
   onHighlight,
   onShowInPreview,
   onOpenTemplates,
@@ -77,6 +86,10 @@ export function AnalysisMode({
   draftIds: ReadonlySet<string>;
   /** Show these AI changes as a draft in the preview. */
   onDraft: (edits: StoredSuggestion[]) => void;
+  /** Apply this AI change now (with the student's text). Returns false if it couldn't be applied. */
+  onAccept: (edit: StoredSuggestion) => boolean;
+  /** A click on a draft in the preview: open that suggestion's editor. */
+  editRequest: { id: string; n: number } | null;
   onHighlight: (target: TargetLike | null, from: HTMLElement | null) => void;
   onShowInPreview: (target: TargetLike) => void;
   onOpenTemplates: () => void;
@@ -88,6 +101,9 @@ export function AnalysisMode({
   const [analysis, setAnalysis] = useState<StoredAnalysis | null>(initialAnalysis);
   const [used, setUsed] = useState(analysisUsage?.used ?? null);
   const [declined, setDeclined] = useState<ReadonlySet<string>>(new Set());
+  // The student's own version of a suggestion (filled in or edited), by id: once
+  // the resume holds it, that card is "Fixed", not "This part changed".
+  const [mine, setMine] = useState<ReadonlyMap<string, string>>(new Map());
   const [showDeclined, setShowDeclined] = useState(false);
   const [tab, setTab] = useState<"active" | "fixed">("active");
   const [announcement, setAnnouncement] = useState("");
@@ -103,6 +119,7 @@ export function AnalysisMode({
       (result: StoredAnalysis) => {
         setAnalysis(result);
         setDeclined(new Set());
+        setMine(new Map());
         setUsed((u) => (u === null ? u : u + 1));
         setTab("active");
         setBaseline((prev) => new Map([...prev, ...scoreResume(doc).suggestions.map((t) => [atsTipKey(t), t] as const)]));
@@ -143,7 +160,8 @@ export function AnalysisMode({
 
   const cards = useMemo(() => {
     const ai: Card[] = (analysis?.suggestions ?? []).map((s) => {
-      const state = editStatus(doc, s);
+      const own = mine.get(s.id);
+      const state = own !== undefined && editStatus(doc, withText(s, own)) === "applied" ? "applied" : editStatus(doc, s);
       const status: SuggestionStatus =
         state === "applied" ? "fixed" : state === "stale" ? "stale" : draftIds.has(s.id) ? "draft" : "pending";
       return { kind: "ai", key: `ai:${s.id}`, priority: s.priority ?? "medium", points: points.get(s.id) ?? 0, status, suggestion: s, declined: declined.has(s.id) };
@@ -160,16 +178,31 @@ export function AnalysisMode({
       active: all.filter((c) => c.status !== "fixed" && !(c.kind === "ai" && c.declined && !showDeclined)).sort(sort),
       fixed: all.filter((c) => c.status === "fixed").sort(sort),
     };
-  }, [analysis, ats.suggestions, baseline, declined, doc, draftIds, points, showDeclined]);
+  }, [analysis, ats.suggestions, baseline, declined, doc, draftIds, mine, points, showDeclined]);
 
   const actionableAi = cards.active.filter(
-    (c): c is Extract<Card, { kind: "ai" }> => c.kind === "ai" && c.status === "pending" && !c.declined && !blockedReason(c.suggestion),
+    (c): c is Extract<Card, { kind: "ai" }> =>
+      c.kind === "ai" &&
+      c.status === "pending" &&
+      !c.declined &&
+      !blockedReason(c.suggestion) &&
+      // A suggestion with a blank to fill ("[X]%") needs the student first: never in a bulk draft.
+      !hasPlaceholder(c.suggestion.after),
   );
   const list = tab === "active" ? cards.active : cards.fixed;
   const firstAiKey = cards.active.find((c) => c.kind === "ai" && c.status === "pending")?.key;
 
+  const remember = (s: StoredSuggestion, text: string) => {
+    if (s.op !== "remove" && text !== s.after) setMine((prev) => new Map(prev).set(s.id, text));
+  };
+
   function fixWithAi(s: StoredSuggestion, text: string) {
-    onDraft([{ ...s, after: s.op === "remove" ? s.after : text } as StoredSuggestion]);
+    remember(s, text);
+    onDraft([withText(s, text)]);
+  }
+
+  function accept(s: StoredSuggestion, text: string) {
+    if (onAccept(withText(s, text))) remember(s, text);
   }
 
   function decline(s: StoredSuggestion) {
@@ -389,11 +422,14 @@ export function AnalysisMode({
                     why={card.suggestion.reason}
                     blockedReason={blockedReason(card.suggestion)}
                     tour={card.key === firstAiKey}
+                    editRequest={editRequest?.id === card.suggestion.id ? editRequest.n : undefined}
                     actions={{
                       kind: "ai",
                       op: card.suggestion.op,
+                      before: card.suggestion.before,
                       after: card.suggestion.after,
                       onFixWithAi: (text) => fixWithAi(card.suggestion, text),
+                      onAccept: (text) => accept(card.suggestion, text),
                       onDecline: () => decline(card.suggestion),
                     }}
                     onShowInPreview={() => onShowInPreview(card.suggestion.target)}

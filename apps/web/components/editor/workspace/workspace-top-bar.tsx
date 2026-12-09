@@ -6,6 +6,7 @@ import {
   BugIcon,
   CheckIcon,
   ChevronDownIcon,
+  CircleAlertIcon,
   DownloadIcon,
   EllipsisVerticalIcon,
   FileTextIcon,
@@ -41,6 +42,8 @@ export function WorkspaceTopBar({
   onRename,
   saveStatus,
   atsScore,
+  placeholderCount = 0,
+  onShowPlaceholder,
   onOpenAnalysis,
   onTailor,
   onOpenTemplates,
@@ -53,6 +56,10 @@ export function WorkspaceTopBar({
   onRename: (title: string) => Promise<RenameOutcome>;
   saveStatus: ReactNode;
   atsScore: number;
+  /** "[X]"-style placeholders left in the resume (the safety net chip). */
+  placeholderCount?: number;
+  /** Jump to the first placeholder. */
+  onShowPlaceholder?: () => void;
   onOpenAnalysis: () => void;
   onTailor: () => void;
   onOpenTemplates: () => void;
@@ -101,6 +108,17 @@ export function WorkspaceTopBar({
             {atsScore}
           </span>
         </Button>
+
+        {placeholderCount > 0 ? (
+          <button
+            type="button"
+            onClick={onShowPlaceholder}
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-highlight px-3 text-sm font-semibold text-highlight-foreground ring-highlight-foreground hover:ring-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none md:min-h-8"
+          >
+            <CircleAlertIcon className="size-4" aria-hidden />
+            {placeholderCount} {placeholderCount === 1 ? "placeholder" : "placeholders"} to fill
+          </button>
+        ) : null}
 
         <Button className="hidden shrink-0 md:inline-flex" onClick={onTailor}>
           <TargetIcon data-icon="inline-start" aria-hidden />
