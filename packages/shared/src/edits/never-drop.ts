@@ -77,7 +77,7 @@ export function protectedTerms(before: string, resume: Resume): { numbers: strin
 }
 
 /** The entry an edit belongs to, in `resume`: the item, the Basics, or the summary. */
-function entryOf(resume: Resume, edit: EditCore): unknown {
+export function entryOf(resume: Resume, edit: EditCore): unknown {
   const { section, itemId } = edit.target;
   if (section === "personal") return resume.personal;
   if (section === "summary") return resume.summary ?? "";

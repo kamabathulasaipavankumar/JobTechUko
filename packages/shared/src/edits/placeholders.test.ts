@@ -60,6 +60,7 @@ describe("fillPlaceholders", () => {
 describe("removePlaceholderParts ('Accept without this part')", () => {
   const cases: [string, string | null][] = [
     // The fake analysis's own suggestions.
+    ["Built a placement tracker for students across two seasons for [N] users.", "Built a placement tracker for students across two seasons."],
     ["Built a placement tracker for students, improving results by [X]%.", "Built a placement tracker for students."],
     ["B.Tech CSE student · open to [role] roles", "B.Tech CSE student"],
     // One clause: drop the phrase with its lead-in and unit.

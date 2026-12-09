@@ -18,6 +18,9 @@ export const SuggestionPrioritySchema = z.enum(SUGGESTION_PRIORITIES);
 export type SuggestionPriority = z.infer<typeof SuggestionPrioritySchema>;
 const prioritized = z.object({ priority: SuggestionPrioritySchema.optional() });
 
+/** Suggestions shown per analysis. The post-filter keeps at most this many (highest priority first). */
+export const MAX_SUGGESTIONS = 8;
+
 /** An AI suggestion: a change proposal plus its priority. */
 export const AnalysisSuggestionSchema = z.intersection(EditCoreSchema, prioritized);
 export type AnalysisSuggestion = z.infer<typeof AnalysisSuggestionSchema>;
@@ -31,7 +34,7 @@ export const AnalysisResultSchema = z.object({
   strengths: z.array(line).max(5),
   gaps: z.array(line).max(5),
   sections: z.array(z.object({ section: AnalysisSectionSchema, feedback: z.string().trim().min(1).max(400) })).max(11),
-  suggestions: z.array(AnalysisSuggestionSchema).max(8),
+  suggestions: z.array(AnalysisSuggestionSchema).max(MAX_SUGGESTIONS),
 });
 export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
 
@@ -42,19 +45,34 @@ export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
  *   skill / organization / degree / tool the resume doesn't have
  * - unverifiedClaim: the new text adds unverifiable praise (PRAISE_TERMS:
  *   "proven ability", "expert", "high-traffic", ...) the resume doesn't use
+ * - unverifiedOutcome: the new text ended in an outcome clause the entry
+ *   doesn't state (", improving dashboard responsiveness"). The clause is CUT
+ *   and the suggestion kept; it's dropped only when nothing meaningful is left.
+ *   So this counts cuts, kept or not, and the reasons can add up to more than
+ *   `dropped` (which counts removed suggestions only).
  * - neverDrop: the new text removes a skill, technology, organization or
  *   number that the entry no longer has anywhere
  * - invalidTarget: not a valid edit as returned, an unknown or non-editable
  *   target, stale `before` text, or a result that fails the resume schema
+ * - addedItem: adds a line, item or section the resume doesn't have
+ *   ("Relevant coursework", a new achievement, a new bullet); only a skill
+ *   (skills list, tech stack) or an empty headline / summary may be added
+ * - badRewrite: a text rewrite that is a single word ("Express" as a bullet)
  * - duplicate: the same change proposed twice
+ * - overLimit: a usable proposal beyond MAX_SUGGESTIONS (lowest priority
+ *   first), or beyond the wire's hard cap of returned proposals
  */
 export const DROP_REASONS = [
   "neverInventNumber",
   "neverInventTerm",
   "unverifiedClaim",
+  "unverifiedOutcome",
   "neverDrop",
   "invalidTarget",
+  "addedItem",
+  "badRewrite",
   "duplicate",
+  "overLimit",
 ] as const;
 export type DropReason = (typeof DROP_REASONS)[number];
 /** A count; 0 when missing, so analyses stored before a reason existed still parse. */
@@ -87,7 +105,7 @@ export const NeverInventChecksSchema = z.object(
  */
 export const StoredAnalysisSchema = AnalysisResultSchema.omit({ suggestions: true }).extend({
   version: z.literal(1),
-  suggestions: z.array(StoredSuggestionSchema).max(8),
+  suggestions: z.array(StoredSuggestionSchema).max(MAX_SUGGESTIONS),
   dropped: z.number().int().min(0),
   /** Per-reason counts (analyses stored before this field have only `dropped`). */
   dropReasons: DropReasonsSchema.optional(),

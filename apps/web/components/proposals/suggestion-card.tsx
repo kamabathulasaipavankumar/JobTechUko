@@ -253,7 +253,8 @@ export function SuggestionCard({
         </p>
       ) : null}
 
-      {status === "fixed" || status === "stale" ? null : actions.kind === "rule" ? (
+      {/* Stale: the buttons stay (disabled) and Decline still works, so the card can be dismissed. */}
+      {status === "fixed" ? null : actions.kind === "rule" ? (
         <Button variant="outline" className="w-full sm:w-auto sm:self-start" onClick={actions.onFix} aria-label={`Fix: ${location}`}>
           <WrenchIcon data-icon="inline-start" aria-hidden />
           Fix
@@ -269,7 +270,7 @@ export function SuggestionCard({
             </p>
           ) : null}
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            {editing || status === "pending" ? (
+            {editing || status === "pending" || status === "stale" ? (
               <Button
                 variant="outline"
                 className="w-full sm:w-auto"
@@ -314,7 +315,7 @@ export function SuggestionCard({
               </>
             ) : (
               <>
-                {status === "pending" ? (
+                {status === "pending" || status === "stale" ? (
                   <Button
                     variant="ghost"
                     className="w-full sm:w-auto"
@@ -339,7 +340,7 @@ export function SuggestionCard({
                     Edit
                   </Button>
                 ) : null}
-                {status === "pending" ? (
+                {status === "pending" || status === "stale" ? (
                   <Button variant="ghost" className="w-full sm:w-auto" aria-label={`Decline suggestion: ${location}`} onClick={actions.onDecline}>
                     <XIcon data-icon="inline-start" aria-hidden />
                     Decline

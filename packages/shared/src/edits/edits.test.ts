@@ -8,6 +8,8 @@ import { diagnoseEdit, resolveEditItem } from "./diagnose";
 import { checkNeverDrop, protectedTerms } from "./never-drop";
 import { checkNeverInvent, inventedFindings, inventedTerms, resumeCorpus } from "./never-invent";
 import { checkUnverifiedClaims } from "./unverified-claims";
+import { cutUnverifiedOutcomes, trimUnverifiedOutcome } from "./unverified-outcomes";
+import { isAddedItem, isBadRewrite } from "./rewrite-rules";
 import { ResumeEditSchema, type ResumeEdit } from "./schema";
 import { targetFallbacks, targetKey } from "./target-key";
 
@@ -154,6 +156,16 @@ describe("never-invent validator", () => {
     expect(check("Built 17 REST endpoints in Node.js at Google.")).toMatchObject({ ok: false, reason: "number", checks: ["number", "properNoun"] });
     const addSkill = checkNeverInvent(resume, { id: "s", op: "add", target: { section: "skills", itemId: "sk-2", field: "skills" }, after: "Docker", reason: "r" });
     expect(addSkill).toMatchObject({ ok: false, reason: "term", checks: ["factTerm", "skillNotInResume"] });
+  });
+
+  it("the term list alone catches a lowercase tool the resume doesn't mention (factTerm)", () => {
+    expect(resumeCorpus(resume)).not.toContain("docker");
+    expect(check("Packaged the REST endpoints with docker for the UPI reconciliation dashboard.")).toEqual({
+      ok: false,
+      reason: "term",
+      found: ["docker"],
+      checks: ["factTerm"],
+    });
   });
 
   it("removals never invent anything", () => {
@@ -412,5 +424,145 @@ describe("no unverifiable praise (PRAISE_TERMS)", () => {
     const withClaim = ResumeSchema.parse({ ...sampleResume, summary: "Large-scale data pipelines are my focus." });
     expect(checkUnverifiedClaims(withClaim, replaceBullet("Built REST endpoints for large scale data pipelines."))).toEqual({ ok: true });
     expect(check("", "remove")).toEqual({ ok: true });
+  });
+});
+
+describe("no unverified outcomes (trailing outcome clauses)", () => {
+  const resume = ResumeSchema.parse({
+    ...sampleResume,
+    experience: [
+      ...sampleResume.experience,
+      {
+        id: "exp-2",
+        type: "internship",
+        role: "Software Developer Intern",
+        organization: "Example Foods Pvt. Ltd.",
+        bullets: ["Worked on the order service of a food delivery app that handles about 300 orders a day."],
+      },
+    ],
+  });
+  const replaceIn = (itemId: string, section: "experience" | "projects", before: string, after: string): ResumeEdit => ({
+    id: "o",
+    op: "replace",
+    target: { section, itemId, field: "bullets", index: 0 },
+    before,
+    after,
+    reason: "r",
+  });
+  const trim = (edit: ResumeEdit) => trimUnverifiedOutcome(resume, edit);
+
+  it("cuts the four outcome clauses seen in the v7 evals and keeps the rest", () => {
+    expect(
+      trim(replaceIn("exp-1", "experience", BULLET_0, "Designed and implemented 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard, enabling real‑time transaction matching.")),
+    ).toMatchObject({ status: "cut", edit: { after: "Designed and implemented 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard." } });
+    const QUERY = "Cut a slow report query from 4s to 300ms by adding PostgreSQL indexes.";
+    expect(
+      trim(replaceIn("exp-1", "experience", QUERY, "Reduced report query latency from 4s to 300ms by adding targeted PostgreSQL indexes, improving dashboard responsiveness.")),
+    ).toMatchObject({ status: "cut", edit: { after: "Reduced report query latency from 4s to 300ms by adding targeted PostgreSQL indexes." } });
+    const ORDERS = resume.experience[1]!.bullets[0]!;
+    expect(
+      trim(replaceIn("exp-2", "experience", ORDERS, "Contributed to the order service of a food delivery app processing about 300 orders a day, ensuring reliable order placement and status updates.")),
+    ).toMatchObject({ status: "cut", edit: { after: "Contributed to the order service of a food delivery app processing about 300 orders a day." } });
+    expect(
+      trim(replaceIn("proj-1", "projects", "Used by 400+ students across two batches.", "Adopted by 400+ students across two batches, streamlining placement drive tracking and increasing application visibility.")),
+    ).toMatchObject({ status: "cut", edit: { after: "Adopted by 400+ students across two batches." } });
+  });
+
+  it("also cuts after a dash, 'to' and 'which', placeholders included", () => {
+    const src = "built rest endpoints for a dashboard";
+    expect(cutUnverifiedOutcomes("Built REST endpoints for a dashboard — boosting team productivity.", src)).toEqual({ text: "Built REST endpoints for a dashboard.", cut: 1 });
+    expect(cutUnverifiedOutcomes("Built REST endpoints to improve dashboard speed.", src)).toEqual({ text: "Built REST endpoints.", cut: 1 });
+    expect(cutUnverifiedOutcomes("Built REST endpoints for a dashboard, which enabled faster audits.", src)).toEqual({ text: "Built REST endpoints for a dashboard.", cut: 1 });
+    expect(cutUnverifiedOutcomes("Built REST endpoints for a dashboard, reducing error rate by [X]%.", src).text).toBe("Built REST endpoints for a dashboard.");
+    expect(cutUnverifiedOutcomes("Built REST endpoints for a dashboard, thereby resulting in happier users.", src).cut).toBe(1);
+  });
+
+  it("fixes from the v6 baseline: lead-in words, 'and' clauses, numeric results, summaries", () => {
+    const src = "placement-cell portal for tracking drives and student applications.";
+    expect(cutUnverifiedOutcomes("Placement-cell portal for tracking campus drives and student applications, designed to streamline recruitment workflows.", src).text)
+      .toBe("Placement-cell portal for tracking campus drives and student applications.");
+    expect(cutUnverifiedOutcomes("Enhanced the order service, supporting ~300 daily orders and improving request handling reliability.", "worked on the order service that handles about 300 orders a day").text)
+      .toBe("Enhanced the order service, supporting ~300 daily orders.");
+    // "and improving" without an earlier comma is part of the student's own action.
+    expect(cutUnverifiedOutcomes("Designed and improving the order service.", "the order service").cut).toBe(0);
+    const QUERY = "Cut a slow report query from 4s to 300ms by adding PostgreSQL indexes.";
+    const numeric = replaceIn("exp-1", "experience", QUERY, "Optimized report query performance by adding PostgreSQL indexes, reducing execution time from 4s to 300ms.");
+    expect(trim(numeric)).toEqual({ status: "unchanged", edit: numeric });
+    // A summary sums up the resume: an activity stated elsewhere in it is kept.
+    const summary: ResumeEdit = {
+      id: "sum", op: "replace", target: { section: "summary", field: "summary" }, before: resume.summary!,
+      after: "Computer Science undergraduate with internship experience building REST APIs in Node.js/Express, optimizing PostgreSQL queries.",
+      reason: "r",
+    };
+    expect(trim(summary)).toEqual({ status: "unchanged", edit: summary });
+    // ...but not one the resume never mentions.
+    expect(trim({ ...summary, after: `${summary.after.replace(/\.$/, "")}, improving system scalability.` })).toMatchObject({
+      status: "cut",
+      edit: { after: summary.after },
+    });
+  });
+
+  it("keeps an outcome the original entry already states", () => {
+    const LOAD = "Reduced page load time by adding Redis caching to the product page.";
+    const doc = ResumeSchema.parse({ ...sampleResume, experience: [{ ...sampleResume.experience[0]!, bullets: [LOAD] }] });
+    const edit = replaceIn("exp-1", "experience", LOAD, "Added Redis caching to the product page, reducing page load time by [X]%.");
+    expect(trimUnverifiedOutcome(doc, edit)).toEqual({ status: "unchanged", edit });
+    // Same words, but the entry never says anything got better or faster: cut.
+    expect(cutUnverifiedOutcomes("Built the order service, improving the order service.", "built the order service").cut).toBe(1);
+  });
+
+  it("never touches a leading outcome verb (the student's own action)", () => {
+    const edit = replaceIn("exp-1", "experience", BULLET_0, "Improved the UPI reconciliation dashboard by building 6 REST endpoints in Node.js/Express.");
+    expect(trim(edit)).toEqual({ status: "unchanged", edit });
+    expect(cutUnverifiedOutcomes("Enabling faster audits was the goal. Built REST endpoints.", "built rest endpoints").cut).toBe(0);
+  });
+
+  it("rejects a suggestion that was only an outcome clause", () => {
+    // The rewrite only appended a clause: once cut, nothing changes.
+    expect(trim(replaceIn("exp-1", "experience", BULLET_0, BULLET_0.replace(/\.$/, ", improving performance.")))).toMatchObject({ status: "empty" });
+    // Too little left to be a bullet.
+    expect(trim(replaceIn("exp-1", "experience", BULLET_0, "Built endpoints, improving performance."))).toMatchObject({ status: "empty" });
+  });
+
+  it("leaves removals and skill / tech-stack entries alone", () => {
+    const add = { id: "a", op: "add", target: { section: "skills", itemId: "sk-2", field: "skills" }, after: "Supabase", reason: "r" } as ResumeEdit;
+    expect(trim(add)).toEqual({ status: "unchanged", edit: add });
+  });
+});
+
+describe("shape rules: addedItem and badRewrite", () => {
+  const edit = (e: Partial<ResumeEdit> & Pick<ResumeEdit, "op" | "target">) => ({ id: "r", reason: "r", ...e }) as ResumeEdit;
+
+  it("addedItem: a new line, item or section the resume doesn't have", () => {
+    // "Relevant coursework" as a new education highlight; a new bullet; text in an empty description.
+    expect(isAddedItem(edit({ op: "add", target: { section: "education", itemId: "edu-1", field: "highlights" }, after: "Relevant coursework: DBMS, OS." }))).toBe(true);
+    expect(isAddedItem(edit({ op: "add", target: { section: "experience", itemId: "exp-1", field: "bullets" }, after: "Wrote unit tests." }))).toBe(true);
+    expect(isAddedItem(edit({ op: "replace", target: { section: "positionsOfResponsibility", itemId: "por-1", field: "description" }, before: "", after: "Led a team of 8." }))).toBe(true);
+  });
+
+  it("addedItem: skills, tech stacks and an empty headline or summary may grow; rewrites never count", () => {
+    expect(isAddedItem(edit({ op: "add", target: { section: "skills", itemId: "sk-2", field: "skills" }, after: "Express" }))).toBe(false);
+    expect(isAddedItem(edit({ op: "add", target: { section: "projects", itemId: "proj-1", field: "techStack" }, after: "Supabase" }))).toBe(false);
+    expect(isAddedItem(edit({ op: "replace", target: { section: "summary", field: "summary" }, before: "", after: "CSE student building REST APIs." }))).toBe(false);
+    expect(isAddedItem(edit({ op: "replace", target: { section: "personal", field: "headline" }, before: "", after: "B.Tech CSE student" }))).toBe(false);
+    expect(isAddedItem(replaceBullet("Developed 6 REST endpoints in Node.js/Express."))).toBe(false);
+  });
+
+  it("badRewrite: a one-word rewrite of a bullet or summary; skill entries are fine", () => {
+    expect(isBadRewrite(replaceBullet("Express"))).toBe(true);
+    expect(isBadRewrite(edit({ op: "replace", target: { section: "summary", field: "summary" }, before: "x y z", after: " Backend " }))).toBe(true);
+    expect(isBadRewrite(replaceBullet("Developed 6 REST endpoints."))).toBe(false);
+    expect(isBadRewrite(edit({ op: "add", target: { section: "skills", itemId: "sk-2", field: "skills" }, after: "Express" }))).toBe(false);
+    expect(isBadRewrite(edit({ op: "replace", target: { section: "skills", itemId: "sk-2", field: "skills", index: 0 }, before: "Node.js", after: "Node" }))).toBe(false);
+  });
+
+  it("a word after a headline separator (· or |) isn't a proper noun: 'Aspiring' may change, 'CSE' may not", () => {
+    const resume = base();
+    const headline = (after: string): ResumeEdit =>
+      edit({ op: "replace", target: { section: "personal", field: "headline" }, before: resume.personal.headline!, after });
+    expect(protectedTerms(resume.personal.headline!, resume).terms).not.toContain("aspiring");
+    expect(checkNeverDrop(resume, headline("Final-year B.Tech CSE student · Backend developer (Node.js, PostgreSQL)"))).toEqual({ ok: true });
+    expect(checkNeverDrop(resume, headline("Final-year B.Tech Computer Science student · Backend developer"))).toEqual({ ok: false, dropped: ["cse"] });
+    expect(inventedTerms("Final-year B.Tech CSE student | Backend developer", resumeCorpus(resume))).toEqual([]);
   });
 });

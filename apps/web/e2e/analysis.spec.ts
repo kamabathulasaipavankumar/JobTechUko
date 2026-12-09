@@ -21,8 +21,8 @@ import {
  * and the one-time workspace tour.
  */
 const BULLET = "Built a placement tracker for students across two seasons";
-const SUGGESTED = `${BULLET}, improving results by [X]%.`; // the fake provider's rephrase, with a blank to fill
-const ACCEPTED = `${BULLET}, improving results by 40%.`; // ...filled in by the student
+const SUGGESTED = `${BULLET} for [N] users.`; // the fake provider's rephrase (no outcome clause since v8), with a blank to fill
+const ACCEPTED = `${BULLET} for 40 users.`; // ...filled in by the student
 
 test.describe("analysis mode", () => {
   test.skip(!hasCredentials, "Set E2E_EMAIL and E2E_PASSWORD in apps/web/.env.test.local (see .env.test.example).");
@@ -58,10 +58,10 @@ test.describe("analysis mode", () => {
       await expect(bulletCard(page)).toContainText(SUGGESTED);
       await expect(bulletCard(page).getByRole("button", { name: /^Fix with AI/ })).toBeDisabled();
       await expect(bulletCard(page).getByRole("button", { name: /^Accept:/ })).toBeDisabled();
-      await bulletCard(page).getByLabel("Fill in [X]%").fill("forty");
+      await bulletCard(page).getByLabel("Fill in [N]").fill("forty");
       await expect(bulletCard(page).getByText("Numbers only")).toBeVisible();
       await expect(bulletCard(page).getByRole("button", { name: /^Fix with AI/ })).toBeDisabled();
-      await bulletCard(page).getByLabel("Fill in [X]%").fill("40");
+      await bulletCard(page).getByLabel("Fill in [N]").fill("40");
       await expect(bulletCard(page).getByText("Numbers only")).toHaveCount(0);
       await expect(bulletCard(page)).toContainText(`Will read: ${ACCEPTED}`);
     });
@@ -94,7 +94,7 @@ test.describe("analysis mode", () => {
 
     await test.step("Fix with AI again, then Accept changes: the field updates and it saves", async () => {
       await openMode(page, "Analysis");
-      await bulletCard(page).getByLabel("Fill in [X]%").fill("40");
+      await bulletCard(page).getByLabel("Fill in [N]").fill("40");
       await bulletCard(page).getByRole("button", { name: /^Fix with AI/ }).click();
       await draftBar(page).getByRole("button", { name: /^Accept changes/ }).click();
       await expect(draftBar(page)).toHaveCount(0);
@@ -114,7 +114,7 @@ test.describe("analysis mode", () => {
   });
 
   test("placeholders and editing: fill a blank and Accept; the text is the student's to edit afterwards (also after reload)", async ({ page }) => {
-    const EDITED = `${BULLET}, cutting manual follow-ups by 35%.`;
+    const EDITED = `${BULLET} for 35 students and 4 recruiters.`;
     await test.step("set up (with a tech stack and a skill group for the skills suggestion) and analyze", async () => {
       await resumeWithBullet(page);
       await page.getByRole("button", { name: "Add technology" }).click();
@@ -132,7 +132,7 @@ test.describe("analysis mode", () => {
     await test.step("bullet: Accept stays disabled until the blank is filled; then it applies the filled text", async () => {
       const accept = bulletCard(page).getByRole("button", { name: /^Accept:/ });
       await expect(accept).toBeDisabled();
-      await bulletCard(page).getByLabel("Fill in [X]%").fill("35");
+      await bulletCard(page).getByLabel("Fill in [N]").fill("35");
       await accept.click();
       await expect(page.getByText("Change applied", { exact: true })).toBeVisible();
       await expect(bulletCard(page)).toHaveCount(0); // moved to Fixed
@@ -161,7 +161,7 @@ test.describe("analysis mode", () => {
 
     await test.step("Edit mode: every accepted text is a normal, editable field", async () => {
       await openSection(page, "Projects");
-      await expect(field(page, "Bullet 1")).toHaveValue(`${BULLET}, improving results by 35%.`);
+      await expect(field(page, "Bullet 1")).toHaveValue(`${BULLET} for 35 users.`);
       await field(page, "Bullet 1").fill(EDITED);
       await field(page, "Bullet 1").blur();
       await openSection(page, "Basics");

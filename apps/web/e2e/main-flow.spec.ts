@@ -96,7 +96,7 @@ test.describe("signed-in main flow", () => {
 
   test("AI analysis (fake provider): accept a change, keep typing, reload, stale suggestion", async ({ page }) => {
     const BULLET = "Built a placement tracker for students across two seasons";
-    const ACCEPTED = `${BULLET}, improving results by [X]%.`; // the fake provider's rephrase
+    const ACCEPTED = `${BULLET} for 300 users.`; // the fake provider's rephrase ("… for [N] users.", v8), with the blank filled in
 
     await test.step("create a resume with a headline and a project bullet", async () => {
       await login(page);
@@ -129,7 +129,9 @@ test.describe("signed-in main flow", () => {
     const bulletCard = page.getByRole("group", { name: /^Suggested change: Projects · PlacementTracker · bullet 1/ });
     const headlineCard = page.getByRole("group", { name: "Suggested change: Basics · headline" });
 
-    await test.step("Fix with AI shows a draft; Accept changes applies it and the form shows the new text", async () => {
+    await test.step("fill the blank, Fix with AI shows a draft; Accept changes applies it and the form shows the new text", async () => {
+      await expect(bulletCard.getByRole("button", { name: /^Fix with AI/ })).toBeDisabled(); // [N] not filled yet
+      await bulletCard.getByLabel("Fill in [N]").fill("300");
       await bulletCard.getByRole("button", { name: /^Fix with AI/ }).click();
       await page.getByRole("region", { name: "Draft changes" }).getByRole("button", { name: /^Accept changes/ }).click();
       await expect(page.getByText("Change applied", { exact: true })).toBeVisible(); // the toast (the live region says "Change applied.")

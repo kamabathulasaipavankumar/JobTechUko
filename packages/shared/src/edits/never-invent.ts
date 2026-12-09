@@ -1,4 +1,5 @@
 import type { Resume } from "../schemas/resume";
+import { normalizeDashes } from "./dashes";
 import { FACT_TERMS } from "./lexicon";
 import { PLACEHOLDER } from "./placeholders";
 import type { EditCore } from "./schema";
@@ -63,7 +64,7 @@ export function corpusOf(value: unknown): string {
     else if (value && typeof value === "object") Object.values(value).forEach(walk);
   };
   walk(value);
-  return ` ${parts.join(" \n ").toLowerCase()} `;
+  return ` ${normalizeDashes(parts.join(" \n ")).toLowerCase()} `;
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -81,7 +82,8 @@ export function corpusNumbers(corpus: string): Set<string> {
 
 export function isSentenceStart(words: string[], i: number): boolean {
   if (i === 0) return true;
-  return /[.!?:;•\-–—]$/.test(words[i - 1]!);
+  // Separators count too: a headline like "B.Tech CSE student · Aspiring developer" or "… | Backend".
+  return /[.!?:;•·|\-–—]$/.test(words[i - 1]!);
 }
 
 export const TECH_SHAPE = /^[A-Za-z][A-Za-z0-9]*([.+#/][A-Za-z0-9+#]*)+$|^[A-Za-z]+[+#]+$/;
