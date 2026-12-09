@@ -130,21 +130,23 @@ export function field(page: Page, label: string) {
 
 /**
  * Choose a template (radios are visually hidden; users click the label). In the
- * editor the picker is in the "Templates & settings" sheet: opened first, closed after.
+ * editor the picker is in design mode ("Templates & settings"): opened first, closed after with Done.
  */
 export async function chooseTemplate(page: Page, label: string) {
   const radio = page.getByRole("radio", { name: label, exact: true }).locator("visible=true");
-  const inSheet = (await radio.count()) === 0;
-  if (inSheet) await openTemplates(page);
+  const inEditor = (await radio.count()) === 0;
+  if (inEditor) await openTemplates(page);
   await page.locator("label").filter({ has: radio }).click();
   await expect(radio).toBeChecked();
-  if (inSheet) {
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "Templates & settings" })).toBeHidden();
-  }
+  if (inEditor) await closeTemplates(page);
 }
 
-/** Opens the editor's "Templates & settings" sheet (top bar on desktop, the More menu on phones). */
+/** The editor's design mode panel ("Templates & settings": a region beside the preview, not a dialog). */
+export function designPanel(page: Page) {
+  return page.getByRole("region", { name: "Templates & settings" });
+}
+
+/** Opens design mode (top bar on desktop, the More menu on phones). */
 export async function openTemplates(page: Page) {
   const button = page.getByRole("button", { name: /^Templates/ }).locator("visible=true");
   if (await button.count()) await button.click();
@@ -152,7 +154,13 @@ export async function openTemplates(page: Page) {
     await page.getByRole("button", { name: "More actions" }).click();
     await page.getByRole("menuitem", { name: "Templates & settings" }).click();
   }
-  await expect(page.getByRole("dialog", { name: "Templates & settings" })).toBeVisible();
+  await expect(designPanel(page)).toBeVisible();
+}
+
+/** Leaves design mode with its Done button. */
+export async function closeTemplates(page: Page) {
+  await designPanel(page).getByRole("button", { name: "Done" }).click();
+  await expect(designPanel(page)).toBeHidden();
 }
 
 /** Switches the workspace mode: the rail on desktop, the bottom tabs on phones. */

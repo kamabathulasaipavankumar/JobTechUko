@@ -2,7 +2,7 @@ import { ResumeSchema, SECTION_TITLE, orderedSections, sampleResume, type Resume
 import { renderToStaticMarkup } from "react-dom/server";
 import { extractLinks, extractText, getDocumentProxy } from "unpdf";
 import { beforeAll, describe, expect, it } from "vitest";
-import { ResumeTemplate, TEMPLATES, TEMPLATE_IDS, estimatePages, getTemplatePaper, getTemplateSpec } from "./index";
+import { ResumeTemplate, TEMPLATES, TEMPLATE_IDS, getTemplatePaper, getTemplateSpec } from "./index";
 import { renderResumePdf } from "./pdf";
 
 const resume = ResumeSchema.parse(sampleResume);
@@ -205,14 +205,5 @@ describe.each(TEMPLATE_IDS)("%s template (PDF)", (id) => {
     const sequence = expectedSequence(r);
     expectInOrder(html, sequence);
     expectInOrder(text, sequence);
-  });
-});
-
-// C3: the page estimate must never claim "1.0 pages" when content overflows.
-describe("estimatePages", () => {
-  it("rounds up and flags overflow", () => {
-    expect(estimatePages(1123)).toEqual({ overflows: false, pages: 1 });
-    expect(estimatePages(1150)).toEqual({ overflows: true, pages: 1.1 });
-    expect(estimatePages(2246)).toEqual({ overflows: true, pages: 2 });
   });
 });

@@ -1,3 +1,4 @@
+import type { ResumeFontId } from "@resumora/shared";
 import type { ReactNode } from "react";
 
 /**
@@ -8,7 +9,7 @@ import type { ReactNode } from "react";
 export type Style = {
   flexDirection?: "row" | "column";
   flexWrap?: "wrap" | "nowrap";
-  justifyContent?: "flex-start" | "space-between";
+  justifyContent?: "flex-start" | "center" | "space-between";
   alignItems?: "flex-start" | "baseline" | "center";
   flexGrow?: number;
   flexShrink?: number;
@@ -29,6 +30,7 @@ export type Style = {
   fontStyle?: "normal" | "italic";
   lineHeight?: number;
   letterSpacing?: number;
+  textAlign?: "left" | "center";
   textTransform?: "uppercase" | "none";
   color?: string;
   backgroundColor?: string;
@@ -50,18 +52,27 @@ export const UNITLESS = new Set<keyof Style>(["flexGrow", "flexShrink", "fontWei
 type WithChildren = { style?: Style; children?: ReactNode; target?: string };
 
 /**
+ * Marks one unbreakable block of the layout (see `ResumeDocument`). The HTML
+ * renderer writes `data-block` / `data-gap` so the preview can measure blocks
+ * and paginate them exactly like the PDF; the PDF ignores it.
+ */
+export type BlockMark = { index: number; gap: number };
+
+/** `keepTogether`: never split across PDF pages. `block`: this is one of the layout's blocks. */
+type Unbreakable = { keepTogether?: boolean; block?: BlockMark };
+
+/**
  * Renderer adapter. `ResumeDocument` only uses these, so the HTML preview
  * (dom.tsx) and the PDF (pdf.tsx) render the same tree.
  */
 export type Primitives = {
-  /** One A4 page (the PDF adds more pages when content overflows). */
-  Page: (props: WithChildren & { templateId: string }) => ReactNode;
   /**
-   * Layout box (a flex column unless `flexDirection` says otherwise).
-   * `keepTogether`: don't split across PDF pages. `keepWithNext`: never end a
-   * PDF page with this box (used for section headings).
+   * One A4 page. The PDF adds more pages when content overflows. `pageNumber`
+   * is set when the document is split into pages (1-based).
    */
-  Box: (props: WithChildren & { keepTogether?: boolean; keepWithNext?: boolean }) => ReactNode;
+  Page: (props: WithChildren & { templateId: string; font: ResumeFontId; pageNumber?: number }) => ReactNode;
+  /** Layout box (a flex column unless `flexDirection` says otherwise). */
+  Box: (props: WithChildren & Unbreakable) => ReactNode;
   /**
    * Block of text. `role` sets the HTML element (name → h1/p, heading → h2/h3).
    * `decorative` (bullets, separators) is hidden from screen readers.
@@ -73,5 +84,5 @@ export type Primitives = {
   Link: (props: WithChildren & { href: string }) => ReactNode;
   /** Bulleted list; items render their own bullet glyph so both outputs match. */
   List: (props: WithChildren) => ReactNode;
-  ListItem: (props: WithChildren) => ReactNode;
+  ListItem: (props: WithChildren & Unbreakable) => ReactNode;
 };

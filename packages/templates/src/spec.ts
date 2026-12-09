@@ -1,4 +1,4 @@
-import type { TemplateId } from "@resumora/shared";
+import type { DateFormat, ResumeFontId, TemplateId } from "@resumora/shared";
 
 /**
  * Paper colors of a template. Deliberately NOT the app's theme tokens: the page
@@ -31,7 +31,13 @@ export type TemplateSpec = {
   readonly description: string;
   readonly paper: TemplatePaper;
   readonly page: { readonly paddingX: number; readonly paddingY: number };
-  readonly font: { readonly body: number; readonly lineHeight: number; readonly meta: number };
+  readonly font: {
+    readonly body: number;
+    readonly lineHeight: number;
+    readonly meta: number;
+    /** Font (fonts.ts): embedded in the PDF, loaded by the preview. */
+    readonly family: ResumeFontId;
+  };
   readonly gap: {
     /** Between sections. */
     readonly section: number;
@@ -49,6 +55,8 @@ export type TemplateSpec = {
     readonly paddingBottom: number;
     /** Contact items: "gap" uses spacing, "separator" prints " | " between items. */
     readonly contact: "gap" | "separator";
+    /** Name, headline and contact line: left-aligned or centred (`meta.style.headerAlign` overrides). */
+    readonly align: "left" | "center";
   };
   readonly heading: {
     /** rule: line under the title; bar: accent bar on the left; plain: title only. */
@@ -62,7 +70,12 @@ export type TemplateSpec = {
   /** lines: one group per line; inline: groups run together, separated by " | ". */
   readonly skills: "lines" | "inline";
   readonly bullet: string;
+  /** How dates print ("Aug 2024", "08/2024", "2024"). */
+  readonly dateFormat: DateFormat;
 };
 
 /** Points → CSS px (96 dpi). */
 export const PT_TO_PX = 4 / 3;
+
+/** A4 height in PDF points (react-pdf's "A4" is 595.28 × 841.89pt). */
+export const A4_HEIGHT_PT = 841.89;

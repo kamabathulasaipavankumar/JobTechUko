@@ -1,6 +1,7 @@
 import type { Resume } from "../schemas/resume";
 import { entryOf } from "./never-drop";
-import { NUMBER, PLACEHOLDER, corpusNumbers, corpusOf, resumeCorpus } from "./never-invent";
+import { NUMBER, corpusNumbers, corpusOf, resumeCorpus } from "./never-invent";
+import { PLACEHOLDER } from "./placeholders";
 import type { EditCore } from "./schema";
 
 /**

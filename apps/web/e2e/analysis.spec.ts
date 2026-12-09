@@ -21,7 +21,8 @@ import {
  * and the one-time workspace tour.
  */
 const BULLET = "Built a placement tracker for students across two seasons";
-const ACCEPTED = `${BULLET} for [N] users.`; // the fake provider's rephrase (no outcome clause since v8)
+const SUGGESTED = `${BULLET} for [N] users.`; // the fake provider's rephrase (no outcome clause since v8), with a blank to fill
+const ACCEPTED = `${BULLET} for 40 users.`; // ...filled in by the student
 
 test.describe("analysis mode", () => {
   test.skip(!hasCredentials, "Set E2E_EMAIL and E2E_PASSWORD in apps/web/.env.test.local (see .env.test.example).");
@@ -53,6 +54,18 @@ test.describe("analysis mode", () => {
       await runAnalysis(page);
     });
 
+    await test.step("the blank must be filled first (numbers only) before Fix with AI or Accept", async () => {
+      await expect(bulletCard(page)).toContainText(SUGGESTED);
+      await expect(bulletCard(page).getByRole("button", { name: /^Fix with AI/ })).toBeDisabled();
+      await expect(bulletCard(page).getByRole("button", { name: /^Accept:/ })).toBeDisabled();
+      await bulletCard(page).getByLabel("Fill in [N]").fill("forty");
+      await expect(bulletCard(page).getByText("Numbers only")).toBeVisible();
+      await expect(bulletCard(page).getByRole("button", { name: /^Fix with AI/ })).toBeDisabled();
+      await bulletCard(page).getByLabel("Fill in [N]").fill("40");
+      await expect(bulletCard(page).getByText("Numbers only")).toHaveCount(0);
+      await expect(bulletCard(page)).toContainText(`Will read: ${ACCEPTED}`);
+    });
+
     await test.step("Fix with AI: the preview shows a draft, the document is unchanged", async () => {
       await bulletCard(page).getByRole("button", { name: /^Fix with AI/ }).click();
       await expect(draftBar(page)).toContainText("1 change in draft");
@@ -81,6 +94,7 @@ test.describe("analysis mode", () => {
 
     await test.step("Fix with AI again, then Accept changes: the field updates and it saves", async () => {
       await openMode(page, "Analysis");
+      await bulletCard(page).getByLabel("Fill in [N]").fill("40");
       await bulletCard(page).getByRole("button", { name: /^Fix with AI/ }).click();
       await draftBar(page).getByRole("button", { name: /^Accept changes/ }).click();
       await expect(draftBar(page)).toHaveCount(0);
@@ -96,6 +110,114 @@ test.describe("analysis mode", () => {
       await history(page).getByRole("button", { name: "Redo" }).click();
       await expect(field(page, "Bullet 1")).toHaveValue(ACCEPTED);
       await expect(previewPage(page)).toContainText(ACCEPTED);
+    });
+  });
+
+  test("placeholders and editing: fill a blank and Accept; the text is the student's to edit afterwards (also after reload)", async ({ page }) => {
+    const EDITED = `${BULLET} for 35 students and 4 recruiters.`;
+    await test.step("set up (with a tech stack and a skill group for the skills suggestion) and analyze", async () => {
+      await resumeWithBullet(page);
+      await page.getByRole("button", { name: "Add technology" }).click();
+      await field(page, "Technology 1").fill("Supabase");
+      await field(page, "Technology 1").blur();
+      await openSection(page, "Skills");
+      await page.getByRole("button", { name: "Add skill group" }).click();
+      await field(page, "Category").fill("Languages");
+      await field(page, "Skill 1").fill("Java");
+      await field(page, "Skill 1").blur();
+      await waitForSaved(page);
+      await runAnalysis(page);
+    });
+
+    await test.step("bullet: Accept stays disabled until the blank is filled; then it applies the filled text", async () => {
+      const accept = bulletCard(page).getByRole("button", { name: /^Accept:/ });
+      await expect(accept).toBeDisabled();
+      await bulletCard(page).getByLabel("Fill in [N]").fill("35");
+      await accept.click();
+      await expect(page.getByText("Change applied", { exact: true })).toBeVisible();
+      await expect(bulletCard(page)).toHaveCount(0); // moved to Fixed
+      await page.getByRole("tab", { name: /^Fixed/ }).click();
+      await expect(bulletCard(page).getByText("Fixed", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: /placeholders? to fill/ })).toHaveCount(0);
+      await page.getByRole("tab", { name: /^Active/ }).click();
+    });
+
+    await test.step("headline: Edit opens the AI's version; the student's own version is what's applied", async () => {
+      const headlineCard = page.getByRole("group", { name: /^Suggested change: Basics · headline/ });
+      // The no-op "without this part" (it would be the headline as it is) isn't offered.
+      await expect(headlineCard.getByRole("button", { name: /^Accept without this part/ })).toHaveCount(0);
+      await headlineCard.getByRole("button", { name: /^Edit:/ }).click();
+      await headlineCard.getByLabel("Your version").fill("Final-year B.Tech IT student · open to frontend roles");
+      await headlineCard.getByRole("button", { name: /^Accept my version/ }).click();
+      await expect(previewPage(page)).toContainText("open to frontend roles");
+    });
+
+    await test.step("skills: Accept adds the skill", async () => {
+      const skillsCard = page.getByRole("group", { name: /^Suggested change: Skills/ });
+      await skillsCard.getByRole("button", { name: /^Accept:/ }).click();
+      await expect(previewPage(page)).toContainText("Supabase");
+      await waitForSaved(page);
+    });
+
+    await test.step("Edit mode: every accepted text is a normal, editable field", async () => {
+      await openSection(page, "Projects");
+      await expect(field(page, "Bullet 1")).toHaveValue(`${BULLET} for 35 users.`);
+      await field(page, "Bullet 1").fill(EDITED);
+      await field(page, "Bullet 1").blur();
+      await openSection(page, "Basics");
+      await expect(field(page, "Headline")).toHaveValue("Final-year B.Tech IT student · open to frontend roles");
+      await field(page, "Headline").fill("Final-year B.Tech IT student · open to frontend and full-stack roles");
+      await field(page, "Headline").blur();
+      await openSection(page, "Skills");
+      await expect(field(page, "Skill 2")).toHaveValue("Supabase");
+      await field(page, "Skill 2").fill("Supabase (Postgres)");
+      await field(page, "Skill 2").blur();
+      await waitForSaved(page);
+    });
+
+    await test.step("reload: the student's edits are there", async () => {
+      await page.reload();
+      await openSection(page, "Projects");
+      await expect(field(page, "Bullet 1")).toHaveValue(EDITED);
+      await openSection(page, "Basics");
+      await expect(field(page, "Headline")).toHaveValue("Final-year B.Tech IT student · open to frontend and full-stack roles");
+      await openSection(page, "Skills");
+      await expect(field(page, "Skill 2")).toHaveValue("Supabase (Postgres)");
+      await expect(previewPage(page)).toContainText(EDITED);
+    });
+  });
+
+  test("Accept without this part drops the clause with the blank; a blank typed into the resume is flagged before download", async ({ page }) => {
+    await resumeWithBullet(page);
+    await runAnalysis(page);
+
+    await test.step("Accept without this part", async () => {
+      await bulletCard(page).getByRole("button", { name: /^Accept without this part/ }).click();
+      await openSection(page, "Projects");
+      await expect(field(page, "Bullet 1")).toHaveValue(`${BULLET}.`);
+    });
+
+    await test.step("safety net: a placeholder in the resume shows a chip that jumps to it, and a warning before download", async () => {
+      await field(page, "Bullet 1").fill(`${BULLET} for [N] students`);
+      await field(page, "Bullet 1").blur();
+      await waitForSaved(page);
+      const chip = page.getByRole("button", { name: "1 placeholder to fill" });
+      await expect(chip).toBeVisible();
+      await openSection(page, "Basics");
+      await chip.click();
+      await expect(field(page, "Bullet 1")).toBeFocused();
+
+      await page.getByRole("button", { name: /^Download/ }).click();
+      await page.getByRole("menuitem", { name: /PDF/ }).click();
+      const warning = page.getByRole("alertdialog", { name: "Your resume still contains [N]. Fill it in first?" });
+      await expect(warning).toBeVisible();
+      await warning.getByRole("button", { name: "Fill it in" }).click();
+      await expect(warning).toBeHidden();
+      await expect(field(page, "Bullet 1")).toBeFocused();
+
+      await field(page, "Bullet 1").fill(`${BULLET} for 120 students`);
+      await field(page, "Bullet 1").blur();
+      await expect(chip).toHaveCount(0);
     });
   });
 

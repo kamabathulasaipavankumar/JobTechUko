@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
+import { cssFontFamily } from "./fonts";
 import { A4 } from "./page";
-import { UNITLESS, type Primitives, type Style } from "./primitives";
+import { UNITLESS, type BlockMark, type Primitives, type Style } from "./primitives";
 import { PT_TO_PX } from "./spec";
 
 /** Spec styles (pt) → inline CSS (px). React appends "px" to plain numbers. */
@@ -41,20 +42,26 @@ const TEXT: CSSProperties = {
   overflowWrap: "anywhere",
 };
 
+/** `data-block` (index) and `data-gap` (space above, pt) for the preview's pagination (`measureBlocks`). */
+function blockAttrs(block: BlockMark | undefined) {
+  return block ? { "data-block": block.index, "data-gap": block.gap } : {};
+}
+
 function make(embedded: boolean): Primitives {
   return {
-    Page: ({ style, templateId, children }) => (
+    Page: ({ style, templateId, font, pageNumber, children }) => (
       <article
         data-template={templateId}
+        data-font={font}
+        data-page={pageNumber}
         style={{
           ...BOX,
           ...toCss(style),
           width: A4.widthPx,
           minHeight: A4.heightPx,
-          // The web app's Plus Jakarta Sans (next/font/google, woff2) has the same
-          // metrics as the TTFs embedded in the PDF (measured: 0.00% width difference
-          // at 400/600/700), so the preview needs no extra font download.
-          fontFamily: "var(--resume-font, var(--font-sans, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif))",
+          // The chosen font's @font-face rules come from `fontFaceCss` (the host
+          // loads them); the default is the app's own Plus Jakarta Sans.
+          fontFamily: cssFontFamily(font),
           textAlign: "left",
           WebkitFontSmoothing: "antialiased",
           printColorAdjust: "exact",
@@ -63,8 +70,8 @@ function make(embedded: boolean): Primitives {
         {children}
       </article>
     ),
-    Box: ({ style, target, children }) => (
-      <div data-target={target} style={{ ...BOX, ...toCss(style) }}>
+    Box: ({ style, target, block, children }) => (
+      <div data-target={target} {...blockAttrs(block)} style={{ ...BOX, ...toCss(style) }}>
         {children}
       </div>
     ),
@@ -99,8 +106,8 @@ function make(embedded: boolean): Primitives {
         {children}
       </ul>
     ),
-    ListItem: ({ style, target, children }) => (
-      <li data-target={target} style={{ ...BOX, ...toCss(style) }}>
+    ListItem: ({ style, target, block, children }) => (
+      <li data-target={target} {...blockAttrs(block)} style={{ ...BOX, ...toCss(style) }}>
         {children}
       </li>
     ),

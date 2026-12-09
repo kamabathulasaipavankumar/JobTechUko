@@ -13,6 +13,17 @@ export function hashResumeContent(resume: Resume): string {
   return cyrb53(canonicalJson(content)).toString(16).padStart(14, "0");
 }
 
+/**
+ * Key of everything that decides where a resume's pages break: the whole
+ * document (content, template, section order, style) plus the renderer's
+ * `layoutVersion` (`LAYOUT_VERSION` in @resumora/templates; bumped whenever
+ * the layout changes how tall a block is). Breaks measured for one key are
+ * only reused for a document with the same key.
+ */
+export function hashResumeLayout(resume: Resume, layoutVersion: number): string {
+  return `${layoutVersion}:${cyrb53(canonicalJson(resume)).toString(16).padStart(14, "0")}`;
+}
+
 /** JSON with object keys sorted, so key order never changes the hash. */
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;

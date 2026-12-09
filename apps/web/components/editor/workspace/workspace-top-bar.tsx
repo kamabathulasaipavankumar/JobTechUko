@@ -6,6 +6,7 @@ import {
   BugIcon,
   CheckIcon,
   ChevronDownIcon,
+  CircleAlertIcon,
   DownloadIcon,
   EllipsisVerticalIcon,
   FileTextIcon,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -40,9 +42,12 @@ export function WorkspaceTopBar({
   onRename,
   saveStatus,
   atsScore,
+  placeholderCount = 0,
+  onShowPlaceholder,
   onOpenAnalysis,
   onTailor,
   onOpenTemplates,
+  designOpen = false,
   onDownloadPdf,
   downloading,
   onReportBug,
@@ -51,9 +56,15 @@ export function WorkspaceTopBar({
   onRename: (title: string) => Promise<RenameOutcome>;
   saveStatus: ReactNode;
   atsScore: number;
+  /** "[X]"-style placeholders left in the resume (the safety net chip). */
+  placeholderCount?: number;
+  /** Jump to the first placeholder. */
+  onShowPlaceholder?: () => void;
   onOpenAnalysis: () => void;
   onTailor: () => void;
   onOpenTemplates: () => void;
+  /** Design mode is open (the Templates button shows it as current). */
+  designOpen?: boolean;
   onDownloadPdf: () => void;
   downloading: boolean;
   onReportBug?: () => void;
@@ -61,7 +72,14 @@ export function WorkspaceTopBar({
   const [editing, setEditing] = useState(false);
 
   return (
-    <div className="sticky top-16 z-30 border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80 md:static">
+    // Phones: sticky under the app header, except in design mode, where it scrolls away so the
+    // preview gets the whole space above the settings panel.
+    <div
+      className={cn(
+        "z-30 border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80 md:static",
+        designOpen ? "relative" : "sticky top-16",
+      )}
+    >
       <div className="flex min-h-15 flex-wrap items-center gap-x-2 gap-y-0 px-2 py-2 sm:px-4">
         <Link
           href="/dashboard"
@@ -91,12 +109,30 @@ export function WorkspaceTopBar({
           </span>
         </Button>
 
+        {placeholderCount > 0 ? (
+          <button
+            type="button"
+            onClick={onShowPlaceholder}
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-highlight px-3 text-sm font-semibold text-highlight-foreground ring-highlight-foreground hover:ring-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none md:min-h-8"
+          >
+            <CircleAlertIcon className="size-4" aria-hidden />
+            {placeholderCount} {placeholderCount === 1 ? "placeholder" : "placeholders"} to fill
+          </button>
+        ) : null}
+
         <Button className="hidden shrink-0 md:inline-flex" onClick={onTailor}>
           <TargetIcon data-icon="inline-start" aria-hidden />
           Tailor to job
         </Button>
 
-        <Button variant="outline" className="hidden shrink-0 md:inline-flex" onClick={onOpenTemplates}>
+        {/* data-design-opener: where focus returns when design mode closes. */}
+        <Button
+          variant="outline"
+          data-design-opener
+          aria-current={designOpen ? "true" : undefined}
+          className={cn("hidden shrink-0 md:inline-flex", designOpen && "border-primary bg-accent")}
+          onClick={onOpenTemplates}
+        >
           <LayoutTemplateIcon data-icon="inline-start" aria-hidden />
           <span className="hidden xl:inline">Templates &amp; settings</span>
           <span className="xl:hidden">Templates</span>
@@ -105,7 +141,7 @@ export function WorkspaceTopBar({
         <DownloadMenu onDownloadPdf={onDownloadPdf} downloading={downloading} />
 
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="shrink-0 md:hidden" aria-label="More actions" />}>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="shrink-0 md:hidden" aria-label="More actions" data-design-opener />}>
             <EllipsisVerticalIcon aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">

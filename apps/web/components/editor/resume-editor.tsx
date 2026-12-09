@@ -2,10 +2,13 @@
 
 import {
   applyResumeEdits,
+  findResumePlaceholders,
+  hasPlaceholder,
   scoreResume,
   targetFallbacks,
   type AtsTarget,
   type Resume,
+  type ResumeStyle,
   type StoredAnalysis,
   type StoredSuggestion,
   type TargetLike,
@@ -14,15 +17,26 @@ import {
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
+import { layoutKey } from "@resumora/templates";
 import { renameResumeTitle, saveResumeData } from "@/app/(app)/resume/[id]/actions";
 import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-dialog";
 import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AnalysisMode } from "./analysis/analysis-mode";
 import { DraftToolbar } from "./draft-toolbar";
 import { PreviewConnector } from "./preview-connector";
-import { ResumePreviewPane } from "./resume-preview-pane";
+import { ResumePreviewPane, type PreviewPagination } from "./resume-preview-pane";
 import { SaveStatus } from "./save-status";
 import { SectionNav } from "./section-nav";
 import { SectionRegistryProvider } from "./section-registry";
@@ -39,7 +53,9 @@ import { useAutosave } from "./use-autosave";
 import { useEditorDocument } from "./use-editor-document";
 import { ComingSoonMode } from "./workspace/coming-soon-mode";
 import { PreviewTools, usePreviewZoom } from "./workspace/preview-tools";
-import { TemplatesSheet } from "./workspace/templates-sheet";
+import type { StyleField } from "./workspace/style-panel";
+import { DesignPanel, type DesignTab } from "./workspace/design-panel";
+import { findOnePageStyle } from "./workspace/fit-to-page";
 import { WorkspaceBottomTabs, WorkspaceRail, bottomTabId, panelId, railTabId } from "./workspace/workspace-nav";
 import { WorkspaceTopBar, type RenameOutcome } from "./workspace/workspace-top-bar";
 
@@ -94,7 +110,8 @@ export function ResumeEditor({
   const mode = modeOfView(view);
   // Tab roles only where tabs exist: the bottom tabs (phones) control the preview panel.
   const isMd = useMediaQuery("(min-width: 48rem)");
-  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [designTab, setDesignTab] = useState<DesignTab>("templates");
+  const design = view === "design";
   const [reportOpen, setReportOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [zoom, setZoom] = usePreviewZoom();
@@ -123,6 +140,56 @@ export function ResumeEditor({
     },
     [isMd, section],
   );
+
+  // md+: only the workspace columns scroll, never the page (see globals.css).
+  useEffect(() => {
+    const html = document.documentElement;
+    html.setAttribute("data-workspace-lock", "");
+    // Belt and braces: anything that still scrolls the document gets it back to the top.
+    const onScroll = () => {
+      if (window.matchMedia("(min-width: 48rem)").matches && window.scrollY !== 0) window.scrollTo(0, 0);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      html.removeAttribute("data-workspace-lock");
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  // Design mode (?view=design): Templates & settings beside the live preview.
+  // Done or Esc returns to the view it was opened from, and focus to its opener.
+  const designReturn = useRef<{ view: EditorView; opener: HTMLElement | null }>({ view: "edit", opener: null });
+  const designHeadingRef = useRef<HTMLHeadingElement>(null);
+  const openDesign = useCallback(() => {
+    const active = document.activeElement;
+    designReturn.current = {
+      view: view === "design" ? designReturn.current.view : view,
+      opener: active instanceof HTMLElement && active !== document.body ? active : null,
+    };
+    flushSync(() => selectView("design"));
+    designHeadingRef.current?.focus();
+  }, [selectView, view]);
+  const closeDesign = useCallback(() => {
+    const { view: back, opener } = designReturn.current;
+    flushSync(() => selectView(back === "preview" && isMd ? "edit" : back));
+    // The opener (the top bar button), or, when it's gone (the phone's menu item, a reload), the visible Templates / More button.
+    const target =
+      opener?.isConnected && opener.offsetParent !== null
+        ? opener
+        : ([...document.querySelectorAll<HTMLElement>("[data-design-opener]")].find((el) => el.offsetParent !== null) ?? null);
+    target?.focus();
+  }, [isMd, selectView]);
+  useEffect(() => {
+    if (!design) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // A dialog or menu on top handles its own Esc.
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      closeDesign();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [closeDesign, design]);
 
   /** "Fix" links: open Edit and the section, then focus the exact field. */
   const goTo = useCallback(
@@ -201,6 +268,11 @@ export function ResumeEditor({
 
   const acceptDraft = useCallback(() => {
     if (!draft) return;
+    // Safety net: cards never draft a placeholder, but never write one unnoticed either.
+    if (draft.some((e) => hasPlaceholder(e.after))) {
+      toast.error("Fill in the [X]-style blanks on the suggestion card first.");
+      return;
+    }
     const outcome = applyEdits(draft, draft.length === 1 ? "AI change" : `${draft.length} AI changes`);
     if (!outcome.ok) {
       toast.error(outcome.kind === "blocked" ? `Fix the highlighted fields in ${outcome.sections.join(" and ")} first.` : outcome.message);
@@ -214,6 +286,42 @@ export function ResumeEditor({
       action: { label: "Undo", onClick: () => doUndo() },
     });
   }, [announce, applyEdits, doUndo, draft]);
+
+  /** "Accept" on a card: apply one AI change with the student's text now (B1, one undo step). */
+  const acceptSuggestion = useCallback(
+    (edit: StoredSuggestion) => {
+      if (hasPlaceholder(edit.after)) {
+        toast.error("Fill in every blank first.");
+        return false;
+      }
+      const outcome = applyEdits([edit], "AI change");
+      if (!outcome.ok) {
+        toast.error(outcome.kind === "blocked" ? `Fix the highlighted fields in ${outcome.sections.join(" and ")} first.` : outcome.message);
+        return false;
+      }
+      // The same change shown as a draft is done now.
+      setDraft((d) => {
+        const rest = d?.filter((e) => e.id !== edit.id) ?? null;
+        return rest?.length ? rest : null;
+      });
+      announce("Change applied. You can edit it any time in Edit mode.");
+      toast.success("Change applied", { duration: 8000, action: { label: "Undo", onClick: () => doUndo() } });
+      return true;
+    },
+    [announce, applyEdits, doUndo],
+  );
+
+  // A click on a draft in the preview opens that suggestion's editor (Analysis mode).
+  const [editRequest, setEditRequest] = useState<{ id: string; n: number } | null>(null);
+  const onDraftClick = useCallback(
+    (index: number) => {
+      const edit = draft?.[index];
+      if (!edit || edit.op === "remove") return;
+      setEditRequest((r) => ({ id: edit.id, n: (r?.n ?? 0) + 1 }));
+      selectView("analysis");
+    },
+    [draft, selectView],
+  );
 
   const declineDraft = useCallback(() => {
     setDraft(null);
@@ -262,6 +370,39 @@ export function ResumeEditor({
     [docRef, update],
   );
 
+  // Style settings (meta.style): one undo step per control per burst of changes
+  // (a slider drag, repeated + clicks); a reset is one step.
+  const setStyle = useCallback(
+    (field: StyleField, value: ResumeStyle[StyleField]) => {
+      const meta = docRef.current.meta;
+      const style: ResumeStyle = { ...meta.style, [field]: value };
+      if (value === undefined) delete style[field];
+      update({ meta: { ...meta, style } }, { label: "style change", group: `style:${field}` });
+    },
+    [docRef, update],
+  );
+  const resetStyle = useCallback(() => {
+    const { style: _style, ...meta } = docRef.current.meta;
+    void _style;
+    update({ meta }, { label: "style reset" });
+  }, [docRef, update]);
+
+  // "Fit to one page": style only, one undo step; nothing changes when it can't fit.
+  const fitOnePage = useCallback(async (): Promise<string> => {
+    const result = await findOnePageStyle(docRef.current);
+    switch (result.kind) {
+      case "already":
+        return "It already fits on one page.";
+      case "too-long":
+        return "Too much content for one page. Try removing older items.";
+      case "font-unavailable":
+        return "Couldn't load the font to measure the pages. Check your connection and try again.";
+      case "fits":
+        update({ meta: { ...docRef.current.meta, style: result.style } }, { label: "fit to one page" });
+        return "Done: it fits on one page now. Undo brings the previous look back.";
+    }
+  }, [docRef, update]);
+
   const rename = useCallback(
     async (next: string): Promise<RenameOutcome> => {
       const result = await renameResumeTitle(id, next);
@@ -275,6 +416,24 @@ export function ResumeEditor({
     [announce, id],
   );
 
+  // The preview's page breaks: sent with a download when they were measured on
+  // the document being saved (not a draft, not a deferred older version).
+  const paginationRef = useRef<PreviewPagination | null>(null);
+  const [pageCount, setPageCount] = useState(1);
+  const onPagination = useCallback((pagination: PreviewPagination) => {
+    paginationRef.current = pagination;
+    setPageCount(pagination.breaks.length + 1);
+  }, []);
+
+  // Safety net: "[X]"-style placeholders left anywhere in the resume (the top
+  // bar chip, and a warning before a download).
+  const placeholders = useMemo(() => findResumePlaceholders(doc), [doc]);
+  const [placeholderWarning, setPlaceholderWarning] = useState(false);
+  const showPlaceholder = useCallback(() => {
+    const first = placeholders[0];
+    if (first) goTo(first.target);
+  }, [goTo, placeholders]);
+
   const [downloading, setDownloading] = useState(false);
   const downloadPdf = useCallback(async () => {
     setDownloading(true);
@@ -284,7 +443,11 @@ export function ResumeEditor({
         toast.error("Couldn't save your latest changes, so the PDF can't include them. Check your connection and try again.");
         return;
       }
-      await downloadResumePdf(id);
+      // Only final breaks (chosen font loaded) measured on this same layout
+      // (content, template, style): never a draft or an older render.
+      const pagination = paginationRef.current;
+      const current = pagination?.final && (pagination.resume === docRef.current || layoutKey(pagination.resume) === layoutKey(docRef.current));
+      await downloadResumePdf(id, { breaks: current ? pagination.breaks : undefined });
       if (invalid.size > 0) {
         toast.info("Downloaded. Sections that need fixing use their last valid version.");
       }
@@ -293,7 +456,11 @@ export function ResumeEditor({
     } finally {
       setDownloading(false);
     }
-  }, [flushAndWait, id, invalid]);
+  }, [docRef, flushAndWait, id, invalid]);
+  const requestDownload = useCallback(() => {
+    if (findResumePlaceholders(docRef.current).length > 0) setPlaceholderWarning(true);
+    else void downloadPdf();
+  }, [docRef, downloadPdf]);
 
   const current = getEditorSection(section);
   const invalidLabels = EDITOR_SECTIONS.filter((s) => invalid.has(s.key)).map((s) => s.label);
@@ -314,20 +481,44 @@ export function ResumeEditor({
         onRename={rename}
         saveStatus={<SaveStatus status={autosave.status} invalidSections={invalidLabels} onRetry={autosave.retry} />}
         atsScore={atsScore}
+        placeholderCount={placeholders.length}
+        onShowPlaceholder={showPlaceholder}
         onOpenAnalysis={() => selectView("analysis")}
         onTailor={() => selectView("tailoring")}
-        onOpenTemplates={() => setTemplatesOpen(true)}
-        onDownloadPdf={downloadPdf}
+        onOpenTemplates={openDesign}
+        designOpen={design}
+        onDownloadPdf={requestDownload}
         downloading={downloading}
         onReportBug={() => setReportOpen(true)}
       />
 
       <div className="flex min-h-0 flex-1">
-        <WorkspaceRail view={view} onChange={selectView} />
+        {design ? null : <WorkspaceRail view={view} onChange={selectView} />}
 
-        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]">
-          {/* Middle panel: the active mode. */}
-          <div className={cn("min-w-0 pb-24 md:overflow-y-auto md:border-r md:pb-8", view === "preview" && "max-md:hidden")}>
+        <div
+          className={cn(
+            "grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]",
+            design
+              ? "md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]"
+              : "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]",
+          )}
+        >
+          {design ? (
+            <DesignPanel
+              headingRef={designHeadingRef}
+              tab={designTab}
+              onTabChange={setDesignTab}
+              resume={doc}
+              pageCount={pageCount}
+              onTemplateChange={setTemplate}
+              onStyleChange={setStyle}
+              onStyleReset={resetStyle}
+              onFitToOnePage={fitOnePage}
+              onDone={closeDesign}
+            />
+          ) : null}
+          {/* Middle panel: the active mode (hidden, still mounted, in design mode: forms keep their state). */}
+          <div className={cn("min-w-0 pb-24 md:overflow-y-auto md:border-r md:pb-8", view === "preview" && "max-md:hidden", design && "hidden")}>
             <section
               id={panelId("edit")}
               role="tabpanel"
@@ -393,9 +584,11 @@ export function ResumeEditor({
                 goTo={goTo}
                 draftIds={draftIds}
                 onDraft={startDraft}
+                onAccept={acceptSuggestion}
+                editRequest={editRequest}
                 onHighlight={onHighlight}
                 onShowInPreview={showInPreview}
-                onOpenTemplates={() => setTemplatesOpen(true)}
+                onOpenTemplates={openDesign}
                 onAnalysisDone={onAnalysisDone}
               />
             </section>
@@ -412,7 +605,12 @@ export function ResumeEditor({
             id={panelId("preview")}
             role={isMd ? undefined : "tabpanel"}
             aria-labelledby={isMd ? undefined : bottomTabId("preview")}
-            className={cn("min-w-0 bg-muted/40 p-4 pb-24 sm:p-6 md:overflow-y-auto md:pr-14 md:pb-8", view !== "preview" && "max-md:hidden")}
+            className={cn(
+              "min-w-0 bg-muted/40 p-4 pb-24 sm:p-6 md:overflow-y-auto md:pr-14 md:pb-8",
+              view !== "preview" && !design && "max-md:hidden",
+              // Phones in design mode: room to scroll the last page above the settings panel.
+              design && "max-md:pb-[calc(50dvh+1.5rem)]",
+            )}
           >
             <ResumePreviewPane
               resume={previewDoc}
@@ -434,15 +632,47 @@ export function ResumeEditor({
               highlight={highlightKeys}
               draftTargets={draftResult?.ok ? draftTargets : undefined}
               showDraft={showDraftChanges}
+              onDraftClick={onDraftClick}
               onHighlightElement={onHighlightElement}
+              onPagination={onPagination}
             />
           </div>
         </div>
       </div>
 
-      <WorkspaceBottomTabs view={view} onChange={selectView} />
-      <TemplatesSheet open={templatesOpen} onOpenChange={setTemplatesOpen} resume={doc} onTemplateChange={setTemplate} />
+      {design ? null : <WorkspaceBottomTabs view={view} onChange={selectView} />}
       <ReportBugTab onClick={() => setReportOpen(true)} />
+      <AlertDialog open={placeholderWarning} onOpenChange={setPlaceholderWarning}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Your resume still contains {placeholders[0]?.token ?? "[X]"}. Fill it in first?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {placeholders.length === 1
+                ? "This blank would appear in your PDF exactly like that."
+                : `${placeholders.length} blanks would appear in your PDF exactly like that.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={() => {
+                void downloadPdf();
+              }}
+            >
+              Download anyway
+            </AlertDialogCancel>
+            <Button
+              onClick={() => {
+                setPlaceholderWarning(false);
+                showPlaceholder();
+              }}
+            >
+              Fill it in
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <PreviewConnector from={hover?.from ?? null} to={hover ? highlightEl : null} />
       <WorkspaceTour
         steps={tour.steps}
