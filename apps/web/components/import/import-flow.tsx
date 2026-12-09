@@ -1,6 +1,6 @@
 "use client";
 
-import type { ImportResult } from "@resumora/shared";
+import type { ImportResult } from "@jobtechuko/shared";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { ImportReview } from "./import-review";
 import { ImportUpload, type ImportUsage } from "./import-upload";
@@ -19,6 +19,7 @@ export function ImportFlow({
   usage: ImportUsage | null;
   initialSource: "upload" | "paste";
 }) {
+  // "resumora:" is the product's old name, kept on purpose (an import in progress survives the rename).
   const storageKey = `resumora:import:v1:${userId}`;
   // A result kept from before a reload (read once on the client; null on the server).
   const stored = useSyncExternalStore(noSubscribe, () => readStorage(storageKey), () => null);

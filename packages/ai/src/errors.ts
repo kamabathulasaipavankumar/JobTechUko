@@ -1,4 +1,4 @@
-import type { QuotaReason } from "@resumora/shared";
+import type { QuotaReason } from "@jobtechuko/shared";
 
 /**
  * Why an AI call didn't produce a result. Codes are stored in ai_usage.error

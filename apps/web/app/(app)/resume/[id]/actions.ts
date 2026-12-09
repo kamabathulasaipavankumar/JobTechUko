@@ -1,6 +1,6 @@
 "use server";
 
-import { ResumeIdSchema, ResumeSchema, scoreResume } from "@resumora/shared";
+import { ResumeIdSchema, ResumeSchema, scoreResume } from "@jobtechuko/shared";
 import { getCurrentUser } from "@/lib/auth";
 import { renameResumeForCurrentUser, type RenameResult } from "@/lib/resumes";
 import { createClient } from "@/lib/supabase/server";

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@resumora/shared";
+import type { Database } from "@jobtechuko/shared";
 
 /**
  * Connection details for the LOCAL Supabase stack. CI sets them as env vars;

@@ -6,7 +6,7 @@ import {
   SignUpSchema,
   landingChoiceQuery,
   parseLandingChoice,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { env } from "@/lib/env";

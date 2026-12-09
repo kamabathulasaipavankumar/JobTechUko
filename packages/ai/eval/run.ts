@@ -10,7 +10,7 @@ import {
   type NeverInventCounts,
   type Resume,
   type StoredSuggestion,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { createModels, generateStructured, parseAiConfig, type AiConfig } from "../src";
 import { AnalysisTaskOutputSchema } from "../src/prompts/resume-analysis";
 import { EVAL_FIXTURES, type EvalFixture } from "./fixtures";

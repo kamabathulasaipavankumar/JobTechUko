@@ -1,4 +1,4 @@
-import type { AtsTarget, EditTarget, Resume } from "@resumora/shared";
+import type { AtsTarget, EditTarget, Resume } from "@jobtechuko/shared";
 import { getEditorSection, type EditorSectionKey } from "../sections";
 
 /** Human label for where a proposal or suggestion applies: "Projects · CampusConnect · bullet 1". */

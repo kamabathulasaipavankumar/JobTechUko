@@ -1,4 +1,4 @@
-import type { DateFormat, ResumeFontId, TemplateId } from "@resumora/shared";
+import type { DateFormat, ResumeFontId, TemplateId } from "@jobtechuko/shared";
 
 /**
  * Paper colors of a template. Deliberately NOT the app's theme tokens: the page

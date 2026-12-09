@@ -1,6 +1,6 @@
 "use client";
 
-import { A4 } from "@resumora/templates";
+import { A4 } from "@jobtechuko/templates";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 

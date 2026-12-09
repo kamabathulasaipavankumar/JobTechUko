@@ -1,5 +1,5 @@
 import "server-only";
-import { resumeAnalysisTask } from "@resumora/ai";
+import { resumeAnalysisTask } from "@jobtechuko/ai";
 import {
   ResumeIdSchema,
   StoredAnalysisSchema,
@@ -12,7 +12,7 @@ import {
   type AnalysisWireDrops,
   type Resume,
   type StoredAnalysis,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
 import { runAi } from "@/lib/ai/run";
 import { createClient } from "@/lib/supabase/server";

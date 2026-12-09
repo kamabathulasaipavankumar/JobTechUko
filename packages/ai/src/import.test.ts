@@ -4,7 +4,7 @@ import {
   finishImport,
   redactContacts,
   sampleResumeText,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { describe, expect, it } from "vitest";
 import { parseAiConfig } from "./config";
 import { runMeteredTask } from "./metered";

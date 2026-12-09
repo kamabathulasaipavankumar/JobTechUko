@@ -1,4 +1,4 @@
-import { StoredAnalysisSchema, nextMonthlyReset, parseStoredResume } from "@resumora/shared";
+import { StoredAnalysisSchema, nextMonthlyReset, parseStoredResume } from "@jobtechuko/shared";
 import type { Metadata } from "next";
 import { FileWarningIcon } from "lucide-react";
 import Link from "next/link";

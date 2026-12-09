@@ -1,6 +1,6 @@
 "use client";
 
-import type { Resume } from "@resumora/shared";
+import type { Resume } from "@jobtechuko/shared";
 import { CheckIcon, ChevronDownIcon, CircleAlertIcon } from "lucide-react";
 import { useId } from "react";
 import { cn } from "@/lib/utils";

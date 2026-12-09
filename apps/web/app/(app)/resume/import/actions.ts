@@ -1,6 +1,6 @@
 "use server";
 
-import { ResumeSchema, ResumeTitleSchema, TemplateIdSchema, scoreResume } from "@resumora/shared";
+import { ResumeSchema, ResumeTitleSchema, TemplateIdSchema, scoreResume } from "@jobtechuko/shared";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";

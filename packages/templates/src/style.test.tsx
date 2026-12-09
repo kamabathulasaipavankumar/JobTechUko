@@ -8,7 +8,7 @@ import {
   type Resume,
   type ResumeStyle,
   type TemplateId,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getDocumentProxy } from "unpdf";
 import { describe, expect, it, vi } from "vitest";
@@ -143,7 +143,7 @@ describe("HTML preview applies the style", () => {
   const html = renderToStaticMarkup(<ResumeTemplate resume={r} embedded />);
 
   it("uses the chosen font and accent; body colour unchanged", () => {
-    expect(html).toContain("font-family:&#x27;Resumora Tinos&#x27;, serif");
+    expect(html).toContain("font-family:&#x27;JobTechUko Tinos&#x27;, serif");
     expect(html).toMatch(/<h3[^>]*color:#0f766e/);
     expect(html).toMatch(/<article[^>]*color:#0f172a/);
   });

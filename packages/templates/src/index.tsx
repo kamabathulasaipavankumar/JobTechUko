@@ -1,4 +1,4 @@
-import { TEMPLATE_IDS, hashResumeLayout, type Resume, type TemplateId } from "@resumora/shared";
+import { TEMPLATE_IDS, hashResumeLayout, type Resume, type TemplateId } from "@jobtechuko/shared";
 import { DOM_PRIMITIVES, DOM_PRIMITIVES_EMBEDDED } from "./dom";
 import { ResumeDocument, pageCapacity, pageSlack, type PageBreaks, type PageFrame } from "./document";
 import { A4, MAX_PAGE_BREAKS, formatPageBreaks, measureBlocks, paginate, parsePageBreaks, type BlockSize } from "./page";
@@ -18,7 +18,7 @@ import { TEMPLATES, getResumeSpec, getTemplateSpec } from "./templates";
 
 /**
  * HTML entry (client- and server-safe). The PDF renderer lives in
- * `@resumora/templates/pdf` so react-pdf never reaches a client bundle.
+ * `@jobtechuko/templates/pdf` so react-pdf never reaches a client bundle.
  */
 export {
   A4,

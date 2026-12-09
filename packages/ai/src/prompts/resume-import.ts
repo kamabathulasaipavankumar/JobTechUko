@@ -1,11 +1,11 @@
-import { ImportDraftSchema, untrusted, untrustedDataRule, type ImportDraft } from "@resumora/shared";
+import { ImportDraftSchema, untrusted, untrustedDataRule, type ImportDraft } from "@jobtechuko/shared";
 import { defineTask } from "../task";
 
 /**
  * Resume import: map the (redacted) text of a resume into ImportDraftSchema.
  * Contacts arrive as placeholders and are restored by the server in code; the
  * server then grounds every value against the original text (never invent) and
- * adds ids (finishImport in @resumora/shared).
+ * adds ids (finishImport in @jobtechuko/shared).
  */
 
 export const RESUME_IMPORT_INSTRUCTIONS = [

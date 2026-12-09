@@ -1,7 +1,7 @@
 "use client";
 
 import { BugIcon } from "lucide-react";
-import { FEEDBACK_MESSAGE_MAX, FeedbackSchema, feedbackPagePath } from "@resumora/shared";
+import { FEEDBACK_MESSAGE_MAX, FeedbackSchema, feedbackPagePath } from "@jobtechuko/shared";
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { submitFeedback } from "@/app/(app)/feedback-actions";

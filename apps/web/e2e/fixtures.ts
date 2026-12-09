@@ -114,7 +114,7 @@ export async function skipTourIfShown(page: Page) {
   }
   if (await skip.isVisible()) {
     await skip.click();
-    await expect(page.getByRole("dialog", { name: "Welcome to Resumora" })).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Welcome to JobTechUko" })).toBeHidden();
   }
 }
 

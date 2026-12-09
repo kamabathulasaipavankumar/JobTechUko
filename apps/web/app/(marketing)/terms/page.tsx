@@ -1,4 +1,4 @@
-import { CURRENT_CONSENT_VERSION } from "@resumora/shared";
+import { CURRENT_CONSENT_VERSION, PRODUCT_NAME } from "@jobtechuko/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InterimLegalPage } from "@/components/layout/interim-legal-page";
@@ -10,7 +10,7 @@ export default function Page() {
   return (
     <InterimLegalPage
       title="Terms of service"
-      description="The terms that apply when you use Resumora."
+      description={`The terms that apply when you use ${PRODUCT_NAME}.`}
       version={CURRENT_CONSENT_VERSION}
       sections={[
         {

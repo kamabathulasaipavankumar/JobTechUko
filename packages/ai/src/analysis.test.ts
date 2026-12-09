@@ -10,7 +10,7 @@ import {
   sampleResume,
   weakSampleResume,
   type AnalysisResult,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { parseAiConfig } from "./config";

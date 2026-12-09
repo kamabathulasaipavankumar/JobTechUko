@@ -1,6 +1,6 @@
 "use client";
 
-import { PersonalInfoSchema, type PersonalInfo } from "@resumora/shared";
+import { PersonalInfoSchema, type PersonalInfo } from "@jobtechuko/shared";
 import { useCallback, useEffect, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import type { z } from "zod";

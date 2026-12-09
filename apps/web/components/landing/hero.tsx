@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@jobtechuko/shared";
 import { CheckIcon, SparklesIcon } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { FloatingGlow } from "./floating-glow";
@@ -21,7 +22,7 @@ export function Hero() {
             Land your first job with a resume that <HeadlineUnderline>gets read</HeadlineUnderline>
           </h1>
           <p className="max-w-prose text-lg text-muted-foreground sm:text-xl">
-            Resumora helps final-year students and freshers in India turn projects, internships and
+            {PRODUCT_NAME} helps final-year students and freshers in India turn projects, internships and
             college achievements into a clear, ATS-friendly resume.
           </p>
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-foreground">

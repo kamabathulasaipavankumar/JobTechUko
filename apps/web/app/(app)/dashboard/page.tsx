@@ -1,4 +1,4 @@
-import { needsConsent, parseLandingChoice } from "@resumora/shared";
+import { needsConsent, parseLandingChoice } from "@jobtechuko/shared";
 import type { Metadata } from "next";
 import { FileTextIcon, FileUpIcon } from "lucide-react";
 import Link from "next/link";

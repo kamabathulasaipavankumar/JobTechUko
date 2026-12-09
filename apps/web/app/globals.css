@@ -3,7 +3,7 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Resumora design tokens. Docs + contrast ratios: docs/design-system/tokens.md
+ * JobTechUko design tokens. Docs + contrast ratios: docs/design-system/tokens.md
  * Components must use the generated utilities (bg-primary, text-muted-foreground,
  * shadow-sm, font-heading, ...), never raw colors.
  */

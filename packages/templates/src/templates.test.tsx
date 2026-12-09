@@ -1,4 +1,4 @@
-import { ResumeSchema, SECTION_TITLE, orderedSections, sampleResume, type Resume } from "@resumora/shared";
+import { ResumeSchema, SECTION_TITLE, orderedSections, sampleResume, type Resume } from "@jobtechuko/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { extractLinks, extractText, getDocumentProxy } from "unpdf";
 import { beforeAll, describe, expect, it } from "vitest";

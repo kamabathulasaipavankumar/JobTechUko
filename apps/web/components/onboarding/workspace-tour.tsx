@@ -41,6 +41,7 @@ const STEPS: readonly TourStep[] = [
 ];
 
 // Bump the version to show a changed tour again.
+// "resumora:" is the product's old name, kept on purpose: a new key would show the tour again to everyone.
 export const workspaceTourKey = (userId: string) => `resumora:tour:analysis:v1:${userId}`;
 
 export function useWorkspaceTour(userId: string) {
@@ -87,7 +88,7 @@ export function WorkspaceTour({
       <Dialog open={finished} onOpenChange={(open) => !open && onKeepEditing()}>
         <DialogContent showCloseButton={false} className="sm:max-w-md">
           <DialogHeader className="items-center text-center">
-            <LogoMark className="mb-2 size-12 rounded-xl [&_svg]:size-7" />
+            <LogoMark className="mb-2 size-12 rounded-xl" />
             <DialogTitle className="font-heading text-xl">You&apos;re all set</DialogTitle>
             <DialogDescription>
               Work through the suggestions at your own pace. When you have a job in mind, tailor your resume to it.

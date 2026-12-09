@@ -1,4 +1,4 @@
-import { landingChoiceQuery, parseLandingChoice, type LandingChoice } from "@resumora/shared";
+import { landingChoiceQuery, parseLandingChoice, type LandingChoice } from "@jobtechuko/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";

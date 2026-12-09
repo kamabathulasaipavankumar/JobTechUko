@@ -1,5 +1,5 @@
 import "server-only";
-import { runMeteredTask, type AiProgress, type AiTask, type MeteredResult, type ModelOptions, type PostProcess } from "@resumora/ai";
+import { runMeteredTask, type AiProgress, type AiTask, type MeteredResult, type ModelOptions, type PostProcess } from "@jobtechuko/ai";
 import { getCurrentUser } from "@/lib/auth";
 import { getAiConfig } from "@/lib/env.server";
 import { supabaseLedger } from "./ledger";
@@ -7,7 +7,7 @@ import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "./messages";
 
 /**
  * Run an AI task for the signed-in user: reserve -> call -> validate ->
- * complete or refund (see @resumora/ai runMeteredTask). The only way app code
+ * complete or refund (see @jobtechuko/ai runMeteredTask). The only way app code
  * calls a model. Server Actions and Route Handlers only.
  */
 export async function runAi<I, O, P = O>(

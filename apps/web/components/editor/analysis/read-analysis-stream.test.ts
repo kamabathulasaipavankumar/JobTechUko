@@ -1,4 +1,4 @@
-import { sampleResume, ResumeSchema, StoredAnalysisSchema, hashResumeContent } from "@resumora/shared";
+import { sampleResume, ResumeSchema, StoredAnalysisSchema, hashResumeContent } from "@jobtechuko/shared";
 import { describe, expect, it } from "vitest";
 import { readAnalysisStream } from "./read-analysis-stream";
 

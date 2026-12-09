@@ -6,7 +6,7 @@ import {
   formatUploadLimit,
   type ImportResponse,
   type ImportResult,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { ClipboardPasteIcon, FileUpIcon, InfoIcon, LoaderCircleIcon, ShieldCheckIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";

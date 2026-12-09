@@ -9,7 +9,7 @@ import {
   type Certification,
   type Highlight,
   type SkillGroup,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import {
   AwardIcon,
   BadgeCheckIcon,

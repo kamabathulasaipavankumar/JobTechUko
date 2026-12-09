@@ -4,7 +4,7 @@ import {
   landingChoiceQuery,
   type LandingIntent,
   type LandingSource,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { ArrowRightIcon, ClipboardPasteIcon, LockIcon, UploadIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { MotionLink } from "@/components/motion/motion-link";

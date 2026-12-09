@@ -1,4 +1,4 @@
-import { formatResetDate, type QuotaReason } from "@resumora/shared";
+import { formatResetDate, type QuotaReason } from "@jobtechuko/shared";
 
 /**
  * User-facing messages for AI failures. Pure (no server-only imports) so it's

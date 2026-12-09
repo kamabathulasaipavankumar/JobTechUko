@@ -1,4 +1,4 @@
-import { ADD_ONLY_FIELDS, EDITABLE_FIELDS, isAddableField, type Resume } from "@resumora/shared";
+import { ADD_ONLY_FIELDS, EDITABLE_FIELDS, isAddableField, type Resume } from "@jobtechuko/shared";
 
 /**
  * The exact targets a suggestion may change in THIS resume, generated from it

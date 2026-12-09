@@ -1,9 +1,12 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { PRODUCT_NAME } from "@jobtechuko/shared";
 import { ImageResponse } from "next/og";
 
 // Social preview card (1200×630), generated at build time.
 // ImageResponse can't read CSS variables, so these hex values mirror the design
 // tokens in app/globals.css (primary, brand gradient, highlight). Keep in sync.
-export const alt = "Resumora: build a job-ready, ATS-friendly resume in minutes";
+export const alt = `${PRODUCT_NAME}: build a job-ready, ATS-friendly resume in minutes`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -14,6 +17,10 @@ const TOKENS = {
   highlight: "#fef3c7",
   highlightForeground: "#92400e",
 };
+
+// The app icon (scripts/build-brand-icons.py), inlined: assets/ isn't served from public/.
+// Read at module level, as the Next.js docs do, so the image stays static (built once).
+const iconSrc = `data:image/png;base64,${(await readFile(path.join(process.cwd(), "assets/brand/og-icon.png"))).toString("base64")}`;
 
 export default function OpengraphImage() {
   return new ImageResponse(
@@ -32,24 +39,8 @@ export default function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-          <div
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: 18,
-              background: TOKENS.white,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke={TOKENS.brandFrom} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-              <path d="M14 3v5h5" />
-              <path d="m9 14 2 2 4-4" />
-            </svg>
-          </div>
-          <div style={{ fontSize: 48, fontWeight: 700 }}>Resumora</div>
+          <img src={iconSrc} width={72} height={72} alt="" />
+          <div style={{ fontSize: 48, fontWeight: 700 }}>{PRODUCT_NAME}</div>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>

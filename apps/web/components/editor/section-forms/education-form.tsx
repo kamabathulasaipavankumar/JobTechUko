@@ -1,6 +1,6 @@
 "use client";
 
-import { EducationSchema, type Education } from "@resumora/shared";
+import { EducationSchema, type Education } from "@jobtechuko/shared";
 import { GraduationCapIcon } from "lucide-react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { DateRangeField } from "../fields/date-range-field";

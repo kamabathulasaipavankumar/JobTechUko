@@ -16,7 +16,7 @@ export function hashResumeContent(resume: Resume): string {
 /**
  * Key of everything that decides where a resume's pages break: the whole
  * document (content, template, section order, style) plus the renderer's
- * `layoutVersion` (`LAYOUT_VERSION` in @resumora/templates; bumped whenever
+ * `layoutVersion` (`LAYOUT_VERSION` in @jobtechuko/templates; bumped whenever
  * the layout changes how tall a block is). Breaks measured for one key are
  * only reused for a document with the same key.
  */

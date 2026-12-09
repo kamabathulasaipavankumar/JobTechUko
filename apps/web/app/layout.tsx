@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@jobtechuko/shared";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { MotionProvider } from "@/components/motion/motion-provider";
@@ -18,22 +19,22 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   // Absolute base for canonical/OG URLs (app/opengraph-image.tsx is picked up automatically).
   metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
-  applicationName: "Resumora",
+  applicationName: PRODUCT_NAME,
   title: {
-    default: "Resumora: AI resume builder for freshers",
-    template: "%s · Resumora",
+    default: `${PRODUCT_NAME}: AI resume builder for freshers`,
+    template: `%s · ${PRODUCT_NAME}`,
   },
   description: DESCRIPTION,
   openGraph: {
     type: "website",
-    siteName: "Resumora",
+    siteName: PRODUCT_NAME,
     locale: "en_IN",
-    title: "Resumora: AI resume builder for freshers",
+    title: `${PRODUCT_NAME}: AI resume builder for freshers`,
     description: DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Resumora: AI resume builder for freshers",
+    title: `${PRODUCT_NAME}: AI resume builder for freshers`,
     description: DESCRIPTION,
   },
 };

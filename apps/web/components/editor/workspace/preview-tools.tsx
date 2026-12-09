@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 export const ZOOM_MIN = 0.5;
 export const ZOOM_MAX = 2;
 const ZOOM_STEP = 0.1;
+// "resumora:" is the product's old name, kept on purpose: a new key would reset everyone's zoom.
 const ZOOM_KEY = "resumora:preview-zoom:v1";
 
 const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 10) / 10));

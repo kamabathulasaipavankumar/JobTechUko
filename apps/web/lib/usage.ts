@@ -1,5 +1,5 @@
 import "server-only";
-import { UsageSummarySchema, type UsageSummary } from "@resumora/shared";
+import { UsageSummarySchema, type UsageSummary } from "@jobtechuko/shared";
 import { createClient } from "@/lib/supabase/server";
 
 /**

@@ -1,4 +1,4 @@
-import type { AiFeature } from "@resumora/shared";
+import type { AiFeature } from "@jobtechuko/shared";
 import type { CompletionMeta, Reservation, ReserveOptions, UsageLedger } from "./ledger";
 
 /** In-memory ledger for unit tests: records every call; quota via `refuse`. */

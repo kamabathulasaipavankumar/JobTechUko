@@ -203,13 +203,13 @@ importers:
       '@hookform/resolvers':
         specifier: ^7.0.10
         version: 7.0.10(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.3)(react@19.3.0))(zod@4.6.7)
-      '@resumora/ai':
+      '@jobtechuko/ai':
         specifier: workspace:*
         version: link:../../packages/ai
-      '@resumora/shared':
+      '@jobtechuko/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@resumora/templates':
+      '@jobtechuko/templates':
         specifier: workspace:*
         version: link:../../packages/templates
       '@supabase/ssr':
@@ -306,7 +306,7 @@ importers:
       '@ai-sdk/groq':
         specifier: 4.0.85
         version: 4.0.85(zod@4.6.7)
-      '@resumora/shared':
+      '@jobtechuko/shared':
         specifier: workspace:*
         version: link:../shared
       ai:
@@ -331,7 +331,7 @@ importers:
 
   packages/db-tests:
     devDependencies:
-      '@resumora/shared':
+      '@jobtechuko/shared':
         specifier: workspace:*
         version: link:../shared
       '@supabase/supabase-js':
@@ -362,12 +362,12 @@ importers:
 
   packages/templates:
     dependencies:
+      '@jobtechuko/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@react-pdf/renderer':
         specifier: 4.9.2
         version: 4.9.2(react@19.3.0)
-      '@resumora/shared':
-        specifier: workspace:*
-        version: link:../shared
     devDependencies:
       '@types/node':
         specifier: ^20

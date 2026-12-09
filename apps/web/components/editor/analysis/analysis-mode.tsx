@@ -16,7 +16,7 @@ import {
   type StoredSuggestion,
   type SuggestionPriority,
   type TargetLike,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { ChevronDownIcon, CircleAlertIcon, LayoutTemplateIcon, RefreshCwIcon, SparklesIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { toast } from "sonner";

@@ -8,7 +8,7 @@ import {
   ResumeSchema,
   SkillGroupSchema,
   createEmptyResume,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { friendlyZodError } from "@/components/forms/zod-errors";

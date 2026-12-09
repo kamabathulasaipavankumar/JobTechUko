@@ -1,4 +1,4 @@
-import { IMPORT_MAX_PDF_PAGES, formatUploadLimit, type ImportErrorCode } from "@resumora/shared";
+import { IMPORT_MAX_PDF_PAGES, formatUploadLimit, type ImportErrorCode } from "@jobtechuko/shared";
 
 /** A file or text problem found before any quota is used. */
 export class ImportFileError extends Error {

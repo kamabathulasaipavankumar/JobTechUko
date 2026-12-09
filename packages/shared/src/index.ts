@@ -1,4 +1,5 @@
 export * from "./schemas";
+export * from "./brand";
 export * from "./fixtures/sample-resume";
 export * from "./fixtures/weak-sample-resume";
 export * from "./fixtures/sample-resume-text";

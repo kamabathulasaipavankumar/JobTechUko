@@ -1,6 +1,6 @@
 "use server";
 
-import { CURRENT_CONSENT_VERSION } from "@resumora/shared";
+import { CURRENT_CONSENT_VERSION } from "@jobtechuko/shared";
 import { refresh } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";

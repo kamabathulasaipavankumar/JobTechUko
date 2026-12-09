@@ -1,4 +1,4 @@
-import { needsConsent } from "@resumora/shared";
+import { needsConsent } from "@jobtechuko/shared";
 import { getProfile } from "@/lib/auth";
 import { ConsentDialog } from "./consent-dialog";
 

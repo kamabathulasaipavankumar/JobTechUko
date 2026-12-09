@@ -1,10 +1,10 @@
-import type { AiFeature } from "@resumora/shared";
+import type { AiFeature } from "@jobtechuko/shared";
 import type { z } from "zod";
 
 /**
  * One AI task: what it's metered as, what it must return, and how its prompt is
  * built. Every prompt must wrap user-supplied text with `untrusted()` from
- * @resumora/shared and include `untrustedDataRule()` in `instructions`.
+ * @jobtechuko/shared and include `untrustedDataRule()` in `instructions`.
  */
 export type AiTask<Input, Output> = {
   /** Stable name, e.g. "health-check". */

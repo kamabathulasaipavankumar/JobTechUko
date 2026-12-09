@@ -1,6 +1,6 @@
 "use client";
 
-import { ProjectSchema, type Project } from "@resumora/shared";
+import { ProjectSchema, type Project } from "@jobtechuko/shared";
 import { FolderGit2Icon } from "lucide-react";
 import { DateRangeField } from "../fields/date-range-field";
 import { LinksField } from "../fields/links-field";

@@ -1,4 +1,4 @@
-import { diffWords } from "@resumora/shared";
+import { diffWords } from "@jobtechuko/shared";
 
 /**
  * Before/after word diff of one proposed change. Colour is never the only cue:

@@ -1,4 +1,4 @@
-import { RESUME_SCHEMA_VERSION } from "@resumora/shared";
+import { RESUME_SCHEMA_VERSION } from "@jobtechuko/shared";
 import { describe, expect, it } from "vitest";
 import { EVAL_FIXTURES } from ".";
 

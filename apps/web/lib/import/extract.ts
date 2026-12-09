@@ -1,4 +1,4 @@
-import { IMPORT_MAX_PDF_PAGES } from "@resumora/shared";
+import { IMPORT_MAX_PDF_PAGES } from "@jobtechuko/shared";
 import mammoth from "mammoth";
 import { extractLinks, extractText, getDocumentProxy } from "unpdf";
 import { ImportFileError } from "./errors";

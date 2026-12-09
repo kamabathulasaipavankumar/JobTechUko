@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@jobtechuko/shared";
 import {
   ArrowRightIcon,
   BadgeCheckIcon,
@@ -75,7 +76,7 @@ export function Audience() {
             id="audience-heading"
             eyebrow="Who it's for"
             title="Built for the start of your career"
-            description="Resumora is designed around what freshers actually have, not years of experience."
+            description={`${PRODUCT_NAME} is designed around what freshers actually have, not years of experience.`}
           />
         </Reveal>
         <StaggerList inView className="grid gap-4 md:grid-cols-3">

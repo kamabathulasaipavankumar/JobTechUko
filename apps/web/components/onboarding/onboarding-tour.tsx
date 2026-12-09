@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NAME } from "@jobtechuko/shared";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { LogoMark } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ const STEPS: readonly TourStep[] = [
   },
 ];
 // v2: the credits step became the usage step (Step 2.2); bump to show a changed tour again.
+// "resumora:" is the product's old name, kept on purpose: a new key would show the tour again to everyone.
 const storageKey = (userId: string) => `resumora:tour:v2:${userId}`;
 
 export function OnboardingTour({ userId }: { userId: string }) {
@@ -71,8 +73,8 @@ export function OnboardingTour({ userId }: { userId: string }) {
       <Dialog open={phase === "welcome"} onOpenChange={(open) => !open && finish()}>
         <DialogContent showCloseButton={false} className="sm:max-w-md">
           <DialogHeader className="items-center text-center">
-            <LogoMark className="mb-2 size-12 rounded-xl [&_svg]:size-7" />
-            <DialogTitle className="font-heading text-xl">Welcome to Resumora</DialogTitle>
+            <LogoMark className="mb-2 size-12 rounded-xl" />
+            <DialogTitle className="font-heading text-xl">Welcome to {PRODUCT_NAME}</DialogTitle>
             <DialogDescription>
               Let&apos;s take a 30-second tour of your dashboard so you know where everything is.
             </DialogDescription>

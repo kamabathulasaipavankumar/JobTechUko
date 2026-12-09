@@ -1,7 +1,7 @@
 "use client";
 
-import type { Resume } from "@resumora/shared";
-import { ResumeTemplate, fitToOnePage, getResumeSpec, measureBlocks, pageCapacity, paginate, type FitResult } from "@resumora/templates";
+import type { Resume } from "@jobtechuko/shared";
+import { ResumeTemplate, fitToOnePage, getResumeSpec, measureBlocks, pageCapacity, paginate, type FitResult } from "@jobtechuko/templates";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { loadResumeFont } from "@/components/resume/resume-font";

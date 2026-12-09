@@ -1,4 +1,4 @@
-import { CURRENT_CONSENT_VERSION } from "@resumora/shared";
+import { CURRENT_CONSENT_VERSION, PRODUCT_NAME } from "@jobtechuko/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InterimLegalPage } from "@/components/layout/interim-legal-page";
@@ -10,7 +10,7 @@ export default function Page() {
   return (
     <InterimLegalPage
       title="Privacy policy"
-      description="How Resumora collects, uses and protects your personal data."
+      description={`How ${PRODUCT_NAME} collects, uses and protects your personal data.`}
       version={CURRENT_CONSENT_VERSION}
       sections={[
         {

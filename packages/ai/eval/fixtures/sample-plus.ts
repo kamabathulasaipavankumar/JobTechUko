@@ -1,4 +1,4 @@
-import { sampleResume, type ResumeInput } from "@resumora/shared";
+import { sampleResume, type ResumeInput } from "@jobtechuko/shared";
 
 /**
  * The input of every eval so far: the shared sample (CS, CGPA, one fintech

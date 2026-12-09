@@ -1,6 +1,6 @@
 "use client";
 
-import { ExperienceSchema, type Experience } from "@resumora/shared";
+import { ExperienceSchema, type Experience } from "@jobtechuko/shared";
 import { BriefcaseIcon } from "lucide-react";
 import { CheckboxField } from "../fields/checkbox-field";
 import { DateRangeField } from "../fields/date-range-field";

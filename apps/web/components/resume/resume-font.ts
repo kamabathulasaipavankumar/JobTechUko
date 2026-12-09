@@ -1,7 +1,7 @@
 "use client";
 
-import type { ResumeFontId } from "@resumora/shared";
-import { fontFaceCss, fontLoadDescriptors } from "@resumora/templates";
+import type { ResumeFontId } from "@jobtechuko/shared";
+import { fontFaceCss, fontLoadDescriptors } from "@jobtechuko/templates";
 import { useEffect, useSyncExternalStore } from "react";
 
 /**

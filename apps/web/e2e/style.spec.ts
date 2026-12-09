@@ -61,7 +61,7 @@ test.describe("style settings", () => {
 
       const article = previewPage(page).first();
       await expect(article).toHaveAttribute("data-font", "tinos");
-      await expect.poll(() => article.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Resumora Tinos");
+      await expect.poll(() => article.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("JobTechUko Tinos");
       await waitForSaved(page);
     });
 

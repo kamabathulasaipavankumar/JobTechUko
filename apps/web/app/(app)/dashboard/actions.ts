@@ -6,7 +6,7 @@ import {
   ResumeIdSchema,
   createEmptyResume,
   scoreResume,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser, getProfile } from "@/lib/auth";

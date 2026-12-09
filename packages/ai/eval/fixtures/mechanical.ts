@@ -1,4 +1,4 @@
-import type { ResumeInput } from "@resumora/shared";
+import type { ResumeInput } from "@jobtechuko/shared";
 
 /**
  * A fictional non-CS fresher: B.E. Mechanical, percentages (no CGPA),

@@ -1,4 +1,4 @@
-import type { ResumeFontId } from "@resumora/shared";
+import type { ResumeFontId } from "@jobtechuko/shared";
 import type { ReactNode } from "react";
 
 /**
@@ -45,7 +45,7 @@ export const UNITLESS = new Set<keyof Style>(["flexGrow", "flexShrink", "fontWei
 
 /**
  * `target`: where this element's content comes from in the resume, as a
- * `targetKey` from @resumora/shared ("projects:p1:bullets:0"). The HTML
+ * `targetKey` from @jobtechuko/shared ("projects:p1:bullets:0"). The HTML
  * renderer writes it as `data-target` so the editor can highlight what a
  * suggestion points at; the PDF ignores it.
  */

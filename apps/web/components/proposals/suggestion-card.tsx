@@ -7,7 +7,7 @@ import {
   removePlaceholderParts,
   type PlaceholderSlot,
   type SuggestionPriority,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { CheckIcon, CircleAlertIcon, EyeIcon, PencilIcon, ScissorsIcon, SparklesIcon, WrenchIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";

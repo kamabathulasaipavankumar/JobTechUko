@@ -2,7 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import type { Database } from "@resumora/shared";
+import type { Database } from "@jobtechuko/shared";
 import { env } from "@/lib/env";
 
 /**

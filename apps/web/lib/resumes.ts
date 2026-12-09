@@ -1,5 +1,5 @@
 import "server-only";
-import { RenameResumeSchema, ResumeIdSchema } from "@resumora/shared";
+import { RenameResumeSchema, ResumeIdSchema } from "@jobtechuko/shared";
 import { z } from "zod";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";

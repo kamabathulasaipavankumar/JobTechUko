@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@jobtechuko/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -13,7 +14,7 @@ import {
 
 export const metadata: Metadata = {
   title: "Log in",
-  description: "Log in to Resumora to keep building your ATS-friendly resume.",
+  description: `Log in to ${PRODUCT_NAME} to keep building your ATS-friendly resume.`,
   alternates: { canonical: "/login" },
 };
 
@@ -28,7 +29,7 @@ export default function LoginPage(props: PageProps<"/login">) {
         <CardTitle className="text-xl">
           <h1>Log in</h1>
         </CardTitle>
-        <CardDescription>Welcome back to Resumora.</CardDescription>
+        <CardDescription>Welcome back to {PRODUCT_NAME}.</CardDescription>
       </CardHeader>
       <CardContent>
         {/* searchParams is request-time data, so it streams in behind Suspense. */}

@@ -1,4 +1,4 @@
-import { formatPageBreaks } from "@resumora/templates";
+import { formatPageBreaks } from "@jobtechuko/templates";
 
 /**
  * Downloads `/api/resume/<id>/pdf` in the browser. Uses fetch (not a plain

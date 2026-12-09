@@ -1,4 +1,4 @@
-import { EDITABLE_FIELDS, untrusted, untrustedDataRule } from "@resumora/shared";
+import { EDITABLE_FIELDS, untrusted, untrustedDataRule } from "@jobtechuko/shared";
 import { resumeAnalysisTask, slimResumeForAi } from "../src";
 
 /**
