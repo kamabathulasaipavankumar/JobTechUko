@@ -18,25 +18,39 @@
 -- Both are metadata: the resumes_set_updated_at trigger (content columns
 -- only) is unchanged, so writing them never bumps updated_at.
 
+-- CHECK constraints pass on NULL, and `jsonb_typeof(x -> 'missing')` is NULL,
+-- so every condition below tests presence explicitly (`?`) and the whole
+-- expression is wrapped in coalesce(..., false): a missing field is refused,
+-- never waved through. `case` guarantees jsonb_array_length only ever sees an
+-- array (AND doesn't promise evaluation order).
+
 alter table public.resumes
   add column card jsonb
     check (
       card is null
-      or (
+      or coalesce(
         jsonb_typeof(card) = 'object'
+        and card ? 'v'
         and jsonb_typeof(card -> 'v') = 'number'
-        and octet_length(card::text) <= 16384
+        and octet_length(card::text) <= 16384,
+        false
       )
     ),
   add column page_breaks jsonb
     check (
       page_breaks is null
-      or (
-        jsonb_typeof(page_breaks) = 'object'
-        and jsonb_typeof(page_breaks -> 'key') = 'string'
-        and jsonb_typeof(page_breaks -> 'breaks') = 'array'
-        and jsonb_array_length(page_breaks -> 'breaks') <= 50
-        and octet_length(page_breaks::text) <= 1024
+      or coalesce(
+        case
+          when jsonb_typeof(page_breaks) = 'object'
+            and page_breaks ? 'key'
+            and page_breaks ? 'breaks'
+            and jsonb_typeof(page_breaks -> 'key') = 'string'
+            and jsonb_typeof(page_breaks -> 'breaks') = 'array'
+          then jsonb_array_length(page_breaks -> 'breaks') <= 50
+            and octet_length(page_breaks::text) <= 1024
+          else false
+        end,
+        false
       )
     );
 

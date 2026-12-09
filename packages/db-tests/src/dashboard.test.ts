@@ -78,7 +78,10 @@ describe("resumes.card and resumes.page_breaks", () => {
 
   it.each([
     ["an array", ["not", "an", "object"]],
+    ["an empty object", {}],
     ["no version", { strength: 1 }],
+    ["a null version", { v: null }],
+    ["a string", "card"],
     ["a string version", { v: "1" }],
     ["over 16 KB", { v: 1, thumb: "x".repeat(17_000) }],
   ])("rejects a card that is %s", async (_label, bad) => {
@@ -88,7 +91,12 @@ describe("resumes.card and resumes.page_breaks", () => {
 
   it.each([
     ["an array", [1, 2]],
+    ["an empty object", {}],
     ["missing the key", { breaks: [1] }],
+    ["missing the breaks", { key: "k" }],
+    ["a null key", { key: null, breaks: [] }],
+    ["null breaks", { key: "k", breaks: null }],
+    ["a string", "14,31"],
     ["a numeric key", { key: 3, breaks: [1] }],
     ["breaks that aren't a list", { key: "k", breaks: "14,31" }],
     ["more than 50 breaks", { key: "k", breaks: Array.from({ length: 51 }, (_, i) => i + 1) }],
