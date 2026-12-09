@@ -1,5 +1,5 @@
-import { findResumePlaceholders, parseStoredResume, pdfFileName } from "@jobtechuko/shared";
-import { parsePageBreaks } from "@jobtechuko/templates";
+import { currentPageBreaks, findResumePlaceholders, parseStoredResume, pdfFileName } from "@jobtechuko/shared";
+import { layoutKey, parsePageBreaks } from "@jobtechuko/templates";
 import { renderResumePdfChecked } from "@jobtechuko/templates/pdf";
 import { getCurrentUser } from "@/lib/auth";
 import { getResume } from "@/lib/resumes";
@@ -13,6 +13,10 @@ import { getResume } from "@/lib/resumes";
  * ignored, and so are breaks whose pages don't fit in react-pdf (measured in
  * another browser, say): react-pdf then breaks the pages itself, with the same
  * rules (`renderResumePdfChecked`).
+ *
+ * Without `?breaks` (the dashboard's download): the breaks the editor stored
+ * with the last save (`resumes.page_breaks`), when they were measured on this
+ * exact layout (same `layoutKey`). The same overflow guard applies to them.
  *
  * `X-Resume-Placeholders`: how many "[X]"-style blanks are still in the
  * resume, so a download from outside the editor (the dashboard) can warn.
@@ -37,7 +41,8 @@ export async function GET(request: Request, ctx: RouteContext<"/api/resume/[id]/
   const resume = parsed.data;
   let pdf: Buffer;
   try {
-    const breaks = parsePageBreaks(new URL(request.url).searchParams.get("breaks"));
+    const sent = new URL(request.url).searchParams.get("breaks");
+    const breaks = sent !== null ? parsePageBreaks(sent) : storedBreaks(row.page_breaks, layoutKey(resume));
     const rendered = await renderResumePdfChecked(resume, { breaks });
     // Counts only: how often a browser's breaks didn't fit react-pdf.
     if (rendered.overflowed) console.info("resume pdf: sent breaks overflowed, used natural breaks", { pages: rendered.pages });
@@ -61,4 +66,10 @@ export async function GET(request: Request, ctx: RouteContext<"/api/resume/[id]/
       "X-Resume-Placeholders": String(findResumePlaceholders(resume).length),
     },
   });
+}
+
+/** Stored breaks for this layout; none for a 1-page resume (react-pdf's single page is the same). */
+function storedBreaks(raw: unknown, key: string): number[] | undefined {
+  const breaks = currentPageBreaks(raw, key);
+  return breaks && breaks.length > 0 ? breaks : undefined;
 }

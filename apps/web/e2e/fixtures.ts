@@ -118,6 +118,23 @@ export async function skipTourIfShown(page: Page) {
   }
 }
 
+/**
+ * Create a blank resume from the dashboard and wait for the editor. With no
+ * resumes the empty state's button creates it at once; otherwise "New resume"
+ * is a menu (Create blank · Import · Duplicate).
+ */
+export async function newResume(page: Page) {
+  await page.locator('[data-tour="new-resume"]').first().click();
+  const blank = page.getByRole("menuitem", { name: "Create blank" });
+  if (await blank.isVisible({ timeout: 2_000 }).catch(() => false)) await blank.click();
+  await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
+}
+
+/** The dashboard's ⋯ menu of one resume. */
+export function cardMenu(page: Page, title: string | RegExp) {
+  return page.getByRole("button", { name: typeof title === "string" ? `More actions for ${title}` : title });
+}
+
 /** Wait for autosave to finish ("Saved" in the editor's status). */
 export async function waitForSaved(page: Page) {
   await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 20_000 });
@@ -245,26 +262,41 @@ export async function downloadedPdfText(download: Download, savePath: string) {
   return { text: text.replace(/\s+/g, " "), totalPages };
 }
 
-/** The account is dedicated to E2E: remove every resume it owns (afterAll hooks). */
+/**
+ * The account is dedicated to E2E: remove every resume it owns (afterAll hooks).
+ * A dashboard delete only hides the card for the 6 s Undo window; the server
+ * delete runs when it ends (closing the page sooner would keep the resume), so
+ * hide them all, wait out the window, then reload and repeat until none are left.
+ */
 export async function deleteAllResumes(browser: Browser) {
   if (!hasCredentials) return;
   const page = await browser.newPage({ baseURL: "http://localhost:3100" }); // hooks at worker scope have no baseURL fixture
   await login(page);
   await skipTourIfShown(page);
-  for (let i = 0; i < 20; i++) {
-    const menu = page.getByRole("button", { name: /^Actions for / }).first();
-    if (!(await menu.isVisible({ timeout: 2_000 }).catch(() => false))) break;
-    await menu.click();
-    await page.getByRole("menuitem", { name: "Delete" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-    await expect(page.getByRole("alertdialog")).toBeHidden();
+  for (let round = 0; round < 6; round++) {
+    let deleted = 0;
+    for (let i = 0; i < 60; i++) {
+      const menu = cardMenu(page, /^More actions for /).first();
+      if (!(await menu.isVisible({ timeout: 2_000 }).catch(() => false))) break;
+      await menu.click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+      await expect(page.getByRole("alertdialog")).toBeHidden();
+      deleted += 1;
+    }
+    if (deleted === 0) break;
+    await page.waitForTimeout(UNDO_WINDOW_MS + 1_500);
+    await page.reload();
   }
   await page.close();
 }
 
+/** The dashboard's Undo window for deletes (`UNDO_MS` in pending-deletes.tsx). */
+export const UNDO_WINDOW_MS = 6_000;
+
 /** "Imports n/m this month" from the header's usage menu (reload first: the header is server-rendered). */
 export async function importsUsed(page: Page): Promise<number> {
-  const trigger = page.getByRole("button", { name: "AI usage" });
+  const trigger = page.getByRole("button", { name: /^AI uses/ });
   await trigger.click();
   const row = page.getByRole("dialog", { name: / plan$/ }).getByRole("listitem").filter({ hasText: "Imports" });
   const text = (await row.textContent()) ?? "";

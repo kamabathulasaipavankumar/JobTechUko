@@ -1,0 +1,147 @@
+import {
+  UNDO_WINDOW_MS,
+  cardMenu,
+  deleteAllResumes,
+  downloadedPdfText,
+  expect,
+  field,
+  hasCredentials,
+  login,
+  newResume,
+  openSection,
+  skipTourIfShown,
+  test,
+  waitForSaved,
+} from "./fixtures";
+
+test.describe("dashboard", () => {
+  test.skip(!hasCredentials, "Set E2E_EMAIL and E2E_PASSWORD in apps/web/.env.test.local (see .env.test.example).");
+
+  // Start from an empty account (the empty state), and leave it empty.
+  test.beforeAll(async ({ browser }) => deleteAllResumes(browser));
+  test.afterAll(async ({ browser }) => deleteAllResumes(browser));
+
+  test("empty state → create → card with score → rename → duplicate → download with placeholder warning → delete", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const title = `E2E dashboard ${Date.now()}`;
+
+    await test.step("an empty account shows the first-resume state", async () => {
+      await login(page);
+      await skipTourIfShown(page);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome");
+      await expect(page.getByRole("heading", { level: 2, name: "Let's build your first resume" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Create your first resume" })).toBeVisible();
+      // The header: logo link to the dashboard, the usage pill, no navigation items.
+      await expect(page.getByRole("link", { name: "JobTechUko — Dashboard" })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^AI uses: \d+ of \d+ left this month$/ })).toBeVisible();
+      await expect(page.getByRole("banner").getByRole("navigation")).toHaveCount(0);
+    });
+
+    await test.step("create a resume with a placeholder left in the summary", async () => {
+      await newResume(page);
+      await field(page, "Full name").fill("Priya Sharma");
+      await field(page, "Headline").fill("Final-year B.Tech IT student");
+      await openSection(page, "Summary");
+      const summary = field(page, "Professional summary");
+      await summary.fill("Final-year IT student who built a placement tracker used by [N] students in two seasons.");
+      await summary.blur();
+      await waitForSaved(page);
+    });
+
+    await test.step("the card shows the strength, the page count and the placeholder", async () => {
+      await page.getByRole("link", { name: "JobTechUko — Dashboard" }).click();
+      await page.waitForURL("**/dashboard");
+      const card = page.getByRole("article").filter({ hasText: "Untitled resume" });
+      await expect(card).toBeVisible();
+      await expect(card.getByText(/^Strength \d+ out of 100, (Strong|Good|Needs work)\.$/)).toBeAttached();
+      await expect(card.getByText("1 placeholder to fill")).toBeVisible();
+      await expect(card.getByText("1 page", { exact: true })).toBeVisible();
+      await expect(card.getByText("Classic", { exact: true })).toBeVisible();
+      await expect(card.getByText(/^Updated (just now|\d+ minutes? ago)$/)).toBeVisible();
+      // Recommendations point at the blank.
+      await expect(page.getByRole("link", { name: /Fill 1 placeholder/ })).toBeVisible();
+    });
+
+    await test.step("rename inline", async () => {
+      await cardMenu(page, "Untitled resume").click();
+      await page.getByRole("menuitem", { name: "Rename" }).click();
+      const input = page.getByRole("textbox", { name: "Resume title" });
+      await expect(input).toBeFocused();
+      await input.fill(title);
+      await input.press("Enter");
+      await expect(page.getByText("Resume renamed")).toBeVisible();
+      await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
+    });
+
+    await test.step("duplicate", async () => {
+      await cardMenu(page, title).click();
+      await page.getByRole("menuitem", { name: "Duplicate" }).click();
+      await expect(page.getByRole("link", { name: `Copy of ${title}`, exact: true })).toBeVisible();
+    });
+
+    await test.step("search finds the copy only", async () => {
+      await page.getByRole("searchbox", { name: "Search resumes" }).first().fill("Copy of");
+      await expect(page).toHaveURL(/q=Copy\+of|q=Copy%20of/);
+      await expect(page.getByRole("link", { name: `Copy of ${title}`, exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: title, exact: true })).toBeHidden();
+      await page.goto("/dashboard");
+    });
+
+    await test.step("download warns about the placeholder first", async () => {
+      await cardMenu(page, title).click();
+      await page.getByRole("menuitem", { name: "Download PDF" }).click();
+      const dialog = page.getByRole("alertdialog", { name: "Your resume still contains [N]. Fill it in first?" });
+      await expect(dialog).toBeVisible();
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        dialog.getByRole("button", { name: "Download anyway" }).click(),
+      ]);
+      const { text, totalPages } = await downloadedPdfText(download, test.info().outputPath("dashboard.pdf"));
+      expect(text).toContain("Priya Sharma");
+      expect(totalPages).toBe(1);
+    });
+
+    await test.step("'Open to fill' opens the editor at the blank", async () => {
+      await cardMenu(page, title).click();
+      await page.getByRole("menuitem", { name: "Download PDF" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Open to fill" }).click();
+      await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
+      await expect(field(page, "Professional summary")).toBeFocused();
+      await expect(page).not.toHaveURL(/fill=1/);
+      await page.getByRole("link", { name: "JobTechUko — Dashboard" }).click();
+      await page.waitForURL("**/dashboard");
+    });
+
+    await test.step("delete asks first, offers Undo, then really deletes", async () => {
+      await cardMenu(page, `Copy of ${title}`).click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      const confirm = page.getByRole("alertdialog", { name: `Delete “Copy of ${title}”?` });
+      await confirm.getByRole("button", { name: "Delete" }).click();
+      const copy = page.getByRole("link", { name: `Copy of ${title}`, exact: true });
+      await expect(copy).toBeHidden();
+
+      // Undo brings it back.
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(copy).toBeVisible();
+
+      // Delete again and let the Undo window run out: gone after a reload.
+      await cardMenu(page, `Copy of ${title}`).click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+      await expect(copy).toBeHidden();
+      await page.waitForTimeout(UNDO_WINDOW_MS + 1_500);
+      await page.reload();
+      await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
+      await expect(copy).toBeHidden();
+    });
+
+    await test.step("no sideways scrolling at 375px", async () => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(scrollWidth).toBeLessThanOrEqual(375);
+    });
+  });
+});

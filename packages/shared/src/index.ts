@@ -17,3 +17,8 @@ export * from "./import";
 export type { Database, Json, Tables, TablesInsert, TablesUpdate, Enums } from "./database.types";
 export type { ProfileUpdate } from "./database";
 export * from "./history/history";
+export * from "./strength/score";
+export * from "./dashboard/card";
+export * from "./dashboard/page-breaks";
+export * from "./dashboard/query";
+export * from "./format/relative-time";

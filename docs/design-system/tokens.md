@@ -41,7 +41,7 @@ Rejected:
 - shadcn's default `text-destructive` on a `destructive/10` tint for delete buttons and focused menu items: about 4.2:1. These now use solid `destructive` with `destructive-foreground`.
 - `hover:bg-primary/80`: transparency lowers the contrast of the white label. `primary-hover` is used instead.
 
-All 29 UI pairs × 2 themes are re-checked by parsing `globals.css`. The script is described in CLAUDE.md under "Design rules", and the latest run passed all 58.
+All 32 UI pairs × 2 themes are re-checked by parsing `globals.css` (including the dashboard strength rings: `highlight-foreground` on card, `primary` and `success` on their `muted` track, 3:1 non-text). The script is described in CLAUDE.md under "Design rules", and the latest run passed all 64.
 
 ## Radius
 

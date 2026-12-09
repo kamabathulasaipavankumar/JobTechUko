@@ -1,0 +1,17 @@
+import type { ResumeCard } from "@jobtechuko/shared";
+
+/** One resume as the dashboard's client components get it (labels made on the server). */
+export type DashboardItem = {
+  id: string;
+  title: string;
+  updatedAt: string;
+  /** "2 hours ago" (formatRelativeTime, at render time on the server). */
+  updatedLabel: string;
+  /** "9 Dec 2026, 4:16 pm" (India time), for the tooltip. */
+  updatedTitle: string;
+  /** Null only when the stored resume can't be read. */
+  card: ResumeCard | null;
+  pages: number | null;
+};
+
+export type ResumeView = "grid" | "list";

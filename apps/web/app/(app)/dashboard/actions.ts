@@ -5,16 +5,17 @@ import {
   RESUME_TITLE_MAX,
   ResumeIdSchema,
   createEmptyResume,
-  scoreResume,
+  parseStoredResume,
 } from "@jobtechuko/shared";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser, getProfile } from "@/lib/auth";
+import { resumeMetadata } from "@/lib/resume-card";
 import { renameResumeForCurrentUser } from "@/lib/resumes";
 import { createClient } from "@/lib/supabase/server";
 
 export type ResumeActionResult =
-  | { ok: true }
+  | { ok: true; id?: string }
   | { ok: false; error?: string; fieldErrors?: Partial<Record<string, string[]>> };
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
@@ -34,24 +35,24 @@ export async function createResume(): Promise<ResumeActionResult> {
       user_id: user.id,
       title: DEFAULT_RESUME_TITLE,
       data: empty,
-      ats_score: scoreResume(empty).score,
+      ...resumeMetadata(empty),
+      // A new resume has one page (its header).
+      page_breaks: null,
     })
     .select("id")
     .single();
 
   if (error) {
-    console.error("createResume failed", error);
-    return { ok: false, error: GENERIC_ERROR };
+    console.error("createResume failed", error.code);
+    return { ok: false, error: limitOr(error.message, GENERIC_ERROR) };
   }
   redirect(`/resume/${data.id}`);
 }
 
-export async function renameResume(
-  _prev: ResumeActionResult | null,
-  formData: FormData,
-): Promise<ResumeActionResult> {
-  const result = await renameResumeForCurrentUser({ id: formData.get("id"), title: formData.get("title") });
-  if (!result.ok) return result;
+/** Inline rename on a dashboard card (the same rules as the editor's: 1-200 characters). */
+export async function renameResume(id: string, title: string): Promise<ResumeActionResult> {
+  const result = await renameResumeForCurrentUser({ id, title });
+  if (!result.ok) return { ok: false, error: result.error ?? result.fieldErrors?.title?.[0] ?? GENERIC_ERROR };
   refresh();
   return { ok: true };
 }
@@ -64,36 +65,50 @@ export async function duplicateResume(id: string): Promise<ResumeActionResult> {
   const supabase = await createClient();
   const { data: source, error: readError } = await supabase
     .from("resumes")
-    .select("title, data, template_id, ats_score")
+    .select("title, data, template_id, ats_score, card, page_breaks")
     .eq("id", parsedId.data)
     .eq("user_id", user.id)
     .maybeSingle();
 
   if (readError) {
-    console.error("duplicateResume read failed", readError);
+    console.error("duplicateResume read failed", readError.code);
     return { ok: false, error: GENERIC_ERROR };
   }
   if (!source) return { ok: false, error: NOT_FOUND };
 
-  const { error: insertError } = await supabase.from("resumes").insert({
-    user_id: user.id,
-    title: `Copy of ${source.title}`.slice(0, RESUME_TITLE_MAX),
-    // The user's own document, copied as-is; the editor validates on load.
-    data: source.data,
-    template_id: source.template_id,
-    ats_score: source.ats_score,
-  });
+  // The user's own document, copied as-is (the editor validates on load). Same
+  // content, so the same card and page breaks; recomputed if the copy reads.
+  const parsed = parseStoredResume(source.data);
+  const metadata = parsed.success
+    ? resumeMetadata(parsed.data)
+    : { template_id: source.template_id, ats_score: source.ats_score, card: source.card };
+  const { data: copy, error: insertError } = await supabase
+    .from("resumes")
+    .insert({
+      user_id: user.id,
+      title: `Copy of ${source.title}`.slice(0, RESUME_TITLE_MAX),
+      data: source.data,
+      ...metadata,
+      page_breaks: source.page_breaks,
+    })
+    .select("id")
+    .single();
 
   if (insertError) {
-    console.error("duplicateResume insert failed", insertError);
-    return { ok: false, error: GENERIC_ERROR };
+    console.error("duplicateResume insert failed", insertError.code);
+    return { ok: false, error: limitOr(insertError.message, GENERIC_ERROR) };
   }
 
   refresh();
-  return { ok: true };
+  return { ok: true, id: copy.id };
 }
 
-export async function deleteResume(id: string): Promise<ResumeActionResult> {
+/**
+ * Deletes for real. The dashboard calls it when the Undo toast runs out, or
+ * straight away (`{ refresh: false }`) when the student navigates elsewhere
+ * in the app meanwhile, where refreshing the old page would be wasted.
+ */
+export async function deleteResume(id: string, options?: { refresh?: boolean }): Promise<ResumeActionResult> {
   const parsedId = ResumeIdSchema.safeParse(id);
   if (!parsedId.success) return { ok: false, error: NOT_FOUND };
 
@@ -107,11 +122,34 @@ export async function deleteResume(id: string): Promise<ResumeActionResult> {
     .select("id");
 
   if (error) {
-    console.error("deleteResume failed", error);
+    console.error("deleteResume failed", error.code);
     return { ok: false, error: GENERIC_ERROR };
   }
   if (data.length === 0) return { ok: false, error: NOT_FOUND };
 
+  if (options?.refresh !== false) refresh();
+  return { ok: true };
+}
+
+/** Hides the "Getting started" strip for good (stored on the profile, so every device agrees). */
+export async function dismissGettingStarted(): Promise<ResumeActionResult> {
+  const user = await getCurrentUser();
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ getting_started_dismissed_at: new Date().toISOString() })
+    .eq("id", user.id);
+  if (error) {
+    console.error("dismissGettingStarted failed", error.code);
+    return { ok: false, error: GENERIC_ERROR };
+  }
   refresh();
   return { ok: true };
+}
+
+/** The 50-resume cap (a database trigger) gets its own message. */
+function limitOr(message: string | undefined, fallback: string) {
+  return message?.includes("Resume limit")
+    ? "You've reached 50 resumes. Delete one you don't need, then try again."
+    : fallback;
 }

@@ -61,6 +61,8 @@ async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">)
       initialAnalysis={StoredAnalysisSchema.safeParse(row.analysis).data ?? null}
       analysisUsage={usage ? usage.monthly.analysis : null}
       nextReset={usage?.nextMonthlyReset ?? nextMonthlyReset(new Date())}
+      initialPageBreaks={row.page_breaks}
+      fill={query.fill === "1"}
     />
   );
 }

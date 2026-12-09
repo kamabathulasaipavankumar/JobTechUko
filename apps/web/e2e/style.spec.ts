@@ -14,6 +14,7 @@ import {
   skipTourIfShown,
   test,
   waitForSaved,
+  newResume,
 } from "./fixtures";
 
 /**
@@ -36,7 +37,7 @@ test.describe("style settings", () => {
     await test.step("create a resume with dated education", async () => {
       await login(page);
       await skipTourIfShown(page);
-      await page.locator('[data-tour="new-resume"]').click();
+      await newResume(page);
       await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
       await field(page, "Full name").fill("Kavya Reddy");
       await page.keyboard.press("Tab");
@@ -114,7 +115,7 @@ test.describe("style settings", () => {
     const panel = designPanel(page);
     await login(page);
     await skipTourIfShown(page);
-    await page.locator('[data-tour="new-resume"]').click();
+    await newResume(page);
     await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
     await field(page, "Full name").fill("Kavya Reddy");
     await page.keyboard.press("Tab");

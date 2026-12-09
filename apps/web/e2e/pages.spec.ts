@@ -12,6 +12,7 @@ import {
   skipTourIfShown,
   test,
   waitForSaved,
+  newResume,
 } from "./fixtures";
 
 /**
@@ -47,7 +48,7 @@ test.describe("multi-page resumes", () => {
     await test.step("create a resume with three long internships", async () => {
       await login(page);
       await skipTourIfShown(page);
-      await page.locator('[data-tour="new-resume"]').click();
+      await newResume(page);
       await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
       await field(page, "Full name").fill("Kavya Reddy");
       await openSection(page, "Experience");

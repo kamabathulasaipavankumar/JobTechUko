@@ -19,6 +19,8 @@ import {
   skipTourIfShown,
   test,
   waitForSaved,
+  newResume,
+  cardMenu,
 } from "./fixtures";
 
 /**
@@ -72,7 +74,7 @@ test.describe("signed-in main flow", () => {
     });
 
     await test.step("usage popover: monthly and daily allowances, keyboard accessible", async () => {
-      const trigger = page.getByRole("button", { name: "AI usage" });
+      const trigger = page.getByRole("button", { name: /^AI uses: \d+ of \d+ left this month$/ });
       await trigger.focus();
       await page.keyboard.press("Enter");
       // The e2e account is on the internal test plan (high limits), so check the format, not Free's numbers.
@@ -101,7 +103,7 @@ test.describe("signed-in main flow", () => {
     await test.step("create a resume with a headline and a project bullet", async () => {
       await login(page);
       await skipTourIfShown(page);
-      await page.locator('[data-tour="new-resume"]').click();
+      await newResume(page);
       await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
       await field(page, "Full name").fill("Priya Sharma");
       await field(page, "Headline").fill("Final-year B.Tech IT student");
@@ -189,7 +191,7 @@ test.describe("signed-in main flow", () => {
     });
 
     await test.step("create a resume", async () => {
-      await page.locator('[data-tour="new-resume"]').click();
+      await newResume(page);
       await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
       await expect(page.getByRole("heading", { level: 2, name: "Basics" })).toBeVisible();
     });
@@ -289,19 +291,19 @@ test.describe("signed-in main flow", () => {
       await page.setViewportSize({ width: 1440, height: 900 });
     });
 
-    await test.step("rename on the dashboard", async () => {
+    await test.step("rename on the dashboard (inline)", async () => {
       await page.goto("/dashboard");
-      await page.getByRole("button", { name: "Actions for Untitled resume" }).first().click();
+      await cardMenu(page, "Untitled resume").first().click();
       await page.getByRole("menuitem", { name: "Rename" }).click();
-      const dialog = page.getByRole("dialog", { name: "Rename resume" });
-      await dialog.getByLabel("Title").fill(title);
-      await dialog.getByRole("button", { name: "Save" }).click();
+      const input = page.getByRole("textbox", { name: "Resume title" });
+      await input.fill(title);
+      await input.press("Enter");
       await expect(page.getByText("Resume renamed")).toBeVisible();
       await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
     });
 
     await test.step("download the PDF from the dashboard menu", async () => {
-      await page.getByRole("button", { name: `Actions for ${title}` }).click();
+      await cardMenu(page, title).click();
       const [download] = await Promise.all([
         page.waitForEvent("download"),
         page.getByRole("menuitem", { name: "Download PDF" }).click(),
@@ -312,14 +314,14 @@ test.describe("signed-in main flow", () => {
     });
 
     await test.step("duplicate", async () => {
-      await page.getByRole("button", { name: `Actions for ${title}` }).click();
+      await cardMenu(page, title).click();
       await page.getByRole("menuitem", { name: "Duplicate" }).click();
       await expect(page.getByRole("link", { name: `Copy of ${title}`, exact: true })).toBeVisible();
     });
 
     await test.step("delete both", async () => {
       for (const name of [`Copy of ${title}`, title]) {
-        await page.getByRole("button", { name: `Actions for ${name}` }).click();
+        await cardMenu(page, name).click();
         await page.getByRole("menuitem", { name: "Delete" }).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
         await expect(page.getByRole("link", { name, exact: true })).toBeHidden();

@@ -57,10 +57,12 @@ type Props = {
   size?: BrandLogoSize;
   /** Makes the logo a link (home, or the dashboard when signed in), named "JobTechUko". */
   href?: string;
+  /** The link's accessible name when it says where it goes, e.g. "JobTechUko — Dashboard". Default: PRODUCT_NAME. */
+  label?: string;
   className?: string;
 };
 
-export function BrandLogo({ variant = "wordmark", size = "md", href, className }: Props) {
+export function BrandLogo({ variant = "wordmark", size = "md", href, label = PRODUCT_NAME, className }: Props) {
   const icon = (
     // A plain <img>: an SVG needs no optimisation, and next/image would add a wrapper and a loader.
     // eslint-disable-next-line @next/next/no-img-element
@@ -103,7 +105,7 @@ export function BrandLogo({ variant = "wordmark", size = "md", href, className }
 
   if (href) {
     return (
-      <Link href={href} aria-label={PRODUCT_NAME} className={cn(classes, "min-h-11 rounded-lg")} data-brand-logo={variant}>
+      <Link href={href} aria-label={label} className={cn(classes, "min-h-11 rounded-lg")} data-brand-logo={variant}>
         {body}
       </Link>
     );

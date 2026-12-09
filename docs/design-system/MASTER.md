@@ -87,6 +87,7 @@ Use the `motion` package (`motion/react`) through `components/motion/*`, plus CS
 - **Animate transform and opacity only.** One or two animated elements per view. Never block input.
 - **`prefers-reduced-motion`:** `MotionConfig reducedMotion="user"` plus a global CSS rule, so content appears immediately.
 - **The hero headline is never hidden** behind a JavaScript-driven fade, which would slow its first paint (LCP).
+- **CSS entrances (dashboard):** `animate-rise` (opacity + 8px rise, 320ms, stagger with an inline `animation-delay` of 40ms per item), `animate-ring` (a score ring fills once) and `animate-count` with `.count-up` (a number counts up once; the real number is in an `sr-only` span). Defined in `globals.css`; they run before hydration and the reduced-motion rule there drops their duration and delay. Use them for server-rendered lists, where a `motion` component would need client JS.
 
 ## 7. Components (shadcn base-nova + Base UI)
 

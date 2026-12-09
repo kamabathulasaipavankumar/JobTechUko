@@ -1,0 +1,120 @@
+import { CARD_VERSION, ResumeSchema, sampleResume } from "@jobtechuko/shared";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createFakeSupabase } from "@/test/fake-supabase";
+
+const fake = createFakeSupabase();
+const refresh = vi.fn();
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ refresh: () => refresh() }));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`redirect:${to}`);
+  },
+  notFound: () => {
+    throw new Error("notFound");
+  },
+}));
+vi.mock("@/lib/auth", () => ({
+  getCurrentUser: async () => ({ id: "user-1", email: "asha@example.com" }),
+  getProfile: async () => ({ fullName: "Asha Rao", consentVersion: "1", gettingStartedDismissedAt: null }),
+}));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client }));
+
+const { deleteResume, duplicateResume } = await import("./actions");
+
+const ID = "7d3f5a8e-1c2b-4f6a-9e8d-0a1b2c3d4e5f";
+const resume = ResumeSchema.parse(sampleResume);
+
+beforeEach(() => {
+  fake.reset();
+  refresh.mockReset();
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+describe("duplicateResume", () => {
+  it("copies the owner's resume with a fresh card and the same page breaks", async () => {
+    const breaks = { key: "1:abc", breaks: [] };
+    fake.respond(
+      { data: { title: "Backend", data: resume, template_id: "classic", ats_score: 90, card: null, page_breaks: breaks } },
+      { data: { id: "new-id" } },
+    );
+    const result = await duplicateResume(ID);
+    expect(result).toEqual({ ok: true, id: "new-id" });
+
+    const [read, insert] = fake.queries;
+    expect(read!.ops).toContainEqual(["eq", "id", ID]);
+    expect(read!.ops).toContainEqual(["eq", "user_id", "user-1"]);
+    const [row] = fake.op(insert, "insert") as [Record<string, unknown>];
+    expect(row).toMatchObject({
+      user_id: "user-1",
+      title: "Copy of Backend",
+      data: resume,
+      template_id: "classic",
+      page_breaks: breaks,
+    });
+    expect((row.card as { v: number }).v).toBe(CARD_VERSION);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("copies the stored card as-is when the data can't be read", async () => {
+    const card = { v: 0, strength: 10 };
+    fake.respond(
+      { data: { title: "Old", data: { broken: true }, template_id: "modern", ats_score: 12, card, page_breaks: null } },
+      { data: { id: "copy" } },
+    );
+    await duplicateResume(ID);
+    const [row] = fake.op(fake.queries[1], "insert") as [Record<string, unknown>];
+    expect(row).toMatchObject({ data: { broken: true }, card, template_id: "modern", ats_score: 12 });
+  });
+
+  it("refuses an invalid id without touching the database", async () => {
+    expect(await duplicateResume("not-a-uuid")).toMatchObject({ ok: false });
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it("a missing (or someone else's) resume is not found, and nothing is inserted", async () => {
+    fake.respond({ data: null });
+    expect(await duplicateResume(ID)).toEqual({ ok: false, error: "Resume not found. It may have been deleted." });
+    expect(fake.queries).toHaveLength(1);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("explains the 50-resume limit", async () => {
+    fake.respond(
+      { data: { title: "A", data: resume, template_id: "classic", ats_score: 90, card: null, page_breaks: null } },
+      { error: { code: "P0001", message: "Resume limit reached (50 per account)" } },
+    );
+    const result = await duplicateResume(ID);
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("50 resumes") });
+  });
+});
+
+describe("deleteResume", () => {
+  it("deletes only the owner's row and refreshes", async () => {
+    fake.respond({ data: [{ id: ID }] });
+    expect(await deleteResume(ID)).toEqual({ ok: true });
+    const [del] = fake.queries;
+    expect(del!.ops.map(([m]) => m)).toContain("delete");
+    expect(del!.ops).toContainEqual(["eq", "id", ID]);
+    expect(del!.ops).toContainEqual(["eq", "user_id", "user-1"]);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("skips the refresh when the student has already navigated away", async () => {
+    fake.respond({ data: [{ id: ID }] });
+    expect(await deleteResume(ID, { refresh: false })).toEqual({ ok: true });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("reports a resume that's already gone", async () => {
+    fake.respond({ data: [] });
+    expect(await deleteResume(ID)).toEqual({ ok: false, error: "Resume not found. It may have been deleted." });
+  });
+
+  it("shows a generic message on a database error (never the raw error)", async () => {
+    fake.respond({ error: { code: "08006", message: "connection failure at 10.0.0.1" } });
+    const result = await deleteResume(ID);
+    expect(result).toEqual({ ok: false, error: "Something went wrong. Please try again." });
+  });
+});

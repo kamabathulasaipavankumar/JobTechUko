@@ -1,7 +1,9 @@
 "use server";
 
-import { ResumeIdSchema, ResumeSchema, scoreResume } from "@jobtechuko/shared";
+import { ResumeIdSchema, ResumeSchema, parseStoredResume } from "@jobtechuko/shared";
+import { layoutKey } from "@jobtechuko/templates";
 import { getCurrentUser } from "@/lib/auth";
+import { resumeMetadata, storedPageBreaks } from "@/lib/resume-card";
 import { renameResumeForCurrentUser, type RenameResult } from "@/lib/resumes";
 import { createClient } from "@/lib/supabase/server";
 
@@ -9,10 +11,16 @@ export type SaveResult = { ok: true; savedAt: string } | { ok: false; error: str
 
 /**
  * Autosave target for the editor. Validates the WHOLE document with
- * ResumeSchema and writes it only to the current user's own row.
+ * ResumeSchema and writes it only to the current user's own row, with its
+ * metadata (template, ATS score, dashboard card).
+ *
+ * `breaks`: the preview's page breaks, sent only when they were measured on
+ * this exact document with its font loaded. Stored with the key computed here;
+ * breaks that don't fit this resume are ignored (the data is still saved).
+ *
  * No refresh(): re-rendering the page would disturb the form mid-typing.
  */
-export async function saveResumeData(id: string, data: unknown): Promise<SaveResult> {
+export async function saveResumeData(id: string, data: unknown, breaks?: unknown): Promise<SaveResult> {
   const user = await getCurrentUser();
 
   const parsedId = ResumeIdSchema.safeParse(id);
@@ -25,23 +33,65 @@ export async function saveResumeData(id: string, data: unknown): Promise<SaveRes
     return { ok: false, error: "Some details look invalid. Please check the highlighted fields." };
   }
 
+  const pageBreaks = breaks === undefined ? null : storedPageBreaks(parsed.data, breaks);
   const supabase = await createClient();
   const { data: rows, error } = await supabase
     .from("resumes")
-    // ats_score: the rule-based score, so the dashboard can show it without selecting `data`.
-    .update({ data: parsed.data, template_id: parsed.data.meta.templateId, ats_score: scoreResume(parsed.data).score })
+    .update({
+      data: parsed.data,
+      ...resumeMetadata(parsed.data),
+      ...(pageBreaks ? { page_breaks: pageBreaks } : {}),
+    })
     .eq("id", parsedId.data)
     .eq("user_id", user.id)
     .select("updated_at");
 
   if (error) {
-    console.error("saveResumeData failed", error);
+    console.error("saveResumeData failed", error.code);
     return { ok: false, error: "Couldn't save. Check your connection and try again." };
   }
   if (!rows || rows.length === 0) {
     return { ok: false, error: "Resume not found. It may have been deleted." };
   }
   return { ok: true, savedAt: rows[0]!.updated_at };
+}
+
+/**
+ * Stores the preview's page breaks for the SAVED resume, when the font
+ * finished loading after the last save (so the save itself carried none).
+ * `key` is the layout the client measured; the breaks are stored only if it
+ * is still the saved row's layout, so a newer save never gets older breaks.
+ * Best effort: returns false instead of an error message.
+ */
+export async function savePageBreaks(id: string, key: string, breaks: unknown): Promise<boolean> {
+  const user = await getCurrentUser();
+  const parsedId = ResumeIdSchema.safeParse(id);
+  if (!parsedId.success || typeof key !== "string") return false;
+
+  const supabase = await createClient();
+  const { data: row, error } = await supabase
+    .from("resumes")
+    .select("data")
+    .eq("id", parsedId.data)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (error || !row) return false;
+
+  const parsed = parseStoredResume(row.data);
+  if (!parsed.success || layoutKey(parsed.data) !== key) return false;
+  const pageBreaks = storedPageBreaks(parsed.data, breaks);
+  if (!pageBreaks) return false;
+
+  const { error: updateError } = await supabase
+    .from("resumes")
+    .update({ page_breaks: pageBreaks })
+    .eq("id", parsedId.data)
+    .eq("user_id", user.id);
+  if (updateError) {
+    console.error("savePageBreaks failed", updateError.code);
+    return false;
+  }
+  return true;
 }
 
 /**
