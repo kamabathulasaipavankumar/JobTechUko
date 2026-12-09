@@ -11,6 +11,7 @@ import {
   getResumeFont,
   type ResumeFont,
 } from "./fonts";
+import { fitCandidates, fitToOnePage, type FitResult } from "./fit";
 import type { TemplatePaper, TemplateSpec } from "./spec";
 import { ACCENT_COLORS, HARD_TO_READ_PT, LAYOUT_VERSION, MIN_BODY_PT, PT_PER_INCH, bodySizePt, resolveSpec } from "./style";
 import { TEMPLATES, getResumeSpec, getTemplateSpec } from "./templates";
@@ -32,6 +33,8 @@ export {
   TEMPLATES,
   TEMPLATE_IDS,
   bodySizePt,
+  fitCandidates,
+  fitToOnePage,
   cssFontFamily,
   fontFaceCss,
   fontLoadDescriptors,
@@ -46,7 +49,7 @@ export {
   parsePageBreaks,
   resolveSpec,
 };
-export type { BlockSize, PageBreaks, PageFrame, ResumeFont, TemplateId, TemplatePaper, TemplateSpec };
+export type { BlockSize, FitResult, PageBreaks, PageFrame, ResumeFont, TemplateId, TemplatePaper, TemplateSpec };
 
 /**
  * Key of everything that decides where this resume's pages break (content,

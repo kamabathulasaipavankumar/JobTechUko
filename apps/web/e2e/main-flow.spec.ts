@@ -13,6 +13,7 @@ import {
   openMode,
   openSection,
   openTemplates,
+  closeTemplates,
   previewPage,
   runAnalysis,
   skipTourIfShown,
@@ -250,7 +251,7 @@ test.describe("signed-in main flow", () => {
       await expect(previewPage(page)).toHaveAttribute("data-template", "modern");
       await openTemplates(page);
       await expect(page.getByRole("radio", { name: "Modern", exact: true }).locator("visible=true")).toBeChecked();
-      await page.keyboard.press("Escape");
+      await closeTemplates(page);
     });
 
     await test.step("download the PDF from the editor: real, ATS-readable text", async () => {

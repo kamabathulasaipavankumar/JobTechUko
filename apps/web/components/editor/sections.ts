@@ -73,19 +73,21 @@ export const WORKSPACE_MODES = ["analysis", "tailoring", "edit", "chat"] as cons
 export type WorkspaceMode = (typeof WORKSPACE_MODES)[number];
 
 /**
- * `?view=`: a mode, or "preview" (phones only: the preview is its own tab;
- * from md up it's always visible, so "preview" shows the Edit mode beside it).
+ * `?view=`: a mode, "preview" (phones only: the preview is its own tab; from
+ * md up it's always visible, so "preview" shows the Edit mode beside it), or
+ * "design" (Templates & settings: the settings panel beside the live preview,
+ * the modes hidden; a reload keeps you there).
  */
-export type EditorView = WorkspaceMode | "preview";
+export type EditorView = WorkspaceMode | "preview" | "design";
 
 /** Server-safe (this module has no "use client"), so the page can parse ?view=. */
 export function parseEditorView(value: unknown): EditorView {
-  return value === "preview" || WORKSPACE_MODES.includes(value as WorkspaceMode) ? (value as EditorView) : "edit";
+  return value === "preview" || value === "design" || WORKSPACE_MODES.includes(value as WorkspaceMode) ? (value as EditorView) : "edit";
 }
 
-/** The mode shown in the middle panel for a view. */
+/** The mode behind a view (the middle panel; Edit for "preview" and "design", whose middle panel is hidden). */
 export function modeOfView(view: EditorView): WorkspaceMode {
-  return view === "preview" ? "edit" : view;
+  return view === "preview" || view === "design" ? "edit" : view;
 }
 
 export function parseEditorSection(value: unknown): EditorSectionKey {

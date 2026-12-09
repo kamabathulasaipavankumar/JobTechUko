@@ -276,3 +276,22 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * The editor workspace (md+) fills the screen and only its columns scroll. The
+ * document itself must never scroll: an element a browser extension appends
+ * to <body> would otherwise make the page scrollable, and the sticky header
+ * would slide over the workspace. The viewport is hidden and the body clipped
+ * to the screen (`clip` also stops scrollIntoView from scrolling it).
+ * Set by ResumeEditor while it is mounted.
+ */
+@media (min-width: 48rem) {
+  html[data-workspace-lock] {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  html[data-workspace-lock] body {
+    height: 100dvh;
+    overflow: clip;
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { EyeIcon, GaugeIcon, MessagesSquareIcon, PenLineIcon, TargetIcon, type LucideIcon } from "lucide-react";
+import { EyeIcon, GaugeIcon, MessagesSquareIcon, PaletteIcon, PenLineIcon, TargetIcon, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { WORKSPACE_MODES, modeOfView, type EditorView, type WorkspaceMode } from "../sections";
 
@@ -10,6 +10,7 @@ export const VIEW_META: Record<EditorView, { label: string; icon: LucideIcon }> 
   edit: { label: "Edit", icon: PenLineIcon },
   chat: { label: "Chat", icon: MessagesSquareIcon },
   preview: { label: "Preview", icon: EyeIcon },
+  design: { label: "Design", icon: PaletteIcon },
 };
 
 /** The panel each view's tab controls. */

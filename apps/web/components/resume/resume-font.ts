@@ -17,24 +17,36 @@ type Status = "loading" | "ready" | "failed";
 const status = new Map<ResumeFontId, Status>();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
+const pending = new Map<ResumeFontId, Promise<boolean>>();
 
-function loadResumeFont(id: ResumeFontId) {
+/** Adds the font's faces (once) and resolves true when they have loaded. */
+export function loadResumeFont(id: ResumeFontId): Promise<boolean> {
   const descriptors = fontLoadDescriptors(id);
-  if (descriptors.length === 0 || status.has(id)) return;
+  if (descriptors.length === 0) return document.fonts.ready.then(() => true);
+  const existing = pending.get(id);
+  if (existing) return existing;
   status.set(id, "loading");
   const style = document.createElement("style");
   style.dataset.resumeFont = id;
   style.textContent = fontFaceCss(id);
   document.head.append(style);
-  Promise.all(descriptors.map((d) => document.fonts.load(d)))
-    .then((faces) => status.set(id, faces.every((f) => f.length > 0) ? "ready" : "failed"))
+  const promise = Promise.all(descriptors.map((d) => document.fonts.load(d)))
+    .then((faces) => faces.every((f) => f.length > 0))
     // Offline or blocked: the preview shows a fallback font and its breaks are never sent.
-    .catch(() => status.set(id, "failed"))
-    .finally(notify);
+    .catch(() => false)
+    .then((ok) => {
+      status.set(id, ok ? "ready" : "failed");
+      notify();
+      return ok;
+    });
+  pending.set(id, promise);
+  return promise;
 }
 
 export function useResumeFont(id: ResumeFontId): { ready: boolean } {
-  useEffect(() => loadResumeFont(id), [id]);
+  useEffect(() => {
+    void loadResumeFont(id);
+  }, [id]);
   const ready = useSyncExternalStore(
     (onChange) => {
       listeners.add(onChange);

@@ -42,7 +42,8 @@ import { useEditorDocument } from "./use-editor-document";
 import { ComingSoonMode } from "./workspace/coming-soon-mode";
 import { PreviewTools, usePreviewZoom } from "./workspace/preview-tools";
 import type { StyleField } from "./workspace/style-panel";
-import { TemplatesSheet, type SheetTab } from "./workspace/templates-sheet";
+import { DesignPanel, type DesignTab } from "./workspace/design-panel";
+import { findOnePageStyle } from "./workspace/fit-to-page";
 import { WorkspaceBottomTabs, WorkspaceRail, bottomTabId, panelId, railTabId } from "./workspace/workspace-nav";
 import { WorkspaceTopBar, type RenameOutcome } from "./workspace/workspace-top-bar";
 
@@ -97,8 +98,8 @@ export function ResumeEditor({
   const mode = modeOfView(view);
   // Tab roles only where tabs exist: the bottom tabs (phones) control the preview panel.
   const isMd = useMediaQuery("(min-width: 48rem)");
-  const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [sheetTab, setSheetTab] = useState<SheetTab>("templates");
+  const [designTab, setDesignTab] = useState<DesignTab>("templates");
+  const design = view === "design";
   const [reportOpen, setReportOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [zoom, setZoom] = usePreviewZoom();
@@ -127,6 +128,56 @@ export function ResumeEditor({
     },
     [isMd, section],
   );
+
+  // md+: only the workspace columns scroll, never the page (see globals.css).
+  useEffect(() => {
+    const html = document.documentElement;
+    html.setAttribute("data-workspace-lock", "");
+    // Belt and braces: anything that still scrolls the document gets it back to the top.
+    const onScroll = () => {
+      if (window.matchMedia("(min-width: 48rem)").matches && window.scrollY !== 0) window.scrollTo(0, 0);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      html.removeAttribute("data-workspace-lock");
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  // Design mode (?view=design): Templates & settings beside the live preview.
+  // Done or Esc returns to the view it was opened from, and focus to its opener.
+  const designReturn = useRef<{ view: EditorView; opener: HTMLElement | null }>({ view: "edit", opener: null });
+  const designHeadingRef = useRef<HTMLHeadingElement>(null);
+  const openDesign = useCallback(() => {
+    const active = document.activeElement;
+    designReturn.current = {
+      view: view === "design" ? designReturn.current.view : view,
+      opener: active instanceof HTMLElement && active !== document.body ? active : null,
+    };
+    flushSync(() => selectView("design"));
+    designHeadingRef.current?.focus();
+  }, [selectView, view]);
+  const closeDesign = useCallback(() => {
+    const { view: back, opener } = designReturn.current;
+    flushSync(() => selectView(back === "preview" && isMd ? "edit" : back));
+    // The opener (the top bar button), or, when it's gone (the phone's menu item, a reload), the visible Templates / More button.
+    const target =
+      opener?.isConnected && opener.offsetParent !== null
+        ? opener
+        : ([...document.querySelectorAll<HTMLElement>("[data-design-opener]")].find((el) => el.offsetParent !== null) ?? null);
+    target?.focus();
+  }, [isMd, selectView]);
+  useEffect(() => {
+    if (!design) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // A dialog or menu on top handles its own Esc.
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      closeDesign();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [closeDesign, design]);
 
   /** "Fix" links: open Edit and the section, then focus the exact field. */
   const goTo = useCallback(
@@ -283,6 +334,22 @@ export function ResumeEditor({
     update({ meta }, { label: "style reset" });
   }, [docRef, update]);
 
+  // "Fit to one page": style only, one undo step; nothing changes when it can't fit.
+  const fitOnePage = useCallback(async (): Promise<string> => {
+    const result = await findOnePageStyle(docRef.current);
+    switch (result.kind) {
+      case "already":
+        return "It already fits on one page.";
+      case "too-long":
+        return "Too much content for one page. Try removing older items.";
+      case "font-unavailable":
+        return "Couldn't load the font to measure the pages. Check your connection and try again.";
+      case "fits":
+        update({ meta: { ...docRef.current.meta, style: result.style } }, { label: "fit to one page" });
+        return "Done: it fits on one page now. Undo brings the previous look back.";
+    }
+  }, [docRef, update]);
+
   const rename = useCallback(
     async (next: string): Promise<RenameOutcome> => {
       const result = await renameResumeTitle(id, next);
@@ -350,18 +417,40 @@ export function ResumeEditor({
         atsScore={atsScore}
         onOpenAnalysis={() => selectView("analysis")}
         onTailor={() => selectView("tailoring")}
-        onOpenTemplates={() => setTemplatesOpen(true)}
+        onOpenTemplates={openDesign}
+        designOpen={design}
         onDownloadPdf={downloadPdf}
         downloading={downloading}
         onReportBug={() => setReportOpen(true)}
       />
 
       <div className="flex min-h-0 flex-1">
-        <WorkspaceRail view={view} onChange={selectView} />
+        {design ? null : <WorkspaceRail view={view} onChange={selectView} />}
 
-        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]">
-          {/* Middle panel: the active mode. */}
-          <div className={cn("min-w-0 pb-24 md:overflow-y-auto md:border-r md:pb-8", view === "preview" && "max-md:hidden")}>
+        <div
+          className={cn(
+            "grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]",
+            design
+              ? "md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]"
+              : "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]",
+          )}
+        >
+          {design ? (
+            <DesignPanel
+              headingRef={designHeadingRef}
+              tab={designTab}
+              onTabChange={setDesignTab}
+              resume={doc}
+              pageCount={pageCount}
+              onTemplateChange={setTemplate}
+              onStyleChange={setStyle}
+              onStyleReset={resetStyle}
+              onFitToOnePage={fitOnePage}
+              onDone={closeDesign}
+            />
+          ) : null}
+          {/* Middle panel: the active mode (hidden, still mounted, in design mode: forms keep their state). */}
+          <div className={cn("min-w-0 pb-24 md:overflow-y-auto md:border-r md:pb-8", view === "preview" && "max-md:hidden", design && "hidden")}>
             <section
               id={panelId("edit")}
               role="tabpanel"
@@ -429,7 +518,7 @@ export function ResumeEditor({
                 onDraft={startDraft}
                 onHighlight={onHighlight}
                 onShowInPreview={showInPreview}
-                onOpenTemplates={() => setTemplatesOpen(true)}
+                onOpenTemplates={openDesign}
                 onAnalysisDone={onAnalysisDone}
               />
             </section>
@@ -446,7 +535,12 @@ export function ResumeEditor({
             id={panelId("preview")}
             role={isMd ? undefined : "tabpanel"}
             aria-labelledby={isMd ? undefined : bottomTabId("preview")}
-            className={cn("min-w-0 bg-muted/40 p-4 pb-24 sm:p-6 md:overflow-y-auto md:pr-14 md:pb-8", view !== "preview" && "max-md:hidden")}
+            className={cn(
+              "min-w-0 bg-muted/40 p-4 pb-24 sm:p-6 md:overflow-y-auto md:pr-14 md:pb-8",
+              view !== "preview" && !design && "max-md:hidden",
+              // Phones in design mode: room to scroll the last page above the settings panel.
+              design && "max-md:pb-[calc(50dvh+1.5rem)]",
+            )}
           >
             <ResumePreviewPane
               resume={previewDoc}
@@ -475,18 +569,7 @@ export function ResumeEditor({
         </div>
       </div>
 
-      <WorkspaceBottomTabs view={view} onChange={selectView} />
-      <TemplatesSheet
-        open={templatesOpen}
-        onOpenChange={setTemplatesOpen}
-        tab={sheetTab}
-        onTabChange={setSheetTab}
-        resume={doc}
-        pageCount={pageCount}
-        onTemplateChange={setTemplate}
-        onStyleChange={setStyle}
-        onStyleReset={resetStyle}
-      />
+      {design ? null : <WorkspaceBottomTabs view={view} onChange={selectView} />}
       <ReportBugTab onClick={() => setReportOpen(true)} />
       <PreviewConnector from={hover?.from ?? null} to={hover ? highlightEl : null} />
       <WorkspaceTour

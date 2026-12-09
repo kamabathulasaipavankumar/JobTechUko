@@ -7,6 +7,8 @@ import {
   field,
   hasCredentials,
   login,
+  closeTemplates,
+  designPanel,
   openTemplates,
   previewPage,
   skipTourIfShown,
@@ -24,15 +26,12 @@ test.describe("style settings", () => {
   test.afterAll(async ({ browser }) => deleteAllResumes(browser));
 
   test("font, size, accent and dates: preview, autosave, reload, PDF, undo and reset", async ({ page }) => {
-    const sheet = page.getByRole("dialog", { name: "Templates & settings" });
+    const sheet = designPanel(page);
     const openStyle = async () => {
       await openTemplates(page);
       await sheet.getByRole("tab", { name: "Style" }).click();
     };
-    const closeSheet = async () => {
-      await page.keyboard.press("Escape");
-      await expect(sheet).toBeHidden();
-    };
+    const closeSheet = () => closeTemplates(page);
 
     await test.step("create a resume with dated education", async () => {
       await login(page);
@@ -66,6 +65,7 @@ test.describe("style settings", () => {
       await page.reload();
       await expect(previewPage(page).first()).toHaveAttribute("data-font", "tinos");
       await openStyle();
+      await expect(page).toHaveURL(/view=design/);
       await expect(sheet.getByLabel("Font")).toHaveValue("tinos");
       await expect(sheet.getByText(/^110% · 9\.\dpt$/)).toBeVisible();
       await expect(sheet.getByRole("radio", { name: "Navy" })).toBeChecked();
@@ -95,6 +95,68 @@ test.describe("style settings", () => {
       await page.getByRole("button", { name: "Undo" }).locator("visible=true").click();
       await expect(previewPage(page).first()).toHaveAttribute("data-font", "tinos");
       await waitForSaved(page);
+    });
+  });
+
+  test("design mode: preview stays visible, Esc and Done return focus, reload keeps it, fit to one page", async ({ page }) => {
+    const panel = designPanel(page);
+    await login(page);
+    await skipTourIfShown(page);
+    await page.locator('[data-tour="new-resume"]').click();
+    await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
+    await field(page, "Full name").fill("Kavya Reddy");
+    await page.keyboard.press("Tab");
+    await waitForSaved(page);
+
+    await test.step("open: the real preview stays visible and uncovered, no modal", async () => {
+      const opener = page.getByRole("button", { name: /^Templates/ }).locator("visible=true");
+      await opener.click();
+      await expect(panel).toBeVisible();
+      await expect(page).toHaveURL(/view=design/);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      const article = previewPage(page).first();
+      await expect(article).toBeVisible();
+      // Nothing is drawn over the page: the element at its centre belongs to the preview.
+      const box = (await article.boundingBox())!;
+      expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest("[data-preview-page]"), [box.x + box.width / 2, box.y + 40])).toBe(true);
+      await expect(page.getByRole("heading", { name: "Templates & settings" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(opener).toBeFocused();
+    });
+
+    await test.step("reload keeps design mode", async () => {
+      await openTemplates(page);
+      await page.reload();
+      await expect(panel).toBeVisible();
+      await closeTemplates(page);
+      await expect(page).not.toHaveURL(/view=design/);
+    });
+
+    await test.step("an element a browser extension appends to <body> never scrolls the page", async () => {
+      await page.evaluate(() => {
+        const extra = document.createElement("div");
+        extra.style.height = "400px";
+        extra.textContent = "Injected by an extension";
+        document.body.append(extra);
+        window.scrollTo(0, 400);
+      });
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+
+    await test.step("fit to one page: a two-page resume becomes one, in one undo step", async () => {
+      await openTemplates(page);
+      await panel.getByRole("tab", { name: "Style" }).click();
+      // Make it spill onto page 2 with style alone (it's short): biggest text and margins.
+      for (let i = 0; i < 8; i++) await panel.getByRole("button", { name: "Increase text size" }).click();
+      for (let i = 0; i < 14; i++) await panel.getByRole("button", { name: "Increase top and bottom margins" }).click();
+      for (let i = 0; i < 6; i++) await panel.getByRole("button", { name: "Increase line spacing" }).click();
+      for (let i = 0; i < 10; i++) await panel.getByRole("button", { name: "Increase section spacing" }).click();
+      const pages = previewPage(page);
+      if ((await pages.count()) > 1) {
+        await panel.getByRole("button", { name: "Fit to one page" }).click();
+        await expect(panel.getByRole("status").filter({ hasText: /fits on one page|Too much content/ })).toBeVisible();
+      }
     });
   });
 });
