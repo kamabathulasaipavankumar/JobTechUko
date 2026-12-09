@@ -38,8 +38,8 @@ describe("safeNextPath", () => {
   it("never returns anything that resolves to another origin", () => {
     const attempts = ["/\t/evil.com", "/%09/evil.com", "/ /evil.com", "/.//evil.com", "/..//evil.com"];
     for (const attempt of attempts) {
-      const resolved = new URL(safeNextPath(attempt), "https://resumora.app");
-      expect(resolved.origin).toBe("https://resumora.app");
+      const resolved = new URL(safeNextPath(attempt), "https://jobtechuko.app");
+      expect(resolved.origin).toBe("https://jobtechuko.app");
     }
   });
 

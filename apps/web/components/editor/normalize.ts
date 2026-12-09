@@ -3,8 +3,8 @@
  * shared schema without changing the schema itself.
  */
 
-// Phone and link helpers live in @resumora/shared (import reuses them).
-export { normalizePhone, normalizeUrl } from "@resumora/shared";
+// Phone and link helpers live in @jobtechuko/shared (import reuses them).
+export { normalizePhone, normalizeUrl } from "@jobtechuko/shared";
 
 /** Optional text inputs: empty → undefined, so optional schema fields stay absent. */
 export function emptyToUndefined(value: unknown) {

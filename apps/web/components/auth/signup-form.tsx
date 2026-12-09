@@ -1,7 +1,7 @@
 "use client";
 
 import { MailCheckIcon } from "lucide-react";
-import type { LandingChoice } from "@resumora/shared";
+import type { LandingChoice } from "@jobtechuko/shared";
 import { useActionState } from "react";
 import { signUp, type AuthFormState } from "@/app/(auth)/actions";
 import { Field } from "@/components/forms/field";

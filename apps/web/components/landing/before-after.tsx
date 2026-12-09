@@ -1,7 +1,7 @@
 "use client";
 
-import type { Resume, TemplateId } from "@resumora/shared";
-import { ResumeTemplate, TEMPLATES, getTemplatePaper } from "@resumora/templates";
+import type { Resume, TemplateId } from "@jobtechuko/shared";
+import { ResumeTemplate, TEMPLATES, getTemplatePaper } from "@jobtechuko/templates";
 import { useState } from "react";
 import { ScaledPage } from "@/components/resume/scaled-page";
 import { ComparisonSlider } from "./comparison-slider";
@@ -12,7 +12,7 @@ const CROP_HEIGHT = 820;
 
 /**
  * Interactive part of the before/after section: slider + template switcher.
- * Renders the REAL templates from @resumora/templates (the same spec the
+ * Renders the REAL templates from @jobtechuko/templates (the same spec the
  * editor preview and the PDF use), so it always shows exactly what users get.
  */
 export function BeforeAfter({ before, after }: { before: Resume; after: Resume }) {

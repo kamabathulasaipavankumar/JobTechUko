@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@jobtechuko/shared";
 import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { Logo } from "./logo";
@@ -35,7 +36,7 @@ export function SiteFooter() {
       </PageContainer>
       <PageContainer className="border-t py-4">
         <p className="text-xs text-muted-foreground">
-          © <CopyrightYear /> Resumora
+          © <CopyrightYear /> {PRODUCT_NAME}
         </p>
       </PageContainer>
     </footer>

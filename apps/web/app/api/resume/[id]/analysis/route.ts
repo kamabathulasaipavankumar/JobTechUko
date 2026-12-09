@@ -1,4 +1,4 @@
-import type { AnalysisStreamEvent } from "@resumora/shared";
+import type { AnalysisStreamEvent } from "@jobtechuko/shared";
 import { loadResumeForAnalysis, runResumeAnalysis } from "@/lib/ai/analysis-run";
 import { getApiUser } from "@/lib/auth";
 import { isSameOrigin } from "@/lib/http";

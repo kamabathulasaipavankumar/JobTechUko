@@ -1,6 +1,6 @@
 "use client";
 
-import { RESUME_UPLOAD_ACCEPT, RESUME_UPLOAD_MAX_BYTES, formatUploadLimit } from "@resumora/shared";
+import { RESUME_UPLOAD_ACCEPT, RESUME_UPLOAD_MAX_BYTES, formatUploadLimit } from "@jobtechuko/shared";
 import { FileTextIcon, UploadCloudIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";

@@ -1,5 +1,5 @@
 {
-  "name": "@resumora/templates",
+  "name": "@jobtechuko/templates",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@react-pdf/renderer": "4.9.2",
-    "@resumora/shared": "workspace:*"
+    "@jobtechuko/shared": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19"

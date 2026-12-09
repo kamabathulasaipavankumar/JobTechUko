@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="JobTechUko">
+  <defs>
+    <linearGradient id="jtu-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e40af"/>
+      <stop offset="1" stop-color="#3b82f6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="225" fill="url(#jtu-bg)"/>
+  <path d="M320 208h272l128 128v432a48 48 0 0 1-48 48H320a48 48 0 0 1-48-48V256a48 48 0 0 1 48-48z" fill="#fff"/>
+  <path d="M592 208l128 128h-80a48 48 0 0 1-48-48z" fill="#bfdbfe"/>
+  <rect x="344" y="412" width="248" height="40" rx="20" fill="#1e40af"/>
+  <rect x="344" y="500" width="300" height="32" rx="16" fill="#93c5fd"/>
+  <rect x="344" y="572" width="224" height="32" rx="16" fill="#93c5fd"/>
+  <rect x="344" y="644" width="140" height="32" rx="16" fill="#93c5fd"/>
+  <circle cx="732" cy="744" r="186" fill="#1d4ed8"/>
+  <circle cx="732" cy="744" r="158" fill="#14b8a6"/>
+  <path d="M652 826l146-146M706 670h100v100" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

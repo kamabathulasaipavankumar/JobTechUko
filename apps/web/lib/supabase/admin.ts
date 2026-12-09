@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@resumora/shared";
+import type { Database } from "@jobtechuko/shared";
 import { env } from "@/lib/env";
 import { getSupabaseSecretKey } from "@/lib/env.server";
 

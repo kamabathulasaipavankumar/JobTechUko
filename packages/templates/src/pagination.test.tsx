@@ -1,4 +1,4 @@
-import { SECTION_TITLE, TEMPLATE_IDS, orderedSections, type Resume, type TemplateId } from "@resumora/shared";
+import { SECTION_TITLE, TEMPLATE_IDS, orderedSections, type Resume, type TemplateId } from "@jobtechuko/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getDocumentProxy } from "unpdf";
 import { describe, expect, it, vi } from "vitest";

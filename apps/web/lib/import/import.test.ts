@@ -1,4 +1,4 @@
-import { RESUME_UPLOAD_MAX_BYTES, looksScanned, normalizeExtractedText, sampleResumeText } from "@resumora/shared";
+import { RESUME_UPLOAD_MAX_BYTES, looksScanned, normalizeExtractedText, sampleResumeText } from "@jobtechuko/shared";
 import { describe, expect, it } from "vitest";
 import {
   buildPdf,

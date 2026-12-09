@@ -1,4 +1,4 @@
-# Resumora Design System (Master)
+# JobTechUko Design System (Master)
 
 > **How to use:** when building a page, check `docs/design-system/pages/<page>.md` first; its rules override this file. Exact token values and contrast ratios are in [`tokens.md`](./tokens.md). The implementation lives in `apps/web/app/globals.css`, and the short rules are in CLAUDE.md under "Design rules".
 

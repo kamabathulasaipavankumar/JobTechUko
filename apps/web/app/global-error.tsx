@@ -1,5 +1,6 @@
 "use client"; // Error boundaries must be Client Components.
 
+import { PRODUCT_NAME } from "@jobtechuko/shared";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { useEffect } from "react";
 import "./globals.css";
@@ -20,7 +21,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
   return (
     <html lang="en-IN" className={`${jakarta.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col items-center justify-center bg-background px-4 text-foreground">
-        <title>Something went wrong · Resumora</title>
+        <title>{`Something went wrong · ${PRODUCT_NAME}`}</title>
         <main className="flex w-full max-w-md flex-col items-center gap-4 rounded-xl border bg-card px-6 py-12 text-center shadow-sm">
           <h1 className="font-heading text-xl font-bold">Something went wrong</h1>
           <p className="text-sm text-muted-foreground">

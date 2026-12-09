@@ -1,4 +1,4 @@
-import type { Resume, SectionKey } from "@resumora/shared";
+import type { Resume, SectionKey } from "@jobtechuko/shared";
 import {
   AlignLeftIcon,
   AwardIcon,

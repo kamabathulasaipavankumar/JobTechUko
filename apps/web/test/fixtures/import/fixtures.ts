@@ -7,7 +7,7 @@
  * NEVER add a real person's resume here, or anywhere in the repo. The only
  * person in these files is the fictional `sampleResume` (sampleResumeText).
  */
-import { sampleResumeText } from "@resumora/shared";
+import { sampleResumeText } from "@jobtechuko/shared";
 import { deflateRawSync } from "node:zlib";
 
 /* ------------------------------------------------------------------ PDFs */

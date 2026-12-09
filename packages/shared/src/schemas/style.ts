@@ -9,7 +9,7 @@ import { z } from "zod";
  * and import never sets it.
  *
  * Sizes are percentages of the template's values; the renderer
- * (`resolveSpec` in @resumora/templates) applies the absolute floors (body
+ * (`resolveSpec` in @jobtechuko/templates) applies the absolute floors (body
  * text never below 8pt, line height never below 1.2).
  */
 
@@ -28,7 +28,7 @@ export type ResumeFontId = z.output<typeof ResumeFontIdSchema>;
 
 /**
  * Accent colours: section headings, rules and links only (body text stays
- * dark for ATS and print). Values live in @resumora/templates (`ACCENT_COLORS`),
+ * dark for ATS and print). Values live in @jobtechuko/templates (`ACCENT_COLORS`),
  * contrast-checked by `pnpm design:contrast`. No accent = the template's own.
  */
 export const ACCENT_IDS = ["charcoal", "navy", "teal", "green", "maroon", "purple"] as const;

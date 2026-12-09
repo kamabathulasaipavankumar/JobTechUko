@@ -1,6 +1,9 @@
-# Resumora
+# JobTechUko
 
 An AI resume builder for final-year students and freshers in India. Users enter (or import) their details, get AI help writing and tailoring content, and export a polished resume.
+
+- **Name:** the product was called **Resumora** until December 2026. The display name lives in **one constant**, `PRODUCT_NAME` (`packages/shared/src/brand.ts`): page titles and metadata, header and footer, landing page, legal pages, the OG image and the PDF's creator/producer all read it. Never write the name as a literal. Packages are `@jobtechuko/*`.
+- **Kept from the old name, on purpose** (user data or infrastructure; never "fix" them): the browser storage keys `resumora:tour:v2:<userId>`, `resumora:tour:analysis:v1:<userId>`, `resumora:preview-zoom:v1` and `resumora:import:v1:<userId>` (renaming would replay tours, reset zoom and lose an import in progress); the Postgres advisory-lock names `'resumora.ai_usage.global'` and `'resumora.feedback'` inside migrated functions; the Supabase project `resumora` (ref unchanged) and `project_id` in `supabase/config.jsonc`; the env var `RESUMORA_FONT_DIR`; old migration files.
 
 - **Web first.** `apps/web` is the product today.
 - **Mobile later.** An Expo (React Native) app will be added as `apps/mobile` and will reuse `packages/shared`. Don't put web-only code (React DOM, Next.js, Tailwind) in `packages/shared`.
@@ -34,7 +37,7 @@ Indian final-year students and freshers. Design for their reality:
 
 - Store a resume as one JSON document (e.g. a `jsonb` column in Supabase), not spread across relational tables.
 - Validate with `ResumeSchema.parse` / `safeParse` at every boundary: form submit, API route / server action input, AI model output, import. **Every DB read uses `parseStoredResume(row.data)`**, which upgrades older stored versions first (`upgradeResume`, `schemas/upgrade.ts`).
-- Use the inferred types (`Resume`, `ResumeInput`, `Education`, …) from `@resumora/shared`. Don't hand-write duplicate types.
+- Use the inferred types (`Resume`, `ResumeInput`, `Education`, …) from `@jobtechuko/shared`. Don't hand-write duplicate types.
 - AI features must produce or edit JSON that validates against the schema. Never use free-form text as the source of truth.
 - To change the schema, edit it in `packages/shared` only. For a breaking change, bump `RESUME_SCHEMA_VERSION` and add an upgrade step to `UPGRADES` in `schemas/upgrade.ts` (pure, idempotent, never invents content; ids it adds must be **deterministic** so an unsaved upgraded resume gets the same ids on every load), with tests. Stored rows upgrade on read and are saved by the next autosave; no SQL data migration.
 - **v2 (Step 2.3):** links and languages have `id`s, so every editable item can be targeted. New rows (`LinksField`, `LanguagesForm`) get `crypto.randomUUID()`.
@@ -43,14 +46,15 @@ Indian final-year students and freshers. Design for their reality:
 ## Layout
 
 ```
-apps/web/           Next.js app (imports @resumora/shared)
+apps/web/           Next.js app (imports @jobtechuko/shared)
 packages/shared/    zod schemas, inferred types, fixtures, formatters, generated DB types; TS source, no build step
 packages/templates/ resume templates: one spec per template, rendered as HTML (preview) and PDF (react-pdf); web only, not React Native
 packages/ai/        server-only AI layer: Vercel AI SDK, Groq main + fallback, fake provider, runMeteredTask
 packages/db-tests/  database integration tests; run in CI only (GitHub Actions `db` job)
 supabase/           Supabase CLI project: config.jsonc + migrations/
-scripts/            repo scripts (gen-db-types.mjs, check-contrast.py, build-resume-fonts.py)
+scripts/            repo scripts (gen-db-types.mjs, check-contrast.py, build-resume-fonts.py, build-brand-icons.py)
 docs/design-system/ design system: MASTER.md, tokens.md, pages/*.md
+docs/brand/         brand sources: icon-1024.png, wordmark-light.png (README only)
 turbo.json          task pipeline
 ```
 
@@ -88,7 +92,7 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 - **Redirects:** pass every user-supplied `next` through `safeNextPath()` in `lib/redirect.ts`, which blocks open redirects.
 - **Sign-up** requires the unticked consent checkbox (`SignUpSchema.consent`) and sends `options.data.full_name` and `options.data.consent_version` (`CURRENT_CONSENT_VERSION` in shared). The `handle_new_user` trigger copies them into `profiles.full_name`, `consent_version` and `consented_at`. New users start on the Free plan with 0 top-up credits.
 - **Consent (DPDP):** `ConsentGate` in `app/(app)/layout.tsx` shows a one-time, non-dismissable `ConsentDialog` ("I agree" or "Log out") when `needsConsent(profile.consentVersion)`. `acceptConsent()` calls `record_consent()`, which only updates the caller's own row. Bump `CURRENT_CONSENT_VERSION` when the Privacy Policy or Terms change materially: everyone is asked again. The dashboard tour waits until consent is recorded. `/privacy` and `/terms` hold a short interim text until the reviewed versions exist.
-- **Validation:** auth form schemas (`SignUpSchema`, `LoginSchema`) live in `@resumora/shared`, so the mobile app can reuse them.
+- **Validation:** auth form schemas (`SignUpSchema`, `LoginSchema`) live in `@jobtechuko/shared`, so the mobile app can reuse them.
 - **Hosted Supabase settings** are managed in the dashboard, not in `supabase/config.jsonc`:
   - Site URL: `http://localhost:3000`
   - Confirm email: on
@@ -100,8 +104,8 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 ## Resumes (apps/web)
 
 - **Dashboard** (`app/dashboard/`) lists the user's resumes and can create, rename, duplicate and delete them through Server Actions in `app/dashboard/actions.ts`. Cards show the rule-based ATS score from the `ats_score` column, which `saveResumeData`, create and duplicate keep up to date (list queries never select `data`).
-- **New resumes** always start from `createEmptyResume({ fullName, email })` in `@resumora/shared`. `ResumeSchema` requires a name and email, so a truly blank resume wouldn't be valid.
-- **Row-level input** (id, title) is validated with `ResumeIdSchema`, `ResumeTitleSchema` and `RenameResumeSchema` from `@resumora/shared` (title 1–200 characters, matching the DB check).
+- **New resumes** always start from `createEmptyResume({ fullName, email })` in `@jobtechuko/shared`. `ResumeSchema` requires a name and email, so a truly blank resume wouldn't be valid.
+- **Row-level input** (id, title) is validated with `ResumeIdSchema`, `ResumeTitleSchema` and `RenameResumeSchema` from `@jobtechuko/shared` (title 1–200 characters, matching the DB check).
 - **Every resume read or write** goes through `lib/resumes.ts` or an action that calls `getCurrentUser()` and filters `.eq("user_id", user.id)`, in addition to RLS. List queries never select `data`.
 - **After a change**, call `refresh()` from `next/cache`; create redirects to `/resume/<id>` instead. Return `{ ok, error, fieldErrors }`, log Supabase errors on the server and never show them raw.
 - **Dates:** show them with `formatUpdatedAt()`, which formats in `en-IN` and `Asia/Kolkata`, because servers run in UTC.
@@ -152,7 +156,7 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   - `clean.ts` turns empty optional strings into `undefined`, drops blank list entries and untouched link rows, removes empty `dates`/`score`, and converts numbers typed as text
   - messages come from `friendlyZodError` (`components/forms/zod-errors.ts`), passed per parse; messages defined on the schema itself (dates, phone) still win
 - **Live preview** (`resume-preview-pane.tsx`):
-  - renders `<ResumeTemplate resume={doc} embedded breaks={…} frame={…} />` from `@resumora/templates`: **separate A4 pages** (794×1123 px each), each in its own `ScaledPage` (`components/resume/scaled-page.tsx`, a `ResizeObserver`; the picker thumbnails and the landing page reuse it) with a "Page 1 of 2" label under it. `data-preview-page` (and `data-show-draft`) sit on the wrapper around all pages
+  - renders `<ResumeTemplate resume={doc} embedded breaks={…} frame={…} />` from `@jobtechuko/templates`: **separate A4 pages** (794×1123 px each), each in its own `ScaledPage` (`components/resume/scaled-page.tsx`, a `ResizeObserver`; the picker thumbnails and the landing page reuse it) with a "Page 1 of 2" label under it. `data-preview-page` (and `data-show-draft`) sit on the wrapper around all pages
   - **pagination** (see "Pages" under templates): after each render a layout effect runs `measureBlocks` on the rendered pages and `paginate(sizes, pageCapacity(spec))`; it settles in one extra render, before paint (block heights don't depend on where pages break). It re-measures when the pages are first scaled or become visible (a `ResizeObserver` on the pages, e.g. the phone's Preview tab) and when web fonts load. `onPagination({ resume, breaks })` reports the breaks to the editor
   - **preview tools** above the page (`preview-tools.tsx`): Undo / Redo and zoom (50–200%, the % resets to fit; remembered in `localStorage` with an in-memory fallback). `ScaledPage` takes `zoom`, and a page wider than the column scrolls sideways inside the preview only
   - **Design mode** (`?view=design`, `workspace/design-panel.tsx`, "Templates & settings"): **not a modal**: nothing covers or dims the preview, which stays the real paginated preview (zoom, "Page X of Y"), and every change shows there at once.
@@ -203,20 +207,20 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 ## Resume templates (`packages/templates`)
 
 - **One source of truth per template:** a template is a frozen **`TemplateSpec`** (`src/<id>/<id>-spec.ts`): typography, spacing, colors (`<NAME>_PAPER`), header style and section-heading style, with all lengths in **pt**. There is exactly **one layout**, `ResumeDocument` (`src/document.tsx`), which renders any spec through a tiny set of **primitives** (`Page`, `Box`, `Text`, `Span`, `Link`, `List`, `ListItem`; `src/primitives.ts`):
-  - `src/dom.tsx` maps them to HTML with inline styles (pt × 4/3 = px; no Tailwind in the package). `ResumeTemplate` from `@resumora/templates` is the HTML entry: client- and server-safe, pure, no hooks. It renders one A4 page at 794×1123 px (`A4` in `src/page.ts`); the host scales it.
-  - `src/pdf.tsx` maps them to react-pdf (`View`, `Text`, `Link`, A4 `Page`). `@resumora/templates/pdf` (`renderResumePdf`, `renderResumePdfChecked`) is **server only**; ESLint blocks importing it (or `@react-pdf/*`) outside `apps/web/app/api`.
+  - `src/dom.tsx` maps them to HTML with inline styles (pt × 4/3 = px; no Tailwind in the package). `ResumeTemplate` from `@jobtechuko/templates` is the HTML entry: client- and server-safe, pure, no hooks. It renders one A4 page at 794×1123 px (`A4` in `src/page.ts`); the host scales it.
+  - `src/pdf.tsx` maps them to react-pdf (`View`, `Text`, `Link`, A4 `Page`). `@jobtechuko/templates/pdf` (`renderResumePdf`, `renderResumePdfChecked`) is **server only**; ESLint blocks importing it (or `@react-pdf/*`) outside `apps/web/app/api`.
   - So the preview and the PDF can't drift: same tree, same numbers. A unit test checks that both contain the same titles in the same order.
   - Use only the `Style` subset in `primitives.ts` (what both browser flexbox and react-pdf's Yoga support), and set `flexShrink`/`flexBasis` explicitly in rows (Yoga's defaults differ from the browser's).
 - **Why not show the react-pdf output as the preview:** react-pdf in the browser is roughly 500 KB+ (yoga, fontkit, pdfkit), it re-renders the whole PDF on every change, and Android Chrome can't show a PDF inline. That's too heavy for the editor and the landing page.
 - **Fonts** (`src/fonts.ts`, `RESUME_FONTS`; ids `RESUME_FONT_IDS` in shared): Plus Jakarta Sans (default), Arimo (Arial-compatible), Carlito (Calibri-compatible), Tinos (Times-compatible), Inter, Lato, Source Serif 4, all **SIL OFL 1.1**, each in `packages/templates/fonts/<dir>/` with its `OFL.txt`. Faces 400, 400 italic, 600, 700; a font without a 600 (Carlito, Tinos) maps 600 to its Bold file **in both renderers** (one face list).
   - **Built by `scripts/build-resume-fonts.py`** from the google/fonts files (output committed; the script documents how each file was derived): fonts without a Reserved Font Name are instanced (variable → static) and subset to Latin + ₹, and the browser gets **WOFF2 made from the same subset TTFs** (`apps/web/public/resume-fonts/<dir>/`, with `OFL.txt`). **Lato and Carlito have a Reserved Font Name**, so they ship **unmodified** (upstream TTFs, byte for byte, to the PDF and the browser): never subset, convert or rename them.
   - **PDF:** `registerResumeFont(id)` registers only the font a resume uses, the first time (lazy; tested).
-  - **Preview:** `useResumeFont(id)` (`components/resume/resume-font.ts`) adds that font's `@font-face` rules (`fontFaceCss`, unique family "Resumora <Label>" so a locally installed copy is never used) on first use and reports `ready` once its faces loaded. Plus Jakarta Sans is the app's own `next/font/google` (widths measured identical, 0.00%).
+  - **Preview:** `useResumeFont(id)` (`components/resume/resume-font.ts`) adds that font's `@font-face` rules (`fontFaceCss`, unique family "JobTechUko <Label>" (`PRODUCT_NAME`) so a locally installed copy is never used) on first use and reports `ready` once its faces loaded. Plus Jakarta Sans is the app's own `next/font/google` (widths measured identical, 0.00%).
   - **Parity:** 3 templates × 7 fonts × 4 style sets × 3 resumes, measured in Chrome: 252/252 PDFs follow Chrome's breaks without overflow. `fontDir()` finds the folder from the source file or `process.cwd()`; `outputFileTracingIncludes` in `next.config.ts` ships it with the route, and the `/*turbopackIgnore: true*/` comments stop Next from tracing the whole project. Known limit: no Devanagari or other non-Latin glyphs yet.
 - **PDF route:** `GET /api/resume/[id]/pdf` calls `getCurrentUser()`, then `getResume()` (404 for a missing or foreign id), validates with `ResumeSchema` (422 with a plain message if that fails), renders the template in `meta.templateId` with `meta.style` through `renderResumePdfChecked` (with `?breaks=` from `parsePageBreaks`: malformed or out-of-range breaks are ignored, and so are breaks that **overflow** in react-pdf, see "Pages") and returns `<Name>_Resume.pdf` (`pdfFileName()` in shared) with `Cache-Control: private, no-store` and `X-Resume-Placeholders` (the count of "[X]"-style blanks left). Downloads are free (no credits).
 - **ATS rules (tested in `templates.test.tsx` for every template):** the PDF's extracted text contains the name, email and every section title. Heading letter-spacing stays **≤ 8% of the font size**, because wider tracking makes extractors read "S U M M A R Y". Hyphenation is off, so words stay whole.
-- **Template ids:** `TEMPLATE_IDS`/`TemplateIdSchema` live in `@resumora/shared` (`meta.templateId`, default `"classic"`). `saveResumeData` also writes the `template_id` column from `data.meta.templateId`; the JSON stays the source of truth.
-- **Logic vs markup:** formatting logic (dates, scores, section order, empty checks, display URLs) lives in `@resumora/shared` (`format/resume-format.ts`), where the PDF renderer and the mobile app can reuse it. Only markup lives in `packages/templates`.
+- **Template ids:** `TEMPLATE_IDS`/`TemplateIdSchema` live in `@jobtechuko/shared` (`meta.templateId`, default `"classic"`). `saveResumeData` also writes the `template_id` column from `data.meta.templateId`; the JSON stays the source of truth.
+- **Logic vs markup:** formatting logic (dates, scores, section order, empty checks, display URLs) lives in `@jobtechuko/shared` (`format/resume-format.ts`), where the PDF renderer and the mobile app can reuse it. Only markup lives in `packages/templates`.
 - **Section rendering:** sections render in `meta.sectionOrder` through `orderedSections()`, which skips empty, unknown and duplicate keys.
 - **ATS-friendly layout:** a single column, real text, standard section titles and real links, with no tables, icons or columns.
 - **Style settings** (`meta.style`, `ResumeStyleSchema` in `packages/shared/src/schemas/style.ts`; every field optional, missing = the template's value): `font`, `bodySize` / `headingSize` / `lineSpacing` / `sectionSpacing` (integer % of the template's; limits in `STYLE_LIMITS`), `marginX` / `marginY` (inches, 0.3–1.0), `accent` (`ACCENT_IDS`), `dateFormat` (`short` "Aug 2024", `numeric` "08/2024", `year` "2024", through `formatDateRange(…, format)`), `headerAlign` (`left` | `center`: name, headline and contact line; the spec's `header.align`, `left` in all three templates; `textAlign` on the name and headline, `justifyContent: "center"` on the contact row, the same in both renderers; tested by PDF text positions). No schema version bump (optional field).
@@ -244,7 +248,7 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 
 ## AI and usage (`packages/ai`, `apps/web/lib/ai/`)
 
-- **One way to call a model:** `runAi(task, input)` (`lib/ai/run.ts`, or `runAiAction` for Server Actions), which wraps `runMeteredTask` from `@resumora/ai`:
+- **One way to call a model:** `runAi(task, input)` (`lib/ai/run.ts`, or `runAiAction` for Server Actions), which wraps `runMeteredTask` from `@jobtechuko/ai`:
   1. kill switch (`AI_ENABLED`) and misconfiguration: fail **before** reserving, so no usage row is written
   2. `reserve_usage` (atomic): plan quota → top-up credits → daily limits → global daily cap; refused → `QuotaError`
   3. `generateStructured`: Groq main model; on a provider error (HTTP, rate limit, timeout) one call to the Groq fallback (Gemini only if `GEMINI_ENABLED`); on invalid output (including Groq's own `json_validate_failed` 400) one repair call to the same model. So at most one call per model plus one repair: a repair that hits a 429 still gets the fallback. All models rate limited → `rate_limited` ("busy, try again in a minute")
@@ -270,7 +274,7 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 - **Errors to users:** `aiErrorMessage()` (`lib/ai/messages.ts`); logs get `aiErrorCode()` plus `aiErrorAttempts()` (per call: model id, HTTP status, provider error code, zod paths and codes; never prompt, output or resume text). `ai_usage.error` stores the code only.
 - **Strict mode and `wire`:** Groq's strict JSON-schema mode (`strictSchema: true`) stops missing keys and wrong types, but needs every property required. **Groq checks the schema after generation and rejects the whole response on one bad value**, so wire schemas use **no enums**: section, field, op and priority are plain strings, checked per item in `fromWire` (a bad item is dropped and counted; an unknown priority reads as "medium"). When the task's zod schema has optional fields, give the task a `wire` format (strict shape with `null`s, `fromWire`, `toWire` for `fake()`), as `resumeAnalysisTask` does. Its `fromWire` drops proposals that aren't valid edits and counts them (`discarded`, added to `dropped_suggestions`) instead of failing the whole analysis.
 - **Groq free tier = 8,000 tokens per minute per model** (one analysis is ~3k, one import ~5k). Two calls in the same minute hit 429. Move to a paid tier (or enable Gemini) before launch.
-- **Server-only:** `@resumora/ai`, `ai`, `@ai-sdk/*`, `lib/supabase/admin.ts`, `lib/env.server.ts` and `lib/ai/{run,ledger,health}.ts` import `server-only`, and ESLint blocks them in `components/**` and client `app/**/*.tsx` (pages, layouts, actions and routes may use them).
+- **Server-only:** `@jobtechuko/ai`, `ai`, `@ai-sdk/*`, `lib/supabase/admin.ts`, `lib/env.server.ts` and `lib/ai/{run,ledger,health}.ts` import `server-only`, and ESLint blocks them in `components/**` and client `app/**/*.tsx` (pages, layouts, actions and routes may use them).
 - **Env (server-only, read lazily, so builds need none):** `SUPABASE_SECRET_KEY`, `AI_ENABLED`, `AI_PROVIDER` (`groq` | `fake`), `GROQ_API_KEY`, `GROQ_MODEL_MAIN`, `GROQ_MODEL_FALLBACK`, `GEMINI_ENABLED`/`GEMINI_API_KEY`/`GEMINI_MODEL`, `AI_GLOBAL_DAILY_CAP`, `AI_HEALTHCHECK_USER_IDS`. See `apps/web/.env.example`.
 - **Usage display:** `UsageMenu` in the header (`data-tour="usage"`) renders `get_my_usage()` (`lib/usage.ts`): "Tailorings 2/5 this month", chat "0/20 today", top-up credits when > 0, and the reset date.
 - **Health check:** `/account/ai-health` (allow-listed by `AI_HEALTHCHECK_USER_IDS`; everyone else gets the not-found page) runs the real path once, and "Test fallback model" forces the main model to fail (no request) so the fallback answers. It's metered as `health_check`: daily and global caps only.
@@ -318,6 +322,7 @@ Both bugs below passed typecheck, lint, unit tests and the build, and broke only
 
 The design system lives in `docs/design-system/`: `MASTER.md` covers style and rules, `tokens.md` the values and contrast ratios, and `pages/*.md` page-specific overrides (a page file overrides MASTER). Read them before building UI. Style: **Friendly Minimal**, professional and trustworthy but warm, mobile-first, with light theme now and dark tokens ready (the `.dark` class).
 
+- **Brand assets:** the logo mark is `apps/web/public/brand/icon.svg` (~1 KB, redrawn as a vector from `docs/brand/icon-1024.png`), shown by `LogoMark` (`components/layout/logo.tsx`) next to `PRODUCT_NAME`. `scripts/build-brand-icons.py` makes `app/icon.png` (192px), `app/apple-icon.png` (180px, on white), `app/favicon.ico` (16/32/48) and `assets/brand/og-icon.png` (read by the OG image at build time, not served) from the 1024px source; re-run it after changing the icon. The wordmark is for the README only: never put it in `public/`.
 - **Exception: generated images.** `app/opengraph-image.tsx` (`next/og`) can't read CSS variables, so its colors mirror the tokens in one `TOKENS` object; keep them in sync.
 - **Exception: resume paper colors.** Templates define their own paper colors (`<NAME>_PAPER` in each template spec), because the printed page must look the same in dark mode and in the PDF. `pnpm design:contrast` checks them.
 - **Tokens only.** Use the semantic utilities (`bg-primary`, `text-muted-foreground`, `bg-highlight`, `text-success`, `border-input`, `shadow-sm`, `rounded-xl`, …). Never raw hex, `rgb()`, or Tailwind palette classes (`bg-blue-600`, `text-zinc-500`) in components. Token values live only in `apps/web/app/globals.css`.
@@ -335,7 +340,7 @@ The design system lives in `docs/design-system/`: `MASTER.md` covers style and r
   - Never hide the landing hero headline behind an animation.
   - Dialogs and menus keep their CSS `data-open`/`data-closed` transitions.
 - **Landing page** (`app/(marketing)/`, `components/landing/`): see `docs/design-system/pages/landing.md`.
-  - The hero tool card never uploads or stores what users type. Only `intent`/`source` travel in URLs, validated with `parseLandingChoice` from `@resumora/shared`.
+  - The hero tool card never uploads or stores what users type. Only `intent`/`source` travel in URLs, validated with `parseLandingChoice` from `@jobtechuko/shared`.
   - `proxy.ts` and the sign-up action carry that choice to `/dashboard`, where `IntentBanner` picks it up.
 - **Social proof** is behind `NEXT_PUBLIC_SHOW_SOCIAL_PROOF` (default `false`) and the data in `lib/marketing/social-proof.ts` (zod-validated, empty). **Never add placeholder or invented stats or testimonials.** Only real, verifiable numbers, and quotes given with consent.
 - **Tours** (`components/onboarding/`): `guided-tour.tsx` holds the shared `Spotlight` (popover below, above or beside the target; a bottom sheet on phones) and the "seen" helpers.
@@ -383,7 +388,7 @@ Workflow for a schema change:
    - `pnpm exec supabase db push --remote --dry-run` shows what will be applied
    - `pnpm exec supabase db push --remote` applies it
    - `pnpm exec supabase migration list --remote` shows which migrations are applied on the remote
-6. `pnpm db:types` regenerates `database.types.ts` from the remote (it writes the file only when generation succeeds). Commit it right after the remote apply, before or together with the app code that uses the new schema. `@resumora/shared` re-exports `Database`, `Tables`, `TablesInsert` and `TablesUpdate`. The generated types don't reflect column grants, so `TablesUpdate<"profiles">` still includes `credits`. The database rejects that write; don't try to work around it in app code.
+6. `pnpm db:types` regenerates `database.types.ts` from the remote (it writes the file only when generation succeeds). Commit it right after the remote apply, before or together with the app code that uses the new schema. `@jobtechuko/shared` re-exports `Database`, `Tables`, `TablesInsert` and `TablesUpdate`. The generated types don't reflect column grants, so `TablesUpdate<"profiles">` still includes `credits`. The database rejects that write; don't try to work around it in app code.
 7. If the change affects resume data, update `ResumeSchema` in the same PR. Postgres only checks that `data` is a JSON object; zod enforces the full shape.
 
 Ad-hoc SQL against the remote project: `pnpm exec supabase db query --remote --read-only -f <file.sql>`. On Windows, pass multi-line SQL as a file, because the `supabase.cmd` shim rejects it as an argument. Queries run as a temporary login role, so `information_schema` hides objects that role can't access; use `pg_catalog` or `has_*_privilege()` to check grants.

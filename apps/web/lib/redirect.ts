@@ -1,4 +1,4 @@
-const PLACEHOLDER_ORIGIN = "https://resumora.invalid";
+const PLACEHOLDER_ORIGIN = "https://jobtechuko.invalid";
 
 /**
  * Returns `next` only if it is a same-origin relative path, else `fallback`.

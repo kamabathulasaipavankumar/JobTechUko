@@ -5,7 +5,7 @@ import {
   MONTHLY_FEATURES,
   formatResetDate,
   type UsageSummary,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { GaugeIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";

@@ -10,7 +10,7 @@ import {
   type History,
   type Resume,
   type ResumeEdit,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSectionRegistry } from "./section-registry";
 import { getEditorSection, type EditorSectionKey } from "./sections";

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Resume } from "@resumora/shared";
+import type { Resume } from "@jobtechuko/shared";
 import { useMemo, type ReactNode } from "react";
 import { BasicsForm } from "../basics-form";
 import type { EditorSectionKey } from "../sections";

@@ -1,6 +1,6 @@
-import { findResumePlaceholders, parseStoredResume, pdfFileName } from "@resumora/shared";
-import { parsePageBreaks } from "@resumora/templates";
-import { renderResumePdfChecked } from "@resumora/templates/pdf";
+import { findResumePlaceholders, parseStoredResume, pdfFileName } from "@jobtechuko/shared";
+import { parsePageBreaks } from "@jobtechuko/templates";
+import { renderResumePdfChecked } from "@jobtechuko/templates/pdf";
 import { getCurrentUser } from "@/lib/auth";
 import { getResume } from "@/lib/resumes";
 

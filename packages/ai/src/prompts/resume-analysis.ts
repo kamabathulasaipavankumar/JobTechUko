@@ -14,7 +14,7 @@ import {
   emptyInvalidTargetCounts,
   type AnalysisSuggestion,
   type Resume,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { z } from "zod";
 import { defineTask, type WireFormat } from "../task";
 import { editableTargets } from "./editable-targets";

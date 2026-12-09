@@ -1,4 +1,4 @@
-# Resumora design tokens
+# JobTechUko design tokens
 
 Source of truth for values: `apps/web/app/globals.css` (`:root` = light, `.dark` = dark). Components use the **Tailwind utilities** generated from these tokens (`bg-primary`, `text-muted-foreground`, `shadow-sm`, `font-heading`, …), never the raw values.
 

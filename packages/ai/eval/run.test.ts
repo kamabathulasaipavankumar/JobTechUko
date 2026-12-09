@@ -6,7 +6,7 @@ import { rescore, runEval } from "./run";
 
 // The harness end to end on the fake provider: no key, no network.
 describe("eval harness (fake provider)", () => {
-  const out = mkdtempSync(path.join(tmpdir(), "resumora-eval-"));
+  const out = mkdtempSync(path.join(tmpdir(), "jobtechuko-eval-"));
   afterAll(() => rmSync(out, { recursive: true, force: true }));
 
   it("runs every fixture through the real filter and writes JSON, markdown and raw answers", async () => {

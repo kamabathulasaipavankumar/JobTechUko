@@ -5,9 +5,9 @@ import nextTs from "eslint-config-next/typescript";
 // react-pdf (~500 KB with fontkit/yoga) must never reach a client bundle:
 // the PDF renderer is only imported by Route Handlers under app/api.
 const pdfPaths = [
-  { name: "@resumora/templates/pdf", message: "Server-only PDF renderer: import it only in app/api route handlers." },
+  { name: "@jobtechuko/templates/pdf", message: "Server-only PDF renderer: import it only in app/api route handlers." },
 ];
-const pdfPatterns = [{ group: ["@react-pdf/*"], message: "Use @resumora/templates/pdf from an app/api route handler instead." }];
+const pdfPatterns = [{ group: ["@react-pdf/*"], message: "Use @jobtechuko/templates/pdf from an app/api route handler instead." }];
 
 // AI SDKs, provider keys and the service-role client are server-only. They may be
 // imported from lib/**, Server Actions (app/**/*.ts) and server pages/layouts,
@@ -15,7 +15,7 @@ const pdfPatterns = [{ group: ["@react-pdf/*"], message: "Use @resumora/template
 const serverOnlyMessage =
   "Server-only (secret keys / AI providers). Use it from lib/**, a Server Action or a Route Handler, never client code.";
 const serverOnlyPaths = [
-  { name: "@resumora/ai", message: serverOnlyMessage },
+  { name: "@jobtechuko/ai", message: serverOnlyMessage },
   { name: "ai", message: serverOnlyMessage },
   { name: "@/lib/supabase/admin", message: serverOnlyMessage },
   { name: "@/lib/env.server", message: serverOnlyMessage },

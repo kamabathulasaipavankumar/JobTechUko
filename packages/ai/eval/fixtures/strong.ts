@@ -1,4 +1,4 @@
-import type { ResumeInput } from "@resumora/shared";
+import type { ResumeInput } from "@jobtechuko/shared";
 
 /**
  * A fictional strong fresher: two internships and projects with real metrics,

@@ -1,7 +1,7 @@
-import { landingChoiceQuery, parseLandingChoice } from "@resumora/shared";
+import { landingChoiceQuery, parseLandingChoice } from "@jobtechuko/shared";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import type { Database } from "@resumora/shared";
+import type { Database } from "@jobtechuko/shared";
 import { env } from "@/lib/env";
 
 const PROTECTED_PREFIXES = ["/dashboard", "/resume", "/account"];

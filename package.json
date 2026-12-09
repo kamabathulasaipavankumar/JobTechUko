@@ -1,5 +1,5 @@
 {
-  "name": "resumora",
+  "name": "jobtechuko",
   "private": true,
   "scripts": {
     "build": "turbo run build",
@@ -9,10 +9,10 @@
     "db:types": "node scripts/gen-db-types.mjs",
     "design:contrast": "python scripts/check-contrast.py apps/web/app/globals.css",
     "test": "turbo run test",
-    "test:e2e": "pnpm --filter @resumora/web test:e2e",
-    "test:db": "pnpm --filter @resumora/db-tests test:db",
+    "test:e2e": "pnpm --filter @jobtechuko/web test:e2e",
+    "test:db": "pnpm --filter @jobtechuko/db-tests test:db",
     "check:bundle": "node scripts/check-bundle.mjs",
-    "eval:ai": "pnpm --filter @resumora/ai eval"
+    "eval:ai": "pnpm --filter @jobtechuko/ai eval"
   },
   "packageManager": "pnpm@12.23.0",
   "devDependencies": {

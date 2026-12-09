@@ -1,4 +1,4 @@
-import { untrusted, untrustedDataRule } from "@resumora/shared";
+import { untrusted, untrustedDataRule } from "@jobtechuko/shared";
 import { z } from "zod";
 import { defineTask } from "../task";
 

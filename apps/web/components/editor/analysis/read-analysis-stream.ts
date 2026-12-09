@@ -1,4 +1,4 @@
-import { createLineSplitter, parseAnalysisEvent, type AnalysisStreamEvent } from "@resumora/shared";
+import { createLineSplitter, parseAnalysisEvent, type AnalysisStreamEvent } from "@jobtechuko/shared";
 
 /**
  * Reads the NDJSON body of POST /api/resume/[id]/analysis, calling

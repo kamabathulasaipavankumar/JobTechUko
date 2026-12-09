@@ -1,6 +1,6 @@
 "use client";
 
-import type { Resume, ResumeStyle, TemplateId } from "@resumora/shared";
+import type { Resume, ResumeStyle, TemplateId } from "@jobtechuko/shared";
 import { CheckIcon, LayoutTemplateIcon, PaletteIcon } from "lucide-react";
 import type { Ref } from "react";
 import { Button } from "@/components/ui/button";

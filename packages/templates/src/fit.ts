@@ -1,4 +1,4 @@
-import { STYLE_LIMITS, type ResumeStyle } from "@resumora/shared";
+import { STYLE_LIMITS, type ResumeStyle } from "@jobtechuko/shared";
 import type { TemplateSpec } from "./spec";
 import { HARD_TO_READ_PT, PT_PER_INCH, bodySizePt } from "./style";
 

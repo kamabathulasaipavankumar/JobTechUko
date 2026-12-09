@@ -1,6 +1,6 @@
 "use server";
 
-import { healthCheckTask } from "@resumora/ai";
+import { healthCheckTask } from "@jobtechuko/ai";
 import { randomUUID } from "node:crypto";
 import { getCurrentUser } from "@/lib/auth";
 import { isHealthCheckUser } from "@/lib/ai/health";

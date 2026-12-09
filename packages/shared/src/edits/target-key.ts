@@ -1,6 +1,6 @@
 /**
  * One string per place in a resume, shared by the HTML preview (each element's
- * `data-target`, rendered by @resumora/templates) and the editor (highlighting
+ * `data-target`, rendered by @jobtechuko/templates) and the editor (highlighting
  * what a suggestion or draft change points at).
  *
  *   section                        "projects"

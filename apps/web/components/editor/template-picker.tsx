@@ -1,7 +1,7 @@
 "use client";
 
-import type { Resume, TemplateId } from "@resumora/shared";
-import { ResumeTemplate, TEMPLATES } from "@resumora/templates";
+import type { Resume, TemplateId } from "@jobtechuko/shared";
+import { ResumeTemplate, TEMPLATES } from "@jobtechuko/templates";
 import { ScaledPage } from "@/components/resume/scaled-page";
 import { cn } from "@/lib/utils";
 

@@ -13,11 +13,11 @@ import {
   type StoredSuggestion,
   type TargetLike,
   type TemplateId,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
-import { layoutKey } from "@resumora/templates";
+import { layoutKey } from "@jobtechuko/templates";
 import { renameResumeTitle, saveResumeData } from "@/app/(app)/resume/[id]/actions";
 import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-dialog";
 import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";

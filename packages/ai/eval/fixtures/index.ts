@@ -1,4 +1,4 @@
-import { ResumeSchema, type Resume } from "@resumora/shared";
+import { ResumeSchema, type Resume } from "@jobtechuko/shared";
 import { mechanical } from "./mechanical";
 import { samplePlus } from "./sample-plus";
 import { sparse } from "./sparse";

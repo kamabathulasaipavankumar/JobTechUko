@@ -1,5 +1,5 @@
 {
-  "name": "@resumora/db-tests",
+  "name": "@jobtechuko/db-tests",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
     "test:db": "vitest run"
   },
   "devDependencies": {
-    "@resumora/shared": "workspace:*",
+    "@jobtechuko/shared": "workspace:*",
     "@supabase/supabase-js": "^2.119.2",
     "@types/node": "^20",
     "typescript": "^5.9.3",

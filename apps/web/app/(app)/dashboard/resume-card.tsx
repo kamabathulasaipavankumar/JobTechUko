@@ -1,6 +1,6 @@
 "use client";
 
-import { ATS_BAND_LABEL, atsBand } from "@resumora/shared";
+import { ATS_BAND_LABEL, atsBand } from "@jobtechuko/shared";
 import { CopyIcon, DownloadIcon, EllipsisVerticalIcon, FileTextIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";

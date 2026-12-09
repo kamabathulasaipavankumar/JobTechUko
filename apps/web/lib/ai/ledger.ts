@@ -1,6 +1,6 @@
 import "server-only";
-import type { CompletionMeta, Reservation, ReserveOptions, UsageLedger } from "@resumora/ai";
-import { QUOTA_REASONS, type AiFeature } from "@resumora/shared";
+import type { CompletionMeta, Reservation, ReserveOptions, UsageLedger } from "@jobtechuko/ai";
+import { QUOTA_REASONS, type AiFeature } from "@jobtechuko/shared";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 

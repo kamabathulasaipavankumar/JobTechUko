@@ -1,4 +1,4 @@
-import type { Resume, TemplateId } from "@resumora/shared";
+import type { Resume, TemplateId } from "@jobtechuko/shared";
 import { CLASSIC_SPEC } from "./classic/classic-spec";
 import { COMPACT_SPEC } from "./compact/compact-spec";
 import { MODERN_SPEC } from "./modern/modern-spec";

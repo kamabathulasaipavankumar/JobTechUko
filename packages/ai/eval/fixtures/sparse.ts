@@ -1,4 +1,4 @@
-import type { ResumeInput } from "@resumora/shared";
+import type { ResumeInput } from "@jobtechuko/shared";
 
 /**
  * A fictional, very sparse fresher resume: no headline, no summary, one

@@ -11,7 +11,7 @@ import {
   type Highlight,
   type Resume,
   type SectionKey,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { Fragment, type ReactNode } from "react";
 import type { Primitives, Style } from "./primitives";
 import { A4_HEIGHT_PT, type TemplateSpec } from "./spec";

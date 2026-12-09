@@ -1,6 +1,6 @@
 "use client";
 
-import { RESUME_TITLE_MAX } from "@resumora/shared";
+import { RESUME_TITLE_MAX } from "@jobtechuko/shared";
 import {
   ArrowLeftIcon,
   BugIcon,

@@ -1,5 +1,5 @@
 {
-  "name": "@resumora/web",
+  "name": "@jobtechuko/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -14,9 +14,9 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@hookform/resolvers": "^7.0.10",
-    "@resumora/ai": "workspace:*",
-    "@resumora/shared": "workspace:*",
-    "@resumora/templates": "workspace:*",
+    "@jobtechuko/ai": "workspace:*",
+    "@jobtechuko/shared": "workspace:*",
+    "@jobtechuko/templates": "workspace:*",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "class-variance-authority": "^0.7.1",

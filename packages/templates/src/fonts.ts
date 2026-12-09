@@ -1,4 +1,4 @@
-import type { ResumeFontId } from "@resumora/shared";
+import { PRODUCT_NAME, type ResumeFontId } from "@jobtechuko/shared";
 
 /**
  * The resume fonts (SIL Open Font License 1.1; licences next to the files).
@@ -59,7 +59,7 @@ export function getResumeFont(id: ResumeFontId | string | undefined): ResumeFont
 
 /** Family name for the preview's @font-face rules (unique, so a locally installed copy is never used instead). */
 export function cssFamilyName(id: ResumeFontId): string {
-  return `Resumora ${getResumeFont(id).label}`;
+  return `${PRODUCT_NAME} ${getResumeFont(id).label}`;
 }
 
 /** CSS `font-family` value for the preview. */

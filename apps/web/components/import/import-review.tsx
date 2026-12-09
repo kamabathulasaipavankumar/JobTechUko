@@ -7,7 +7,7 @@ import {
   type ImportWarning,
   type Resume,
   type TemplateId,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { CircleAlertIcon, LoaderCircleIcon, TriangleAlertIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useId, useMemo, useRef, useState, useTransition } from "react";

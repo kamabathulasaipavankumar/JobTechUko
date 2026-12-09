@@ -1,6 +1,6 @@
 "use server";
 
-import { FeedbackSchema } from "@resumora/shared";
+import { FeedbackSchema } from "@jobtechuko/shared";
 import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 

@@ -1,4 +1,4 @@
-import { resumeImportTask } from "@resumora/ai";
+import { resumeImportTask } from "@jobtechuko/ai";
 import {
   IMPORT_PASTE_MAX_CHARS,
   IMPORT_PASTE_MIN_CHARS,
@@ -12,7 +12,7 @@ import {
   redactContacts,
   type ImportErrorCode,
   type ImportResponse,
-} from "@resumora/shared";
+} from "@jobtechuko/shared";
 import { getApiUser } from "@/lib/auth";
 import { isSameOrigin } from "@/lib/http";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";

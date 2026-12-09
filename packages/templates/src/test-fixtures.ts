@@ -1,4 +1,4 @@
-import { ResumeSchema, sampleResume, type Resume, type ResumeInput } from "@resumora/shared";
+import { ResumeSchema, sampleResume, type Resume, type ResumeInput } from "@jobtechuko/shared";
 
 /**
  * Long resumes for the pagination tests: fictional people, "Example"

@@ -11,8 +11,8 @@ import {
   type Resume,
   type ResumeFontId,
   type ResumeStyle,
-} from "@resumora/shared";
-import { ACCENT_COLORS, HARD_TO_READ_PT, RESUME_FONTS, bodySizePt, getTemplateSpec } from "@resumora/templates";
+} from "@jobtechuko/shared";
+import { ACCENT_COLORS, HARD_TO_READ_PT, RESUME_FONTS, bodySizePt, getTemplateSpec } from "@jobtechuko/templates";
 import { ChevronDownIcon, InfoIcon, MinimizeIcon, MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";

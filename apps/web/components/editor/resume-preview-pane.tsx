@@ -1,7 +1,7 @@
 "use client";
 
-import type { Resume } from "@resumora/shared";
-import { ResumeTemplate, getResumeSpec, measureBlocks, pageCapacity, paginate } from "@resumora/templates";
+import type { Resume } from "@jobtechuko/shared";
+import { ResumeTemplate, getResumeSpec, measureBlocks, pageCapacity, paginate } from "@jobtechuko/templates";
 import { CheckIcon, FileTextIcon, TriangleAlertIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useResumeFont } from "@/components/resume/resume-font";

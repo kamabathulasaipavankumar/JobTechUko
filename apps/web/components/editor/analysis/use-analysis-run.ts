@@ -1,6 +1,6 @@
 "use client";
 
-import type { AnalysisStep, StoredAnalysis } from "@resumora/shared";
+import type { AnalysisStep, StoredAnalysis } from "@jobtechuko/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readAnalysisStream } from "./read-analysis-stream";
 

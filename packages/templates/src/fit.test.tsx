@@ -1,4 +1,4 @@
-import { STYLE_LIMITS, type Resume, type ResumeStyle } from "@resumora/shared";
+import { STYLE_LIMITS, type Resume, type ResumeStyle } from "@jobtechuko/shared";
 import { describe, expect, it } from "vitest";
 import { fitCandidates, fitToOnePage } from "./fit";
 import { getResumeSpec, getTemplateSpec } from "./index";

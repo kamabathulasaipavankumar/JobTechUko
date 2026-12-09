@@ -1,4 +1,4 @@
-import type { AiFeature, QuotaReason } from "@resumora/shared";
+import type { AiFeature, QuotaReason } from "@jobtechuko/shared";
 
 export type Reservation =
   | { ok: true; id: string; source: "plan" | "topup" | "unmetered" }

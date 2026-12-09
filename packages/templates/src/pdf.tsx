@@ -1,5 +1,5 @@
 import { Document, Font, Link, Page, Text, View, renderToBuffer } from "@react-pdf/renderer";
-import type { Resume, ResumeFontId } from "@resumora/shared";
+import { PRODUCT_NAME, type Resume, type ResumeFontId } from "@jobtechuko/shared";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,14 +9,14 @@ import { getResumeFont } from "./fonts";
 import { getResumeSpec } from "./templates";
 
 /**
- * PDF entry (`@resumora/templates/pdf`, server only). Renders the same
+ * PDF entry (`@jobtechuko/templates/pdf`, server only). Renders the same
  * `ResumeDocument` as the HTML preview through react-pdf primitives:
  * selectable text, clickable links, embedded TTF fonts, A4.
  */
 
 /** react-pdf family name of a resume font. */
 export function pdfFontFamily(id: ResumeFontId): string {
-  return `Resumora-${id}`;
+  return `${PRODUCT_NAME}-${id}`;
 }
 
 /**
@@ -37,7 +37,7 @@ function fontDir(): string {
     here,
     path.join(process.cwd(), "../../packages/templates/fonts"),
     path.join(process.cwd(), "packages/templates/fonts"),
-    path.join(process.cwd(), "node_modules/@resumora/templates/fonts"),
+    path.join(process.cwd(), "node_modules/@jobtechuko/templates/fonts"),
   ];
   const marker = path.join("plus-jakarta-sans", "PlusJakartaSans-Regular.ttf");
   // turbopackIgnore: these dynamic paths would otherwise make Next trace the whole
@@ -130,8 +130,8 @@ export function ResumePdf({ resume, breaks }: { resume: Resume } & PdfOptions) {
       title={`${name} – Resume`}
       author={name}
       subject="Resume"
-      creator="Resumora"
-      producer="Resumora"
+      creator={PRODUCT_NAME}
+      producer={PRODUCT_NAME}
       language="en-IN"
     >
       <ResumeDocument resume={resume} spec={spec} p={PDF_PRIMITIVES} breaks={valid ? breaks : undefined} flowSlack={!valid} />

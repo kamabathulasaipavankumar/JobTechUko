@@ -1,10 +1,10 @@
-import type { AccentId, ResumeStyle } from "@resumora/shared";
+import type { AccentId, ResumeStyle } from "@jobtechuko/shared";
 import type { TemplateSpec } from "./spec";
 
 /**
  * Bump when a layout change makes blocks a different height (fonts, spacing
  * rules, block model): page breaks measured under an older layout are then
- * never reused (`hashResumeLayout` in @resumora/shared).
+ * never reused (`hashResumeLayout` in @jobtechuko/shared).
  */
 export const LAYOUT_VERSION = 1;
 

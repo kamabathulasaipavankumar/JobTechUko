@@ -1,4 +1,4 @@
-import { ATS_BAND_LABEL, type AtsBand } from "@resumora/shared";
+import { ATS_BAND_LABEL, type AtsBand } from "@jobtechuko/shared";
 import { cn } from "@/lib/utils";
 
 const RADIUS = 42;

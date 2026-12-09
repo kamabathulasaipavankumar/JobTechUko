@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * @resumora/ai: server-only AI layer (Vercel AI SDK, Groq main + fallback,
+ * @jobtechuko/ai: server-only AI layer (Vercel AI SDK, Groq main + fallback,
  * optional Gemini, fake provider for tests). Every model call goes through
  * runMeteredTask: reserve -> call -> validate -> complete or refund.
  * ESLint blocks importing this package from client code (apps/web).
