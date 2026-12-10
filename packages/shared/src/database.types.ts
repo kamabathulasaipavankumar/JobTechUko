@@ -100,6 +100,43 @@ export type Database = {
         }
         Relationships: []
       }
+      jobs: {
+        Row: {
+          analysis: Json | null
+          company: string | null
+          created_at: string
+          description: string
+          description_hash: string
+          id: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis?: Json | null
+          company?: string | null
+          created_at?: string
+          description: string
+          description_hash: string
+          id?: string
+          title: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          analysis?: Json | null
+          company?: string | null
+          created_at?: string
+          description?: string
+          description_hash?: string
+          id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       plans: {
         Row: {
           active: boolean
@@ -107,6 +144,7 @@ export type Database = {
           created_at: string
           daily_ai_calls: number
           daily_chat_messages: number
+          hourly_job_matches: number
           id: string
           monthly_analyses: number
           monthly_cover_letters: number
@@ -122,6 +160,7 @@ export type Database = {
           created_at?: string
           daily_ai_calls: number
           daily_chat_messages: number
+          hourly_job_matches?: number
           id: string
           monthly_analyses: number
           monthly_cover_letters: number
@@ -136,6 +175,7 @@ export type Database = {
           created_at?: string
           daily_ai_calls?: number
           daily_chat_messages?: number
+          hourly_job_matches?: number
           id?: string
           monthly_analyses?: number
           monthly_cover_letters?: number
@@ -203,11 +243,15 @@ export type Database = {
           analysis_hash: string | null
           analyzed_at: string | null
           ats_score: number | null
+          base_resume_id: string | null
           card: Json | null
+          content_hash: string | null
           created_at: string
           data: NonNullable<Json>
           id: string
+          job_id: string | null
           page_breaks: Json | null
+          tailoring: Json | null
           template_id: string | null
           title: string
           updated_at: string
@@ -219,11 +263,15 @@ export type Database = {
           analysis_hash?: string | null
           analyzed_at?: string | null
           ats_score?: number | null
+          base_resume_id?: string | null
           card?: Json | null
+          content_hash?: string | null
           created_at?: string
           data: NonNullable<Json>
           id?: string
+          job_id?: string | null
           page_breaks?: Json | null
+          tailoring?: Json | null
           template_id?: string | null
           title: string
           updated_at?: string
@@ -234,17 +282,36 @@ export type Database = {
           analysis_hash?: string | null
           analyzed_at?: string | null
           ats_score?: number | null
+          base_resume_id?: string | null
           card?: Json | null
+          content_hash?: string | null
           created_at?: string
           data?: NonNullable<Json>
           id?: string
+          job_id?: string | null
           page_breaks?: Json | null
+          tailoring?: Json | null
           template_id?: string | null
           title?: string
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "resumes_base_resume_id_fkey"
+            columns: ["base_resume_id"]
+            isOneToOne: false
+            referencedRelation: "resumes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "resumes_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -290,6 +357,7 @@ export type Database = {
         | "import"
         | "chat"
         | "health_check"
+        | "job_match"
       ai_usage_status: "pending" | "succeeded" | "failed" | "refunded"
     }
     CompositeTypes: {
@@ -425,6 +493,7 @@ export const Constants = {
         "import",
         "chat",
         "health_check",
+        "job_match",
       ],
       ai_usage_status: ["pending", "succeeded", "failed", "refunded"],
     },
