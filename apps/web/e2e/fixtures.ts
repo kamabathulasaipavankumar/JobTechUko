@@ -1,4 +1,4 @@
-import { test as base, expect, type Browser, type Download, type Page } from "@playwright/test";
+import { test as base, expect, type Browser, type Download, type Locator, type Page } from "@playwright/test";
 import { extractText } from "unpdf";
 
 /**
@@ -92,7 +92,32 @@ export async function login(page: Page) {
   await page.getByLabel("Email").fill(credentials.email);
   await page.getByLabel("Password", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL("**/dashboard**");
+  // The form's own error ("Too many attempts…", "Wrong email or password") or an error toast.
+  await navigateOrFail(page, "**/dashboard**", page.locator("form").getByRole("alert").or(errorToast(page)), "Log in");
+}
+
+/** An error toast (sonner). */
+export function errorToast(page: Page) {
+  return page.locator('[data-sonner-toast][data-type="error"]');
+}
+
+/**
+ * Waits for a navigation, but fails at once with the page's visible error text
+ * when `errors` shows up first (a rate limit, a failed Server Action), instead
+ * of waiting out the test timeout. Also fails after `timeout` with the URL the
+ * page is still on.
+ */
+export async function navigateOrFail(page: Page, url: string | RegExp, errors: Locator, what: string, timeout = 45_000) {
+  const error = errors.first();
+  const outcome = await Promise.race([
+    page.waitForURL(url, { timeout }).then(() => "navigated" as const),
+    error.waitFor({ state: "visible", timeout }).then(() => "error" as const),
+  ]).catch(() => "timeout" as const);
+  if (outcome === "error") {
+    const text = (await error.innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+    throw new Error(`${what} failed: the page shows "${text}" (still on ${page.url()})`);
+  }
+  if (outcome === "timeout") throw new Error(`${what}: no navigation to ${String(url)} within ${timeout / 1000}s (still on ${page.url()})`);
 }
 
 /**
@@ -127,7 +152,8 @@ export async function newResume(page: Page) {
   await page.locator('[data-tour="new-resume"]').first().click();
   const blank = page.getByRole("menuitem", { name: "Create blank" });
   if (await blank.isVisible({ timeout: 2_000 }).catch(() => false)) await blank.click();
-  await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
+  // createResume reports a failure (e.g. the resume limit) as an error toast.
+  await navigateOrFail(page, /\/resume\/[0-9a-f-]{36}/, errorToast(page), "Create blank");
 }
 
 /** The dashboard's ⋯ menu of one resume. */
