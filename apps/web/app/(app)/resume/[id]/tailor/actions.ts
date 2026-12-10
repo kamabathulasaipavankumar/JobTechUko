@@ -1,0 +1,90 @@
+"use server";
+
+import {
+  ResumeIdSchema,
+  ResumeSchema,
+  ResumeTailoringSchema,
+  SCORE_VERSION,
+  hashResumeContent,
+  matchJob,
+  tailoredTitle,
+} from "@jobtechuko/shared";
+import { z } from "zod";
+import { loadResumeForAnalysis } from "@/lib/ai/analysis-run";
+import { getCurrentUser } from "@/lib/auth";
+import { resumeMetadata } from "@/lib/resume-card";
+import { createClient } from "@/lib/supabase/server";
+import { loadJob } from "@/lib/tailoring/run";
+
+const CreateTailoredSchema = z.object({
+  baseId: ResumeIdSchema,
+  jobId: z.uuid(),
+  /** The tailored document: the base with the changes the student accepted (and anything they typed). */
+  data: ResumeSchema,
+});
+
+export type CreateTailoredResult = { ok: true; id: string } | { ok: false; error: string };
+
+/**
+ * The Tailor page's Save step: inserts the tailored copy as a NEW row linked
+ * to its base and its job (B8: the base is never written, except its
+ * content_hash metadata when it had none). Validates the whole document again
+ * and computes both match scores here, from the stored job, never trusting
+ * the client's numbers. No AI call: the tailoring was counted when the
+ * proposals were made. Counts toward the 200 tailored copies (a trigger).
+ */
+export async function createTailoredResume(input: unknown): Promise<CreateTailoredResult> {
+  const user = await getCurrentUser();
+  const parsed = CreateTailoredSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Some details still need fixing. Check the highlighted fields." };
+  const { baseId, jobId, data } = parsed.data;
+
+  const [base, job] = await Promise.all([loadResumeForAnalysis(user.id, baseId), loadJob(user.id, jobId)]);
+  if (!base.ok) return { ok: false, error: base.error };
+  if (!job.ok) return { ok: false, error: job.error };
+
+  const baseHash = hashResumeContent(base.resume);
+  const tailoring = ResumeTailoringSchema.parse({
+    v: 1,
+    scoreVersion: SCORE_VERSION,
+    matchBefore: matchJob(base.resume, job.extraction).score,
+    matchAfter: matchJob(data, job.extraction).score,
+    baseHash,
+    tailoredAt: new Date().toISOString(),
+  });
+
+  const supabase = await createClient();
+  const { data: row, error } = await supabase
+    .from("resumes")
+    .insert({
+      user_id: user.id,
+      title: tailoredTitle(data, { role: job.job.title, company: job.job.company }),
+      data,
+      ...resumeMetadata(data),
+      job_id: job.job.id,
+      base_resume_id: base.id,
+      tailoring,
+    })
+    .select("id")
+    .single();
+  if (error) {
+    console.error("createTailoredResume failed", error.code);
+    return {
+      ok: false,
+      error: error.message?.includes("Tailored resume limit")
+        ? "You've reached 200 tailored resumes. Delete ones you don't need, then try again."
+        : "Couldn't save the tailored resume. Check your connection and try again.",
+    };
+  }
+
+  // The base's hash, so the dashboard can tell when the base changes later (metadata: updated_at stays).
+  const { error: hashError } = await supabase
+    .from("resumes")
+    .update({ content_hash: baseHash })
+    .eq("id", base.id)
+    .eq("user_id", user.id)
+    .is("content_hash", null);
+  if (hashError) console.error("base content_hash write failed", hashError.code);
+
+  return { ok: true, id: row.id };
+}

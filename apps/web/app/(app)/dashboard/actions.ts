@@ -119,16 +119,39 @@ export async function deleteResume(id: string, options?: { refresh?: boolean }):
     .delete()
     .eq("id", parsedId.data)
     .eq("user_id", user.id)
-    .select("id");
+    .select("id, job_id");
 
   if (error) {
     console.error("deleteResume failed", error.code);
     return { ok: false, error: GENERIC_ERROR };
   }
   if (data.length === 0) return { ok: false, error: NOT_FOUND };
+  const jobId = data[0]!.job_id;
+  if (jobId) await deleteJobIfUnused(user.id, jobId);
 
   if (options?.refresh !== false) refresh();
   return { ok: true };
+}
+
+/**
+ * A tailored copy's job goes when the last resume using it does (the JD and
+ * its extraction aren't kept for nothing). Best effort: a failure only leaves
+ * the job (it's reused if the same JD is pasted again).
+ */
+async function deleteJobIfUnused(userId: string, jobId: string) {
+  const supabase = await createClient();
+  const { count, error } = await supabase
+    .from("resumes")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("job_id", jobId);
+  if (error || count === null) {
+    if (error) console.error("job cleanup count failed", error.code);
+    return;
+  }
+  if (count > 0) return;
+  const { error: deleteError } = await supabase.from("jobs").delete().eq("id", jobId).eq("user_id", userId);
+  if (deleteError) console.error("job cleanup failed", deleteError.code);
 }
 
 /** Hides the "Getting started" strip for good (stored on the profile, so every device agrees). */

@@ -1,6 +1,7 @@
 import "server-only";
 import {
   buildResumeCard,
+  hashResumeContent,
   scoreResume,
   validPageBreaks,
   type Json,
@@ -11,14 +12,18 @@ import { countResumeBlocks, layoutKey } from "@jobtechuko/templates";
 
 /**
  * The metadata columns every write of `resumes.data` keeps in step (save,
- * create, duplicate, import): the template, the rule-based ATS score and the
- * dashboard card. The dashboard reads only these, never `data`.
+ * create, duplicate, import, tailor): the template, the rule-based ATS score,
+ * the dashboard card and the content hash (`hashResumeContent`, which ignores
+ * `meta`: a template or style change isn't a content change). The dashboard
+ * reads only these, never `data`. A tailored copy compares its base's
+ * content_hash with the one it was made from ("Base updated since tailoring").
  */
 export function resumeMetadata(resume: Resume) {
   return {
     template_id: resume.meta.templateId,
     ats_score: scoreResume(resume).score,
     card: buildResumeCard(resume, layoutKey(resume)) as unknown as Json,
+    content_hash: hashResumeContent(resume),
   };
 }
 

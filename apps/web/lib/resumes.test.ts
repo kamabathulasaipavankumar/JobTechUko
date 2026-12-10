@@ -57,7 +57,7 @@ describe("listResumes", () => {
     expect(writes).toHaveLength(2);
     for (const write of writes) {
       const [payload] = fake.op(write, "update") as [Record<string, unknown>];
-      expect(Object.keys(payload).sort()).toEqual(["ats_score", "card"]); // metadata only: updated_at stays
+      expect(Object.keys(payload).sort()).toEqual(["ats_score", "card", "content_hash"]); // metadata only: never data // metadata only: updated_at stays
       expect((payload.card as { v: number }).v).toBe(CARD_VERSION);
       expect(write.ops).toContainEqual(["eq", "user_id", "user-1"]);
     }

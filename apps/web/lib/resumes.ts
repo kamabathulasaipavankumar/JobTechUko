@@ -92,11 +92,12 @@ async function rebuildCards(userId: string, ids: string[]): Promise<Map<string, 
     data.map(async (row) => {
       const parsed = parseStoredResume(row.data);
       if (!parsed.success) return;
-      const { card, ats_score } = resumeMetadata(parsed.data);
+      // content_hash too: rows saved before it existed get it here (metadata only).
+      const { card, ats_score, content_hash } = resumeMetadata(parsed.data);
       built.set(row.id, readResumeCard(card)!);
       const { error: writeError } = await supabase
         .from("resumes")
-        .update({ card, ats_score })
+        .update({ card, ats_score, content_hash })
         .eq("id", row.id)
         .eq("user_id", userId);
       if (writeError) console.error("rebuildCards write failed", writeError.code);

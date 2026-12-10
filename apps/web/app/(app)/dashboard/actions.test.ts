@@ -117,4 +117,31 @@ describe("deleteResume", () => {
     const result = await deleteResume(ID);
     expect(result).toEqual({ ok: false, error: "Something went wrong. Please try again." });
   });
+
+  const JOB = "0b9c6a1e-5d4f-4e3a-8b2c-1d0e9f8a7b6c";
+
+  it("a tailored copy's job is deleted with it when no other resume uses the job", async () => {
+    fake.respond({ data: [{ id: ID, job_id: JOB }] }, { count: 0 }, {});
+    expect(await deleteResume(ID)).toEqual({ ok: true });
+    const [, count, del] = fake.queries;
+    expect(count!.table).toBe("resumes");
+    expect(count!.ops).toContainEqual(["eq", "job_id", JOB]);
+    expect(count!.ops).toContainEqual(["eq", "user_id", "user-1"]);
+    expect(del!.table).toBe("jobs");
+    expect(del!.ops.map(([m]) => m)).toContain("delete");
+    expect(del!.ops).toContainEqual(["eq", "id", JOB]);
+    expect(del!.ops).toContainEqual(["eq", "user_id", "user-1"]);
+  });
+
+  it("keeps the job while another resume still uses it", async () => {
+    fake.respond({ data: [{ id: ID, job_id: JOB }] }, { count: 1 });
+    expect(await deleteResume(ID)).toEqual({ ok: true });
+    expect(fake.queries.map((q) => q.table)).toEqual(["resumes", "resumes"]);
+  });
+
+  it("a base resume deletes nothing else", async () => {
+    fake.respond({ data: [{ id: ID, job_id: null }] });
+    expect(await deleteResume(ID)).toEqual({ ok: true });
+    expect(fake.queries).toHaveLength(1);
+  });
 });
