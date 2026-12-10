@@ -8,7 +8,7 @@ import {
   type PlaceholderSlot,
   type SuggestionPriority,
 } from "@jobtechuko/shared";
-import { CheckIcon, CircleAlertIcon, EyeIcon, PencilIcon, ScissorsIcon, SparklesIcon, WrenchIcon, XIcon } from "lucide-react";
+import { CheckIcon, CircleAlertIcon, EyeIcon, PencilIcon, ScissorsIcon, SparklesIcon, Undo2Icon, WrenchIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,23 @@ const PRIORITY_CLASS: Record<SuggestionPriority, string> = {
   medium: "bg-muted text-foreground",
   low: "border border-input text-muted-foreground",
 };
+
+type CardLabels = {
+  /** Heading of the change. */
+  what: string;
+  /** Heading of the reason. */
+  why: string;
+  /** The button that shows the change as a draft in the preview. */
+  preview: string;
+  /** The done state's label. */
+  fixed: string;
+};
+const DEFAULT_LABELS: CardLabels = Object.freeze({
+  what: "What to improve",
+  why: "Why and how to fix",
+  preview: "Fix with AI",
+  fixed: "Fixed",
+});
 
 type Actions =
   | { kind: "rule"; onFix: () => void }
@@ -74,6 +91,8 @@ export function SuggestionCard({
   onHighlight,
   tour,
   editRequest,
+  labels,
+  onUndo,
 }: {
   id: string;
   /** "Experience · R&D Software Engineer, Ninestars · bullet 1" */
@@ -92,7 +111,12 @@ export function SuggestionCard({
   tour?: boolean;
   /** Changes when something outside asks to edit this card (a click on its draft in the preview). */
   editRequest?: number;
+  /** Wording for another context (tailoring): headings, the draft button and the done state. */
+  labels?: Partial<CardLabels>;
+  /** Shown while the card is done: takes the change back (tailoring has no document undo). */
+  onUndo?: () => void;
 }) {
+  const label = { ...DEFAULT_LABELS, ...labels };
   const ref = useRef<HTMLElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isAi = actions.kind === "ai";
@@ -175,7 +199,7 @@ export function SuggestionCard({
         {status === "fixed" ? (
           <span className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-success">
             <CheckIcon className="size-3.5" aria-hidden />
-            Fixed
+            {label.fixed}
           </span>
         ) : status === "draft" ? (
           <span className="ml-auto inline-flex items-center gap-1 text-xs font-semibold">
@@ -197,9 +221,7 @@ export function SuggestionCard({
       </button>
 
       <div className="flex flex-col gap-1">
-        <h4 className="text-sm font-semibold">
-          What to improve
-        </h4>
+        <h4 className="text-sm font-semibold">{label.what}</h4>
         {editing && takesText ? (
           <div className="flex flex-col gap-2">
             <label htmlFor={editId} className="text-sm font-medium">
@@ -236,7 +258,7 @@ export function SuggestionCard({
       </div>
 
       <div className="flex flex-col gap-1">
-        <h4 className="text-sm font-semibold">Why and how to fix</h4>
+        <h4 className="text-sm font-semibold">{label.why}</h4>
         <p className="text-sm text-muted-foreground">{why}</p>
       </div>
 
@@ -254,7 +276,14 @@ export function SuggestionCard({
       ) : null}
 
       {/* Stale: the buttons stay (disabled) and Decline still works, so the card can be dismissed. */}
-      {status === "fixed" ? null : actions.kind === "rule" ? (
+      {status === "fixed" ? (
+        onUndo ? (
+          <Button variant="ghost" className="w-full sm:w-auto sm:self-start" aria-label={`Undo: ${location}`} onClick={onUndo}>
+            <Undo2Icon data-icon="inline-start" aria-hidden />
+            Undo
+          </Button>
+        ) : null
+      ) : actions.kind === "rule" ? (
         <Button variant="outline" className="w-full sm:w-auto sm:self-start" onClick={actions.onFix} aria-label={`Fix: ${location}`}>
           <WrenchIcon data-icon="inline-start" aria-hidden />
           Fix
@@ -320,12 +349,12 @@ export function SuggestionCard({
                     variant="ghost"
                     className="w-full sm:w-auto"
                     disabled={!ready}
-                    aria-label={`Fix with AI: ${location}`}
+                    aria-label={`${label.preview}: ${location}`}
                     data-tour={tour ? "fix-with-ai" : undefined}
                     onClick={() => actions.onFixWithAi(result)}
                   >
-                    <SparklesIcon data-icon="inline-start" aria-hidden />
-                    Fix with AI
+                    {label.preview === DEFAULT_LABELS.preview ? <SparklesIcon data-icon="inline-start" aria-hidden /> : <EyeIcon data-icon="inline-start" aria-hidden />}
+                    {label.preview}
                   </Button>
                 ) : null}
                 {takesText ? (

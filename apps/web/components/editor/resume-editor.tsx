@@ -15,7 +15,7 @@ import {
   type TargetLike,
   type TemplateId,
 } from "@jobtechuko/shared";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { layoutKey } from "@jobtechuko/templates";
@@ -24,6 +24,7 @@ import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-
 import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { PlaceholderDownloadDialog } from "@/components/resume/placeholder-download-dialog";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { AnalysisMode } from "./analysis/analysis-mode";
 import { DraftToolbar } from "./draft-toolbar";
@@ -744,17 +745,4 @@ function syncUrl(section: EditorSectionKey, view: EditorView) {
   if (view !== "edit") params.set("view", view);
   const query = params.toString();
   window.history.replaceState(null, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
-}
-
-/** Media query as state (false on the server and before hydration). */
-function useMediaQuery(query: string) {
-  return useSyncExternalStore(
-    (onChange) => {
-      const list = window.matchMedia(query);
-      list.addEventListener("change", onChange);
-      return () => list.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
 }

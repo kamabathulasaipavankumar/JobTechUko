@@ -86,6 +86,13 @@ export function matchJob(resume: Resume, extraction: JobExtraction): JobMatch {
   return { version: SCORE_VERSION, score, terms, soft: soft.map((term) => ({ term, places: findTerm(places, term) })) };
 }
 
+/** Match bands for the ring (the same three colours as the ATS score; the label is always shown as text). */
+export const MATCH_BANDS = Object.freeze({ strong: 70, good: 45 });
+export function matchBand(score: number): "needs_work" | "good" | "strong" {
+  return score >= MATCH_BANDS.strong ? "strong" : score >= MATCH_BANDS.good ? "good" : "needs_work";
+}
+export const MATCH_BAND_LABEL = Object.freeze({ needs_work: "Low match", good: "Fair match", strong: "Strong match" });
+
 /** Where a term gained credit between two versions of a resume (for "Added to summary"). */
 export type TermGain = { key: string; term: string; from: number; to: number; via: "headline" | "summary" | "skills" | "elsewhere" };
 
