@@ -4,6 +4,7 @@ import { PRODUCT_NAME } from "@jobtechuko/shared";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/lib/use-hydrated";
 import {
   Dialog,
   DialogContent,
@@ -66,10 +67,16 @@ export function OnboardingTour({ userId }: { userId: string }) {
     setPhase("touring");
   }
 
-  if (seen || phase === "closed") return null;
+  // Whether the welcome shows is only known after hydration (localStorage), and it
+  // opens after the page is visible: `data-onboarding` marks that it's decided.
+  const hydrated = useHydrated();
+  const done = seen || phase === "closed";
+  const marker = hydrated ? <span hidden data-onboarding={done ? "done" : "open"} /> : null;
+  if (done) return marker;
 
   return (
     <>
+      {marker}
       <Dialog open={phase === "welcome"} onOpenChange={(open) => !open && finish()}>
         <DialogContent showCloseButton={false} className="sm:max-w-md">
           <DialogHeader className="items-center text-center">

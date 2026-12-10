@@ -2,8 +2,9 @@ import { diffWords } from "@jobtechuko/shared";
 
 /**
  * Before/after word diff of one proposed change. Colour is never the only cue:
- * removed words are struck through and added words underlined, each with a
- * screen-reader label.
+ * removed words are struck through and added words underlined. Each side's
+ * sentence stays whole (no labels inside it, so it reads and copies as the
+ * real text); a screen-reader note after it lists what was removed or added.
  */
 export function ProposalDiff({ op, before, after }: { op: "replace" | "add" | "remove"; before: string; after: string }) {
   if (op === "add") {
@@ -23,6 +24,13 @@ export function ProposalDiff({ op, before, after }: { op: "replace" | "add" | "r
     );
   }
   const segments = diffWords(before, after);
+  const changed = (type: "removed" | "added") =>
+    segments
+      .filter((s) => s.type === type)
+      .map((s) => `“${s.text.trim()}”`)
+      .join(", ");
+  const removed = changed("removed");
+  const added = changed("added");
   return (
     <div className="grid gap-2 text-sm sm:grid-cols-2">
       <div className="rounded-lg bg-muted px-3 py-2">
@@ -33,7 +41,6 @@ export function ProposalDiff({ op, before, after }: { op: "replace" | "add" | "r
             .map((s, i) =>
               s.type === "removed" ? (
                 <del key={i} className="text-muted-foreground decoration-2">
-                  <span className="sr-only">removed: </span>
                   {s.text}
                 </del>
               ) : (
@@ -41,6 +48,7 @@ export function ProposalDiff({ op, before, after }: { op: "replace" | "add" | "r
               ),
             )}
         </p>
+        {removed && <p className="sr-only">Removed: {removed}</p>}
       </div>
       <div className="rounded-lg border border-input px-3 py-2">
         <p className="mb-1 text-xs font-semibold text-muted-foreground">After</p>
@@ -50,7 +58,6 @@ export function ProposalDiff({ op, before, after }: { op: "replace" | "add" | "r
             .map((s, i) =>
               s.type === "added" ? (
                 <ins key={i} className="rounded-sm bg-highlight text-highlight-foreground underline decoration-2 underline-offset-2">
-                  <span className="sr-only">added: </span>
                   {s.text}
                 </ins>
               ) : (
@@ -58,6 +65,7 @@ export function ProposalDiff({ op, before, after }: { op: "replace" | "add" | "r
               ),
             )}
         </p>
+        {added && <p className="sr-only">Added: {added}</p>}
       </div>
     </div>
   );
