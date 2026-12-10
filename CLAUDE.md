@@ -71,7 +71,7 @@ pnpm build        # turbo run build
 pnpm lint         # turbo run lint
 pnpm typecheck    # turbo run typecheck
 pnpm test         # unit tests (Vitest) in all packages
-pnpm test:e2e     # Playwright end-to-end tests (local only; needs apps/web/.env.test.local; always the fake AI provider)
+pnpm test:e2e     # Playwright end-to-end tests (needs apps/web/.env.test.local; always the fake AI provider; CI runs them in the `e2e` job)
 pnpm test:db      # database integration tests: CI only (the `db` job); never run them on the office laptop
 pnpm design:contrast  # WCAG contrast check of design tokens and template paper colors
 pnpm check:bundle  # after a build: fails if source constant names survive in production chunks (minifier bug guard)
@@ -296,12 +296,12 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
   - runs `next build && next start` on **port 3100**, using the **installed Chrome** (`channel: "chrome"`), so it never clashes with `pnpm dev` on 3000
   - credentials come from `apps/web/.env.test.local` (gitignored; template `.env.test.example`) and must belong to a **dedicated, confirmed test account**, because the clean-up hook deletes all of its resumes
   - without credentials the signed-in flow is skipped
-  - E2E runs locally only, not in CI yet
+  - **CI runs every e2e test, signed-in ones included** (the `e2e` job): a throwaway local Supabase in Docker, then `scripts/e2e-ci-setup.mjs` creates a fresh confirmed user on the `internal` plan and writes `apps/web/.env.local` + `.env.test.local` for the local stack (well-known local keys, localhost only; no secrets). A green `e2e` job is a merge gate.
 - **Every e2e test fails on runtime errors:** the auto fixture in `e2e/fixtures.ts` fails the test on any `console.error`, uncaught page error or 5xx from our own server. For a page you expect to 404, use `expectNotFound(page, path)`; for one deliberate 4xx API reply (e.g. the import route refusing a scanned PDF), `expectClientError(status, path)`, which ignores only that status for that path. A signed-in page that calls `notFound()` inside `<Suspense>` keeps status 200 (Next has already started streaming; it adds `noindex`), so use `expectStreamedNotFound(page, path, heading)` for those. **Don't weaken this guard**; it exists because errors like "called a client function from the server" pass typecheck and build.
 - **E2E selectors:** use roles and labels (`getByRole`, `getByLabel`). Because all editor section forms stay mounted, read fields through the `field(page, label)` helper (visible only).
-- **CI** (`.github/workflows/ci.yml`): on every push and PR it runs install, typecheck, lint, unit tests, build, `check:bundle`, `check:css` and the contrast check. CI uses **dummy `NEXT_PUBLIC_*` values** (the build never calls Supabase), leaves every AI variable unset (AI off; unit tests use the fake provider) and needs no secrets. Keep it that way.
+- **CI** (`.github/workflows/ci.yml`): on every push and PR it runs install, typecheck, lint, unit tests, build, `check:bundle`, `check:css` and the contrast check, plus the `db` and `e2e` jobs on throwaway local stacks. The `checks` job uses **dummy `NEXT_PUBLIC_*` values** (the build never calls Supabase), leaves every AI variable unset (AI off; unit tests use the fake provider) and needs no secrets. Keep it that way.
 - **Database tests** (`packages/db-tests`, CI job `db`, **CI only**): the GitHub Actions runner starts a throwaway Supabase in Docker with all migrations, then `pnpm test:db` checks quotas, concurrent reservations, refund-once, India-midnight resets, the global cap, consent and that signed-in users can't call the server-only functions or write credits/`ai_usage`. They refuse to run against anything but localhost. Each test uses its own far-future day via `p_now`.
-- **E2E runs against the remote project**, so a migration the app depends on must be applied (see "Database and migrations") before running it. 
+- **Local e2e runs against the remote project** (CI uses its own local stack with every migration), so a migration the app depends on must be applied (see "Database and migrations") before running it here. 
 - **E2E never calls Groq or Gemini:** `playwright.config.ts` passes `E2E_AI_ENV` (`AI_ENABLED=true`, `AI_PROVIDER=fake`, empty `GROQ_API_KEY`, Gemini off) to the test server, which overrides `.env.local`. The config refuses to run if the shell or `.env.test.local` sets one of them to anything else, and it never reuses a server it didn't start (`reuseExistingServer: false`). `.env.test.example` lists the same values. Don't weaken this.
 
 ## Production-only bugs: lessons kept
