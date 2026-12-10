@@ -182,6 +182,23 @@ export function fakeResumeAnalysis(resume: Resume): AnalysisResult {
 
 const ANALYSIS_SECTIONS: readonly string[] = ["personal", ...SectionKeySchema.options];
 
+/** One change proposal on the wire (shared by the analysis and tailoring tasks). */
+export const SuggestionWireSchema = z.object({
+  op: z.string(),
+  target: z.object({
+    section: z.string(),
+    itemId: z.string().nullable(),
+    field: z.string(),
+    index: z.number().int().nullable(),
+  }),
+  before: z.string().nullable(),
+  after: z.string().nullable(),
+  reason: z.string(),
+  /** "high" | "medium" | "low"; a plain string on the wire (see below), anything else reads as "medium". */
+  priority: z.string(),
+});
+export type SuggestionWire = z.infer<typeof SuggestionWireSchema>;
+
 /**
  * What the model is asked for, with strict JSON-schema mode on Groq: every
  * property required, `null` instead of optional, so there are no missing keys
@@ -198,22 +215,7 @@ export const AnalysisWireSchema = z.object({
   strengths: z.array(z.string()),
   gaps: z.array(z.string()),
   sections: z.array(z.object({ section: z.string(), feedback: z.string() })),
-  suggestions: z.array(
-    z.object({
-      op: z.string(),
-      target: z.object({
-        section: z.string(),
-        itemId: z.string().nullable(),
-        field: z.string(),
-        index: z.number().int().nullable(),
-      }),
-      before: z.string().nullable(),
-      after: z.string().nullable(),
-      reason: z.string(),
-      /** "high" | "medium" | "low"; a plain string on the wire (see above), anything else reads as "medium". */
-      priority: z.string(),
-    }),
-  ),
+  suggestions: z.array(SuggestionWireSchema),
 });
 type AnalysisWire = z.infer<typeof AnalysisWireSchema>;
 
@@ -247,11 +249,27 @@ export function analysisFromWire(value: unknown): unknown {
   const parsed = AnalysisWireSchema.safeParse(value);
   if (!parsed.success) return value; // let AnalysisTaskOutputSchema report it
   const wire = parsed.data;
+  return {
+    summary: wire.summary,
+    strengths: lines(wire.strengths, 5),
+    gaps: lines(wire.gaps, 5),
+    sections: wire.sections.filter((s) => ANALYSIS_SECTIONS.includes(s.section) && s.feedback.trim()).slice(0, 11),
+    ...suggestionsFromWire(wire.suggestions),
+  };
+}
+
+/**
+ * Wire proposals -> usable suggestions, plus why the others were unusable as
+ * returned (counts only). A proposal that isn't a valid edit (e.g. "replace"
+ * without `before`) is dropped and counted instead of failing the whole
+ * answer. Never adds text. Shared by the analysis and tailoring tasks.
+ */
+export function suggestionsFromWire(list: readonly SuggestionWire[]) {
   const suggestions: AnalysisSuggestion[] = [];
   const discarded = emptyInvalidTargetCounts();
   let addedItems = 0;
   let overLimit = 0;
-  for (const s of wire.suggestions) {
+  for (const s of list) {
     // Unknown op, or a section/field suggestions may not change (e.g. certifications).
     if (!["replace", "add", "remove"].includes(s.op)) {
       discarded.invalidShape++;
@@ -286,16 +304,7 @@ export function analysisFromWire(value: unknown): unknown {
     else if (suggestions.length >= WIRE_MAX_SUGGESTIONS) overLimit++;
     else suggestions.push({ ...edit.data, priority });
   }
-  return {
-    summary: wire.summary,
-    strengths: lines(wire.strengths, 5),
-    gaps: lines(wire.gaps, 5),
-    sections: wire.sections.filter((s) => ANALYSIS_SECTIONS.includes(s.section) && s.feedback.trim()).slice(0, 11),
-    suggestions,
-    discarded,
-    addedItems,
-    overLimit,
-  };
+  return { suggestions, discarded, addedItems, overLimit };
 }
 
 /** AnalysisResult -> wire shape (the fake provider answers in it, like a real model). */
@@ -305,20 +314,25 @@ export function analysisToWire(result: AnalysisResult): AnalysisWire {
     strengths: result.strengths,
     gaps: result.gaps,
     sections: result.sections,
-    suggestions: result.suggestions.map((s) => ({
-      op: s.op,
-      target: {
-        section: s.target.section,
-        itemId: s.target.itemId ?? null,
-        field: s.target.field,
-        index: s.target.index ?? null,
-      },
-      before: s.before ?? null,
-      after: s.after ?? null,
-      reason: s.reason,
-      priority: s.priority ?? "medium",
-    })),
+    suggestions: suggestionsToWire(result.suggestions),
   };
+}
+
+/** Suggestions -> wire shape (the fake provider answers in it, like a real model). */
+export function suggestionsToWire(suggestions: readonly AnalysisSuggestion[]): SuggestionWire[] {
+  return suggestions.map((s) => ({
+    op: s.op,
+    target: {
+      section: s.target.section,
+      itemId: s.target.itemId ?? null,
+      field: s.target.field,
+      index: s.target.index ?? null,
+    },
+    before: s.before ?? null,
+    after: s.after ?? null,
+    reason: s.reason,
+    priority: s.priority ?? "medium",
+  }));
 }
 
 const analysisWire: WireFormat<AnalysisTaskOutput> = {

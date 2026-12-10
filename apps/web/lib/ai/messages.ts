@@ -13,6 +13,7 @@ const QUOTA_MESSAGE: Record<QuotaReason, string> = {
   consent_required: "Please accept the Privacy Policy and Terms to use AI features.",
   quota_exhausted: "You've used this month's free allowance for this feature.",
   daily_limit: "You've reached today's chat limit. It resets at midnight (India time).",
+  hourly_limit: "You've matched a lot of jobs in the last hour. Please try again in a little while.",
   user_daily_cap: "You've reached today's AI limit. It resets at midnight (India time).",
   global_cap: "AI is very busy today. Please try again tomorrow.",
 };

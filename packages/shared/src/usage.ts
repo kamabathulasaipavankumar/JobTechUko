@@ -6,7 +6,8 @@ import { z } from "zod";
  * names, labels and India-time period helpers the web and mobile apps share.
  */
 
-export const AI_FEATURES = ["tailoring", "analysis", "cover_letter", "import", "chat", "health_check"] as const;
+/** `job_match` (Step 2.5): the Tailor page's Match step; no monthly quota, an hourly limit (`plans.hourly_job_matches`). */
+export const AI_FEATURES = ["tailoring", "analysis", "cover_letter", "import", "chat", "health_check", "job_match"] as const;
 export type AiFeature = (typeof AI_FEATURES)[number];
 
 /** Features with a monthly quota (top-up credits apply after it's used up). */
@@ -20,6 +21,7 @@ export const AI_FEATURE_LABEL: Record<AiFeature, string> = {
   import: "Imports",
   chat: "Chat messages",
   health_check: "Health checks",
+  job_match: "Job matches",
 };
 
 const Count = z.object({ used: z.number().int().min(0), limit: z.number().int().min(0) });
@@ -47,6 +49,8 @@ export const QUOTA_REASONS = [
   "consent_required",
   "quota_exhausted",
   "daily_limit",
+  /** `job_match`: more than the plan's hourly_job_matches in the last hour. */
+  "hourly_limit",
   "user_daily_cap",
   "global_cap",
 ] as const;

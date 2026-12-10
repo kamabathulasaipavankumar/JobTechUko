@@ -1,0 +1,201 @@
+import {
+  ACTION_VERBS,
+  AnalysisSuggestionSchema,
+  InvalidTargetsSchema,
+  JD_TERM_LIMITS,
+  emptyInvalidTargetCounts,
+  jobTerms,
+  relevance,
+  resumeHasTerm,
+  termVariants,
+  untrusted,
+  untrustedDataRule,
+  TERM_WEIGHTS,
+  type AnalysisSuggestion,
+  type JobExtraction,
+  type Resume,
+} from "@jobtechuko/shared";
+import { z } from "zod";
+import { defineTask, type WireFormat } from "../task";
+import { editableTargets } from "./editable-targets";
+import { SuggestionWireSchema, WIRE_MAX_SUGGESTIONS, slimResumeForAi, suggestionsFromWire, suggestionsToWire } from "./resume-analysis";
+
+/**
+ * Tailor step (Step 2.5): change proposals that make a resume speak to one
+ * job, using only what the resume already says. The model sees the resume
+ * without personal data, the editable targets and the job's EXTRACTED terms
+ * (from the Match step), split into the ones the resume already has and the
+ * ones it doesn't: never the raw JD or the company name. Every proposal then
+ * goes through postFilterTailoring (all the analysis checks, plus
+ * jdSkillNotInResume and jdStuffing). Reorders are computed in code
+ * (tailoringReorders), not asked of the model.
+ */
+
+export type TailoringInput = { resume: Resume; extraction: JobExtraction };
+
+/** What the model is told about the job (data, inside <job>). */
+export function jobForAi(resume: Resume, extraction: JobExtraction) {
+  const { scorable, soft } = jobTerms(extraction);
+  return {
+    role: extraction.role,
+    seniority: extraction.seniority,
+    responsibilities: extraction.responsibilities,
+    /** JD terms the resume already mentions somewhere: use the JD's wording for them where it fits. */
+    termsInResume: scorable.filter((t) => resumeHasTerm(resume, t.term)).map((t) => t.term),
+    /** JD terms the resume never mentions: never add them. */
+    termsNotInResume: scorable.filter((t) => !resumeHasTerm(resume, t.term)).map((t) => t.term),
+    softSkills: soft,
+  };
+}
+
+export const RESUME_TAILORING_INSTRUCTIONS = [
+  "You tailor resumes of Indian final-year students and freshers to one job, using ONLY what the resume already says.",
+  untrustedDataRule(["resume", "editable_targets", "job"]),
+  "The resume is JSON; <job> holds what a job description asks for: `termsInResume` (skills and tools the resume already mentions somewhere) and `termsNotInResume` (ones it never mentions).",
+  "Return at most 8 `suggestions` (extra ones are discarded), each a change proposal with a short `reason` that names the job term it brings forward:",
+  '- op "replace": `target` {section, itemId, field, index for list fields}, `before` = the EXACT current text, `after` = the tailored text. To write a missing headline or summary, `before` is "" (never null).',
+  "- EDIT ONLY THE TARGETS LISTED IN <editable_targets>. Never edit names, dates, college, contact details or grades. `index` is the position in a list field (0 = first), null for text fields.",
+  "- Copy each item's \"id\" exactly as it appears in the JSON.",
+  '- `priority`: "high" for the changes that most help this job (at most 3), "medium", or "low".',
+  "What to do: bring the job's terms forward where the resume ALREADY supports them. Reword a bullet, description, summary or headline so it uses the job's wording for something the resume states (the resume says \"REST APIs\", the job says \"RESTful services\": either is fine), and lead with what this job cares about.",
+  `The headline may name the job's role and at most ${JD_TERM_LIMITS.headline} job terms; the summary at most ${JD_TERM_LIMITS.summary}. Never stuff keywords.`,
+  "NEVER ADD A SKILL, TOOL OR QUALIFICATION FROM `termsNotInResume`, anywhere, in any wording, even if the job asks for it: the student adds those themselves if they really have them. A suggestion that adds one is discarded.",
+  "Never add the company's name, a new line, section or item. Do not use op \"add\" or \"remove\".",
+  "NEVER INVENT. Do not add organizations, degrees, dates, numbers, metrics, tools, skills, results or outcomes the resume doesn't state. Where a number would help, use a placeholder like \"[N] users\" only to count something the resume already states.",
+  "NEVER DROP. Keep every technology, tool, organization, number and project name the text already names (any spelling the job uses counts as kept). Never generalize them away.",
+  "No unverifiable praise (\"proven\", \"expert\", \"extensive experience\", \"high-traffic\", \"significantly\").",
+  "Every rewrite is a full phrase (8-30 words for a bullet), never a single word; strong action verbs, no first person.",
+].join("\n");
+
+/* ------------------------------------------------------- wire (strict mode) */
+
+export const TailoringWireSchema = z.object({ suggestions: z.array(SuggestionWireSchema) });
+
+export const TailoringTaskOutputSchema = z.object({
+  suggestions: z.array(AnalysisSuggestionSchema).max(WIRE_MAX_SUGGESTIONS),
+  discarded: InvalidTargetsSchema,
+  addedItems: z.number().int().min(0),
+  overLimit: z.number().int().min(0),
+});
+export type TailoringTaskOutput = z.infer<typeof TailoringTaskOutputSchema>;
+
+export function tailoringFromWire(value: unknown): unknown {
+  const parsed = TailoringWireSchema.safeParse(value);
+  return parsed.success ? suggestionsFromWire(parsed.data.suggestions) : value;
+}
+
+const tailoringWire: WireFormat<TailoringTaskOutput> = {
+  schema: TailoringWireSchema,
+  fromWire: tailoringFromWire,
+  toWire: (output) => ({ suggestions: suggestionsToWire(output.suggestions) }),
+};
+
+/* ---------------------------------------------------- fake provider fixture */
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const stripEnd = (s: string) => s.trim().replace(/[.!;,\s]+$/, "");
+
+/** `text` with the first spelling of `term` it uses replaced by `jdTerm`, or null when it already uses the JD's spelling. */
+function useJdSpelling(text: string, term: string): string | null {
+  if (new RegExp(`(^|[^\\w])${escape(term)}($|[^\\w])`, "i").test(text)) return null;
+  for (const v of termVariants(term).sort((a, b) => b.length - a.length)) {
+    const re = new RegExp(`(^|[^\\w])(${escape(v)})(?=$|[^\\w])`, "i");
+    if (re.test(text)) return text.replace(re, (_m, lead: string) => `${lead}${term}`);
+  }
+  return null;
+}
+
+/**
+ * Deterministic proposals for the fake provider (CI, e2e) that pass the
+ * tailoring filter on a resume that has the job's terms: a bullet that uses
+ * the JD's spelling of a term it already has (or, failing that, the most
+ * relevant bullet with a "[N]" placeholder), the role in the headline, and a
+ * closing line in the summary naming the role.
+ */
+export function fakeResumeTailoring({ resume, extraction }: TailoringInput): AnalysisSuggestion[] {
+  const out: AnalysisSuggestion[] = [];
+  const role = extraction.role?.trim();
+  const present = jobTerms(extraction).scorable.filter((t) => resumeHasTerm(resume, t.term));
+  const weighted = present.map((t) => ({ term: t.term, weight: TERM_WEIGHTS[t.group] }));
+
+  const bullets = (["experience", "projects"] as const).flatMap((section) =>
+    resume[section].flatMap((item) => item.bullets.map((text, index) => ({ section, itemId: item.id, index, text }))),
+  );
+  let bullet: AnalysisSuggestion | null = null;
+  for (const b of bullets) {
+    for (const t of present) {
+      const after = useJdSpelling(b.text, t.term);
+      if (after) {
+        bullet = {
+          op: "replace",
+          target: { section: b.section, itemId: b.itemId, field: "bullets", index: b.index },
+          before: b.text,
+          after,
+          reason: `Uses the job's wording, "${t.term}", for what you already did.`,
+          priority: "high",
+        };
+        break;
+      }
+    }
+    if (bullet) break;
+  }
+  if (!bullet) {
+    const best = [...bullets].sort((a, b) => relevance(b.text, weighted) - relevance(a.text, weighted))[0];
+    if (best && relevance(best.text, weighted) > 0) {
+      const words = stripEnd(best.text).split(/\s+/);
+      const verb = (words[0] ?? "").toLowerCase().replace(/[^a-z]/g, "");
+      const body = ACTION_VERBS.has(verb) ? words : ["Delivered", ...words.slice(1)];
+      bullet = {
+        op: "replace",
+        target: { section: best.section, itemId: best.itemId, field: "bullets", index: best.index },
+        before: best.text,
+        after: `${body.join(" ")} for [N] users.`,
+        reason: "This is the point closest to the job; say how many people used it.",
+        priority: "high",
+      };
+    }
+  }
+  if (bullet) out.push(bullet);
+
+  const headline = resume.personal.headline?.trim() ?? "";
+  if (role && !headline.toLowerCase().includes(role.toLowerCase())) {
+    out.push({
+      op: "replace",
+      target: { section: "personal", field: "headline" },
+      before: resume.personal.headline ?? "",
+      after: headline ? `${role} · ${stripEnd(headline)}` : `Aspiring ${role}`,
+      reason: `Names the role you're applying for, ${role}, first.`,
+      priority: "medium",
+    });
+  }
+  const summary = resume.summary?.trim() ?? "";
+  if (role && summary && !summary.toLowerCase().includes(role.toLowerCase())) {
+    out.push({
+      op: "replace",
+      target: { section: "summary", field: "summary" },
+      before: resume.summary!,
+      after: `${stripEnd(summary)}. Looking for a ${role} role.`,
+      reason: `Ends your summary with the role you're applying for.`,
+      priority: "medium",
+    });
+  }
+  return out;
+}
+
+export const resumeTailoringTask = defineTask<TailoringInput, TailoringTaskOutput>({
+  name: "resume-tailoring",
+  version: 1,
+  feature: "tailoring",
+  schema: TailoringTaskOutputSchema,
+  wire: tailoringWire,
+  strictSchema: true,
+  maxOutputTokens: 2_500,
+  instructions: RESUME_TAILORING_INSTRUCTIONS,
+  prompt: ({ resume, extraction }) =>
+    [
+      untrusted("resume", JSON.stringify(slimResumeForAi(resume)), 30_000),
+      untrusted("editable_targets", editableTargets(resume), 10_000),
+      untrusted("job", JSON.stringify(jobForAi(resume, extraction)), 6_000),
+    ].join("\n"),
+  fake: (input) => ({ suggestions: fakeResumeTailoring(input), discarded: emptyInvalidTargetCounts(), addedItems: 0, overLimit: 0 }),
+});
