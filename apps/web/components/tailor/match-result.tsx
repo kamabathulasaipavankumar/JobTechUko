@@ -1,7 +1,7 @@
 import { MATCH_BAND_LABEL, matchBand, type JobMatch, type MatchedTerm, type TermGain } from "@jobtechuko/shared";
 import { CircleCheckIcon, CircleDashedIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { ScoreRing } from "@/components/editor/analysis/score-ring";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -64,15 +64,16 @@ export function MatchResult({
   const missing = main.filter((t) => t.credit === 0);
   const nice = match.terms.filter((t) => t.group === "niceToHave");
   const gainOf = new Map(gains.map((g) => [g.key, g]));
+  const headingId = useId();
 
   return (
-    <section aria-labelledby="match-heading" className={cn("flex flex-col gap-5 rounded-xl border bg-card p-4 shadow-sm sm:p-6", className)}>
+    <section aria-labelledby={headingId} className={cn("flex flex-col gap-5 rounded-xl border bg-card p-4 shadow-sm sm:p-6", className)}>
       <div className="flex items-center gap-4">
         {match.score !== null ? (
           <ScoreRing score={match.score} band={matchBand(match.score)} label={MATCH_BAND_LABEL[matchBand(match.score)]} className="size-24" />
         ) : null}
         <div className="flex min-w-0 flex-col gap-1">
-          <Heading id="match-heading" className="font-heading text-lg font-bold">
+          <Heading id={headingId} className="font-heading text-lg font-bold">
             Match score
           </Heading>
           <p className="text-sm break-words text-muted-foreground">
@@ -191,13 +192,14 @@ function TermList({
   note?: ReactNode;
   children: ReactNode;
 }) {
+  const id = useId();
   return (
     <div className="flex flex-col gap-2">
-      <Sub className="flex items-center gap-2 text-sm font-semibold">
+      <Sub id={id} className="flex items-center gap-2 text-sm font-semibold">
         {title}
         <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{count}</span>
       </Sub>
-      {count === 0 && empty ? <p className="text-sm text-muted-foreground">{empty}</p> : <ul className="flex flex-col gap-1.5">{children}</ul>}
+      {count === 0 && empty ? <p className="text-sm text-muted-foreground">{empty}</p> : <ul aria-labelledby={id} className="flex flex-col gap-1.5">{children}</ul>}
       {note ? <div className="text-sm text-muted-foreground">{note}</div> : null}
     </div>
   );
