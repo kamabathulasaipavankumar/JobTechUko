@@ -133,11 +133,18 @@ Hero (headline, subline, primary CTA, secondary "Log in", and a live resume prev
 
 ## 12. Brand
 
-The official logo is `docs/brand/wordmark-light.png` (README only, never shipped). The app draws it with one component, **`BrandLogo`** (`apps/web/components/brand/brand-logo.tsx`); never build a logo by hand.
+**Use the SVG files; never retype the name in a font.** The official logo files are in `apps/web/public/brand/`, and the app shows them with one component, **`BrandLogo`** (`apps/web/components/brand/brand-logo.tsx`); never build a logo by hand. `docs/brand/wordmark-light.png` is the reference image (README only, never shipped).
 
-- **Parts:** the icon (`apps/web/public/brand/icon.svg`: blue rounded square, white resume page, teal growth-arrow badge), the name **"JobTech"** + **"Uko"**, and the tagline "Your first job starts with an honest resume". Name and tagline come from `PRODUCT_NAME_PARTS` and `PRODUCT_TAGLINE` in `packages/shared/src/brand.ts`.
-- **Colours:** "JobTech" uses `foreground` (`#0F172A` light, `#E2E8F0` dark); "Uko" uses `brand-accent` (`#2563EB` light, `#60A5FA` dark); the tagline uses `muted-foreground`. The icon keeps its own colours in both themes.
-- **Type:** live text in Plus Jakarta Sans, weight 800, tight tracking, line height 1. Never an image of the name.
+- **Files:**
+
+| File | What | viewBox |
+|---|---|---|
+| `icon.svg` | the icon: blue rounded square, white resume page, teal growth-arrow badge | 512 × 512 |
+| `logo-wordmark-light.svg` / `-dark.svg` | icon + name, text as outlines | 1085 × 256 (tight) |
+| `logo-full-light.svg` / `-dark.svg` | icon + name + tagline, text as outlines | 1177 × 360 (artwork 1065 × 256 at 60, 52) |
+
+- **Light and dark:** two `<img>`s switched by the `.dark` class (`dark:hidden` / `hidden dark:block`), both sized from the file's viewBox, so nothing shifts; the dark one is `loading="lazy"`, so it's fetched only when shown. The files carry their own colours: never recolour them with CSS.
+- **Accessible name:** when the logo is the only label, `alt="JobTechUko"` (full: "JobTechUko — Your first job starts with an honest resume", from `PRODUCT_NAME` and `PRODUCT_TAGLINE`). As a link, the link is named (`label`, e.g. "JobTechUko — Dashboard") and the images are `alt=""`. The mark is decorative (`alt=""`): it sits in dialogs with their own title.
 - **Variants:**
 
 | Variant | What | Where |
@@ -146,8 +153,9 @@ The official logo is `docs/brand/wordmark-light.png` (README only, never shipped
 | `wordmark` | icon + name | app and marketing headers, footer, 404 and error pages |
 | `full` | icon + name + tagline | landing hero, log-in and sign-up pages, the dashboard's empty state, the OG image |
 
-- **Sizes** (icon height): header 24px on phones, 28px from `sm`; `md` 28px; `lg` 40px; `xl` 48px. **Minimum:** the mark 20px, the wordmark 24px (below that "Uko" is hard to read). As a link it is at least 44px tall (tap target) and named "JobTechUko"; the icon is always decorative (`alt=""`).
+- **Sizes** (height of the artwork, i.e. the icon): header 24px on phones, 28px from `sm`; `md` 28px; `lg` 40px, but the `full` logo at `lg` is **56px, 64px from `sm`** (its name is smaller relative to the icon); `xl` 48px. The full file's padding is trimmed with negative margins, so the logo's box is the artwork itself. **Minimum:** the mark 20px, the wordmark 24px (below that "Uko" is hard to read). As a link it is at least 44px tall (tap target).
 - **Clear space:** at least half the icon's height on every side, free of other text, icons or edges.
-- **Don't:** recolour any part, stretch or squash it, rotate it, add shadows, glows, gradients or outlines to the name, set the name in another font or weight, or separate "JobTech" and "Uko".
-- **Cost:** the only download is the ~1 KB SVG; the name uses the app font already loaded.
-- **OG image** (`app/opengraph-image.tsx`): the same lockup on white, with Plus Jakarta Sans 400 and 800 TTFs from `scripts/build-og-fonts.py` (read at build time from `apps/web/assets/brand/`, never served).
+- **Don't:** retype the name or tagline in any font, recolour any part, stretch or squash it, rotate it, add shadows, glows or outlines, or separate "JobTech" and "Uko".
+- **Cost:** wordmark files ~6 KB each, full ~31 KB each (both compress well); only the current theme's file is downloaded.
+- **Raster icons:** `scripts/build-brand-icons.py` renders `icon.svg` into `app/icon.png`, `app/apple-icon.png` and `app/favicon.ico`; re-run it after changing the icon.
+- **OG image** (`app/opengraph-image.tsx`): the outlined `logo-full-light.svg` (viewBox cropped to the artwork in memory) on white. The headline, subline and pill under it use Plus Jakarta Sans 400 and 800 TTFs from `scripts/build-og-fonts.py` (read at build time from `apps/web/assets/brand/`, never served).

@@ -2,8 +2,8 @@
 """Build the OG image's fonts (Plus Jakarta Sans, SIL Open Font License 1.1).
 
 Not run by the build: its output is committed. The OG image (apps/web/app/opengraph-image.tsx)
-is drawn by next/og, which needs TTF files (not the app's WOFF2) for every weight it uses,
-and the brand wordmark is set in weight 800.
+is drawn by next/og, which needs TTF files (not the app's WOFF2) for every weight it uses:
+400 for the subline, 800 for the headline and pill. The logo itself is the outlined SVG.
 
     python3 -m venv /tmp/ftenv && /tmp/ftenv/bin/pip install fonttools
     /tmp/ftenv/bin/python -I scripts/build-og-fonts.py <PlusJakartaSans[wght].ttf> <OFL.txt>

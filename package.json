@@ -12,6 +12,7 @@
     "test:e2e": "pnpm --filter @jobtechuko/web test:e2e",
     "test:db": "pnpm --filter @jobtechuko/db-tests test:db",
     "check:bundle": "node scripts/check-bundle.mjs",
+    "check:css": "node scripts/check-css.mjs",
     "eval:ai": "pnpm --filter @jobtechuko/ai eval"
   },
   "packageManager": "pnpm@12.23.0",
