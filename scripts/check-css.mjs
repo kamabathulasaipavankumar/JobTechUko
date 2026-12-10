@@ -4,15 +4,15 @@
 // Checks that the production CSS really contains the design-token colours the app
 // uses. A token missing from Tailwind's @theme, a class name built dynamically (so
 // Tailwind never sees it) or a variable that isn't defined all render as the
-// inherited colour without any error: the logo's "Uko" silently turns black.
+// inherited colour without any error (the old live-text logo's "Uko" turned black).
 //
 // 1. Every `--color-<name>` in app/globals.css's @theme: its variable `--<name>`
 //    must be defined in the built CSS.
-// 2. Every base colour utility written literally in our source (`text-brand-accent`,
+// 2. Every base colour utility written literally in our source (`text-foreground`,
 //    `bg-primary`, `border-input`, ...) must exist as a rule in the built CSS,
 //    with the colour from its token.
-// 3. The logo's name colours are required by name, so the check fails loudly if
-//    the logo stops using them without updating this list.
+// 3. Utilities in REQUIRED must exist even if no source file mentions them literally
+//    (add one here when a colour must never silently disappear).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,7 +22,7 @@ const GLOBALS = path.join(root, "apps/web/app/globals.css");
 const SOURCE_DIRS = ["apps/web/app", "apps/web/components", "apps/web/lib"];
 const CSS_DIR = path.join(root, "apps/web/.next/static");
 const UTILITIES = ["text", "bg", "border", "ring", "fill", "stroke", "outline", "decoration", "caret", "accent"];
-const REQUIRED = ["text-foreground", "text-brand-accent"]; // the BrandLogo wordmark
+const REQUIRED = ["text-foreground", "bg-primary"]; // body text and the primary CTA
 
 function walk(dir, filter, out = []) {
   let entries;

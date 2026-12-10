@@ -54,7 +54,7 @@ packages/db-tests/  database integration tests; run in CI only (GitHub Actions `
 supabase/           Supabase CLI project: config.jsonc + migrations/
 scripts/            repo scripts (gen-db-types.mjs, check-contrast.py, build-resume-fonts.py, build-brand-icons.py, build-og-fonts.py)
 docs/design-system/ design system: MASTER.md, tokens.md, pages/*.md
-docs/brand/         brand sources: icon-1024.png, wordmark-light.png (README only)
+docs/brand/         brand references: icon-1024.png, wordmark-light.png (README only; the app uses apps/web/public/brand/*.svg)
 turbo.json          task pipeline
 ```
 
@@ -75,7 +75,7 @@ pnpm test:e2e     # Playwright end-to-end tests (local only; needs apps/web/.env
 pnpm test:db      # database integration tests: CI only (the `db` job); never run them on the office laptop
 pnpm design:contrast  # WCAG contrast check of design tokens and template paper colors
 pnpm check:bundle  # after a build: fails if source constant names survive in production chunks (minifier bug guard)
-pnpm check:css     # after a build: every colour utility used in source (text-brand-accent, …) is in the production CSS with its token
+pnpm check:css     # after a build: every colour utility used in source (bg-primary, …) is in the production CSS with its token
 pnpm db:types     # regenerate packages/shared/src/database.types.ts from the linked project
 pnpm eval:ai      # AI eval: real Groq calls per fixture resume through the real filter; see "AI eval" below
 cd apps/web && pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
@@ -332,9 +332,9 @@ Both bugs below passed typecheck, lint, unit tests and the build, and broke only
 
 The design system lives in `docs/design-system/`: `MASTER.md` covers style and rules, `tokens.md` the values and contrast ratios, and `pages/*.md` page-specific overrides (a page file overrides MASTER). Read them before building UI. Style: **Friendly Minimal**, professional and trustworthy but warm, mobile-first, with light theme now and dark tokens ready (the `.dark` class).
 
-- **Brand (logo):** one component, **`BrandLogo`** (`components/brand/brand-logo.tsx`), variants `mark` (icon), `wordmark` (icon + name) and `full` (icon + name + tagline); rules in MASTER.md "Brand". The name is live text (Plus Jakarta Sans 800): "JobTech" in `foreground`, "Uko" in `brand-accent`, from `PRODUCT_NAME_PARTS`; the tagline is `PRODUCT_TAGLINE` (both in `brand.ts`). With `href` it's a 44px link named `PRODUCT_NAME`; the icon is always `alt=""`. Never draw a logo any other way.
-- **Brand assets:** the icon is `apps/web/public/brand/icon.svg` (~1 KB, redrawn as a vector from `docs/brand/icon-1024.png`). `scripts/build-brand-icons.py` makes `app/icon.png` (192px), `app/apple-icon.png` (180px, on white), `app/favicon.ico` (16/32/48) and `assets/brand/og-icon.png` from the 1024px source; re-run it after changing the icon. `scripts/build-og-fonts.py` makes the OG image's Plus Jakarta Sans 400/800 TTFs (`assets/brand/`, ASCII subset, OFL). `assets/` is read at build time and never served. The wordmark PNG is for the README only: never put it in `public/`.
-- **Exception: generated images.** `app/opengraph-image.tsx` (`next/og`) can't read CSS variables, so its colors mirror the light-theme tokens (including `brand-accent`) in one `TOKENS` object; keep them in sync.
+- **Brand (logo):** one component, **`BrandLogo`** (`components/brand/brand-logo.tsx`), variants `mark` (`icon.svg`), `wordmark` (`logo-wordmark-{light,dark}.svg`) and `full` (`logo-full-{light,dark}.svg`), the official files in `apps/web/public/brand/` (text as outlines); rules in MASTER.md "Brand". **Use the SVG files; never retype the name in a font.** Light/dark are two `<img>`s switched by `.dark` (the dark one `loading="lazy"`), sized from each viewBox through `--logo-h`; the full file's padding is trimmed with negative margins. `alt` is `PRODUCT_NAME` (full: with `PRODUCT_TAGLINE`) when the logo is the only label; with `href` it's a 44px link named by `label` and the images are `alt=""`.
+- **Brand assets:** the original icon is `apps/web/public/brand/icon.svg`. `scripts/build-brand-icons.py` (needs `cairosvg`; see its docstring) renders it into `app/icon.png` (192px), `app/apple-icon.png` (180px, on white) and `app/favicon.ico` (16/32/48); re-run it after changing the icon. The OG image draws `logo-full-light.svg` itself. `scripts/build-og-fonts.py` makes the Plus Jakarta Sans 400/800 TTFs for the OG image's headline (`assets/brand/`, ASCII subset, OFL). `assets/` is read at build time and never served. The wordmark PNG (`docs/brand/`) is for the README only: never put it in `public/`.
+- **Exception: generated images.** `app/opengraph-image.tsx` (`next/og`) can't read CSS variables, so its colors mirror the light-theme tokens in one `TOKENS` object; keep them in sync. Its logo is the SVG file, never retyped.
 - **Exception: resume paper colors.** Templates define their own paper colors (`<NAME>_PAPER` in each template spec), because the printed page must look the same in dark mode and in the PDF. `pnpm design:contrast` checks them.
 - **Tokens only.** Use the semantic utilities (`bg-primary`, `text-muted-foreground`, `bg-highlight`, `text-success`, `border-input`, `shadow-sm`, `rounded-xl`, …). Never raw hex, `rgb()`, or Tailwind palette classes (`bg-blue-600`, `text-zinc-500`) in components. Token values live only in `apps/web/app/globals.css`.
 - **New colors:** add the token in both `:root` and `.dark` and register it in `@theme inline` (`--color-<name>: var(--<name>)`; `pnpm check:css` fails after a build if a used utility has no rule), add the pair to `scripts/check-contrast.py`, run `pnpm design:contrast` (WCAG AA: text at least 4.5:1, UI borders and focus at least 3:1), and record it in `tokens.md`. For hover states use a `*-hover` token, not opacity.

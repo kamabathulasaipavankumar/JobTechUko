@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { PRODUCT_NAME, PRODUCT_NAME_PARTS, PRODUCT_TAGLINE } from "@jobtechuko/shared";
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@jobtechuko/shared";
 import { ImageResponse } from "next/og";
 
 // Social preview card (1200×630), generated at build time.
@@ -22,14 +22,26 @@ const TOKENS = {
 };
 
 // Read at module level, as the Next.js docs do, so the image stays static (built once).
-// assets/ is never served from public/: the browser downloads none of these.
-const asset = (file: string) => readFile(path.join(process.cwd(), "assets/brand", file));
-const [icon, regular, extraBold] = await Promise.all([
-  asset("og-icon.png"), // scripts/build-brand-icons.py
-  asset("PlusJakartaSans-Regular.ttf"), // scripts/build-og-fonts.py (OFL, see OFL.txt)
-  asset("PlusJakartaSans-ExtraBold.ttf"),
+// assets/ is never served from public/: the browser downloads none of the fonts.
+// Literal paths (not a helper taking a name): a dynamic path makes Next trace the whole project.
+const [logoSvg, regular, extraBold] = await Promise.all([
+  // The official full logo (text as outlines), exactly as BrandLogo shows it.
+  readFile(path.join(process.cwd(), "public/brand/logo-full-light.svg")),
+  // The headline, subline and pill below the logo (scripts/build-og-fonts.py; OFL, see OFL.txt).
+  readFile(path.join(process.cwd(), "assets/brand/PlusJakartaSans-Regular.ttf")),
+  readFile(path.join(process.cwd(), "assets/brand/PlusJakartaSans-ExtraBold.ttf")),
 ]);
-const iconSrc = `data:image/png;base64,${icon.toString("base64")}`;
+
+// The file pads its artwork (viewBox 0 0 1177 360, artwork 60 52 1065 256, as BrandLogo
+// trims it). Crop the viewBox to the artwork; the drawing itself is untouched.
+const LOGO_VIEWBOX = 'viewBox="0 0 1177 360"';
+const LOGO = { width: 1065, height: 256 };
+const logoText = logoSvg.toString("utf8");
+if (!logoText.includes(LOGO_VIEWBOX)) throw new Error("logo-full-light.svg changed: update its viewBox here and in BrandLogo");
+const logoSrc = `data:image/svg+xml;base64,${Buffer.from(
+  logoText.replace(LOGO_VIEWBOX, `viewBox="60 52 ${LOGO.width} ${LOGO.height}"`),
+).toString("base64")}`;
+const LOGO_HEIGHT = 120; // the icon's height in the card
 
 export default function OpengraphImage() {
   return new ImageResponse(
@@ -48,32 +60,14 @@ export default function OpengraphImage() {
           fontFamily: "Plus Jakarta Sans",
         }}
       >
-        {/* The "full" logo: icon, two-colour name, tagline (as BrandLogo draws it). */}
-        <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
-          <img src={iconSrc} width={120} height={120} alt="" style={{ borderRadius: 26 }} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {/*
-              The whole name in blue, with "JobTech" drawn over it in dark from the same origin.
-              next/og leaves a ~6px gap between two side-by-side text boxes; one text run
-              plus an exact overlay keeps the name's real spacing.
-            */}
-            <div
-              style={{
-                display: "flex",
-                position: "relative",
-                fontSize: 76,
-                fontWeight: 800,
-                lineHeight: 1,
-                color: TOKENS.brandAccent,
-              }}
-            >
-              {PRODUCT_NAME}
-              <div style={{ display: "flex", position: "absolute", left: 0, top: 0, color: TOKENS.foreground }}>
-                {PRODUCT_NAME_PARTS[0]}
-              </div>
-            </div>
-            <div style={{ fontSize: 30, color: TOKENS.mutedForeground }}>{PRODUCT_TAGLINE}</div>
-          </div>
+        {/* The official full logo: icon, name and tagline as outlines. */}
+        <div style={{ display: "flex" }}>
+          <img
+            src={logoSrc}
+            width={Math.round((LOGO.width * LOGO_HEIGHT) / LOGO.height)}
+            height={LOGO_HEIGHT}
+            alt=""
+          />
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
