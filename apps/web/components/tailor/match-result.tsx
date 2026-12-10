@@ -3,7 +3,7 @@ import { CircleCheckIcon, CircleDashedIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ScoreRing } from "@/components/editor/analysis/score-ring";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const GROUP_LABEL: Record<MatchedTerm["group"], string> = { mustHave: "Must-have", keyword: "Keyword", niceToHave: "Nice to have" };
@@ -38,6 +38,7 @@ export function MatchResult({
   job,
   headingLevel = 2,
   addHref,
+  onAdd,
   className,
   children,
 }: {
@@ -50,6 +51,8 @@ export function MatchResult({
   headingLevel?: 2 | 3;
   /** Where "Add it yourself" goes (the editor's Skills section); hidden when absent. */
   addHref?: string;
+  /** Instead of a link: opens the Skills section in place (the editor's Tailoring mode). */
+  onAdd?: () => void;
   className?: string;
   /** Actions under the result (the Tailor page's "Tailor my resume"). */
   children?: ReactNode;
@@ -115,7 +118,12 @@ export function MatchResult({
             missing.length > 0 ? (
               <>
                 We never add a skill for you. If you really have one of these, add it yourself where you used it.
-                {addHref ? (
+                {onAdd ? (
+                  <Button variant="outline" size="sm" className="mt-2 w-full sm:w-auto" onClick={onAdd}>
+                    <PlusIcon data-icon="inline-start" aria-hidden />
+                    Add it yourself
+                  </Button>
+                ) : addHref ? (
                   <Link href={addHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-2 w-full sm:w-auto")}>
                     <PlusIcon data-icon="inline-start" aria-hidden />
                     Add it yourself

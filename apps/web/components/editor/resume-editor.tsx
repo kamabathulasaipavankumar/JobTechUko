@@ -17,6 +17,7 @@ import {
 } from "@jobtechuko/shared";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { layoutKey } from "@jobtechuko/templates";
 import { renameResumeTitle, savePageBreaks, saveResumeData } from "@/app/(app)/resume/[id]/actions";
@@ -24,10 +25,12 @@ import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-
 import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { PlaceholderDownloadDialog } from "@/components/resume/placeholder-download-dialog";
+import type { TailoringContext } from "@/lib/tailoring/context";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { AnalysisMode } from "./analysis/analysis-mode";
 import { DraftToolbar } from "./draft-toolbar";
+import { TailoringMode } from "./tailoring/tailoring-mode";
 import { PreviewConnector } from "./preview-connector";
 import { ResumePreviewPane, type PreviewPagination } from "./resume-preview-pane";
 import { SaveStatus } from "./save-status";
@@ -78,6 +81,7 @@ export function ResumeEditor({
   nextReset,
   initialPageBreaks = null,
   fill = false,
+  tailoring,
 }: {
   id: string;
   /** For per-user browser state (the one-time workspace tour). */
@@ -95,6 +99,8 @@ export function ResumeEditor({
   initialPageBreaks?: unknown;
   /** `?fill=1` (the dashboard's "Open to fill"): jump to the first placeholder on open. */
   fill?: boolean;
+  /** The Tailoring mode: this resume's tailored copies, or (a copy) its job and base. */
+  tailoring?: TailoringContext;
 }) {
   // The preview's page breaks. Autosave sends them with the document when they
   // were measured on that exact document with its font loaded (final), so the
@@ -513,6 +519,16 @@ export function ResumeEditor({
       setDownloading(false);
     }
   }, [docRef, flushAndWait, id, invalid]);
+  // Tailor to job: the Tailor page reads the saved row, so save the newest changes first.
+  // A tailored copy's page sends the student on to its base, for the same job.
+  const router = useRouter();
+  const openTailor = useCallback(async () => {
+    if (!(await flushAndWait())) {
+      toast.error("Couldn't save your latest changes. Check your connection and try again.");
+      return;
+    }
+    router.push(`/resume/${id}/tailor`);
+  }, [flushAndWait, id, router]);
   const requestDownload = useCallback(() => {
     if (findResumePlaceholders(docRef.current).length > 0) setPlaceholderWarning(true);
     else void downloadPdf();
@@ -540,7 +556,7 @@ export function ResumeEditor({
         placeholderCount={placeholders.length}
         onShowPlaceholder={showPlaceholder}
         onOpenAnalysis={() => selectView("analysis")}
-        onTailor={() => selectView("tailoring")}
+        onTailor={openTailor}
         onOpenTemplates={openDesign}
         designOpen={design}
         onDownloadPdf={requestDownload}
@@ -651,7 +667,16 @@ export function ResumeEditor({
 
             {(["tailoring", "chat"] as const).map((m) => (
               <section key={m} id={panelId(m)} role="tabpanel" aria-labelledby={railTabId(m)} hidden={mode !== m} className="p-4 sm:p-6">
-                <ComingSoonMode mode={m} />
+                {m === "tailoring" ? (
+                  <TailoringMode
+                    context={tailoring ?? NO_COPIES}
+                    doc={doc}
+                    onTailor={openTailor}
+                    onAddSkill={() => goTo({ section: "skills" })}
+                  />
+                ) : (
+                  <ComingSoonMode mode={m} />
+                )}
               </section>
             ))}
           </div>
@@ -716,7 +741,7 @@ export function ResumeEditor({
         onKeepEditing={tour.closeFinish}
         onTailor={() => {
           tour.closeFinish();
-          selectView("tailoring");
+          void openTailor();
         }}
       />
       <ReportBugDialog open={reportOpen} onOpenChange={setReportOpen} />
@@ -746,3 +771,5 @@ function syncUrl(section: EditorSectionKey, view: EditorView) {
   const query = params.toString();
   window.history.replaceState(null, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
 }
+
+const NO_COPIES: TailoringContext = Object.freeze({ kind: "base", copies: [] });

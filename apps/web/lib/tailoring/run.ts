@@ -182,3 +182,11 @@ export async function runTailoringProposals({
     return { ok: false, code, error: aiErrorMessage(error, nextMonthlyReset(new Date())) };
   }
 }
+
+/** A tailored copy's job title and company, for its PDF file name (undefined when unknown). */
+export async function loadJobLabel(userId: string, jobId: string): Promise<{ role: string; company: string | null } | undefined> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("jobs").select("title, company").eq("id", jobId).eq("user_id", userId).maybeSingle();
+  if (error) console.error("job label read failed", error.code);
+  return data ? { role: data.title, company: data.company } : undefined;
+}
