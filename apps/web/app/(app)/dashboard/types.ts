@@ -1,4 +1,5 @@
 import type { ResumeCard } from "@jobtechuko/shared";
+import type { TailoredInfo } from "@/lib/resumes";
 
 /** One resume as the dashboard's client components get it (labels made on the server). */
 export type DashboardItem = {
@@ -12,6 +13,8 @@ export type DashboardItem = {
   /** Null only when the stored resume can't be read. */
   card: ResumeCard | null;
   pages: number | null;
+  /** A tailored copy's job, base and match; null for a base resume. */
+  tailored: TailoredInfo | null;
 };
 
 export type ResumeView = "grid" | "list";

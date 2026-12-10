@@ -4,6 +4,7 @@ import {
   RECENT_DAYS,
   RenameResumeSchema,
   ResumeIdSchema,
+  ResumeTailoringSchema,
   ilikeContains,
   parseStoredResume,
   readResumeCard,
@@ -28,7 +29,40 @@ export type ResumeListItem = {
   card: ResumeCard | null;
   /** From the stored page breaks, when they were measured on this exact layout; else null. */
   pages: number | null;
+  /** A tailored copy (Step 2.5): its job, its base and the match; null for a base resume. */
+  tailored: TailoredInfo | null;
 };
+
+export type TailoredInfo = {
+  job: { id: string; title: string; company: string | null };
+  /** Null when the base was deleted. */
+  base: { id: string; title: string } | null;
+  matchBefore: number | null;
+  matchAfter: number | null;
+  /** The base changed after this copy was made. */
+  baseUpdated: boolean;
+};
+
+type BaseRef = { id: string; title: string; content_hash: string | null };
+
+/** A dashboard row's tailoring details (metadata columns and two small joins, never `data`). */
+function tailoredInfo(row: {
+  tailoring: unknown;
+  job: { id: string; title: string; company: string | null } | null;
+  // A self-reference: PostgREST returns the one base as an object; the generated types say a list.
+  base: BaseRef | BaseRef[] | null;
+}): TailoredInfo | null {
+  if (!row.job) return null;
+  const base = Array.isArray(row.base) ? (row.base[0] ?? null) : row.base;
+  const tailoring = ResumeTailoringSchema.safeParse(row.tailoring).data;
+  return {
+    job: { id: row.job.id, title: row.job.title, company: row.job.company },
+    base: base ? { id: base.id, title: base.title } : null,
+    matchBefore: tailoring?.matchBefore ?? null,
+    matchAfter: tailoring?.matchAfter ?? null,
+    baseUpdated: Boolean(tailoring && base?.content_hash && base.content_hash !== tailoring.baseHash),
+  };
+}
 
 /**
  * One page of the current user's resumes for the dashboard: searched by title,
@@ -41,9 +75,13 @@ export async function listResumes(query: DashboardQuery): Promise<{ items: Resum
   const supabase = await createClient();
   let request = supabase
     .from("resumes")
-    .select("id, title, updated_at, ats_score, card, page_breaks")
+    .select(
+      "id, title, updated_at, ats_score, card, page_breaks, tailoring, job:jobs(id, title, company), base:resumes!resumes_base_resume_id_fkey(id, title, content_hash)",
+    )
     .eq("user_id", user.id);
   if (query.q) request = request.ilike("title", ilikeContains(query.q));
+  if (query.kind === "base") request = request.is("job_id", null);
+  else if (query.kind === "tailored") request = request.not("job_id", "is", null);
   if (query.filter === "recent") {
     request = request.gte("updated_at", new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString());
   } else if (query.filter === "strong" || query.filter === "needs_work") {
@@ -73,6 +111,7 @@ export async function listResumes(query: DashboardQuery): Promise<{ items: Resum
         atsScore: r.ats_score,
         card,
         pages: card ? storedPageCount(r.page_breaks, card.layoutKey) : null,
+        tailored: tailoredInfo(r),
       };
     }),
     hasMore: data.length > query.limit,

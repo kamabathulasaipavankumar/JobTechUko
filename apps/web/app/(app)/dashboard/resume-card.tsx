@@ -9,6 +9,8 @@ import {
   EllipsisIcon,
   FilePenLineIcon,
   FileTextIcon,
+  FileSymlinkIcon,
+  InfoIcon,
   PencilIcon,
   SparklesIcon,
   TargetIcon,
@@ -65,6 +67,7 @@ function useCardActions(item: DashboardItem) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [placeholderOpen, setPlaceholderOpen] = useState(false);
   const [busy, startTransition] = useTransition();
+  const baseId = item.tailored?.base?.id;
 
   const download = () => {
     toast.promise(downloadResumePdf(item.id), {
@@ -88,6 +91,10 @@ function useCardActions(item: DashboardItem) {
         }),
       // Placeholders are checked BEFORE downloading (the card knows how many are left).
       onDownload: () => ((item.card?.placeholders ?? 0) > 0 ? setPlaceholderOpen(true) : download()),
+      // A tailored copy's Tailor page sends the student on to its base, for the same job.
+      onTailor: () => router.push(`/resume/${item.id}/tailor`),
+      onViewJob: item.tailored ? () => router.push(`/resume/${item.id}?view=tailoring`) : undefined,
+      onOpenBase: baseId ? () => router.push(`/resume/${baseId}`) : undefined,
       onDelete: () => setDeleteOpen(true),
     },
     dialogs: (
@@ -161,13 +168,22 @@ function CardMenu({ title, busy, handlers }: { title: string; busy: boolean; han
           <DownloadIcon aria-hidden />
           Download PDF
         </DropdownMenuItem>
-        <DropdownMenuItem disabled>
+        <DropdownMenuItem onClick={handlers.onTailor}>
           <TargetIcon aria-hidden />
-          Tailor to job
-          <span className="ml-auto rounded-full bg-muted px-1.5 text-xs font-semibold text-muted-foreground">
-            Coming soon
-          </span>
+          {handlers.onViewJob ? "Re-tailor for this job" : "Tailor to job"}
         </DropdownMenuItem>
+        {handlers.onViewJob ? (
+          <DropdownMenuItem onClick={handlers.onViewJob}>
+            <FileTextIcon aria-hidden />
+            View job and match
+          </DropdownMenuItem>
+        ) : null}
+        {handlers.onOpenBase ? (
+          <DropdownMenuItem onClick={handlers.onOpenBase}>
+            <FileSymlinkIcon aria-hidden />
+            Open base resume
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={handlers.onDelete}>
           <Trash2Icon aria-hidden />
@@ -276,11 +292,57 @@ function Thumb({ item, className }: { item: DashboardItem; className?: string })
   );
 }
 
+/** "Tailored for Frontend Developer" and the match, from the copy's metadata. */
+function TailoredChips({ item }: { item: DashboardItem }) {
+  const t = item.tailored;
+  if (!t) return null;
+  return (
+    <>
+      <li className="inline-flex max-w-full items-center gap-1 rounded-full border border-ring px-2 py-0.5 font-semibold">
+        <TargetIcon className="size-3 shrink-0" aria-hidden />
+        <span className="truncate">Tailored for {t.job.title}</span>
+      </li>
+      {t.matchAfter !== null ? (
+        <li className="rounded-full border px-2 py-0.5 font-medium tabular-nums">
+          Match {t.matchAfter}
+          {t.matchBefore !== null && t.matchAfter > t.matchBefore ? <span className="text-muted-foreground"> (up from {t.matchBefore})</span> : null}
+        </li>
+      ) : null}
+    </>
+  );
+}
+
+/** "From <base>" (a link above the card's own) and "Base updated since tailoring". */
+function TailoredBase({ item }: { item: DashboardItem }) {
+  const t = item.tailored;
+  if (!t) return null;
+  return (
+    <div className="relative z-10 flex flex-col gap-1 text-xs text-muted-foreground">
+      {t.job.company ? <span>at {t.job.company}</span> : null}
+      {t.base ? (
+        <span>
+          From{" "}
+          <Link href={`/resume/${t.base.id}`} className="font-medium text-foreground underline underline-offset-2 hover:text-primary">
+            {t.base.title}
+          </Link>
+        </span>
+      ) : null}
+      {t.baseUpdated ? (
+        <span className="inline-flex items-center gap-1 font-medium text-foreground">
+          <InfoIcon className="size-3 shrink-0" aria-hidden />
+          Base updated since tailoring
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 function Chips({ item }: { item: DashboardItem }) {
   const card = item.card;
   if (!card) return <p className="text-xs text-muted-foreground">Open it to see its score.</p>;
   return (
     <ul className="flex flex-wrap gap-1.5 text-xs" aria-label="Details">
+      <TailoredChips item={item} />
       <li className="rounded-full border bg-accent/50 px-2 py-0.5 font-medium text-accent-foreground">
         {getTemplateSpec(card.templateId).label}
       </li>
@@ -378,6 +440,7 @@ export function ResumeCard({ item, latest, index }: { item: DashboardItem; lates
           <Updated item={item} />
         </p>
         <Chips item={item} />
+        <TailoredBase item={item} />
       </div>
 
       <div className="relative z-10 flex items-end gap-2 [grid-area:actions] *:[a]:flex-1 sm:*:[a]:flex-none">
@@ -431,6 +494,11 @@ export function ResumeRow({ item, latest }: { item: DashboardItem; latest?: bool
           {item.pages !== null ? `${pagesLabel(item.pages)} · ` : ""}
           <Updated item={item} />
         </p>
+        {item.tailored ? (
+          <ul className="mt-1 flex flex-wrap gap-1.5 text-xs" aria-label="Tailoring">
+            <TailoredChips item={item} />
+          </ul>
+        ) : null}
         {card && card.placeholders > 0 ? (
           <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-highlight px-2 py-0.5 text-xs font-semibold text-highlight-foreground">
             <CircleAlertIcon className="size-3" aria-hidden />

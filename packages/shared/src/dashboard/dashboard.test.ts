@@ -107,13 +107,15 @@ describe("stored page breaks", () => {
 
 describe("dashboard query", () => {
   it("parses the URL with safe defaults", () => {
-    expect(parseDashboardQuery({})).toEqual({ q: "", sort: "updated", filter: "all", limit: DASHBOARD_PAGE_SIZE });
-    expect(parseDashboardQuery({ q: "  data\u0000 analyst  ", sort: "name", filter: "strong", limit: "24" })).toEqual({
+    expect(parseDashboardQuery({})).toEqual({ q: "", sort: "updated", filter: "all", kind: "all", limit: DASHBOARD_PAGE_SIZE });
+    expect(parseDashboardQuery({ q: "  data\u0000 analyst  ", sort: "name", filter: "strong", kind: "tailored", limit: "24" })).toEqual({
       q: "data analyst",
       sort: "name",
       filter: "strong",
+      kind: "tailored",
       limit: 24,
     });
+    expect(parseDashboardQuery({ kind: "copies" }).kind).toBe("all");
     expect(parseDashboardQuery({ sort: "evil", filter: "x", limit: "-5" }).sort).toBe("updated");
     expect(parseDashboardQuery({ limit: "100000" }).limit).toBe(60);
     expect(parseDashboardQuery({ limit: "13" }).limit).toBe(24);
@@ -122,7 +124,8 @@ describe("dashboard query", () => {
   });
 
   it("builds the search string without defaults", () => {
-    expect(dashboardSearch({ q: "", sort: "updated", filter: "all", limit: 12 })).toBe("");
+    expect(dashboardSearch({ q: "", sort: "updated", filter: "all", kind: "all", limit: 12 })).toBe("");
+    expect(dashboardSearch({ kind: "base" })).toBe("?kind=base");
     expect(dashboardSearch({ q: "a&b", sort: "name", limit: 24 })).toBe("?q=a%26b&sort=name&limit=24");
   });
 

@@ -89,6 +89,38 @@ describe("listResumes", () => {
     expect(ops).toContainEqual(["limit", 13]);
     expect(ops).toContainEqual(["eq", "user_id", "user-1"]);
   });
+
+  it("filters base resumes or tailored copies by job_id", async () => {
+    fake.respond({ data: [] }, { data: [] });
+    await listResumes(parseDashboardQuery({ kind: "base" }));
+    await listResumes(parseDashboardQuery({ kind: "tailored" }));
+    expect(fake.queries[0]!.ops).toContainEqual(["is", "job_id", null]);
+    expect(fake.queries[1]!.ops).toContainEqual(["not", "job_id", "is", null]);
+  });
+
+  it("gives a tailored copy its job, base and match, and says when the base changed since", async () => {
+    const tailoring = { v: 1, scoreVersion: 1, matchBefore: 48, matchAfter: 66, baseHash: "h1", tailoredAt: "2026-12-10T10:00:00.000Z" };
+    fake.respond({
+      data: [
+        { ...row("copy", current), tailoring, job: { id: "j1", title: "Frontend Developer", company: "Example Tech" }, base: { id: "base", title: "Base", content_hash: "h2" } },
+        { ...row("same", current), tailoring, job: { id: "j1", title: "Frontend Developer", company: null }, base: [{ id: "base", title: "Base", content_hash: "h1" }] },
+        { ...row("orphan", current), tailoring: null, job: { id: "j2", title: "Analyst", company: null }, base: null },
+        { ...row("base", current), tailoring: null, job: null, base: null },
+      ],
+    });
+    const { items } = await listResumes(parseDashboardQuery({}));
+    expect(items[0]!.tailored).toEqual({
+      job: { id: "j1", title: "Frontend Developer", company: "Example Tech" },
+      base: { id: "base", title: "Base" },
+      matchBefore: 48,
+      matchAfter: 66,
+      baseUpdated: true,
+    });
+    expect(items[1]!.tailored?.baseUpdated).toBe(false);
+    expect(items[2]!.tailored).toMatchObject({ base: null, matchAfter: null, baseUpdated: false });
+    expect(items[3]!.tailored).toBeNull();
+    expect(fake.op(fake.queries[0]!, "select")![0]).not.toMatch(/\bdata\b/);
+  });
 });
 
 describe("getDashboardStats", () => {
