@@ -1,0 +1,214 @@
+import { MATCH_BAND_LABEL, matchBand, type JobMatch, type MatchedTerm, type TermGain } from "@jobtechuko/shared";
+import { CircleCheckIcon, CircleDashedIcon, PlusIcon } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ScoreRing } from "@/components/editor/analysis/score-ring";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+const GROUP_LABEL: Record<MatchedTerm["group"], string> = { mustHave: "Must-have", keyword: "Keyword", niceToHave: "Nice to have" };
+const VIA_LABEL: Record<TermGain["via"], string> = {
+  headline: "Added to headline",
+  summary: "Added to summary",
+  skills: "Added to skills",
+  elsewhere: "Added",
+};
+
+/** "Skills, Project: Library API and 2 more" */
+function where(term: MatchedTerm): string {
+  const labels = [...new Set(term.places.map((p) => p.label))];
+  return labels.length <= 2 ? labels.join(", ") : `${labels.slice(0, 2).join(", ")} and ${labels.length - 2} more`;
+}
+
+/**
+ * The match between a resume and a job, computed in code (matchJob): the
+ * score (or why there is none), what the resume already shows ("You have"),
+ * what it doesn't ("Missing", must-haves first), nice-to-haves and soft skills
+ * (never scored). Icons and words carry every state, never colour alone. The
+ * score line is a polite live region, so a change is announced once.
+ *
+ * Used on the Tailor page (Match and Tailor steps) and in the editor's
+ * Tailoring mode. Nothing here adds a skill: "Add it yourself" opens the
+ * editor where the student can add one they really have.
+ */
+export function MatchResult({
+  match,
+  before,
+  gains = [],
+  job,
+  headingLevel = 2,
+  addHref,
+  className,
+  children,
+}: {
+  match: JobMatch;
+  /** The base's match, when this is a tailored version (shows "Up from 54"). */
+  before?: JobMatch;
+  /** Terms that gained credit from accepted changes ("Added to summary"). */
+  gains?: readonly TermGain[];
+  job: { title: string; company: string | null };
+  headingLevel?: 2 | 3;
+  /** Where "Add it yourself" goes (the editor's Skills section); hidden when absent. */
+  addHref?: string;
+  className?: string;
+  /** Actions under the result (the Tailor page's "Tailor my resume"). */
+  children?: ReactNode;
+}) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
+  const Sub = headingLevel === 2 ? "h3" : "h4";
+  const main = match.terms.filter((t) => t.group !== "niceToHave");
+  const have = main.filter((t) => t.credit > 0);
+  const missing = main.filter((t) => t.credit === 0);
+  const nice = match.terms.filter((t) => t.group === "niceToHave");
+  const gainOf = new Map(gains.map((g) => [g.key, g]));
+
+  return (
+    <section aria-labelledby="match-heading" className={cn("flex flex-col gap-5 rounded-xl border bg-card p-4 shadow-sm sm:p-6", className)}>
+      <div className="flex items-center gap-4">
+        {match.score !== null ? (
+          <ScoreRing score={match.score} band={matchBand(match.score)} label={MATCH_BAND_LABEL[matchBand(match.score)]} className="size-24" />
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-1">
+          <Heading id="match-heading" className="font-heading text-lg font-bold">
+            Match score
+          </Heading>
+          <p className="text-sm break-words text-muted-foreground">
+            {job.title}
+            {job.company ? ` @ ${job.company}` : ""}
+          </p>
+          <p className="text-sm" aria-live="polite" aria-atomic="true">
+            {match.score === null ? (
+              <>
+                <span className="font-semibold">Not enough technical terms to score.</span> This job names fewer than 3 skills or tools,
+                so a score wouldn&apos;t mean much. The lists below still help.
+              </>
+            ) : before && before.score !== null && before.score !== match.score ? (
+              <>
+                <span className="sr-only">Match score {match.score} out of 100, </span>
+                {match.score > before.score ? "up" : "down"} from {before.score} in your base resume.
+              </>
+            ) : (
+              <>
+                <span className="sr-only">Match score {match.score} out of 100. </span>
+                How much of what this job asks for your resume already shows.
+              </>
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <TermList Sub={Sub} title="You have" count={have.length} empty="None of this job's skills appear in your resume yet.">
+          {have.map((t) => (
+            <TermRow key={t.key} state="have" term={t.term} badge={gainOf.has(t.key) ? VIA_LABEL[gainOf.get(t.key)!.via] : null}>
+              {where(t)}
+              {t.credit < 1 ? " (not in Skills, headline or summary yet)" : ""}
+            </TermRow>
+          ))}
+        </TermList>
+        <TermList
+          Sub={Sub}
+          title="Missing"
+          count={missing.length}
+          empty="Your resume shows every skill this job asks for."
+          note={
+            missing.length > 0 ? (
+              <>
+                We never add a skill for you. If you really have one of these, add it yourself where you used it.
+                {addHref ? (
+                  <Link href={addHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-2 w-full sm:w-auto")}>
+                    <PlusIcon data-icon="inline-start" aria-hidden />
+                    Add it yourself
+                  </Link>
+                ) : null}
+              </>
+            ) : null
+          }
+        >
+          {missing.map((t) => (
+            <TermRow key={t.key} state="missing" term={t.term}>
+              {GROUP_LABEL[t.group]}
+            </TermRow>
+          ))}
+        </TermList>
+      </div>
+
+      {nice.length > 0 ? (
+        <TermList Sub={Sub} title="Nice to have" count={nice.length}>
+          {nice.map((t) => (
+            <TermRow key={t.key} state={t.credit > 0 ? "have" : "missing"} term={t.term}>
+              {t.credit > 0 ? where(t) : "Not in your resume"}
+            </TermRow>
+          ))}
+        </TermList>
+      ) : null}
+
+      {match.soft.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <Sub className="text-sm font-semibold">Soft skills (not scored)</Sub>
+          <p className="text-sm text-muted-foreground">Recruiters look for these in what you did, not in a list.</p>
+          <ul className="flex flex-wrap gap-2">
+            {match.soft.map((s) => (
+              <li key={s.term} className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm">
+                {s.places.length > 0 ? (
+                  <CircleCheckIcon className="size-4 text-success" aria-hidden />
+                ) : (
+                  <CircleDashedIcon className="size-4 text-muted-foreground" aria-hidden />
+                )}
+                {s.term}
+                <span className="sr-only">{s.places.length > 0 ? ": mentioned in your resume" : ": not mentioned"}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {children}
+    </section>
+  );
+}
+
+function TermList({
+  Sub,
+  title,
+  count,
+  empty,
+  note,
+  children,
+}: {
+  Sub: "h3" | "h4";
+  title: string;
+  count: number;
+  empty?: string;
+  note?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Sub className="flex items-center gap-2 text-sm font-semibold">
+        {title}
+        <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{count}</span>
+      </Sub>
+      {count === 0 && empty ? <p className="text-sm text-muted-foreground">{empty}</p> : <ul className="flex flex-col gap-1.5">{children}</ul>}
+      {note ? <div className="text-sm text-muted-foreground">{note}</div> : null}
+    </div>
+  );
+}
+
+function TermRow({ state, term, badge, children }: { state: "have" | "missing"; term: string; badge?: string | null; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-2 text-sm">
+      {state === "have" ? (
+        <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+      ) : (
+        <CircleDashedIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+      )}
+      <span className="min-w-0 break-words">
+        <span className="sr-only">{state === "have" ? "You have: " : "Missing: "}</span>
+        <span className="font-medium">{term}</span>
+        {badge ? <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{badge}</span> : null}
+        <span className="block text-xs text-muted-foreground">{children}</span>
+      </span>
+    </li>
+  );
+}

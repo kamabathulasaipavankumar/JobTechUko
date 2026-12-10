@@ -178,7 +178,7 @@ export async function getResume(id: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("resumes")
-    .select("id, title, data, template_id, updated_at, analysis, page_breaks")
+    .select("id, title, data, template_id, updated_at, analysis, page_breaks, base_resume_id, job_id")
     .eq("id", parsedId.data)
     .eq("user_id", user.id)
     .maybeSingle();

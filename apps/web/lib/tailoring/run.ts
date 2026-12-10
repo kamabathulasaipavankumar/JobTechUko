@@ -25,7 +25,7 @@ import { createClient } from "@/lib/supabase/server";
  * createTailoredResume from what the student accepted.
  */
 
-export type JobLoad = { ok: true; job: TailorJob; extraction: JobExtraction } | { ok: false; status: 404 | 500; error: string };
+export type JobLoad = { ok: true; job: TailorJob; extraction: JobExtraction; description: string } | { ok: false; status: 404 | 500; error: string };
 
 const JOB_NOT_FOUND = "This job wasn't found. Paste the job description again.";
 export const NOT_A_JD =
@@ -36,7 +36,7 @@ export async function loadJob(userId: string, jobId: string): Promise<JobLoad> {
   const supabase = await createClient();
   const { data: row, error } = await supabase
     .from("jobs")
-    .select("id, title, company, analysis")
+    .select("id, title, company, description, analysis")
     .eq("id", jobId)
     .eq("user_id", userId)
     .maybeSingle();
@@ -46,7 +46,7 @@ export async function loadJob(userId: string, jobId: string): Promise<JobLoad> {
   }
   const analysis = StoredJobAnalysisSchema.safeParse(row?.analysis);
   if (!row || !analysis.success) return { ok: false, status: 404, error: JOB_NOT_FOUND };
-  return { ok: true, job: { id: row.id, title: row.title, company: row.company }, extraction: analysis.data.extraction };
+  return { ok: true, job: { id: row.id, title: row.title, company: row.company }, extraction: analysis.data.extraction, description: row.description };
 }
 
 export type MatchRunResult =
