@@ -57,6 +57,11 @@ jobs:
       - name: Bundle check
         run: pnpm check:bundle
 
+      # Every colour utility the app uses (text-brand-accent, bg-primary, ...) must be in
+      # the production CSS with its token; a missing one renders silently in the wrong colour.
+      - name: CSS token check
+        run: pnpm check:css
+
       - name: Contrast check (design tokens)
         run: pnpm design:contrast
 
