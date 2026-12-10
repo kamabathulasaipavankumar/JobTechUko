@@ -1,5 +1,6 @@
 import { ResumeSchema, type Resume } from "../schemas/resume";
-import { normalizeDashes } from "./dashes";
+import { isPermutation, reorderList, sameSequence } from "./reorder";
+import { sameText } from "./same-text";
 import {
   ADD_ONLY_FIELDS,
   EDITABLE_FIELDS,
@@ -24,12 +25,7 @@ export type EditStatus = "pending" | "applied" | "stale";
 
 type Plain = Record<string, unknown>;
 
-/** Whitespace-insensitive text comparison (models and forms differ in spacing). */
-export function sameText(a: string | null | undefined, b: string | null | undefined): boolean {
-  // Whitespace and dash look-alikes ("real‑time" with U+2011) don't make two texts different.
-  const norm = (s: string | null | undefined) => normalizeDashes(s ?? "").replace(/\s+/g, " ").trim();
-  return norm(a) === norm(b);
-}
+export { sameText };
 
 function fieldKind(target: EditTarget): "text" | "list" | null {
   const fields = EDITABLE_FIELDS[target.section] as Record<string, "text" | "list">;
@@ -71,6 +67,21 @@ export function textAt(resume: Resume, target: EditTarget, hint?: string): strin
 }
 
 function applyOne(doc: Plain, edit: EditCore): EditFailureReason | null {
+  if (edit.op === "reorder") {
+    const list = reorderList(doc, edit.target);
+    if (!list) return "not_editable";
+    if (!sameSequence(list.values, edit.before)) return "stale";
+    if (!isPermutation(edit.before, edit.after)) return "invalid";
+    // Keep the stored strings (or ids) exactly as they are, in the new order.
+    const taken = new Set<number>();
+    const order = edit.after.map((v) => {
+      const i = list.values.findIndex((w, j) => !taken.has(j) && sameText(v, w));
+      taken.add(i);
+      return list.values[i]!;
+    });
+    list.set(order);
+    return null;
+  }
   const kind = fieldKind(edit.target);
   if (!kind) return "not_editable";
   if ((ADD_ONLY_FIELDS[edit.target.section] ?? []).includes(edit.target.field) && edit.op !== "add") return "not_editable";
@@ -116,6 +127,12 @@ export function applyResumeEdits(resume: Resume, edits: readonly ResumeEdit[]): 
 
 /** Where a proposal stands against the current document (no stored state needed). */
 export function editStatus(resume: Resume, edit: ResumeEdit): EditStatus {
+  if (edit.op === "reorder") {
+    const list = reorderList(resume as unknown as Plain, edit.target);
+    if (!list) return "stale";
+    if (sameSequence(list.values, edit.after)) return "applied";
+    return sameSequence(list.values, edit.before) ? "pending" : "stale";
+  }
   const kind = fieldKind(edit.target);
   const holder = container(resume as unknown as Plain, edit.target);
   if (!kind || !holder) return "stale";
@@ -134,6 +151,7 @@ export function editStatus(resume: Resume, edit: ResumeEdit): EditStatus {
 
 /** The edit that undoes `edit` (for Undo after accepting). */
 export function invertEdit(edit: ResumeEdit): ResumeEdit {
+  if (edit.op === "reorder") return { ...edit, id: `${edit.id}-undo`, before: edit.after, after: edit.before };
   if (edit.op === "replace") return { ...edit, id: `${edit.id}-undo`, before: edit.after, after: edit.before || "" } as ResumeEdit;
   if (edit.op === "add") return { id: `${edit.id}-undo`, op: "remove", target: edit.target, before: edit.after, reason: edit.reason };
   return { id: `${edit.id}-undo`, op: "add", target: edit.target, after: edit.before, reason: edit.reason };

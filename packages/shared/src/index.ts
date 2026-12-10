@@ -11,6 +11,7 @@ export * from "./ai/untrusted";
 export * from "./ai/analysis";
 export * from "./ai/suggestion-filter";
 export * from "./ai/analysis-stream";
+export * from "./tailoring";
 export * from "./edits";
 export * from "./ats";
 export * from "./import";

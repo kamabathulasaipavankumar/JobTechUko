@@ -12,3 +12,4 @@ export * from "./diff";
 export * from "./fingerprint";
 export { CONCEPT_TERMS, FACT_TERMS, PRAISE_TERMS } from "./lexicon";
 export * from "./target-key";
+export * from "./reorder";

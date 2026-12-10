@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { INVALID_TARGET_REASONS, type InvalidTargetReason } from "../edits/diagnose";
 import { NEVER_INVENT_CHECKS, type NeverInventCheck } from "../edits/never-invent";
-import { EditCoreSchema, ResumeEditSchema } from "../edits/schema";
+import { ResumeEditSchema, TextEditCoreSchema } from "../edits/schema";
 import { SectionKeySchema } from "../schemas/resume";
 
 /** "personal" (Basics) plus every resume section. */
@@ -22,11 +22,13 @@ const prioritized = z.object({ priority: SuggestionPrioritySchema.optional() });
 export const MAX_SUGGESTIONS = 8;
 
 /** An AI suggestion: a change proposal plus its priority. */
-export const AnalysisSuggestionSchema = z.intersection(EditCoreSchema, prioritized);
+export const AnalysisSuggestionSchema = z.intersection(TextEditCoreSchema, prioritized);
 export type AnalysisSuggestion = z.infer<typeof AnalysisSuggestionSchema>;
 /** A stored suggestion: with its id (a ResumeEdit) and priority. */
 export const StoredSuggestionSchema = z.intersection(ResumeEditSchema, prioritized);
 export type StoredSuggestion = z.infer<typeof StoredSuggestionSchema>;
+/** A stored text suggestion (replace / add / remove): what "Get AI feedback" stores; never a reorder. */
+export type TextSuggestion = Exclude<StoredSuggestion, { op: "reorder" }>;
 
 /** What the model must return for "Get AI feedback" (validated with zod). */
 export const AnalysisResultSchema = z.object({
@@ -58,6 +60,10 @@ export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
  *   ("Relevant coursework", a new achievement, a new bullet); only a skill
  *   (skills list, tech stack) or an empty headline / summary may be added
  * - badRewrite: a text rewrite that is a single word ("Express" as a bullet)
+ * - jdSkillNotInResume (tailoring): the new text names a skill or tool from the
+ *   job description that the resume doesn't mention anywhere (any spelling)
+ * - jdStuffing (tailoring): a headline with more than 3, or a summary with more
+ *   than 6, of the job description's terms (keyword stuffing)
  * - duplicate: the same change proposed twice
  * - overLimit: a usable proposal beyond MAX_SUGGESTIONS (lowest priority
  *   first), or beyond the wire's hard cap of returned proposals
@@ -71,6 +77,8 @@ export const DROP_REASONS = [
   "invalidTarget",
   "addedItem",
   "badRewrite",
+  "jdSkillNotInResume",
+  "jdStuffing",
   "duplicate",
   "overLimit",
 ] as const;

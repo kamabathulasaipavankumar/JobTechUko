@@ -2,7 +2,7 @@ import {
   ACTION_VERBS,
   AnalysisResultSchema,
   AnalysisSuggestionSchema,
-  EditCoreSchema,
+  TextEditCoreSchema,
   SectionKeySchema,
   untrusted,
   untrustedDataRule,
@@ -279,7 +279,7 @@ export function analysisFromWire(value: unknown): unknown {
         : s.op === "add"
           ? { op: s.op, target, after: s.after, reason: s.reason }
           : { op: s.op, target, before: s.before, reason: s.reason };
-    const edit = EditCoreSchema.safeParse(candidate);
+    const edit = TextEditCoreSchema.safeParse(candidate);
     const priority = SuggestionPrioritySchema.catch("medium").parse(s.priority.trim().toLowerCase());
     if (!edit.success) discarded.invalidShape++; // not a valid edit as returned
     // A hard cap on what's passed on; the post-filter keeps at most MAX_SUGGESTIONS of the survivors.

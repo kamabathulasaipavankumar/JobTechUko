@@ -2,7 +2,7 @@ import type { Resume } from "../schemas/resume";
 import { entryOf } from "./never-drop";
 import { NUMBER, corpusNumbers, corpusOf, resumeCorpus } from "./never-invent";
 import { PLACEHOLDER } from "./placeholders";
-import type { EditCore } from "./schema";
+import type { TextEditCore } from "./schema";
 
 /**
  * "No unverified outcomes": an AI rewrite may describe what the student did,
@@ -136,7 +136,7 @@ export type OutcomeTrim<E> =
  * Returns the trimmed edit, or "empty" when what remains is under 3 words or
  * the same as the current text.
  */
-export function trimUnverifiedOutcome<E extends EditCore>(resume: Resume, edit: E): OutcomeTrim<E> {
+export function trimUnverifiedOutcome<E extends TextEditCore>(resume: Resume, edit: E): OutcomeTrim<E> {
   if (edit.op === "remove" || edit.target.field === "skills" || edit.target.field === "techStack") {
     return { status: "unchanged", edit };
   }

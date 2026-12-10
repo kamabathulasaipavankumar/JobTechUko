@@ -1,4 +1,4 @@
-import type { EditCore } from "./schema";
+import type { TextEditCore } from "./schema";
 
 /**
  * Shape rules for AI proposals, checked right after the target checks and
@@ -36,7 +36,7 @@ export function isAddableField(section: string, field: string): boolean {
 }
 
 /** True when the proposal adds a line, item or section instead of rewriting existing text. */
-export function isAddedItem(edit: EditCore): boolean {
+export function isAddedItem(edit: TextEditCore): boolean {
   const { section, field } = edit.target;
   if (edit.op === "add") return !isAddableField(section, field);
   if (edit.op === "replace" && edit.before.trim() === "") return !isIn(FILLABLE_WHEN_EMPTY, section, field);
@@ -44,7 +44,7 @@ export function isAddedItem(edit: EditCore): boolean {
 }
 
 /** True when a text rewrite is a single word (skills / tech-stack entries excepted). */
-export function isBadRewrite(edit: EditCore): boolean {
+export function isBadRewrite(edit: TextEditCore): boolean {
   if (edit.op === "remove" || isAddableField(edit.target.section, edit.target.field)) return false;
   return edit.after.trim().split(/\s+/).filter(Boolean).length <= 1;
 }

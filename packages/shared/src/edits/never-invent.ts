@@ -2,7 +2,7 @@ import type { Resume } from "../schemas/resume";
 import { normalizeDashes } from "./dashes";
 import { FACT_TERMS } from "./lexicon";
 import { PLACEHOLDER } from "./placeholders";
-import type { EditCore } from "./schema";
+import type { TextEditCore } from "./schema";
 
 /**
  * Code-level "never invent" check for AI change proposals. A proposal may
@@ -138,9 +138,15 @@ export function inventedFindings(text: string, corpus: string): InventedFinding[
 }
 
 /** Checks one proposal against the resume it applies to. */
-export function checkNeverInvent(resume: Resume, edit: EditCore & { id?: string }): NeverInventResult {
+export function checkNeverInvent(
+  resume: Resume,
+  edit: TextEditCore & { id?: string },
+  { allow }: { allow?: string } = {},
+): NeverInventResult {
   if (edit.op === "remove") return { ok: true };
-  const corpus = resumeCorpus(resume);
+  // `allow`: extra words this proposal may use (tailoring: the role title in a headline). Never numbers.
+  const extra = allow ? ` ${normalizeDashes(allow).toLowerCase().replace(NUMBER, " ")} ` : "";
+  const corpus = resumeCorpus(resume) + extra;
   const found = inventedFindings(edit.after, corpus);
 
   // A new skill / tech-stack entry must already be mentioned somewhere in the resume.

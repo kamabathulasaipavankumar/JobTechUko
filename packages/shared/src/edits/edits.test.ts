@@ -10,7 +10,7 @@ import { checkNeverInvent, inventedFindings, inventedTerms, resumeCorpus } from 
 import { checkUnverifiedClaims } from "./unverified-claims";
 import { cutUnverifiedOutcomes, trimUnverifiedOutcome } from "./unverified-outcomes";
 import { isAddedItem, isBadRewrite } from "./rewrite-rules";
-import { ResumeEditSchema, type ResumeEdit } from "./schema";
+import { ResumeEditSchema, type TextResumeEdit as ResumeEdit } from "./schema";
 import { targetFallbacks, targetKey } from "./target-key";
 
 const base = (): Resume => ResumeSchema.parse(sampleResume);

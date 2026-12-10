@@ -2,7 +2,7 @@ import type { Resume } from "../schemas/resume";
 import { PRAISE_TERMS } from "./lexicon";
 import { corpusHas, resumeCorpus } from "./never-invent";
 import { PLACEHOLDER } from "./placeholders";
-import type { EditCore } from "./schema";
+import type { TextEditCore } from "./schema";
 
 /**
  * "No unverifiable praise": a proposal may not add a PRAISE_TERMS phrase
@@ -23,7 +23,7 @@ export function unverifiedClaims(text: string, corpus: string): string[] {
 }
 
 /** Checks one proposal's new text against the whole resume. Removals add nothing. */
-export function checkUnverifiedClaims(resume: Resume, edit: EditCore & { id?: string }): UnverifiedClaimResult {
+export function checkUnverifiedClaims(resume: Resume, edit: TextEditCore & { id?: string }): UnverifiedClaimResult {
   if (edit.op === "remove") return { ok: true };
   const found = unverifiedClaims(edit.after, resumeCorpus(resume));
   return found.length ? { ok: false, found } : { ok: true };

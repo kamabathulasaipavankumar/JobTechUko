@@ -257,7 +257,16 @@ const quote = (s: string | null | undefined) => `"${(s ?? "").replace(/\s+/g, " 
 
 function change(c: KeptChange): string {
   const where = `${c.target.section}${c.target.itemId ? `:${c.target.itemId}` : ""}.${c.target.field}${c.target.index !== undefined ? `[${c.target.index}]` : ""}`;
-  const text = c.op === "add" ? `+ ${quote(c.after)}` : c.op === "remove" ? `remove ${quote(c.before)}` : `${quote(c.before)} → ${quote(c.after)}`;
+  // A reorder (tailoring) holds lists: show them as quoted, comma-separated text.
+  const show = (v: string | readonly string[] | null | undefined) => (Array.isArray(v) ? v.map(quote).join(", ") : quote(v as string | null | undefined));
+  const text =
+    c.op === "reorder"
+      ? `reorder ${show(c.before)} → ${show(c.after)}`
+      : c.op === "add"
+        ? `+ ${show(c.after)}`
+        : c.op === "remove"
+          ? `remove ${show(c.before)}`
+          : `${show(c.before)} → ${show(c.after)}`;
   return `- \`${where}\` (${c.priority ?? "medium"}) ${text}`;
 }
 

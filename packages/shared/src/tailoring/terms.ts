@@ -1,0 +1,208 @@
+import { normalizeDashes } from "../edits/dashes";
+import type { Resume } from "../schemas/resume";
+
+/**
+ * Matching JD terms against resume text (Step 2.5). Pure and deterministic:
+ * the match score, the "You have / Missing" lists, the JD-skill filter and the
+ * reorders all use these functions, so they agree with each other.
+ */
+
+/**
+ * Spellings of the same skill. A term matches when ANY spelling in its group
+ * appears ("RESTful services" in a JD is found by "REST APIs" in a resume).
+ * Lowercase. Keep groups to true equivalents; never group different skills
+ * ("Git" and "GitHub" stay apart). Single common words ("go") are left out.
+ */
+export const TERM_ALIASES: readonly (readonly string[])[] = Object.freeze([
+  ["javascript", "js", "ecmascript", "es6"],
+  ["typescript", "ts"],
+  ["react", "react.js", "reactjs"],
+  ["react native", "react-native"],
+  ["node.js", "nodejs", "node"],
+  ["express", "express.js", "expressjs"],
+  ["next.js", "nextjs"],
+  ["vue", "vue.js", "vuejs"],
+  ["angular", "angularjs", "angular.js"],
+  ["postgresql", "postgres"],
+  ["mongodb", "mongo"],
+  ["rest", "restful", "rest api", "rest apis", "restful api", "restful apis", "restful services", "restful web services", "rest services", "rest endpoints"],
+  ["html", "html5"],
+  ["css", "css3"],
+  ["tailwind", "tailwind css", "tailwindcss"],
+  ["material ui", "material-ui", "mui"],
+  ["machine learning", "ml"],
+  ["natural language processing", "nlp"],
+  ["artificial intelligence", "ai"],
+  ["power bi", "powerbi"],
+  ["microsoft excel", "ms excel", "excel", "advanced excel"],
+  ["c++", "cpp"],
+  ["c#", "csharp"],
+  ["golang", "go lang"],
+  ["aws", "amazon web services"],
+  ["gcp", "google cloud", "google cloud platform"],
+  ["ci/cd", "cicd", "ci cd", "continuous integration"],
+  ["kubernetes", "k8s"],
+  ["scikit-learn", "sklearn", "scikit learn"],
+  ["autocad", "auto cad"],
+  ["solidworks", "solid works"],
+  ["object-oriented programming", "object oriented programming", "oop", "oops"],
+  ["data structures and algorithms", "data structures & algorithms", "dsa"],
+  ["unit testing", "unit tests"],
+  ["responsive design", "responsive web design", "responsive ui"],
+  ["user interface", "ui"],
+  ["user experience", "ux"],
+  ["computer-aided design", "computer aided design", "cad"],
+  ["gd&t", "geometric dimensioning and tolerancing"],
+]);
+
+/**
+ * Soft skills: shown in their own group ("Soft skills (not scored)") and
+ * NEVER scored, because anyone can type them and a JD's "team player" says
+ * nothing a recruiter can check. Each group is one soft skill; lowercase.
+ */
+export const SOFT_SKILLS: readonly (readonly string[])[] = Object.freeze([
+  ["communication", "communication skills", "verbal communication", "written communication", "good communicator", "communicator"],
+  ["teamwork", "team player", "team work", "collaborative", "collaboration", "works well in a team", "team spirit"],
+  ["hard-working", "hardworking", "hard working", "diligent", "dedicated"],
+  ["problem solving", "problem-solving", "problem solver", "problem-solving skills", "problem solving skills"],
+  ["leadership", "leadership skills", "leader"],
+  ["time management", "time-management", "punctual"],
+  ["adaptability", "adaptable", "flexible", "flexibility"],
+  ["attention to detail", "detail-oriented", "detail oriented"],
+  ["self-motivated", "self motivated", "self-starter", "self starter", "proactive", "motivated"],
+  ["quick learner", "fast learner", "eager to learn", "willingness to learn", "willing to learn", "learning attitude"],
+  ["interpersonal skills", "interpersonal"],
+  ["critical thinking", "analytical thinking", "analytical skills", "analytical"],
+  ["creativity", "creative"],
+  ["work ethic", "strong work ethic"],
+  ["positive attitude", "positive"],
+  ["multitasking", "multi-tasking"],
+  ["presentation skills", "presentation"],
+  ["ownership", "accountability", "accountable"],
+]);
+
+/** Lowercase, dash look-alikes as "-", single spaces, no trailing punctuation. */
+export function normalizeTerm(term: string): string {
+  return normalizeDashes(term)
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.,;:!?]+$/, "");
+}
+
+const groupIndex = (groups: readonly (readonly string[])[]) => {
+  const index = new Map<string, readonly string[]>();
+  for (const group of groups) for (const t of group) index.set(t, group);
+  return index;
+};
+const ALIASES = groupIndex(TERM_ALIASES);
+const SOFT = groupIndex(SOFT_SKILLS);
+
+/** The term without a plural "s" ("REST APIs" -> "rest api"), when it has one. */
+const singular = (t: string) => (/[a-z]{3,}s$/.test(t) && !/ss$/.test(t) ? t.slice(0, -1) : t);
+
+/** Every spelling that counts as this term: its alias (or soft-skill) group, plus singular/plural forms. */
+export function termVariants(term: string): string[] {
+  const t = normalizeTerm(term);
+  const group = ALIASES.get(t) ?? ALIASES.get(singular(t)) ?? SOFT.get(t) ?? SOFT.get(singular(t)) ?? [t];
+  const out = new Set<string>();
+  for (const v of group) {
+    out.add(v);
+    out.add(singular(v));
+  }
+  out.add(t);
+  out.add(singular(t));
+  return [...out].filter(Boolean);
+}
+
+/** One key per term: two spellings of the same skill have the same key. */
+export function termKey(term: string): string {
+  const t = normalizeTerm(term);
+  const group = ALIASES.get(t) ?? ALIASES.get(singular(t)) ?? SOFT.get(t) ?? SOFT.get(singular(t));
+  return group ? group[0]! : singular(t);
+}
+
+/** Is this a soft skill ("Team player", "excellent communication skills")? */
+export function isSoftSkill(term: string): boolean {
+  const t = normalizeTerm(term);
+  if (SOFT.has(t) || SOFT.has(singular(t))) return true;
+  // "Excellent communication skills", "strong problem-solving ability": a soft skill with a qualifier.
+  const words = ` ${t} `;
+  return SOFT_SKILLS.some((group) => group.some((s) => s.length > 5 && words.includes(` ${s} `)));
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Whole-term match. Long spellings: case-insensitive, not inside a longer
+ * word. Spellings of 1-2 characters ("C", "R", "AI", "JS") are matched in
+ * the ORIGINAL case only and never next to +, #, & or . ("C" isn't found in
+ * "C++" or "R&D"), so they don't match random letters.
+ */
+export function textHasTerm(text: string, term: string): boolean {
+  const plain = normalizeDashes(text);
+  const lower = plain.toLowerCase();
+  return termVariants(term).some((v) => {
+    if (v.replace(/[^a-z0-9]/g, "").length <= 2) {
+      // The upper-case form ("AI", "C#") and the JD's own spelling when it is this variant.
+      const exact = new Set([v.toUpperCase(), term.trim()].filter((s) => normalizeTerm(s) === v));
+      return [...exact].some((s) => new RegExp(`(^|[^A-Za-z0-9+#&.])${escapeRe(s)}($|[^A-Za-z0-9+#&])`).test(plain));
+    }
+    return new RegExp(`(^|[^a-z0-9])${escapeRe(v)}($|[^a-z0-9])`).test(lower);
+  });
+}
+
+/** Where a term can be found in a resume. `prominent` = where a recruiter or ATS looks first. */
+export type ResumePlace = {
+  section: "personal" | "summary" | "skills" | "experience" | "projects" | "education" | "certifications" | "achievements" | "positionsOfResponsibility" | "extracurriculars" | "languages";
+  itemId?: string;
+  /** Shown to the student: "Skills", "Project: Library API", "Internship at Example Fintech". */
+  label: string;
+  prominent: boolean;
+  text: string;
+};
+
+const join = (...parts: Array<string | undefined | readonly string[]>) =>
+  parts.flatMap((p) => (Array.isArray(p) ? p : p ? [p] : [])).join(" \n ");
+
+/** Every place in the resume that can hold a term, with its text (no contact details or links). */
+export function resumePlaces(resume: Resume): ResumePlace[] {
+  const places: ResumePlace[] = [];
+  if (resume.personal.headline) places.push({ section: "personal", label: "Headline", prominent: true, text: resume.personal.headline });
+  if (resume.summary) places.push({ section: "summary", label: "Summary", prominent: true, text: resume.summary });
+  for (const g of resume.skills) places.push({ section: "skills", itemId: g.id, label: "Skills", prominent: true, text: join(g.category, g.skills) });
+  for (const e of resume.experience) {
+    places.push({ section: "experience", itemId: e.id, label: `${e.role} at ${e.organization}`, prominent: false, text: join(e.role, e.bullets) });
+  }
+  for (const p of resume.projects) {
+    places.push({ section: "projects", itemId: p.id, label: `Project: ${p.name}`, prominent: false, text: join(p.name, p.role, p.description, p.bullets, p.techStack) });
+  }
+  for (const ed of resume.education) {
+    places.push({ section: "education", itemId: ed.id, label: "Education", prominent: false, text: join(ed.degree, ed.fieldOfStudy, ed.highlights) });
+  }
+  for (const c of resume.certifications) {
+    places.push({ section: "certifications", itemId: c.id, label: `Certification: ${c.name}`, prominent: false, text: join(c.name, c.issuer) });
+  }
+  const highlights = [
+    ["achievements", "Achievements"],
+    ["positionsOfResponsibility", "Positions of responsibility"],
+    ["extracurriculars", "Extracurriculars"],
+  ] as const;
+  for (const [section, label] of highlights) {
+    for (const h of resume[section]) places.push({ section, itemId: h.id, label, prominent: false, text: join(h.title, h.description) });
+  }
+  if (resume.languages.length > 0) {
+    places.push({ section: "languages", label: "Languages", prominent: false, text: join(resume.languages.map((l) => l.name)) });
+  }
+  return places;
+}
+
+/** The places that mention `term` (any spelling), in resume order. */
+export function findTerm(places: readonly ResumePlace[], term: string): ResumePlace[] {
+  return places.filter((p) => textHasTerm(p.text, term));
+}
+
+/** Does the resume mention `term` anywhere (any spelling)? */
+export function resumeHasTerm(resume: Resume, term: string): boolean {
+  return findTerm(resumePlaces(resume), term).length > 0;
+}

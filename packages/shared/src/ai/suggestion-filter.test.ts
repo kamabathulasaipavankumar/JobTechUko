@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyInvalidTargetCounts } from "../edits/diagnose";
 import { emptyNeverInventCounts } from "../edits/never-invent";
-import type { EditCore } from "../edits/schema";
+import type { TextEditCore } from "../edits/schema";
 import { sampleResume } from "../fixtures/sample-resume";
 import { ResumeSchema } from "../schemas/resume";
 import { emptyDropReasons, type AnalysisSuggestion } from "./analysis";
@@ -9,7 +9,7 @@ import { filterSuggestions, postFilterAnalysis } from "./suggestion-filter";
 
 const resume = () => ResumeSchema.parse(sampleResume);
 const BULLET = "Built 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.";
-const replace = (after: string, before = BULLET, itemId = "exp-1"): EditCore => ({
+const replace = (after: string, before = BULLET, itemId = "exp-1"): TextEditCore => ({
   op: "replace",
   target: { section: "experience", itemId, field: "bullets", index: 0 },
   before,

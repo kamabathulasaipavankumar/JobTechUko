@@ -4,7 +4,7 @@ import { normalizeDashes } from "../edits/dashes";
 import { checkNeverDrop } from "../edits/never-drop";
 import { checkNeverInvent, emptyNeverInventCounts, type NeverInventCheck, type NeverInventCounts } from "../edits/never-invent";
 import { isAddedItem, isBadRewrite } from "../edits/rewrite-rules";
-import type { ResumeEdit } from "../edits/schema";
+import type { TextResumeEdit } from "../edits/schema";
 import { checkUnverifiedClaims } from "../edits/unverified-claims";
 import { trimUnverifiedOutcome } from "../edits/unverified-outcomes";
 import type { Resume } from "../schemas/resume";
@@ -15,7 +15,26 @@ import {
   type DropReason,
   type DropReasons,
   type StoredSuggestion,
+  type SuggestionPriority,
 } from "./analysis";
+
+/** A text proposal with its id and priority (what the post-filter keeps). */
+type TextSuggestion = TextResumeEdit & { priority?: SuggestionPriority };
+
+/**
+ * Feature-specific additions to the post-filter (tailoring):
+ * - `extraCheck` runs after the target / shape checks and the outcome cut, and
+ *   before never-invent (so its drops are counted under its own reason)
+ * - `allow` gives text never-invent should accept in one proposal (the job's
+ *   role title in a headline or summary); numbers in it are never accepted
+ * - `sameTerm` lets never-drop accept another spelling of a kept term
+ */
+export type FilterOptions = {
+  extraCheck?: (resume: Resume, edit: TextResumeEdit) => DropReason | null;
+  allow?: (edit: TextResumeEdit) => string | undefined;
+  /** never-drop: another spelling of a term counts as keeping it (tailoring: TERM_ALIASES). */
+  sameTerm?: (term: string, entry: string) => boolean;
+};
 
 /**
  * Server-side post-filter for AI change proposals (pure, unit-tested). First
@@ -44,8 +63,8 @@ import {
  * never takes a slot).
  * Counts only: the dropped content is never logged.
  */
-export function filterSuggestions(resume: Resume, suggestions: readonly AnalysisSuggestion[]) {
-  const kept: StoredSuggestion[] = [];
+export function filterSuggestions(resume: Resume, suggestions: readonly AnalysisSuggestion[], options: FilterOptions = {}) {
+  const kept: TextSuggestion[] = [];
   const seen = new Set<string>();
   const reasons = emptyDropReasons();
   const invalidTargets = emptyInvalidTargetCounts();
@@ -54,8 +73,8 @@ export function filterSuggestions(resume: Resume, suggestions: readonly Analysis
     // Dashes first: models write U+2011 "real‑time" and U+2013/U+2212 for "-"; every check and the kept text use "-".
     const normalized = withPlainDashes(suggestion);
     // Repair a wrong item id when the expected text pins down exactly one item (never a guess).
-    const resolved = resolveEditItem(resume, { ...normalized, id: `s${i + 1}` } as StoredSuggestion & ResumeEdit);
-    const count = (reason: DropReason, edit: ResumeEdit, checks: readonly NeverInventCheck[] = []) => {
+    const resolved = resolveEditItem(resume, { ...normalized, id: `s${i + 1}` } as TextSuggestion);
+    const count = (reason: DropReason, edit: TextResumeEdit, checks: readonly NeverInventCheck[] = []) => {
       reasons[reason]++;
       if (reason === "invalidTarget") invalidTargets[diagnoseEdit(resume, edit) ?? "invalidResult"]++;
       for (const check of checks) neverInventChecks[check]++;
@@ -68,7 +87,7 @@ export function filterSuggestions(resume: Resume, suggestions: readonly Analysis
     if (outcome.status === "empty") return count("unverifiedOutcome", resolved);
     const edit = outcome.status === "cut" ? outcome.edit : resolved;
     const key = JSON.stringify([edit.op, edit.target.section, edit.target.itemId, edit.target.field, edit.before ?? edit.after]);
-    const { reason, checks } = dropReason(resume, edit, seen.has(key));
+    const { reason, checks } = dropReason(resume, edit, seen.has(key), options);
     if (reason) return count(reason, edit, checks);
     if (outcome.status === "cut") reasons.unverifiedOutcome++;
     seen.add(key);
@@ -78,7 +97,7 @@ export function filterSuggestions(resume: Resume, suggestions: readonly Analysis
   const capped = [...kept].sort((a, b) => PRIORITY_RANK[a.priority ?? "medium"] - PRIORITY_RANK[b.priority ?? "medium"]);
   const shown = new Set(capped.slice(0, MAX_SUGGESTIONS));
   reasons.overLimit += capped.length - shown.size;
-  const final = kept.filter((k) => shown.has(k));
+  const final: StoredSuggestion[] = kept.filter((k) => shown.has(k));
   return { kept: final, dropped: suggestions.length - final.length, reasons, invalidTargets, neverInventChecks };
 }
 
@@ -93,20 +112,22 @@ function withPlainDashes(s: AnalysisSuggestion): AnalysisSuggestion {
 
 type Drop = { reason: DropReason | null; checks: readonly NeverInventCheck[] };
 
-function dropReason(resume: Resume, edit: ResumeEdit, duplicate: boolean): Drop {
+function dropReason(resume: Resume, edit: TextResumeEdit, duplicate: boolean, options: FilterOptions): Drop {
   const drop = (reason: DropReason | null, checks: readonly NeverInventCheck[] = []): Drop => ({ reason, checks });
   const shape = shapeReason(resume, edit);
   if (shape) return drop(shape);
-  const invent = checkNeverInvent(resume, edit);
+  const extra = options.extraCheck?.(resume, edit);
+  if (extra) return drop(extra);
+  const invent = checkNeverInvent(resume, edit, { allow: options.allow?.(edit) });
   if (!invent.ok) return drop(invent.reason === "number" ? "neverInventNumber" : "neverInventTerm", invent.checks);
   if (!checkUnverifiedClaims(resume, edit).ok) return drop("unverifiedClaim");
-  if (!checkNeverDrop(resume, edit).ok) return drop("neverDrop");
+  if (!checkNeverDrop(resume, edit, { sameTerm: options.sameTerm }).ok) return drop("neverDrop");
   // Last, so a bad proposal is counted under its real problem, not as a repeat.
   return drop(duplicate ? "duplicate" : null);
 }
 
 /** Target, then shape: an invalid target, an added line / item / section, a one-word rewrite. */
-function shapeReason(resume: Resume, edit: ResumeEdit): DropReason | null {
+function shapeReason(resume: Resume, edit: TextResumeEdit): DropReason | null {
   if (editStatus(resume, edit) !== "pending" || !applyResumeEdits(resume, [edit]).ok) return "invalidTarget";
   if (isAddedItem(edit)) return "addedItem";
   if (isBadRewrite(edit)) return "badRewrite";
@@ -138,8 +159,13 @@ export type AnalysisWireDrops = {
  * so both measure the same thing. `droppedSuggestions` counts removed
  * suggestions only (a cut outcome clause keeps its suggestion).
  */
-export function postFilterAnalysis(resume: Resume, suggestions: readonly AnalysisSuggestion[], wire: AnalysisWireDrops) {
-  const filtered = filterSuggestions(resume, suggestions);
+export function postFilterAnalysis(
+  resume: Resume,
+  suggestions: readonly AnalysisSuggestion[],
+  wire: AnalysisWireDrops,
+  options: FilterOptions = {},
+) {
+  const filtered = filterSuggestions(resume, suggestions, options);
   const dropReasons: DropReasons = {
     ...filtered.reasons,
     invalidTarget: filtered.reasons.invalidTarget + totalDropped(wire.discarded),

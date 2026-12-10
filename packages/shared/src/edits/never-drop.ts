@@ -11,7 +11,7 @@ import {
   isSentenceStart,
 } from "./never-invent";
 import { PLACEHOLDER } from "./placeholders";
-import type { EditCore, ResumeEdit } from "./schema";
+import type { TextEditCore, TextResumeEdit } from "./schema";
 
 /**
  * Code-level "never drop" check for AI change proposals, the mirror of
@@ -77,7 +77,7 @@ export function protectedTerms(before: string, resume: Resume): { numbers: strin
 }
 
 /** The entry an edit belongs to, in `resume`: the item, the Basics, or the summary. */
-export function entryOf(resume: Resume, edit: EditCore): unknown {
+export function entryOf(resume: Resume, edit: TextEditCore): unknown {
   const { section, itemId } = edit.target;
   if (section === "personal") return resume.personal;
   if (section === "summary") return resume.summary ?? "";
@@ -85,10 +85,18 @@ export function entryOf(resume: Resume, edit: EditCore): unknown {
   return items.find((item) => item.id === itemId) ?? "";
 }
 
-/** Checks one proposal: every protected term of its `before` text is still in the entry afterwards. */
-export function checkNeverDrop(resume: Resume, edit: EditCore & { id?: string }): NeverDropResult {
+/**
+ * Checks one proposal: every protected term of its `before` text is still in
+ * the entry afterwards. `sameTerm` (tailoring) also accepts another spelling
+ * of the same term ("REST" kept as "RESTful services", see TERM_ALIASES).
+ */
+export function checkNeverDrop(
+  resume: Resume,
+  edit: TextEditCore & { id?: string },
+  { sameTerm }: { sameTerm?: (term: string, entry: string) => boolean } = {},
+): NeverDropResult {
   if (edit.op === "add" || !edit.before) return { ok: true };
-  const applied = applyResumeEdits(resume, [{ ...edit, id: edit.id ?? "check" } as ResumeEdit]);
+  const applied = applyResumeEdits(resume, [{ ...edit, id: edit.id ?? "check" } as TextResumeEdit]);
   // A proposal that can't be applied is rejected by the target checks, not here.
   if (!applied.ok) return { ok: true };
 
@@ -97,7 +105,7 @@ export function checkNeverDrop(resume: Resume, edit: EditCore & { id?: string })
   const known = corpusNumbers(entry);
   const dropped = [
     ...numbers.filter((n) => !known.has(n)),
-    ...terms.filter((term) => !corpusHas(entry, term)),
+    ...terms.filter((term) => !corpusHas(entry, term) && !sameTerm?.(term, entry)),
   ];
   return dropped.length > 0 ? { ok: false, dropped } : { ok: true };
 }
