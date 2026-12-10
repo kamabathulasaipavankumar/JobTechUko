@@ -1,4 +1,4 @@
-import { test as base, expect, type Browser, type Download, type Page } from "@playwright/test";
+import { test as base, expect, type Browser, type Download, type Locator, type Page } from "@playwright/test";
 import { extractText } from "unpdf";
 
 /**
@@ -89,32 +89,65 @@ export const hasCredentials = Boolean(credentials.email && credentials.password)
 
 export async function login(page: Page) {
   await page.goto("/login");
+  // Fill and submit once React has hydrated the form (data-hydrated), so the
+  // client-side submit path (pending state, inline errors) is the one tested.
+  await expect(page.locator('form[data-hydrated="true"]')).toBeAttached();
   await page.getByLabel("Email").fill(credentials.email);
   await page.getByLabel("Password", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL("**/dashboard**");
+  // The form's own error ("Too many attempts…", "Wrong email or password") or an error toast.
+  await navigateOrFail(page, "**/dashboard**", page.locator("form").getByRole("alert").or(errorToast(page)), "Log in");
+}
+
+/** An error toast (sonner). */
+export function errorToast(page: Page) {
+  return page.locator('[data-sonner-toast][data-type="error"]');
+}
+
+/**
+ * Waits for a navigation, but fails at once with the page's visible error text
+ * when `errors` shows up first (a rate limit, a failed Server Action), instead
+ * of waiting out the test timeout. Also fails after `timeout` with the URL the
+ * page is still on.
+ */
+export async function navigateOrFail(page: Page, url: string | RegExp, errors: Locator, what: string, timeout = 45_000) {
+  const error = errors.first();
+  const outcome = await Promise.race([
+    page.waitForURL(url, { timeout }).then(() => "navigated" as const),
+    error.waitFor({ state: "visible", timeout }).then(() => "error" as const),
+  ]).catch(() => "timeout" as const);
+  if (outcome === "error") {
+    const text = (await error.innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+    throw new Error(`${what} failed: the page shows "${text}" (still on ${page.url()})`);
+  }
+  if (outcome === "timeout") throw new Error(`${what}: no navigation to ${String(url)} within ${timeout / 1000}s (still on ${page.url()})`);
 }
 
 /**
  * Accounts without the current consent see the privacy prompt first; then the
  * first dashboard visit in a fresh browser shows the onboarding modal. Accept
- * the one and skip the other. Both stream in, so wait for EITHER a modal or the
- * page heading (an open modal hides the heading from the accessibility tree).
+ * the one and skip the other. Both stream in AFTER the page heading, so never
+ * decide from what is visible: wait for the markers that say each is decided
+ * (`data-consent` from ConsentGate, `data-onboarding` from the dashboard's
+ * tour once hydrated). Otherwise a modal opens after we looked and blocks the
+ * next click.
  */
 export async function skipTourIfShown(page: Page) {
-  const agree = page.getByRole("button", { name: "I agree" });
-  const skip = page.getByRole("button", { name: "Skip tour" });
-  const heading = page.getByRole("heading", { level: 1 });
-  await agree.or(skip).or(heading).first().waitFor({ timeout: 30_000 });
-  if (await agree.isVisible()) {
-    await agree.click();
+  const consent = page.locator("[data-consent]");
+  await consent.waitFor({ state: "attached", timeout: 30_000 });
+  if ((await consent.getAttribute("data-consent")) === "needed") {
+    await page.getByRole("button", { name: "I agree" }).click();
     await expect(page.getByRole("alertdialog", { name: "Your privacy, in short" })).toBeHidden();
-    // The page refreshes after consent; on the dashboard the tour then opens.
-    await skip.waitFor({ timeout: 15_000 }).catch(() => {});
+    // The page refreshes after consent; the gate then says so.
+    await expect(page.locator('[data-consent="given"]')).toBeAttached({ timeout: 15_000 });
   }
-  if (await skip.isVisible()) {
-    await skip.click();
+  if (!new URL(page.url()).pathname.startsWith("/dashboard")) return;
+  const tour = page.locator("[data-onboarding]");
+  await tour.waitFor({ state: "attached", timeout: 30_000 });
+  if ((await tour.getAttribute("data-onboarding")) === "open") {
+    await page.getByRole("button", { name: "Skip tour" }).click();
     await expect(page.getByRole("dialog", { name: "Welcome to JobTechUko" })).toBeHidden();
+    await expect(page.locator('[data-onboarding="done"]')).toBeAttached();
   }
 }
 
@@ -124,10 +157,15 @@ export async function skipTourIfShown(page: Page) {
  * is a menu (Create blank · Import · Duplicate).
  */
 export async function newResume(page: Page) {
-  await page.locator('[data-tour="new-resume"]').first().click();
-  const blank = page.getByRole("menuitem", { name: "Create blank" });
-  if (await blank.isVisible({ timeout: 2_000 }).catch(() => false)) await blank.click();
-  await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
+  const trigger = page.locator('[data-tour="new-resume"]').first();
+  // Disabled until hydrated (useHydrated); click() waits for it to be enabled.
+  await trigger.click();
+  // "New resume" is a menu; the empty state's button creates at once.
+  if ((await trigger.getAttribute("aria-haspopup")) === "menu") {
+    await page.getByRole("menuitem", { name: "Create blank" }).click();
+  }
+  // createResume reports a failure (e.g. the resume limit) as an error toast.
+  await navigateOrFail(page, /\/resume\/[0-9a-f-]{36}/, errorToast(page), "Create blank");
 }
 
 /** The dashboard's ⋯ menu of one resume. */
@@ -277,7 +315,8 @@ export async function deleteAllResumes(browser: Browser) {
     let deleted = 0;
     for (let i = 0; i < 60; i++) {
       const menu = cardMenu(page, /^More actions for /).first();
-      if (!(await menu.isVisible({ timeout: 2_000 }).catch(() => false))) break;
+      // isVisible() doesn't wait: wait (briefly) for a card to stream in.
+      if (!(await menu.waitFor({ timeout: 5_000 }).then(() => true, () => false))) break;
       await menu.click();
       await page.getByRole("menuitem", { name: "Delete" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();

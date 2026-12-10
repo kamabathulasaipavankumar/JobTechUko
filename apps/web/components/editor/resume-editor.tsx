@@ -50,6 +50,7 @@ import { DesignPanel, type DesignTab } from "./workspace/design-panel";
 import { findOnePageStyle } from "./workspace/fit-to-page";
 import { WorkspaceBottomTabs, WorkspaceRail, bottomTabId, panelId, railTabId } from "./workspace/workspace-nav";
 import { WorkspaceTopBar, type RenameOutcome } from "./workspace/workspace-top-bar";
+import { focusedField, holdFocus } from "./hold-focus";
 
 /**
  * The editor workspace (Step 2.4b):
@@ -224,15 +225,29 @@ export function ResumeEditor({
     [flush, registry],
   );
 
-  // ?fill=1 (the dashboard's "Open to fill"): straight to the first placeholder, once.
+  // ?fill=1 (the dashboard's "Open to fill"): straight to the first placeholder, once,
+  // and keep focus there while the dashboard goes away (see holdFocus). The hold is
+  // cancelled only on unmount, never by a re-render.
   const fillDone = useRef(false);
+  const fillHold = useRef<(() => void) | null>(null);
+  useEffect(() => () => fillHold.current?.(), []);
   useEffect(() => {
     if (!fill || fillDone.current) return;
     fillDone.current = true;
     const first = findResumePlaceholders(docRef.current)[0];
-    if (first) goTo(first.target);
-    else syncUrl(initialSection, initialView);
-  }, [docRef, fill, goTo, initialSection, initialView]);
+    if (!first) {
+      syncUrl(initialSection, initialView);
+      return;
+    }
+    goTo(first.target);
+    const key = first.target.section as EditorSectionKey;
+    let jumped = true; // goTo has just focused it
+    fillHold.current = holdFocus(() => {
+      if (!jumped) registry.get(key)?.reveal(first.target);
+      jumped = false;
+      return focusedField();
+    });
+  }, [docRef, fill, goTo, initialSection, initialView, registry]);
 
   const announce = useCallback((text: string) => {
     // Clear first so the same message is announced again.

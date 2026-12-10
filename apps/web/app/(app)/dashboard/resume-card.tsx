@@ -40,6 +40,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { duplicateResume, renameResume } from "./actions";
 import { usePendingDeletes } from "./pending-deletes";
@@ -130,10 +131,11 @@ function useCardActions(item: DashboardItem) {
 type MenuHandlers = ReturnType<typeof useCardActions>["menu"];
 
 function CardMenu({ title, busy, handlers }: { title: string; busy: boolean; handlers: MenuHandlers }) {
+  const hydrated = useHydrated();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        disabled={busy}
+        disabled={busy || !hydrated}
         render={
           <Button
             variant="outline"
