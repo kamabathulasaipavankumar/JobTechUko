@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import type { Locator } from "@playwright/test";
 import { extractText, getDocumentProxy } from "unpdf";
 import {
   deleteAllResumes,
@@ -16,6 +17,16 @@ import {
   waitForSaved,
   newResume,
 } from "./fixtures";
+
+/**
+ * Clicks a stepper's + until it is disabled (the setting's maximum) and checks
+ * that it does get disabled. The bound only stops a runaway loop: no setting
+ * has more than 14 steps (margins 0.30–1.00 in by 0.05).
+ */
+async function increaseToLimit(button: Locator, maxClicks = 20) {
+  for (let i = 0; i < maxClicks && (await button.isEnabled()); i++) await button.click();
+  await expect(button).toBeDisabled();
+}
 
 /**
  * Style settings (Templates & settings → Style): font, size, accent and date
@@ -161,10 +172,10 @@ test.describe("style settings", () => {
       await openTemplates(page);
       await panel.getByRole("tab", { name: "Style" }).click();
       // Make it spill onto page 2 with style alone (it's short): biggest text and margins.
-      for (let i = 0; i < 8; i++) await panel.getByRole("button", { name: "Increase text size" }).click();
-      for (let i = 0; i < 14; i++) await panel.getByRole("button", { name: "Increase top and bottom margins" }).click();
-      for (let i = 0; i < 6; i++) await panel.getByRole("button", { name: "Increase line spacing" }).click();
-      for (let i = 0; i < 10; i++) await panel.getByRole("button", { name: "Increase section spacing" }).click();
+      // Click each + until it's disabled: that is the limit (STYLE_LIMITS), not a fixed count.
+      for (const name of ["text size", "top and bottom margins", "line spacing", "section spacing"]) {
+        await increaseToLimit(panel.getByRole("button", { name: `Increase ${name}` }));
+      }
       const pages = previewPage(page);
       if ((await pages.count()) > 1) {
         await panel.getByRole("button", { name: "Fit to one page" }).click();
