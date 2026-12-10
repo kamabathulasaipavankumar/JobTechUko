@@ -126,23 +126,28 @@ export async function navigateOrFail(page: Page, url: string | RegExp, errors: L
 /**
  * Accounts without the current consent see the privacy prompt first; then the
  * first dashboard visit in a fresh browser shows the onboarding modal. Accept
- * the one and skip the other. Both stream in, so wait for EITHER a modal or the
- * page heading (an open modal hides the heading from the accessibility tree).
+ * the one and skip the other. Both stream in AFTER the page heading, so never
+ * decide from what is visible: wait for the markers that say each is decided
+ * (`data-consent` from ConsentGate, `data-onboarding` from the dashboard's
+ * tour once hydrated). Otherwise a modal opens after we looked and blocks the
+ * next click.
  */
 export async function skipTourIfShown(page: Page) {
-  const agree = page.getByRole("button", { name: "I agree" });
-  const skip = page.getByRole("button", { name: "Skip tour" });
-  const heading = page.getByRole("heading", { level: 1 });
-  await agree.or(skip).or(heading).first().waitFor({ timeout: 30_000 });
-  if (await agree.isVisible()) {
-    await agree.click();
+  const consent = page.locator("[data-consent]");
+  await consent.waitFor({ state: "attached", timeout: 30_000 });
+  if ((await consent.getAttribute("data-consent")) === "needed") {
+    await page.getByRole("button", { name: "I agree" }).click();
     await expect(page.getByRole("alertdialog", { name: "Your privacy, in short" })).toBeHidden();
-    // The page refreshes after consent; on the dashboard the tour then opens.
-    await skip.waitFor({ timeout: 15_000 }).catch(() => {});
+    // The page refreshes after consent; the gate then says so.
+    await expect(page.locator('[data-consent="given"]')).toBeAttached({ timeout: 15_000 });
   }
-  if (await skip.isVisible()) {
-    await skip.click();
+  if (!new URL(page.url()).pathname.startsWith("/dashboard")) return;
+  const tour = page.locator("[data-onboarding]");
+  await tour.waitFor({ state: "attached", timeout: 30_000 });
+  if ((await tour.getAttribute("data-onboarding")) === "open") {
+    await page.getByRole("button", { name: "Skip tour" }).click();
     await expect(page.getByRole("dialog", { name: "Welcome to JobTechUko" })).toBeHidden();
+    await expect(page.locator('[data-onboarding="done"]')).toBeAttached();
   }
 }
 
