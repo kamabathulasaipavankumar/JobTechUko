@@ -110,6 +110,9 @@ test.describe("dashboard", () => {
       await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
       await expect(field(page, "Professional summary")).toBeFocused();
       await expect(page).not.toHaveURL(/fill=1/);
+      // ...and keeps it: the closing "Open to fill" dialog must not take focus back.
+      await page.waitForTimeout(1_000);
+      await expect(field(page, "Professional summary")).toBeFocused();
       await page.getByRole("link", { name: "JobTechUko — Dashboard" }).click();
       await page.waitForURL("**/dashboard");
     });

@@ -14,6 +14,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 import { createResume, duplicateResume } from "./actions";
 
@@ -28,13 +29,15 @@ const DUPLICATE_SOURCES = 8;
  */
 function useNewResume() {
   const [pending, startTransition] = useTransition();
+  // Disabled until hydrated: a click before React is ready would be lost (see useHydrated).
+  const ready = useHydrated();
   const run = (action: () => Promise<{ ok: boolean; error?: string } | void>, success?: string) =>
     startTransition(async () => {
       const result = await action();
       if (result && !result.ok) toast.error(result.error ?? "Something went wrong. Please try again.");
       else if (success) toast.success(success);
     });
-  return { pending, run };
+  return { pending, ready, run };
 }
 
 function Items({ sources, run }: { sources: readonly DuplicateSource[]; run: ReturnType<typeof useNewResume>["run"] }) {
@@ -69,11 +72,11 @@ function Items({ sources, run }: { sources: readonly DuplicateSource[]; run: Ret
 
 /** The screen's one solid primary button. */
 export function NewResumeMenu({ sources, className }: { sources: readonly DuplicateSource[]; className?: string }) {
-  const { pending, run } = useNewResume();
+  const { pending, ready, run } = useNewResume();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        disabled={pending}
+        disabled={pending || !ready}
         render={<Button className={cn("shadow-sm", className)} data-tour="new-resume" />}
       >
         <PlusIcon data-icon="inline-start" aria-hidden />
@@ -89,11 +92,11 @@ export function NewResumeMenu({ sources, className }: { sources: readonly Duplic
 
 /** The dashed "Create new resume" card at the end of the grid: the same choices. */
 export function CreateCard({ sources, style }: { sources: readonly DuplicateSource[]; style?: React.CSSProperties }) {
-  const { pending, run } = useNewResume();
+  const { pending, ready, run } = useNewResume();
   const trigger: ReactElement = (
     <button
       type="button"
-      disabled={pending}
+      disabled={pending || !ready}
       style={style}
       className="group flex h-full min-h-48 w-full animate-rise cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ring/40 bg-card/60 p-6 text-center transition-[transform,background-color,border-color] duration-150 hover:-translate-y-0.5 hover:border-ring hover:bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
     />
@@ -116,9 +119,9 @@ export function CreateCard({ sources, style }: { sources: readonly DuplicateSour
 
 /** The empty state's one big button: creates a blank resume and opens it. */
 export function CreateFirstResume() {
-  const { pending, run } = useNewResume();
+  const { pending, ready, run } = useNewResume();
   return (
-    <Button size="lg" className="w-full sm:w-auto" disabled={pending} onClick={() => run(createResume)} data-tour="new-resume">
+    <Button size="lg" className="w-full sm:w-auto" disabled={pending || !ready} onClick={() => run(createResume)} data-tour="new-resume">
       <PlusIcon data-icon="inline-start" aria-hidden />
       {pending ? "Creating…" : "Create your first resume"}
     </Button>

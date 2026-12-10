@@ -89,6 +89,9 @@ export const hasCredentials = Boolean(credentials.email && credentials.password)
 
 export async function login(page: Page) {
   await page.goto("/login");
+  // Fill and submit once React has hydrated the form (data-hydrated), so the
+  // client-side submit path (pending state, inline errors) is the one tested.
+  await expect(page.locator('form[data-hydrated="true"]')).toBeAttached();
   await page.getByLabel("Email").fill(credentials.email);
   await page.getByLabel("Password", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "Log in" }).click();
@@ -149,9 +152,13 @@ export async function skipTourIfShown(page: Page) {
  * is a menu (Create blank · Import · Duplicate).
  */
 export async function newResume(page: Page) {
-  await page.locator('[data-tour="new-resume"]').first().click();
-  const blank = page.getByRole("menuitem", { name: "Create blank" });
-  if (await blank.isVisible({ timeout: 2_000 }).catch(() => false)) await blank.click();
+  const trigger = page.locator('[data-tour="new-resume"]').first();
+  // Disabled until hydrated (useHydrated); click() waits for it to be enabled.
+  await trigger.click();
+  // "New resume" is a menu; the empty state's button creates at once.
+  if ((await trigger.getAttribute("aria-haspopup")) === "menu") {
+    await page.getByRole("menuitem", { name: "Create blank" }).click();
+  }
   // createResume reports a failure (e.g. the resume limit) as an error toast.
   await navigateOrFail(page, /\/resume\/[0-9a-f-]{36}/, errorToast(page), "Create blank");
 }
@@ -303,7 +310,8 @@ export async function deleteAllResumes(browser: Browser) {
     let deleted = 0;
     for (let i = 0; i < 60; i++) {
       const menu = cardMenu(page, /^More actions for /).first();
-      if (!(await menu.isVisible({ timeout: 2_000 }).catch(() => false))) break;
+      // isVisible() doesn't wait: wait (briefly) for a card to stream in.
+      if (!(await menu.waitFor({ timeout: 5_000 }).then(() => true, () => false))) break;
       await menu.click();
       await page.getByRole("menuitem", { name: "Delete" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();

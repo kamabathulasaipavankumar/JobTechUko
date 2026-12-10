@@ -9,6 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -29,9 +30,19 @@ type Props = {
  * them in is the primary action; "Download anyway" is the escape.
  */
 export function PlaceholderDownloadDialog({ open, onOpenChange, count, token, fillLabel, onFill, onDownloadAnyway }: Props) {
+  // "Fill it in" / "Open to fill" moves focus to the blank's field (in the editor, or
+  // on the editor page it opens). The closing dialog must NOT then return focus to its
+  // trigger: that ran after the jump and took focus off the field.
+  const filling = useRef(false);
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        finalFocus={() => {
+          const back = !filling.current;
+          filling.current = false; // the next close (Esc, Download anyway) returns focus as usual
+          return back;
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>Your resume still contains {token ?? "[X]"}. Fill it in first?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -44,6 +55,7 @@ export function PlaceholderDownloadDialog({ open, onOpenChange, count, token, fi
           <AlertDialogCancel onClick={onDownloadAnyway}>Download anyway</AlertDialogCancel>
           <Button
             onClick={() => {
+              filling.current = true;
               onOpenChange(false);
               onFill();
             }}

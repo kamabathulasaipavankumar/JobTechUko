@@ -230,8 +230,23 @@ export function ResumeEditor({
     if (!fill || fillDone.current) return;
     fillDone.current = true;
     const first = findResumePlaceholders(docRef.current)[0];
-    if (first) goTo(first.target);
-    else syncUrl(initialSection, initialView);
+    if (!first) {
+      syncUrl(initialSection, initialView);
+      return;
+    }
+    goTo(first.target);
+    // The page we came from may still drop focus while it goes away (a closing
+    // dialog, a menu): for a moment after the jump, put focus back on the field
+    // if it fell to <body>. Never takes focus from something the user chose.
+    const field = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    if (!field) return;
+    let frame = 0;
+    let id = requestAnimationFrame(function guard() {
+      const active = document.activeElement;
+      if ((!active || active === document.body) && field.isConnected) field.focus({ preventScroll: true });
+      if (++frame < 30) id = requestAnimationFrame(guard);
+    });
+    return () => cancelAnimationFrame(id);
   }, [docRef, fill, goTo, initialSection, initialView]);
 
   const announce = useCallback((text: string) => {
