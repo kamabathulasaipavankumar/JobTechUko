@@ -135,6 +135,28 @@ describe("A4: experience requirements are not skills", () => {
     expect(resumeExperience(overlapping, UI_ENGINEER_NOW).work).toBe(1.5);
   });
 
+  it("merges overlapping ranges before summing: nested, chained and current ranges, internships during a job", () => {
+    const job = resume.experience[0]!;
+    const intern = resume.experience[1]!;
+    const at = (id: string, base: typeof job, dates: typeof job.dates) => ({ ...base, id, dates });
+    const merged = {
+      ...resume,
+      experience: [
+        at("a", job, { start: "2023-01", end: "2023-12", current: false }), // 12 months
+        at("b", job, { start: "2023-03", end: "2023-08", current: false }), // inside a: +0
+        at("c", job, { start: "2023-10", end: "2024-06", current: false }), // overlaps a: +6 (2024-01..06)
+        at("d", job, { start: "2024-04", current: true }), // overlaps c, current (counted to 2026-11): +29 (2024-07..2026-11)
+        at("i1", intern, { start: "2022-06", end: "2022-11", current: false }), // 6 months before any job
+        at("i2", intern, { start: "2022-09", end: "2023-02", current: false }), // +3 (2022-12..2023-02 minus a's 2023-01..02) = +1
+        at("i3", intern, { start: "2025-01", end: "2025-06", current: false }), // inside job d: +0
+      ],
+    };
+    const years = resumeExperience(merged, UI_ENGINEER_NOW);
+    expect(years.work * 12).toBeCloseTo(47);
+    expect(years.internships * 12).toBeCloseTo(7);
+    // Summed without merging: 12 + 6 + 9 + 32 = 59 months of work, and 12 of internships.
+  });
+
   it("a years claim the resume doesn't state is caught (the summary's \"3 years\" is fine)", () => {
     expect(unstatedYears(resume, "Frontend engineer with about 3 years of experience in React")).toEqual([]);
     expect(unstatedYears(resume, "Frontend engineer with 2+ years of frontend development")).toEqual(["2+ years"]);

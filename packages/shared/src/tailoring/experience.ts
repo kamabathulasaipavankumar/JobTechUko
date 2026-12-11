@@ -56,7 +56,7 @@ function mergedYears(ranges: Array<[number, number]>): number {
 export type ResumeExperience = {
   /** Full-time, part-time and freelance work, in years (overlaps counted once). */
   work: number;
-  /** Internships and apprenticeships, in years. */
+  /** Internships and apprenticeships, in years: overlaps counted once, months during a job not at all. */
   internships: number;
 };
 
@@ -79,7 +79,9 @@ export function resumeExperience(resume: Resume, now: Date = new Date()): Resume
     if (WORK_TYPES.has(e.type)) work.push(range);
     else if (INTERNSHIP_TYPES.has(e.type)) internships.push(range);
   }
-  return { work: mergedYears(work), internships: mergedYears(internships) };
+  // Overlaps are merged before summing; an internship's months that fall inside a job are already counted as work.
+  const workYears = mergedYears(work);
+  return { work: workYears, internships: mergedYears([...work, ...internships]) - workYears };
 }
 
 /** Internships count half toward a years-of-experience requirement. */
