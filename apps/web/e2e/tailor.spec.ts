@@ -1,4 +1,5 @@
 import {
+  expectUrl,
   TAILOR_JD,
   TAILOR_RESUME,
   deleteAllResumes,
@@ -40,14 +41,15 @@ test.describe("tailoring", () => {
 
     await test.step("Tailor to job opens the Tailoring mode", async () => {
       await page.getByRole("button", { name: "Tailor to job" }).locator("visible=true").click();
-      await expect(page).toHaveURL(new RegExp(`/resume/${baseId}\\?view=tailoring`));
+      // Only Tailoring's params: Edit's ?section= (the seed left Projects open) is dropped.
+      await expectUrl(page, `/resume/${baseId}`, { view: "tailoring", section: null, job: null });
       await expect(page.getByRole("tab", { name: "Tailoring", exact: true }).locator("visible=true")).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("heading", { level: 2, name: "Tailor this resume to a job" })).toBeVisible();
     });
 
     await test.step("the old Tailor page sends you here", async () => {
       await page.goto(`/resume/${baseId}/tailor`);
-      await expect(page).toHaveURL(new RegExp(`/resume/${baseId}\\?view=tailoring$`));
+      await expectUrl(page, `/resume/${baseId}`, { view: "tailoring", section: null, job: null });
       await expect(page.getByRole("heading", { level: 2, name: "Tailor this resume to a job" })).toBeVisible();
     });
 
@@ -134,7 +136,7 @@ test.describe("tailoring", () => {
       await expect(leave).toContainText("You've accepted 2 changes");
       await leave.getByRole("button", { name: "Keep tailoring" }).click();
       await expect(leave).toBeHidden();
-      await expect(page).toHaveURL(new RegExp(`/resume/${baseId}`));
+      await expectUrl(page, `/resume/${baseId}`, { view: "tailoring" });
     });
 
     let copyId = "";
@@ -178,7 +180,7 @@ test.describe("tailoring", () => {
       await expectTailoredCard();
 
       await page.getByRole("combobox").filter({ hasText: "All resumes" }).selectOption("tailored");
-      await page.waitForURL(/kind=tailored/);
+      await page.waitForURL((url) => url.searchParams.get("kind") === "tailored");
       await expectTailoredCard();
       await expect(page.getByRole("article")).toHaveCount(1);
     });

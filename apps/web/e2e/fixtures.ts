@@ -87,6 +87,25 @@ export const credentials = {
 };
 export const hasCredentials = Boolean(credentials.email && credentials.password);
 
+/**
+ * The page is on `path` with exactly these query params, in any order (a
+ * param set to null must be absent; others may be present). Never compare
+ * whole URL strings: param order and params of other modes aren't the test.
+ */
+/** One query param of the current URL, for `expect.poll(urlParam(page, "view")).toBe("design")`. */
+export function urlParam(page: Page, name: string) {
+  return () => new URL(page.url()).searchParams.get(name);
+}
+
+export async function expectUrl(page: Page, path: string, params: Record<string, string | null> = {}) {
+  await expect
+    .poll(() => {
+      const url = new URL(page.url());
+      return { path: url.pathname, ...Object.fromEntries(Object.keys(params).map((k) => [k, url.searchParams.get(k)])) };
+    }, { timeout: 15_000 })
+    .toEqual({ path, ...params });
+}
+
 export async function login(page: Page) {
   await page.goto("/login");
   // Fill and submit once React has hydrated the form (data-hydrated), so the
