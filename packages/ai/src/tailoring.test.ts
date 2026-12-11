@@ -2,6 +2,8 @@ import {
   applyResumeEdits,
   JobExtractionSchema,
   ResumeSchema,
+  UI_ENGINEER_EXTRACTION,
+  UI_ENGINEER_RESUME,
   matchGains,
   matchJob,
   postFilterTailoring,
@@ -142,9 +144,23 @@ describe("tailoring task", () => {
 
   it("tells the model which JD terms the resume has and which it must never add", () => {
     const job = jobForAi(resume(), extraction());
-    expect(job.termsInResume).toEqual(expect.arrayContaining(["Node.js", "Express", "REST APIs", "PostgreSQL", "Git"]));
+    expect(job.termsInResume.map((t) => t.term)).toEqual(expect.arrayContaining(["Node.js", "Express", "REST APIs", "PostgreSQL", "Git"]));
+    // "You have" with where: the model is told where each term already is.
+    expect(job.termsInResume.find((t) => t.term === "PostgreSQL")).toMatchObject({ importance: "must-have", where: expect.arrayContaining(["Skills"]) });
     expect(job.termsNotInResume).toEqual(expect.arrayContaining(["Docker", "AWS", "Kubernetes"]));
     expect(job.softSkills).toEqual(expect.arrayContaining(["communication", "teamwork"]));
+  });
+
+  it("the UI Engineer case: the You have list with where; ways of working and years apart", () => {
+    const job = jobForAi(ResumeSchema.parse(UI_ENGINEER_RESUME), UI_ENGINEER_EXTRACTION);
+    const have = Object.fromEntries(job.termsInResume.map((t) => [t.term, t]));
+    for (const t of ["React", "Redux", "TypeScript", "Jest", "React Testing Library", "REST APIs", "accessibility", "CSS3/SCSS", "NPM/Yarn"]) {
+      expect(have[t], t).toBeDefined();
+    }
+    expect(have["accessibility"]).toMatchObject({ where: ["Software Engineer at Example Software Pvt Ltd"], inSummaryOrHeadline: false });
+    expect(job.termsNotInResume).toEqual(expect.arrayContaining(["data visualization libraries (AmCharts, D3.js)", "Storybook"]));
+    expect(job.waysOfWorking).toEqual(expect.arrayContaining(["code reviews", "pair programming"]));
+    expect(JSON.stringify(job)).not.toContain("2+ years");
   });
 
   it("fake proposals all survive the tailoring filter (JD spelling in a bullet, role in headline and summary)", () => {

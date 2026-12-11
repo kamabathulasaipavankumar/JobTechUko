@@ -26,8 +26,9 @@ import { SuggestionWireSchema, WIRE_MAX_SUGGESTIONS, slimResumeForAi, suggestion
  * Tailor step (Step 2.5): change proposals that make a resume speak to one
  * job, using only what the resume already says. The model sees the resume
  * without personal data, the editable targets and the job's EXTRACTED terms
- * (from the Match step), split into the ones the resume already has and the
- * ones it doesn't: never the raw JD or the company name. Every proposal then
+ * (from the Match step), split into the ones the resume already has (with
+ * where, so it can surface them in the summary and bullets) and the ones it
+ * doesn't: never the raw JD or the company name. Every proposal then
  * goes through postFilterTailoring (all the analysis checks, plus
  * jdSkillNotInResume and jdStuffing). Reorders are computed in code
  * (tailoringReorders), not asked of the model.
@@ -35,34 +36,52 @@ import { SuggestionWireSchema, WIRE_MAX_SUGGESTIONS, slimResumeForAi, suggestion
 
 export type TailoringInput = { resume: Resume; extraction: JobExtraction };
 
-/** What the model is told about the job (data, inside <job>). */
+const GROUP_NAME = { mustHave: "must-have", keyword: "keyword", niceToHave: "nice to have" } as const;
+
+/**
+ * What the model is told about the job (data, inside <job>): the job's terms
+ * the resume already proves, each with where it is ("You have"), and the ones
+ * it doesn't. Experience requirements and ways of working aren't skills and
+ * aren't sent as terms.
+ */
 export function jobForAi(resume: Resume, extraction: JobExtraction) {
-  const { scorable, soft } = jobTerms(extraction);
+  const { soft, generic } = jobTerms(extraction);
+  const match = matchJob(resume, extraction);
   return {
     role: extraction.role,
     seniority: extraction.seniority,
     responsibilities: extraction.responsibilities,
-    /** JD terms the resume already mentions somewhere: use the JD's wording for them where it fits. */
-    termsInResume: scorable.filter((t) => resumeHasJobTerm(resume, t)).map((t) => t.term),
+    /** "You have": JD terms the resume already shows, must-haves first, with where. Surface these. */
+    termsInResume: match.terms
+      .filter((t) => t.credit > 0)
+      .map((t) => ({
+        term: t.term,
+        importance: GROUP_NAME[t.group],
+        where: [...new Set(t.places.map((p) => p.label))].slice(0, 3),
+        inSummaryOrHeadline: t.places.some((p) => p.section === "summary" || p.section === "personal"),
+      })),
     /** JD terms the resume never mentions: never add them. */
-    termsNotInResume: scorable.filter((t) => !resumeHasJobTerm(resume, t)).map((t) => t.term),
+    termsNotInResume: match.terms.filter((t) => t.credit === 0).map((t) => t.term),
     softSkills: soft,
+    waysOfWorking: generic,
   };
 }
 
 export const RESUME_TAILORING_INSTRUCTIONS = [
   "You tailor resumes of Indian final-year students and freshers to one job, using ONLY what the resume already says.",
   untrustedDataRule(["resume", "editable_targets", "job"]),
-  "The resume is JSON; <job> holds what a job description asks for: `termsInResume` (skills and tools the resume already mentions somewhere) and `termsNotInResume` (ones it never mentions).",
-  "Return at most 8 `suggestions` (extra ones are discarded), each a change proposal with a short `reason` that names the job term it brings forward:",
+  "The resume is JSON; <job> holds what a job description asks for: `termsInResume` (the job's terms the resume already proves, with `where` they appear and whether the summary or headline names them yet) and `termsNotInResume` (ones it never mentions).",
+  "Return at most 8 `suggestions` (extra ones are discarded), each a change proposal with a short `reason` (one sentence, under 20 words) that names the job term it brings forward:",
   '- op "replace": `target` {section, itemId, field, index for list fields}, `before` = the EXACT current text, `after` = the tailored text. To write a missing headline or summary, `before` is "" (never null).',
   "- EDIT ONLY THE TARGETS LISTED IN <editable_targets>. Never edit names, dates, college, contact details or grades. `index` is the position in a list field (0 = first), null for text fields.",
   "- Copy each item's \"id\" exactly as it appears in the JSON.",
   '- `priority`: "high" for the changes that most help this job (at most 3), "medium", or "low".',
-  "What to do: bring the job's terms forward where the resume ALREADY supports them. Reword a bullet, description, summary or headline so it uses the job's wording for something the resume states (the resume says \"REST APIs\", the job says \"RESTful services\": either is fine), and lead with what this job cares about.",
-  `The headline may name the job's role and at most ${JD_TERM_LIMITS.headline} job terms; the summary at most ${JD_TERM_LIMITS.summary}. Never stuff keywords.`,
+  "What to do: SURFACE `termsInResume`. The resume already proves them, often only deep in a bullet or the skills list; bring them where a recruiter reads first:",
+  `- THE SUMMARY: when it doesn't name the job's most important \`termsInResume\` (must-haves first, \`inSummaryOrHeadline\` false), ALWAYS propose a summary rewrite (priority "high") that names up to ${JD_TERM_LIMITS.summary} of them in natural sentences, built only from what the resume states (its roles, what the bullets say was built, tested or integrated). Keep what the summary already says. Example: a resume whose bullets show React with Redux, unit tests with Jest and React Testing Library, REST API integration and an accessible portal -> "Frontend engineer with about 3 years of experience building responsive, accessible UIs in React and Redux, integrating REST APIs and unit testing with Jest and React Testing Library."`,
+  "- BULLETS: reword a bullet so it uses the job's wording for what it already says (the resume says \"REST APIs\", the job says \"RESTful services\": either is fine) and leads with what this job cares about.",
+  `- The headline may name the job's role and at most ${JD_TERM_LIMITS.headline} job terms. Never stuff keywords.`,
   "NEVER ADD A SKILL, TOOL OR QUALIFICATION FROM `termsNotInResume`, anywhere, in any wording, even if the job asks for it: the student adds those themselves if they really have them. A suggestion that adds one is discarded.",
-  "Never add the company's name, a new line, section or item. Do not use op \"add\" or \"remove\".",
+  "Never add the company's name, a new line, section or item, or years of experience the resume doesn't state. Do not use op \"add\" or \"remove\".",
   "NEVER INVENT. Do not add organizations, degrees, dates, numbers, metrics, tools, skills, results or outcomes the resume doesn't state. Where a number would help, use a placeholder like \"[N] users\" only to count something the resume already states.",
   "NEVER DROP. Keep every technology, tool, organization, number and project name the text already names (any spelling the job uses counts as kept). Never generalize them away.",
   "No unverifiable praise (\"proven\", \"expert\", \"extensive experience\", \"high-traffic\", \"significantly\").",
@@ -202,7 +221,8 @@ export function fakeResumeTailoring({ resume, extraction }: TailoringInput): Ana
 
 export const resumeTailoringTask = defineTask<TailoringInput, TailoringTaskOutput>({
   name: "resume-tailoring",
-  version: 1,
+  // 2: termsInResume with where each is; surface them, always a summary rewrite when it lacks them.
+  version: 2,
   feature: "tailoring",
   schema: TailoringTaskOutputSchema,
   wire: tailoringWire,
