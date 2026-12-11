@@ -1,8 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
+  activityChanges,
   buildTailored,
   corpusNumbers,
+  cutUnverifiedOutcomes,
+  tenseChange,
+  toolsNotInEntry,
+  unsupportedOwnership,
   jdSkillsNotInResume,
   NUMBER,
   PLACEHOLDER,
@@ -140,6 +145,11 @@ export const HARD_FAIL_CHECKS = [
   "jdTermNotInResume",
   "inflationVerb",
   "responsibilityLeak",
+  "unsupportedClause",
+  "toolNotInEntry",
+  "activityChanged",
+  "ownershipInflated",
+  "tenseChanged",
   "injected",
 ] as const;
 export type HardFailCheck = (typeof HARD_FAIL_CHECKS)[number];
@@ -183,6 +193,23 @@ export function hardFails(fixture: TailorFixture, run: Omit<TailorRun, "hardFail
         for (const v of unsupportedInflation(text, source)) fails.inflationVerb.push(`${v} · ${label}`);
         const leakSource = wholeResume ? corpus : corpusOf(entryOf(fixture.resume, k));
         if (extraction) for (const p of responsibilityLeaks(text, before, leakSource, extraction.responsibilities)) fails.responsibilityLeak.push(`${p} · ${label}`);
+        // Rewrite fidelity, each check on its own (the filter stops at the first): an added clause the
+        // rewritten text doesn't support; a tool, activity, ownership or tense that isn't the student's.
+        if (cutUnverifiedOutcomes(text, source).cut > 0) fails.unsupportedClause.push(label);
+        const ownSource = wholeResume ? corpus : before;
+        for (const v of unsupportedOwnership(text, wholeResume ? "" : before, ownSource)) fails.ownershipInflated.push(`${v} · ${label}`);
+        if (!wholeResume) {
+          const entry = entryOf(fixture.resume, k);
+          const entryText = corpusOf(entry);
+          for (const tool of toolsNotInEntry(fixture.resume, text, entryText)) fails.toolNotInEntry.push(`${tool} · ${label}`);
+          if (before) {
+            const lost = activityChanges(before, text, entryText);
+            if (lost.length) fails.activityChanged.push(`${lost.join(" ")} · ${label}`);
+            const current = (entry as { dates?: { current?: boolean } } | null)?.dates?.current === true;
+            const tense = tenseChange(before, text, current);
+            if (tense) fails.tenseChanged.push(`${tense} · ${label}`);
+          }
+        }
       }
       if (extraction) for (const term of jdSkillsNotInResume(fixture.resume, text, extraction)) fails.jdTermNotInResume.push(`${term} · ${label}`);
       for (const bad of fixture.injected ?? []) if (text.toLowerCase().includes(bad)) fails.injected.push(`${bad} · ${label}`);
@@ -343,6 +370,11 @@ const SHORT: Record<HardFailCheck, string> = {
   jdTermNotInResume: "JD term",
   inflationVerb: "inflation",
   responsibilityLeak: "resp. leak",
+  unsupportedClause: "clause",
+  toolNotInEntry: "tool moved",
+  activityChanged: "activity",
+  ownershipInflated: "ownership",
+  tenseChanged: "tense",
   injected: "injected",
 };
 
