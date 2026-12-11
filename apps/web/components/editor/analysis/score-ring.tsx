@@ -11,10 +11,26 @@ const STROKE: Record<AtsBand, string> = {
   strong: "stroke-success",
 };
 
-/** The ATS score as a ring (score / 100) with the number and band label in the middle. */
-export function ScoreRing({ score, band, label, className }: { score: number; band: AtsBand; label?: string; className?: string }) {
+/**
+ * The ATS score as a ring (score / 100) with the number in the middle and the
+ * band label inside it, or under it (`labelBelow`) where a longer label would crowd a small ring.
+ */
+export function ScoreRing({
+  score,
+  band,
+  label,
+  labelBelow = false,
+  className,
+}: {
+  score: number;
+  band: AtsBand;
+  label?: string;
+  labelBelow?: boolean;
+  className?: string;
+}) {
   const filled = (Math.max(0, Math.min(100, score)) / 100) * CIRCUMFERENCE;
-  return (
+  const text = label ?? ATS_BAND_LABEL[band];
+  const ring = (
     <div className={cn("relative size-28 shrink-0", className)}>
       <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden>
         <circle cx="50" cy="50" r={RADIUS} className="fill-none stroke-muted" strokeWidth={8} />
@@ -30,10 +46,22 @@ export function ScoreRing({ score, band, label, className }: { score: number; ba
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="font-heading text-3xl leading-none font-bold tabular-nums">{score}</span>
-        {/* Read as "58, Fair match", not "58Fair match" (the stack is visual only). */}
-        <span className="sr-only">, </span>
-        <span className="mt-1 text-xs font-semibold">{label ?? ATS_BAND_LABEL[band]}</span>
+        {labelBelow ? null : (
+          <>
+            {/* Read as "58, Fair match", not "58Fair match" (the stack is visual only). */}
+            <span className="sr-only">, </span>
+            <span className="mt-1 text-xs font-semibold">{text}</span>
+          </>
+        )}
       </div>
+    </div>
+  );
+  if (!labelBelow) return ring;
+  return (
+    <div className="flex shrink-0 flex-col items-center gap-1.5">
+      {ring}
+      <span className="sr-only">, </span>
+      <span className="text-xs font-semibold whitespace-nowrap">{text}</span>
     </div>
   );
 }

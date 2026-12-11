@@ -70,7 +70,13 @@ export function MatchResult({
     <section aria-labelledby={headingId} className={cn("flex flex-col gap-5 rounded-xl border bg-card p-4 shadow-sm sm:p-6", className)}>
       <div className="flex items-center gap-4">
         {match.score !== null ? (
-          <ScoreRing score={match.score} band={matchBand(match.score)} label={MATCH_BAND_LABEL[matchBand(match.score)]} className="size-24" />
+          <ScoreRing
+            score={match.score}
+            band={matchBand(match.score)}
+            label={MATCH_BAND_LABEL[matchBand(match.score)]}
+            labelBelow
+            className="size-20 sm:size-24"
+          />
         ) : null}
         <div className="flex min-w-0 flex-col gap-1">
           <Heading id={headingId} className="font-heading text-lg font-bold">
@@ -118,17 +124,21 @@ export function MatchResult({
           note={
             missing.length > 0 ? (
               <>
-                We never add a skill for you. If you really have one of these, add it yourself where you used it.
+                <p>We never add a skill for you. If you really have one of these, add it yourself where you used it.</p>
                 {onAdd ? (
-                  <Button variant="outline" size="sm" className="mt-2 w-full sm:w-auto" onClick={onAdd}>
-                    <PlusIcon data-icon="inline-start" aria-hidden />
-                    Add it yourself
-                  </Button>
+                  <div className="mt-2">
+                    <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={onAdd}>
+                      <PlusIcon data-icon="inline-start" aria-hidden />
+                      Add it yourself
+                    </Button>
+                  </div>
                 ) : addHref ? (
-                  <Link href={addHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-2 w-full sm:w-auto")}>
-                    <PlusIcon data-icon="inline-start" aria-hidden />
-                    Add it yourself
-                  </Link>
+                  <div className="mt-2">
+                    <Link href={addHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-full sm:w-auto")}>
+                      <PlusIcon data-icon="inline-start" aria-hidden />
+                      Add it yourself
+                    </Link>
+                  </div>
                 ) : null}
               </>
             ) : null
