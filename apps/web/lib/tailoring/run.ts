@@ -9,6 +9,7 @@ import {
   jobRole,
   nextMonthlyReset,
   postFilterTailoring,
+  type ProposalsDebug,
   type Resume,
   type StoredJobAnalysis,
   StoredJobAnalysisSchema,
@@ -148,7 +149,7 @@ export async function runJobMatch({
 }
 
 export type ProposalsRunResult =
-  | { ok: true; suggestions: StoredSuggestion[]; dropped: number; dropReasons: DropReasons }
+  | { ok: true; suggestions: StoredSuggestion[]; dropped: number; dropReasons: DropReasons; debug?: ProposalsDebug }
   | { ok: false; error: string; code: string };
 
 /**
@@ -162,33 +163,52 @@ export async function runTailoringProposals({
   extraction,
   signal,
   onStep,
+  debug = false,
 }: {
   resume: Resume;
   extraction: JobExtraction;
   signal?: AbortSignal;
   onStep?: (step: AnalysisStep) => void;
+  /** Dev server only: return the rejected proposals with their reasons (content; never logged). */
+  debug?: boolean;
 }): Promise<ProposalsRunResult> {
   try {
     const result = await runAi(resumeTailoringTask, { resume, extraction }, {
       signal,
       onProgress: (step) => onStep?.(step === "reserved" ? "started" : step === "answered" ? "answered" : "checked"),
       postProcess: ({ suggestions, ...wire }: TailoringTaskOutput) => {
-        const filtered = postFilterTailoring(resume, suggestions, wire, extraction);
+        const filtered = postFilterTailoring(resume, suggestions, wire, extraction, { collectRejected: debug });
         return { data: filtered, droppedSuggestions: filtered.droppedSuggestions };
       },
     });
-    const { suggestions, dropReasons, droppedSuggestions, invalidTargets, neverInventChecks } = result.data;
+    const { suggestions, dropReasons, droppedSuggestions, invalidTargets, neverInventChecks, rejected } = result.data;
     // Counts only, never content.
     if (droppedSuggestions || dropReasons.unverifiedOutcome) {
       console.info("tailoring dropped suggestions", dropReasons, "invalid targets", invalidTargets, "never-invent checks", neverInventChecks);
     }
-    return { ok: true, suggestions: [...suggestions, ...tailoringReorders(resume, extraction)], dropped: droppedSuggestions, dropReasons };
+    return {
+      ok: true,
+      suggestions: [...suggestions, ...tailoringReorders(resume, extraction)],
+      dropped: droppedSuggestions,
+      dropReasons,
+      ...(debug ? { debug: debugList(rejected, droppedSuggestions) } : {}),
+    };
   } catch (error) {
     const code = aiErrorCode(error);
     if (code === "ai:cancelled") console.info("tailoring cancelled");
     else console.error("tailoring failed", code, aiErrorAttempts(error));
     return { ok: false, code, error: aiErrorMessage(error, nextMonthlyReset(new Date())) };
   }
+}
+
+const clip600 = (t: string | null) => (t === null ? null : t.slice(0, 600));
+
+/** The dev-only rejected list, clipped to what ProposalsDebugSchema accepts. */
+function debugList(rejected: ReturnType<typeof postFilterTailoring>["rejected"], dropped: number): ProposalsDebug {
+  return {
+    rejected: rejected.slice(0, 40).map((r) => ({ ...r, terms: r.terms.slice(0, 20).map((t) => t.slice(0, 600)), before: clip600(r.before), after: clip600(r.after) })),
+    wireDropped: Math.max(0, dropped - rejected.length),
+  };
 }
 
 /** A tailored copy's job title and company, for its PDF file name (undefined when unknown). */

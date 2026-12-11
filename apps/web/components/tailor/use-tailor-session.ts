@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type ProposalsDebug,
   type AcceptedChange,
   buildTailored,
   type JobExtraction,
@@ -82,6 +83,8 @@ export function useTailorSession({
   const proposalsReq = useTailorRequest(parseProposalsEvent);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  /** Dev server only: what the filter removed from the last tailoring and why (kept in memory, never stored). */
+  const [debug, setDebug] = useState<ProposalsDebug | null>(null);
   const savedRef = useRef(false);
 
   const { match, proposals } = session;
@@ -151,6 +154,7 @@ export function useTailorSession({
     }
     const done = await proposalsReq.start("/api/tailor/proposals", { resumeId, jobId: match.job.id });
     if (!done) return false;
+    setDebug(done.debug ?? null);
     update((prev) => ({
       ...prev,
       proposals: { jobId: match.job.id, suggestions: done.suggestions, dropped: done.dropped },
@@ -218,6 +222,7 @@ export function useTailorSession({
     proposalsReq,
     saving,
     saveError,
+    debug,
     setInput,
     check,
     tailor,

@@ -27,10 +27,12 @@ export async function POST(request: Request) {
       extraction: job.extraction,
       signal: request.signal,
       onStep: (step) => void send({ type: "progress", step }),
+      // The dev server lists what the filter removed and why; production never sends content.
+      debug: process.env.NODE_ENV !== "production",
     });
     await send(
       result.ok
-        ? { type: "done", suggestions: result.suggestions, dropped: result.dropped, dropReasons: result.dropReasons }
+        ? { type: "done", suggestions: result.suggestions, dropped: result.dropped, dropReasons: result.dropReasons, debug: result.debug }
         : { type: "error", error: result.error, code: result.code },
     );
   });

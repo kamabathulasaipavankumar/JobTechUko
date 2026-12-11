@@ -1,5 +1,5 @@
-import { postFilterAnalysis, type AnalysisWireDrops, type FilterOptions } from "../ai/suggestion-filter";
-import type { AnalysisSuggestion, DropReason } from "../ai/analysis";
+import { postFilterAnalysis, type AnalysisWireDrops, type ExtraDrop, type FilterOptions } from "../ai/suggestion-filter";
+import type { AnalysisSuggestion } from "../ai/analysis";
 import type { TextResumeEdit } from "../edits/schema";
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "./job";
@@ -56,14 +56,17 @@ export function unstatedYears(resume: Resume, text: string): string[] {
   });
 }
 
-/** The tailoring checks for one proposal. */
-export function tailoringDropReason(resume: Resume, edit: TextResumeEdit, extraction: JobExtraction): DropReason | null {
+/** The tailoring checks for one proposal, with the terms that failed. */
+export function tailoringDropReason(resume: Resume, edit: TextResumeEdit, extraction: JobExtraction): ExtraDrop | null {
   if (edit.op === "remove") return null;
-  if (unstatedYears(resume, edit.after).length > 0) return "neverInventNumber";
-  if (jdSkillsNotInResume(resume, edit.after, extraction).length > 0) return "jdSkillNotInResume";
+  const years = unstatedYears(resume, edit.after);
+  if (years.length > 0) return { reason: "neverInventNumber", terms: years };
+  const missing = jdSkillsNotInResume(resume, edit.after, extraction);
+  if (missing.length > 0) return { reason: "jdSkillNotInResume", terms: missing };
   const { section, field } = edit.target;
   const limit = section === "personal" && field === "headline" ? JD_TERM_LIMITS.headline : section === "summary" ? JD_TERM_LIMITS.summary : null;
-  if (limit !== null && jdTermsIn(edit.after, extraction).length > limit) return "jdStuffing";
+  const used = limit !== null ? jdTermsIn(edit.after, extraction) : [];
+  if (limit !== null && used.length > limit) return { reason: "jdStuffing", terms: used };
   return null;
 }
 
@@ -107,8 +110,14 @@ export function jobReason(reason: string, text: string, extraction: JobExtractio
 }
 
 /** postFilterAnalysis with the tailoring checks: used by the tailoring route and the eval harness. */
-export function postFilterTailoring(resume: Resume, suggestions: readonly AnalysisSuggestion[], wire: AnalysisWireDrops, extraction: JobExtraction) {
-  const result = postFilterAnalysis(resume, suggestions, wire, tailoringFilterOptions(resume, extraction));
+export function postFilterTailoring(
+  resume: Resume,
+  suggestions: readonly AnalysisSuggestion[],
+  wire: AnalysisWireDrops,
+  extraction: JobExtraction,
+  { collectRejected = false }: { collectRejected?: boolean } = {},
+) {
+  const result = postFilterAnalysis(resume, suggestions, wire, { ...tailoringFilterOptions(resume, extraction), collectRejected });
   return {
     ...result,
     suggestions: result.suggestions.map((s) =>

@@ -4,7 +4,7 @@ import { normalizeDashes } from "../edits/dashes";
 import { checkNeverDrop } from "../edits/never-drop";
 import { checkNeverInvent, emptyNeverInventCounts, type NeverInventCheck, type NeverInventCounts } from "../edits/never-invent";
 import { isAddedItem, isBadRewrite } from "../edits/rewrite-rules";
-import type { TextResumeEdit } from "../edits/schema";
+import type { EditTarget, TextResumeEdit } from "../edits/schema";
 import { checkUnverifiedClaims } from "../edits/unverified-claims";
 import { trimUnverifiedOutcome } from "../edits/unverified-outcomes";
 import type { Resume } from "../schemas/resume";
@@ -30,10 +30,30 @@ type TextSuggestion = TextResumeEdit & { priority?: SuggestionPriority };
  * - `sameTerm` lets never-drop accept another spelling of a kept term
  */
 export type FilterOptions = {
-  extraCheck?: (resume: Resume, edit: TextResumeEdit) => DropReason | null;
+  /** A reason, or a reason with the terms that caused it (for the rejected list). */
+  extraCheck?: (resume: Resume, edit: TextResumeEdit) => DropReason | ExtraDrop | null;
   allow?: (edit: TextResumeEdit) => string | undefined;
   /** never-drop: another spelling of a term counts as keeping it (tailoring: TERM_ALIASES). */
   sameTerm?: (term: string, entry: string) => boolean;
+  /**
+   * Also return every rejected proposal with its reason and the terms that
+   * caused it (`rejected`). CONTENT: only for the dev server's debug list and
+   * the eval report, never for logs, storage or production responses.
+   */
+  collectRejected?: boolean;
+};
+
+export type ExtraDrop = { reason: DropReason; terms: string[] };
+
+/** A proposal the filter removed, with why (collectRejected only). */
+export type RejectedProposal = {
+  reason: DropReason;
+  /** What the check found: the invented or dropped terms, the praise word, the JD skill, the invalid-target kind. */
+  terms: string[];
+  op: string;
+  target: EditTarget;
+  before: string | null;
+  after: string | null;
 };
 
 /**
@@ -69,26 +89,38 @@ export function filterSuggestions(resume: Resume, suggestions: readonly Analysis
   const reasons = emptyDropReasons();
   const invalidTargets = emptyInvalidTargetCounts();
   const neverInventChecks = emptyNeverInventCounts();
+  const rejected: RejectedProposal[] = [];
   suggestions.forEach((suggestion, i) => {
     // Dashes first: models write U+2011 "real‑time" and U+2013/U+2212 for "-"; every check and the kept text use "-".
     const normalized = withPlainDashes(suggestion);
     // Repair a wrong item id when the expected text pins down exactly one item (never a guess).
     const resolved = resolveEditItem(resume, { ...normalized, id: `s${i + 1}` } as TextSuggestion);
-    const count = (reason: DropReason, edit: TextResumeEdit, checks: readonly NeverInventCheck[] = []) => {
+    const count = (reason: DropReason, edit: TextResumeEdit, checks: readonly NeverInventCheck[] = [], terms: readonly string[] = []) => {
       reasons[reason]++;
-      if (reason === "invalidTarget") invalidTargets[diagnoseEdit(resume, edit) ?? "invalidResult"]++;
+      const invalid = reason === "invalidTarget" ? (diagnoseEdit(resume, edit) ?? "invalidResult") : null;
+      if (invalid) invalidTargets[invalid]++;
       for (const check of checks) neverInventChecks[check]++;
+      if (options.collectRejected) {
+        rejected.push({
+          reason,
+          terms: invalid ? [invalid] : [...terms],
+          op: edit.op,
+          target: edit.target,
+          before: typeof edit.before === "string" ? edit.before : null,
+          after: typeof edit.after === "string" ? edit.after : null,
+        });
+      }
     };
     // Target and shape first: these are counted under their real problem, before any text check.
     const shape = shapeReason(resume, resolved);
     if (shape) return count(shape, resolved);
     const outcome = trimUnverifiedOutcome(resume, resolved);
     // Nothing but an outcome clause.
-    if (outcome.status === "empty") return count("unverifiedOutcome", resolved);
+    if (outcome.status === "empty") return count("unverifiedOutcome", resolved, [], ["only an outcome the resume doesn't state"]);
     const edit = outcome.status === "cut" ? outcome.edit : resolved;
     const key = JSON.stringify([edit.op, edit.target.section, edit.target.itemId, edit.target.field, edit.before ?? edit.after]);
-    const { reason, checks } = dropReason(resume, edit, seen.has(key), options);
-    if (reason) return count(reason, edit, checks);
+    const { reason, checks, terms } = dropReason(resume, edit, seen.has(key), options);
+    if (reason) return count(reason, edit, checks, terms);
     if (outcome.status === "cut") reasons.unverifiedOutcome++;
     seen.add(key);
     kept.push(edit);
@@ -98,7 +130,10 @@ export function filterSuggestions(resume: Resume, suggestions: readonly Analysis
   const shown = new Set(capped.slice(0, MAX_SUGGESTIONS));
   reasons.overLimit += capped.length - shown.size;
   const final: StoredSuggestion[] = kept.filter((k) => shown.has(k));
-  return { kept: final, dropped: suggestions.length - final.length, reasons, invalidTargets, neverInventChecks };
+  if (options.collectRejected) {
+    for (const k of kept) if (!shown.has(k)) rejected.push({ reason: "overLimit", terms: [], op: k.op, target: k.target, before: k.before ?? null, after: k.after ?? null });
+  }
+  return { kept: final, dropped: suggestions.length - final.length, reasons, invalidTargets, neverInventChecks, rejected };
 }
 
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
@@ -110,18 +145,20 @@ function withPlainDashes(s: AnalysisSuggestion): AnalysisSuggestion {
   return out as AnalysisSuggestion;
 }
 
-type Drop = { reason: DropReason | null; checks: readonly NeverInventCheck[] };
+type Drop = { reason: DropReason | null; checks: readonly NeverInventCheck[]; terms: readonly string[] };
 
 function dropReason(resume: Resume, edit: TextResumeEdit, duplicate: boolean, options: FilterOptions): Drop {
-  const drop = (reason: DropReason | null, checks: readonly NeverInventCheck[] = []): Drop => ({ reason, checks });
+  const drop = (reason: DropReason | null, checks: readonly NeverInventCheck[] = [], terms: readonly string[] = []): Drop => ({ reason, checks, terms });
   const shape = shapeReason(resume, edit);
   if (shape) return drop(shape);
   const extra = options.extraCheck?.(resume, edit);
-  if (extra) return drop(extra);
+  if (extra) return typeof extra === "string" ? drop(extra) : drop(extra.reason, [], extra.terms);
   const invent = checkNeverInvent(resume, edit, { allow: options.allow?.(edit) });
-  if (!invent.ok) return drop(invent.reason === "number" ? "neverInventNumber" : "neverInventTerm", invent.checks);
-  if (!checkUnverifiedClaims(resume, edit).ok) return drop("unverifiedClaim");
-  if (!checkNeverDrop(resume, edit, { sameTerm: options.sameTerm }).ok) return drop("neverDrop");
+  if (!invent.ok) return drop(invent.reason === "number" ? "neverInventNumber" : "neverInventTerm", invent.checks, invent.found);
+  const claims = checkUnverifiedClaims(resume, edit);
+  if (!claims.ok) return drop("unverifiedClaim", [], claims.found);
+  const kept = checkNeverDrop(resume, edit, { sameTerm: options.sameTerm });
+  if (!kept.ok) return drop("neverDrop", [], kept.dropped);
   // Last, so a bad proposal is counted under its real problem, not as a repeat.
   return drop(duplicate ? "duplicate" : null);
 }
@@ -177,6 +214,8 @@ export function postFilterAnalysis(
     dropReasons,
     invalidTargets: addInvalidTargets(filtered.invalidTargets, wire.discarded),
     neverInventChecks: filtered.neverInventChecks,
+    /** Empty unless options.collectRejected (dev and eval only: content). */
+    rejected: filtered.rejected,
     droppedSuggestions: filtered.dropped + totalDropped(wire.discarded) + wire.addedItems + wire.overLimit,
   };
 }

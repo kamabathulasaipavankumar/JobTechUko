@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import type { TailoringContext } from "@/lib/tailoring/context";
 import { cn } from "@/lib/utils";
 import { JobForm } from "./job-form";
+import { FilteredDebug } from "./filtered-debug";
 import { SaveTailored } from "./save-tailored";
 import { TailorCards } from "./tailor-cards";
 import { TailoredCopies } from "./tailored-copies";
@@ -283,6 +284,7 @@ export function BaseTailoring({
                 onHighlight={onHighlight}
                 onShowInPreview={onShowInPreview}
               />
+              <FilteredDebug debug={t.debug} />
             </section>
           ) : (
             <TailorAction

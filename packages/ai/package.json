@@ -10,7 +10,8 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "eval": "vitest run --config eval/vitest.config.ts"
+    "eval": "vitest run --config eval/vitest.config.ts run.eval",
+    "eval:tailor": "vitest run --config eval/vitest.config.ts tailor.eval"
   },
   "dependencies": {
     "@ai-sdk/google": "4.0.122",
