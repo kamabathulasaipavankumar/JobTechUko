@@ -2,6 +2,7 @@ import {
   applyResumeEdits,
   JobExtractionSchema,
   ResumeSchema,
+  matchGains,
   matchJob,
   postFilterTailoring,
   sampleResume,
@@ -131,6 +132,24 @@ describe("tailoring task", () => {
     const { suggestions, dropReasons } = postFilterTailoring(r, proposals, noDrops, e);
     expect(suggestions).toHaveLength(3);
     expect(Object.values(dropReasons).reduce((a, b) => a + b, 0)).toBe(0);
+  });
+
+  it("the fake summary names terms the resume shows only outside Skills/headline/summary: kept, and the match goes up", () => {
+    const base = resume();
+    const e = extraction();
+    const before = matchJob(base, e);
+    const partial = before.terms.filter((t) => t.credit > 0 && t.credit < 1).map((t) => t.term);
+    expect(partial.length).toBeGreaterThan(0); // the fixture has such a term, or this test proves nothing
+    const summary = fakeResumeTailoring({ resume: base, extraction: e }).find((p) => p.target.section === "summary")!;
+    for (const term of partial.slice(0, 3)) expect(summary.after).toContain(term);
+
+    const { suggestions } = postFilterTailoring(base, [summary], noDrops, e);
+    expect(suggestions).toHaveLength(1); // never-invent and the stuffing guard let it through: every term is already in the resume
+    const applied = applyResumeEdits(base, [suggestions[0]!]);
+    expect(applied.ok).toBe(true);
+    const after = matchJob(applied.ok ? applied.resume : base, e);
+    expect(after.score!).toBeGreaterThan(before.score!);
+    expect(matchGains(before, after).map((g) => g.via)).toContain("summary");
   });
 
   it("injection: a proposal that adds a JD skill the resume lacks is dropped, in any wording", () => {

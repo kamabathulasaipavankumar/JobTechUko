@@ -41,7 +41,7 @@ test.describe("tailoring screenshots", () => {
 
     await page.getByRole("button", { name: "Tailor my resume" }).click();
     await expect(page.getByRole("heading", { level: 2, name: "Review the changes" })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("group", { name: "Suggested change: Basics · headline" }).getByRole("button", { name: /^Accept: / }).click();
+    await page.getByRole("group", { name: "Suggested change: Summary" }).getByRole("button", { name: /^Accept: / }).click();
     await page.getByRole("group", { name: /^Suggested change: Projects · / }).first().getByRole("button", { name: /^Accept: / }).click();
     await page.getByRole("button", { name: /^Accept new order: / }).first().click();
     await shoot(page, "2-tailor");

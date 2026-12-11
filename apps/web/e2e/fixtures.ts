@@ -352,7 +352,9 @@ export const TAILOR_RESUME = Object.freeze({
   summary: "Final-year student who builds web apps with JavaScript",
   skills: ["Python", "SQL", "JavaScript", "ReactJS", "HTML", "CSS", "Git"],
   project: "CampusConnect",
-  bullets: ["Designed the database schema in SQL for 300 campus events", "Built the event pages in ReactJS and JavaScript"],
+  // REST APIs (a JD must-have) only in a bullet: partial credit, so the fake summary proposal
+  // that names it raises the match honestly.
+  bullets: ["Designed the database schema in SQL and wrote REST APIs for 300 campus events", "Built the event pages in ReactJS and JavaScript"],
 });
 
 /** A fictional fresher JD: React, TypeScript and Redux asked for; Next.js and Jest nice to have. */

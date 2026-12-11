@@ -5,6 +5,7 @@ import {
   JD_TERM_LIMITS,
   emptyInvalidTargetCounts,
   jobTerms,
+  matchJob,
   relevance,
   resumeHasTerm,
   termVariants,
@@ -94,6 +95,9 @@ const tailoringWire: WireFormat<TailoringTaskOutput> = {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const stripEnd = (s: string) => s.trim().replace(/[.!;,\s]+$/, "");
+/** "A", "A and B", "A, B and C" */
+const listTerms = (terms: readonly string[]) =>
+  terms.length <= 1 ? (terms[0] ?? "") : `${terms.slice(0, -1).join(", ")} and ${terms[terms.length - 1]}`;
 
 /** `text` with the first spelling of `term` it uses replaced by `jdTerm`, or null when it already uses the JD's spelling. */
 function useJdSpelling(text: string, term: string): string | null {
@@ -168,14 +172,27 @@ export function fakeResumeTailoring({ resume, extraction }: TailoringInput): Ana
       priority: "medium",
     });
   }
+  // The summary: the job's terms the resume already shows, but only outside Skills, the headline
+  // and the summary (partial credit), named in the summary (an honest gain), then the role.
   const summary = resume.summary?.trim() ?? "";
-  if (role && summary && !summary.toLowerCase().includes(role.toLowerCase())) {
+  const partial = matchJob(resume, extraction)
+    .terms.filter((t) => t.credit > 0 && t.credit < 1)
+    .slice(0, 3)
+    .map((t) => t.term);
+  const roleMissing = Boolean(role) && !summary.toLowerCase().includes(role!.toLowerCase());
+  if (summary && (partial.length > 0 || roleMissing)) {
+    const parts = [stripEnd(summary)];
+    if (partial.length > 0) parts.push(`Has worked with ${listTerms(partial)}`);
+    if (roleMissing) parts.push(`Looking for a ${role} role`);
     out.push({
       op: "replace",
       target: { section: "summary", field: "summary" },
       before: resume.summary!,
-      after: `${stripEnd(summary)}. Looking for a ${role} role.`,
-      reason: `Ends your summary with the role you're applying for.`,
+      after: `${parts.join(". ")}.`,
+      reason:
+        partial.length > 0
+          ? `Names ${listTerms(partial)}, which your resume already shows, where recruiters look first.`
+          : "Ends your summary with the role you're applying for.",
       priority: "medium",
     });
   }
