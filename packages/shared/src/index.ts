@@ -3,6 +3,7 @@ export * from "./brand";
 export * from "./fixtures/sample-resume";
 export * from "./fixtures/weak-sample-resume";
 export * from "./fixtures/sample-resume-text";
+export * from "./fixtures/ui-engineer-job";
 export * from "./resume-factory";
 export * from "./format/resume-format";
 export * from "./format/contact";

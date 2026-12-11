@@ -1,6 +1,18 @@
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "./job";
-import { findTerm, isAnyDegreeTerm, isDegreeTerm, isGenericTerm, isSoftSkill, resumePlaces, termKey, textHasTerm, type ResumePlace } from "./terms";
+import {
+  degreeToken,
+  findTerm,
+  isAnyDegreeTerm,
+  isDegreeTerm,
+  isGenericTerm,
+  isSoftSkill,
+  resumePlaces,
+  termAlternatives,
+  termKey,
+  textHasTerm,
+  type ResumePlace,
+} from "./terms";
 
 /**
  * The match score (Step 2.5): how well a resume covers a JD's terms, computed
@@ -21,6 +33,9 @@ import { findTerm, isAnyDegreeTerm, isDegreeTerm, isGenericTerm, isSoftSkill, re
  *   education requirement ("B.Tech / BCA / M.Tech"), in the highest group
  *   any of them had, met (credit 1) when Education has any of them; "a
  *   bachelor's degree" is met by any undergraduate or postgraduate degree.
+ * - alternatives in one term ("CSS3/SCSS", "Jenkins / GitHub Actions / Azure
+ *   DevOps", "data visualization libraries (AmCharts, D3.js)"; termAlternatives)
+ *   are ONE requirement, met by ANY part; credit is the best part's.
  * - fewer than MIN_SCORABLE_TERMS scorable terms: no score ("Not enough
  *   technical terms to score").
  *
@@ -28,7 +43,10 @@ import { findTerm, isAnyDegreeTerm, isDegreeTerm, isGenericTerm, isSoftSkill, re
  * soft-skill list change: stored scores with an older version are recomputed
  * (or labelled as such).
  */
-export const SCORE_VERSION = 3; // 2: "React JS" / "Node JS" spellings match; 3: generic words unscored, degree alternatives one term
+// 2: "React JS" / "Node JS" spellings match; 3: generic words unscored, degree alternatives one term;
+// 4: alternatives ("CSS3/SCSS") met by any part, longest match first ("React" not inside "React Testing
+// Library"), word forms of concept words, ways of working unscored, experience requirements apart.
+export const SCORE_VERSION = 4;
 export const MIN_SCORABLE_TERMS = 3;
 export const TERM_WEIGHTS = Object.freeze({ mustHave: 3, keyword: 2, niceToHave: 1 });
 export const PLACE_CREDIT = Object.freeze({ prominent: 1, other: 0.6 });
@@ -90,17 +108,20 @@ export function jobTerms(extraction: JobExtraction): { scorable: JobTerm[]; soft
       const key = termKey(term);
       if (!key || seen.has(key)) continue;
       seen.add(key);
+      const parts = termAlternatives(term);
       if (isSoftSkill(term)) soft.push(term);
       else if (isGenericTerm(term)) generic.push(term);
-      else if (isDegreeTerm(term)) {
+      else if (parts.every(isDegreeTerm)) {
+        // "B.E. in Computer Science" is met by a B.E.: the degree is what's checked.
+        const spellings = parts.map((p) => (isAnyDegreeTerm(p) ? p : (degreeToken(p) ?? p)));
         if (degree) {
-          degree.spellings.push(term);
-          degree.term = degree.spellings.join(" / ");
+          degree.spellings.push(...spellings);
+          degree.term = `${degree.term} / ${term}`;
         } else {
-          degree = { term, key: "degree", group, spellings: [term] };
+          degree = { term, key: "degree", group, spellings };
           scorable.push(degree);
         }
-      } else scorable.push({ term, key, group, spellings: [term] });
+      } else scorable.push({ term, key, group, spellings: parts });
     }
   }
   return { scorable, soft, generic };
@@ -124,7 +145,8 @@ export function matchJob(resume: Resume, extraction: JobExtraction): JobMatch {
       const found = degreePlaces(resume, places, spellings);
       return { term, key, group, spellings, weight: TERM_WEIGHTS[group], credit: found.length > 0 ? 1 : 0, places: found };
     }
-    const found = findTerm(places, term);
+    // Any alternative meets it: the places of every part that's found.
+    const found = places.filter((p) => spellings.some((s) => textHasTerm(p.text, s)));
     const credit = found.length === 0 ? 0 : found.some((p) => p.prominent) ? PLACE_CREDIT.prominent : PLACE_CREDIT.other;
     return { term, key, group, spellings, weight: TERM_WEIGHTS[group], credit, places: found };
   });

@@ -48,6 +48,8 @@ export const TERM_ALIASES: readonly (readonly string[])[] = Object.freeze([
   ["object-oriented programming", "object oriented programming", "oop", "oops"],
   ["data structures and algorithms", "data structures & algorithms", "dsa"],
   ["unit testing", "unit tests"],
+  ["react testing library", "rtl", "testing library"],
+  ["npm", "node package manager"],
   ["responsive design", "responsive web design", "responsive ui"],
   ["user interface", "ui"],
   ["user experience", "ux"],
@@ -100,7 +102,17 @@ const ANY_DEGREE = /\b(bachelor'?s?( degree)?|master'?s? degree|masters? of|(any
 /** Is this JD term a degree (a specific one, or "a bachelor's degree")? */
 export function isDegreeTerm(term: string): boolean {
   const t = normalizeTerm(term);
-  return DEGREE_TERMS.has(t) || ANY_DEGREE.test(t);
+  return DEGREE_TERMS.has(t) || ANY_DEGREE.test(t) || degreeToken(t) !== null;
+}
+
+/** The degree a term starts with ("B.E. in Computer Science" -> "b.e."), or null. */
+export function degreeToken(term: string): string | null {
+  const t = normalizeTerm(term);
+  if (DEGREE_TERMS.has(t)) return t;
+  for (const d of [...DEGREE_TERMS].sort((a, b) => b.length - a.length)) {
+    if (d.length > 2 && (t.startsWith(`${d} `) || t.startsWith(`${d.replace(/\.$/, "")} `))) return d;
+  }
+  return null;
 }
 
 /** "Bachelor's degree", "any graduate": a degree requirement any UG or PG degree meets. */
@@ -190,15 +202,80 @@ export function isSoftSkill(term: string): boolean {
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * Whole-term match. Long spellings: case-insensitive, not inside a longer
+ * Terms that read as one, so ONE requirement ("CI/CD", "TCP/IP"): never split
+ * into alternatives. Every TERM_ALIASES spelling counts too. Lowercase.
+ */
+const NO_SPLIT: ReadonlySet<string> = new Set(["ci/cd", "tcp/ip", "pl/sql", "a/b testing", "ui/ux", "i/o", "input/output", "client/server", "24/7", "r&d", "b2b", "b2c"]);
+
+/** "libraries", "tools": the category word in "data visualization libraries (AmCharts, D3.js)". */
+const CATEGORY_WORDS = /\s+(libraries|library|tools|tool|frameworks|framework|platforms|platform|technologies|technology|languages|language)$/;
+
+/**
+ * A JD term's alternatives: every spelling that meets it on its own.
+ * "CSS3/SCSS", "NPM/Yarn", "Jenkins / GitHub Actions / Azure DevOps",
+ * "Java or Kotlin" and "data visualization libraries (AmCharts, D3.js)" are
+ * ONE requirement each, met when the resume has ANY of the parts (for the
+ * last: "data visualization", "AmCharts" or "D3.js"). Split on "/", ",",
+ * " or " and parentheses; never inside a term that reads as one ("CI/CD",
+ * any TERM_ALIASES spelling). " and " is not split: "HTML and CSS" asks for
+ * both. Returns [term] when there's nothing to split.
+ */
+export function termAlternatives(term: string): string[] {
+  const whole = term.trim();
+  const keep = (t: string) => NO_SPLIT.has(normalizeTerm(t)) || ALIASES.has(normalizeTerm(t));
+  if (!whole || keep(whole)) return [whole];
+  const parts: string[] = [];
+  // "X (A, B)": the head without its category word, then the examples.
+  const paren = /^(.*?)\(([^()]*)\)(.*)$/.exec(whole);
+  const pieces = paren ? [paren[1]!.trim().replace(CATEGORY_WORDS, ""), paren[2]!, paren[3]!] : [whole];
+  for (const piece of pieces) {
+    for (const p of piece.split(/\s*,\s*|\s+or\s+/i)) {
+      const t = p.trim();
+      if (!t) continue;
+      if (keep(t) || !t.includes("/")) parts.push(t);
+      else parts.push(...t.split(/\s*\/\s*/).map((x) => x.trim()).filter(Boolean));
+    }
+  }
+  const unique = [...new Map(parts.filter((p) => /[a-z0-9]/i.test(p)).map((p) => [normalizeTerm(p), p])).values()];
+  return unique.length > 0 ? unique : [whole];
+}
+
+/**
+ * Names that hold a shorter term but are a different thing: "React" is not
+ * found inside "React Testing Library", nor "Azure" inside "Azure DevOps".
+ * Matching takes the longest name first and consumes it (textHasTerm).
+ * Lowercase; a name that implies the shorter one ("Spring Boot" -> Spring,
+ * "CI/CD migrations" -> CI/CD) doesn't belong here.
+ */
+export const COMPOUND_NAMES: readonly string[] = Object.freeze([
+  "react testing library", "react native", "azure devops", "spring security", "angular material", "material ui", "vue test utils",
+  "visual studio code", "node-red",
+]);
+
+/** `text` with every compound name that holds the searched term (and isn't a spelling of it) blanked out. */
+function consumeCompounds(text: string, variants: readonly string[]): string {
+  let out = text;
+  for (const name of COMPOUND_NAMES) {
+    if (variants.some((v) => v.includes(name) || name === v)) continue;
+    if (!variants.some((v) => name.includes(v))) continue;
+    out = out.replace(new RegExp(`(^|[^a-z0-9])${escapeRe(name)}(?=$|[^a-z0-9])`, "gi"), (m, lead: string) => lead + " ".repeat(m.length - lead.length));
+  }
+  return out;
+}
+
+/**
+ * Whole-term match (a compound name such as "React Testing Library" is
+ * consumed first, so "React" isn't found inside it). Long spellings: case-insensitive, not inside a longer
  * word. Spellings of 1-2 characters ("C", "R", "AI", "JS") are matched in
  * the ORIGINAL case only and never next to +, #, & or . ("C" isn't found in
  * "C++" or "R&D"), so they don't match random letters.
  */
 export function textHasTerm(text: string, term: string): boolean {
-  const plain = normalizeDashes(text);
+  const variants = termVariants(term);
+  // Longest name first: "React" isn't found inside "React Testing Library".
+  const plain = consumeCompounds(normalizeDashes(text), variants);
   const lower = plain.toLowerCase();
-  return termVariants(term).some((v) => {
+  return variants.some((v) => {
     if (v.replace(/[^a-z0-9]/g, "").length <= 2) {
       // The upper-case form ("AI", "C#") and the JD's own spelling when it is this variant.
       const exact = new Set([v.toUpperCase(), term.trim()].filter((s) => normalizeTerm(s) === v));
