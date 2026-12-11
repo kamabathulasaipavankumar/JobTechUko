@@ -1,6 +1,6 @@
 "use client";
 
-import { STRENGTH_BAND_LABEL } from "@jobtechuko/shared";
+import { ATS_BAND_LABEL, atsBand } from "@jobtechuko/shared";
 import { ResumeTemplate, getTemplateSpec } from "@jobtechuko/templates";
 import {
   CircleAlertIcon,
@@ -379,17 +379,17 @@ function TitleLink({ item, className, children }: { item: DashboardItem; classNa
   );
 }
 
-function StrengthText({ item }: { item: DashboardItem }) {
-  return item.card ? (
+/** The one score students see: the ATS score, as in the editor (strength stays internal). */
+function ScoreText({ item }: { item: DashboardItem }) {
+  return item.atsScore !== null ? (
     <span className="sr-only">
-      Strength {item.card.strength} out of 100, {STRENGTH_BAND_LABEL[item.card.band]}.
+      ATS score {item.atsScore} out of 100, {ATS_BAND_LABEL[atsBand(item.atsScore)]}.
     </span>
   ) : null;
 }
 
 export function ResumeCard({ item, latest, index }: { item: DashboardItem; latest?: boolean; index: number }) {
   const { busy, renaming, setRenaming, menu, dialogs } = useCardActions(item);
-  const card = item.card;
   return (
     <article
       aria-busy={busy || undefined}
@@ -401,26 +401,26 @@ export function ResumeCard({ item, latest, index }: { item: DashboardItem; lates
       )}
       style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
     >
-      {/* Thumbnail with the strength ring over its corner and the band under it. */}
+      {/* Thumbnail with the ATS score ring over its corner and the band under it. */}
       <div className="relative self-start pb-4 [grid-area:thumb]">
         <Thumb item={item} />
-        {card ? (
+        {item.atsScore !== null ? (
           <span aria-hidden className="absolute -right-3 bottom-0 flex flex-col items-center">
             <span className="rounded-full bg-card p-0.5 shadow-sm">
-              <ProgressRing value={card.strength} size={48} stroke={4.5} band={card.band}>
+              <ProgressRing value={item.atsScore} size={48} stroke={4.5} band={atsBand(item.atsScore)}>
                 <span className="flex flex-col items-center leading-none">
-                  <span className="text-[0.5rem] font-semibold text-muted-foreground">Strength</span>
-                  <span className="font-heading text-sm font-bold tabular-nums">{card.strength}</span>
+                  <span className="text-[0.5rem] font-semibold text-muted-foreground">ATS</span>
+                  <span className="font-heading text-sm font-bold tabular-nums">{item.atsScore}</span>
                 </span>
               </ProgressRing>
             </span>
             <span
               className={cn(
                 "-mt-1.5 rounded-full px-1.5 py-px text-[0.65rem] font-semibold whitespace-nowrap shadow-xs",
-                BAND_BADGE[card.band],
+                BAND_BADGE[atsBand(item.atsScore)],
               )}
             >
-              {STRENGTH_BAND_LABEL[card.band]}
+              {ATS_BAND_LABEL[atsBand(item.atsScore)]}
             </span>
           </span>
         ) : null}
@@ -437,7 +437,7 @@ export function ResumeCard({ item, latest, index }: { item: DashboardItem; lates
             </TitleLink>
           </h3>
         )}
-        <StrengthText item={item} />
+        <ScoreText item={item} />
         <p className="text-xs text-muted-foreground">
           <Updated item={item} />
         </p>
@@ -490,7 +490,7 @@ export function ResumeRow({ item, latest }: { item: DashboardItem; latest?: bool
             <TitleLink item={item}>{item.title}</TitleLink>
           </h3>
         )}
-        <StrengthText item={item} />
+        <ScoreText item={item} />
         <p className="truncate text-xs text-muted-foreground">
           {card ? `${getTemplateSpec(card.templateId).label} · ` : ""}
           {item.pages !== null ? `${pagesLabel(item.pages)} · ` : ""}
@@ -508,13 +508,13 @@ export function ResumeRow({ item, latest }: { item: DashboardItem; latest?: bool
           </span>
         ) : null}
       </div>
-      {card ? (
+      {item.atsScore !== null ? (
         <span aria-hidden className="flex items-center gap-2">
-          <ProgressRing value={card.strength} size={36} stroke={4} band={card.band}>
-            <span className="text-xs font-bold tabular-nums">{card.strength}</span>
+          <ProgressRing value={item.atsScore} size={36} stroke={4} band={atsBand(item.atsScore)}>
+            <span className="text-xs font-bold tabular-nums">{item.atsScore}</span>
           </ProgressRing>
-          <span className={cn("hidden rounded-full px-2 py-0.5 text-xs font-semibold sm:inline", BAND_BADGE[card.band])}>
-            {STRENGTH_BAND_LABEL[card.band]}
+          <span className={cn("hidden rounded-full px-2 py-0.5 text-xs font-semibold sm:inline", BAND_BADGE[atsBand(item.atsScore)])}>
+            ATS {ATS_BAND_LABEL[atsBand(item.atsScore)]}
           </span>
         </span>
       ) : null}

@@ -23,8 +23,8 @@ describe("dashboardInsights", () => {
     ]);
     expect(rows.map((r) => [r.text, r.where, r.href])).toEqual([
       ["Fill 2 placeholders", "Frontend", "/resume/b?fill=1"],
-      ["Add your degree", "2 resumes · up to +8 pts", "/resume/a?section=education"],
-      ["Add a summary", "Backend · +5 pts", "/resume/a?section=education"],
+      ["Add your degree", "2 resumes", "/resume/a?section=education"],
+      ["Add a summary", "Backend", "/resume/a?section=education"],
     ]);
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
   });

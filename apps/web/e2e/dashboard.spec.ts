@@ -55,7 +55,7 @@ test.describe("dashboard", () => {
       await page.waitForURL("**/dashboard");
       const card = page.getByRole("article").filter({ hasText: "Untitled resume" });
       await expect(card).toBeVisible();
-      await expect(card.getByText(/^Strength \d+ out of 100, (Strong|Good|Needs work)\.$/)).toBeAttached();
+      await expect(card.getByText(/^ATS score \d+ out of 100, (Strong|Good|Needs work)\.$/)).toBeAttached();
       await expect(card.getByText("1 placeholder to fill")).toBeVisible();
       await expect(card.getByText("1 page", { exact: true })).toBeVisible();
       await expect(card.getByText("Classic", { exact: true })).toBeVisible();

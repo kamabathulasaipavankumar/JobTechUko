@@ -11,10 +11,10 @@ import {
   parseStoredResume,
   readResumeCard,
   storedPageCount,
-  strengthBand,
+  atsBand,
   type DashboardQuery,
   type ResumeCard,
-  type StrengthBand,
+  type AtsBand,
 } from "@jobtechuko/shared";
 import { z } from "zod";
 import { notFound } from "next/navigation";
@@ -100,8 +100,11 @@ export async function listResumes(query: DashboardQuery): Promise<{ items: Resum
   else if (query.kind === "tailored") request = request.not("job_id", "is", null);
   if (query.filter === "recent") {
     request = request.gte("updated_at", new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString());
-  } else if (query.filter === "strong" || query.filter === "needs_work") {
-    request = request.eq("card->>band", query.filter);
+  } else if (query.filter === "strong") {
+    // The ATS score's bands (atsBand): the one score the dashboard shows.
+    request = request.gte("ats_score", 80);
+  } else if (query.filter === "needs_work") {
+    request = request.lt("ats_score", 60);
   }
   request =
     query.sort === "name"
@@ -166,9 +169,12 @@ export type DashboardStats = {
   total: number;
   /** Most recently changed resume. */
   latest: { id: string; title: string } | null;
-  /** Highest strength (null until any card exists). */
+  /** Highest strength (null until any card exists): internal, for Getting started only. */
   best: { id: string; strength: number } | null;
-  bands: Record<StrengthBand, number>;
+  /** Highest ATS score: the score the dashboard shows. */
+  bestAts: { id: string; score: number } | null;
+  /** Resumes per ATS band. */
+  bands: Record<AtsBand, number>;
   /** Mean of the rule-based ATS scores, and the resume with the lowest one. */
   averageAts: number | null;
   lowestAts: { id: string; score: number } | null;
@@ -203,6 +209,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     total: data.length,
     latest: data[0] ? { id: data[0].id, title: data[0].title } : null,
     best: null,
+    bestAts: null,
     bands: { strong: 0, good: 0, needs_work: 0 },
     averageAts: null,
     lowestAts: null,
@@ -218,14 +225,13 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     const strength = num(row.strength);
     const placeholders = num(row.placeholders) ?? 0;
     if (strength !== null && num(row.v) !== null) {
-      // The stored band caps at Good with placeholders; recompute it the same way.
-      const band = strengthBand(strength);
-      stats.bands[placeholders > 0 && band === "strong" ? "good" : band] += 1;
       if (!stats.best || strength > stats.best.strength) stats.best = { id: row.id, strength };
       if (row.base_resume_id === null && (!bestBase || strength > bestBase.strength)) bestBase = { id: row.id, strength };
     }
     stats.placeholders += placeholders;
     if (row.ats_score !== null) {
+      stats.bands[atsBand(row.ats_score)] += 1;
+      if (!stats.bestAts || row.ats_score > stats.bestAts.score) stats.bestAts = { id: row.id, score: row.ats_score };
       atsSum += row.ats_score;
       atsCount += 1;
       if (!stats.lowestAts || row.ats_score < stats.lowestAts.score) stats.lowestAts = { id: row.id, score: row.ats_score };

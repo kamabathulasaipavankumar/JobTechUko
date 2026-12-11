@@ -1,4 +1,4 @@
-import { STRENGTH_BAND_LABEL, strengthBand, type UsageSummary } from "@jobtechuko/shared";
+import { ATS_BAND_LABEL, atsBand, type UsageSummary } from "@jobtechuko/shared";
 import {
   ArrowRightIcon,
   BriefcaseBusinessIcon,
@@ -41,7 +41,7 @@ export function Welcome({
   const greeting = firstVisit ? "Welcome" : "Welcome back";
   const summary = [
     plural(stats.total, "resume"),
-    stats.best ? `best strength ${stats.best.strength}` : null,
+    stats.bestAts ? `best ATS score ${stats.bestAts.score}` : null,
     stats.placeholders > 0 ? `${plural(stats.placeholders, "placeholder")} to fill` : null,
   ].filter(Boolean);
   return (
@@ -126,20 +126,20 @@ export function Tiles({ stats, usage }: { stats: DashboardStats; usage: UsageSum
     <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" aria-label="Your resume stats">
       <Tile
         i={1}
-        href={stats.best ? `/resume/${stats.best.id}` : "#resumes"}
+        href={stats.bestAts ? `/resume/${stats.bestAts.id}?view=analysis` : "#resumes"}
         icon={GaugeIcon}
-        label="Overall score"
-        visual={stats.best ? <ProgressRing value={stats.best.strength} size={44} stroke={5} band={strengthBand(stats.best.strength)} /> : null}
+        label="ATS score"
+        visual={stats.bestAts ? <ProgressRing value={stats.bestAts.score} size={44} stroke={5} band={atsBand(stats.bestAts.score)} /> : null}
       >
-        {stats.best ? (
+        {stats.bestAts ? (
           <span className={BIG}>
-            <CountUp value={stats.best.strength} />
+            <CountUp value={stats.bestAts.score} />
             {OUT_OF}
           </span>
         ) : (
           <span className={BIG}>–</span>
         )}
-        <span className="text-xs text-muted-foreground">Best resume strength</span>
+        <span className="text-xs text-muted-foreground">Your best resume</span>
       </Tile>
       <Tile
         i={2}
@@ -173,8 +173,8 @@ export function Tiles({ stats, usage }: { stats: DashboardStats; usage: UsageSum
         label="Average ATS score"
         badge={
           stats.averageAts !== null ? (
-            <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", BAND_BADGE[strengthBand(stats.averageAts)])}>
-              {STRENGTH_BAND_LABEL[strengthBand(stats.averageAts)]}
+            <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", BAND_BADGE[atsBand(stats.averageAts)])}>
+              {ATS_BAND_LABEL[atsBand(stats.averageAts)]}
             </span>
           ) : undefined
         }

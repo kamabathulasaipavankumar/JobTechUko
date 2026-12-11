@@ -28,22 +28,19 @@ export function dashboardInsights(items: DashboardItem[]): Insight[] {
         }]
       : [],
   );
-  const groups = new Map<string, { first: DashboardItem; target: StrengthHintTarget; titles: string[]; points: number }>();
+  const groups = new Map<string, { first: DashboardItem; target: StrengthHintTarget; titles: string[] }>();
   for (const item of items) {
     for (const h of item.card?.hints ?? []) {
       const group = groups.get(h.text);
-      if (group) {
-        group.titles.push(item.title);
-        group.points = Math.max(group.points, h.points);
-      } else {
-        groups.set(h.text, { first: item, target: h.target, titles: [item.title], points: h.points });
-      }
+      if (group) group.titles.push(item.title);
+      else groups.set(h.text, { first: item, target: h.target, titles: [item.title] });
     }
   }
   const hints = [...groups].map(([text, g]) => ({
     key: `${g.first.id}:${text}`,
     text,
-    where: `${g.titles.length > 1 ? plural(g.titles.length, "resume") : g.titles[0]} · ${g.titles.length > 1 ? "up to " : ""}+${g.points} pts`,
+    // No "+N pts": those are strength points, and the dashboard shows only the ATS score.
+    where: g.titles.length > 1 ? plural(g.titles.length, "resume") : g.titles[0]!,
     href: hintHref(g.first.id, g.target),
     placeholder: false,
   }));

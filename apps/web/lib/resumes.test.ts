@@ -85,7 +85,7 @@ describe("listResumes", () => {
     expect(hasMore).toBe(true);
     const ops = fake.queries[0]!.ops;
     expect(ops).toContainEqual(["ilike", "title", "%50\\%\\_off%"]);
-    expect(ops).toContainEqual(["eq", "card->>band", "strong"]);
+    expect(ops).toContainEqual(["gte", "ats_score", 80]);
     expect(ops).toContainEqual(["order", "title", { ascending: true }]);
     expect(ops).toContainEqual(["limit", 13]);
     expect(ops).toContainEqual(["eq", "user_id", "user-1"]);
@@ -167,8 +167,9 @@ describe("getDashboardStats", () => {
       total: 3,
       latest: { id: "a", title: "A" },
       best: { id: "a", strength: 86 },
-      // 82 with placeholders counts as Good, as on its card.
-      bands: { strong: 1, good: 1, needs_work: 0 },
+      // Bands and the best score come from the ATS score (the one the dashboard shows).
+      bestAts: { id: "a", score: 90 },
+      bands: { strong: 1, good: 0, needs_work: 1 },
       averageAts: 70,
       lowestAts: { id: "b", score: 50 },
       placeholders: 2,

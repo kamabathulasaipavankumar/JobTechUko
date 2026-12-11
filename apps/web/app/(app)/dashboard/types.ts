@@ -10,6 +10,8 @@ export type DashboardItem = {
   updatedLabel: string;
   /** "9 Dec 2026, 4:16 pm" (India time), for the tooltip. */
   updatedTitle: string;
+  /** The rule-based ATS score, the same one the editor shows (null for an old row until its card is rebuilt). */
+  atsScore: number | null;
   /** Null only when the stored resume can't be read. */
   card: ResumeCard | null;
   pages: number | null;
