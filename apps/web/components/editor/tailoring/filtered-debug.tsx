@@ -11,6 +11,7 @@ const REASON: Record<DropReason, string> = {
   badRewrite: "one-word rewrite",
   jdSkillNotInResume: "JD skill not in resume",
   jdStuffing: "JD keyword stuffing",
+  jdResponsibility: "JD responsibility, not in resume",
   duplicate: "duplicate",
   overLimit: "over the limit",
 };

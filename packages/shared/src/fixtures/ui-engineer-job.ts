@@ -83,7 +83,7 @@ export const UI_ENGINEER_EXTRACTION: JobExtraction = {
     "Build responsive and accessible UI components with React and Redux",
     "Drive TypeScript adoption across the frontend codebase",
     "Write unit tests with Jest and React Testing Library",
-    "Integrate REST APIs",
+    "Integrate REST APIs and handle loading and error states",
   ],
 };
 

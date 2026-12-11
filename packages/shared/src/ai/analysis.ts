@@ -63,7 +63,10 @@ export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
  * - jdSkillNotInResume (tailoring): the new text names a skill or tool from the
  *   job description that the resume doesn't mention anywhere (any spelling)
  * - jdStuffing (tailoring): a headline with more than 3, or a summary with more
- *   than 6, of the job description's terms (keyword stuffing)
+ *   than 10, of the job description's terms (keyword stuffing)
+ * - jdResponsibility (tailoring): the new text adds a phrase from the job's
+ *   responsibilities the resume doesn't support ("handling loading and error
+ *   states")
  * - duplicate: the same change proposed twice
  * - overLimit: a usable proposal beyond MAX_SUGGESTIONS (lowest priority
  *   first), or beyond the wire's hard cap of returned proposals
@@ -79,6 +82,7 @@ export const DROP_REASONS = [
   "badRewrite",
   "jdSkillNotInResume",
   "jdStuffing",
+  "jdResponsibility",
   "duplicate",
   "overLimit",
 ] as const;
