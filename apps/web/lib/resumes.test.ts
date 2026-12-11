@@ -157,9 +157,9 @@ describe("getDashboardStats", () => {
   it("adds up every resume from small card fields", async () => {
     fake.respond({
       data: [
-        { id: "a", title: "A", updated_at: "x", ats_score: 90, analyzed_at: null, strength: 86, placeholders: 0, v: 1 },
-        { id: "b", title: "B", updated_at: "x", ats_score: 50, analyzed_at: "2026-12-01", strength: 82, placeholders: 2, v: 1 },
-        { id: "c", title: "C", updated_at: "x", ats_score: null, analyzed_at: null, strength: null, placeholders: null, v: null },
+        { id: "a", title: "A", updated_at: "x", ats_score: 90, analyzed_at: null, base_resume_id: "b", strength: 86, placeholders: 0, v: 1 },
+        { id: "b", title: "B", updated_at: "x", ats_score: 50, analyzed_at: "2026-12-01", base_resume_id: null, strength: 82, placeholders: 2, v: 1 },
+        { id: "c", title: "C", updated_at: "x", ats_score: null, analyzed_at: null, base_resume_id: null, strength: null, placeholders: null, v: null },
       ],
     });
     const stats = await getDashboardStats();
@@ -173,7 +173,21 @@ describe("getDashboardStats", () => {
       lowestAts: { id: "b", score: 50 },
       placeholders: 2,
       analyzed: true,
+      // "a" is a tailored copy: the strongest BASE resume is the one to tailor.
+      tailored: 1,
+      tailorTarget: { id: "b" },
     });
     expect(fake.op(fake.queries[0], "select")![0]).not.toMatch(/\bthumb\b|\bdata\b/);
+  });
+
+  it("falls back to the latest base resume when no card has a strength yet", async () => {
+    fake.respond({
+      data: [
+        { id: "copy", title: "C", updated_at: "x", ats_score: null, analyzed_at: null, base_resume_id: "old", strength: null, placeholders: null, v: null },
+        { id: "new", title: "N", updated_at: "x", ats_score: null, analyzed_at: null, base_resume_id: null, strength: null, placeholders: null, v: null },
+        { id: "old", title: "O", updated_at: "x", ats_score: null, analyzed_at: null, base_resume_id: null, strength: null, placeholders: null, v: null },
+      ],
+    });
+    expect(await getDashboardStats()).toMatchObject({ tailored: 1, tailorTarget: { id: "new" } });
   });
 });

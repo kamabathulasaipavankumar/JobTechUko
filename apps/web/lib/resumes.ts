@@ -175,6 +175,10 @@ export type DashboardStats = {
   placeholders: number;
   /** At least one resume has an AI analysis. */
   analyzed: boolean;
+  /** Tailored copies (rows with a base resume). */
+  tailored: number;
+  /** The base resume to tailor first: the strongest, else the latest. */
+  tailorTarget: { id: string } | null;
 };
 
 /**
@@ -187,7 +191,9 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("resumes")
-    .select("id, title, updated_at, ats_score, analyzed_at, strength:card->strength, placeholders:card->placeholders, v:card->v")
+    .select(
+      "id, title, updated_at, ats_score, analyzed_at, base_resume_id, strength:card->strength, placeholders:card->placeholders, v:card->v",
+    )
     .eq("user_id", user.id)
     .order("updated_at", { ascending: false });
   if (error) throw new Error(`Could not load resume stats: ${dbErrorSummary(error)}`);
@@ -202,7 +208,10 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     lowestAts: null,
     placeholders: 0,
     analyzed: data.some((r) => r.analyzed_at !== null),
+    tailored: data.filter((r) => r.base_resume_id !== null).length,
+    tailorTarget: null,
   };
+  let bestBase: { id: string; strength: number } | null = null;
   let atsSum = 0;
   let atsCount = 0;
   for (const row of data) {
@@ -213,6 +222,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       const band = strengthBand(strength);
       stats.bands[placeholders > 0 && band === "strong" ? "good" : band] += 1;
       if (!stats.best || strength > stats.best.strength) stats.best = { id: row.id, strength };
+      if (row.base_resume_id === null && (!bestBase || strength > bestBase.strength)) bestBase = { id: row.id, strength };
     }
     stats.placeholders += placeholders;
     if (row.ats_score !== null) {
@@ -222,6 +232,8 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     }
   }
   stats.averageAts = atsCount > 0 ? Math.round(atsSum / atsCount) : null;
+  const latestBase = data.find((r) => r.base_resume_id === null);
+  stats.tailorTarget = bestBase ? { id: bestBase.id } : latestBase ? { id: latestBase.id } : null;
   return stats;
 }
 
