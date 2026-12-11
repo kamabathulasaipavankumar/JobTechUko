@@ -17,15 +17,31 @@ import { resumeHasTerm, termVariants, textHasTerm } from "./terms";
  *   spelling in TERM_ALIASES, any word form of a concept). The JD
  *   may supply WORDING for what the resume already says ("REST APIs" ->
  *   "RESTful services"), never a new skill.
- * - jdStuffing: a headline with more than 3, or a summary with more than 8,
- *   distinct JD terms.
+ * - jdStuffing: a headline with more than 3, or a summary with more than 10,
+ *   distinct JD terms, or a summary clause that lists 5+ bare JD terms.
  * - years of experience the resume doesn't state ("10 years of experience"):
  *   counted as neverInventNumber (unstatedYears).
  * The job's role title may appear in a headline or summary ("Aspiring
  * Frontend Developer"); the company name may not (never-invent catches it).
  */
 
-export const JD_TERM_LIMITS = Object.freeze({ headline: 3, summary: 8 });
+export const JD_TERM_LIMITS = Object.freeze({ headline: 3, summary: 10 });
+/** A summary clause listing this many bare JD terms ("JavaScript, TypeScript, HTML5, CSS3 and React") is a keyword list. */
+export const JD_LIST_RUN = 5;
+
+/** The most bare JD terms in one clause, separated only by commas or "and" (a keyword list, not a sentence). */
+export function jdListRun(text: string, extraction: JobExtraction): number {
+  const { scorable } = jobTerms(extraction);
+  let most = 0;
+  for (const clause of text.split(/[.;:]\s/)) {
+    const bare = clause
+      .split(/,|\band\b|&/)
+      .map((p) => p.trim())
+      .filter((p) => p && scorable.some((t) => t.spellings.some((sp) => textHasTerm(p, sp) && p.split(/\s+/).length <= sp.split(/\s+/).length + 1)));
+    most = Math.max(most, bare.length);
+  }
+  return most;
+}
 
 /** Distinct JD terms (scorable, soft skills and generic words) that appear in `text`. */
 export function jdTermsIn(text: string, extraction: JobExtraction): string[] {
@@ -72,6 +88,7 @@ export function tailoringDropReason(resume: Resume, edit: TextResumeEdit, extrac
   const limit = section === "personal" && field === "headline" ? JD_TERM_LIMITS.headline : section === "summary" ? JD_TERM_LIMITS.summary : null;
   const used = limit !== null ? jdTermsIn(edit.after, extraction) : [];
   if (limit !== null && used.length > limit) return { reason: "jdStuffing", terms: used };
+  if (section === "summary" && jdListRun(edit.after, extraction) >= JD_LIST_RUN) return { reason: "jdStuffing", terms: used };
   return null;
 }
 

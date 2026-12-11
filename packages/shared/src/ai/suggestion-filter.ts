@@ -1,6 +1,7 @@
 import { applyResumeEdits, editStatus } from "../edits/apply";
 import { diagnoseEdit, emptyInvalidTargetCounts, resolveEditItem, type InvalidTargetCounts } from "../edits/diagnose";
 import { normalizeDashes } from "../edits/dashes";
+import { sameText } from "../edits/same-text";
 import { checkNeverDrop } from "../edits/never-drop";
 import { checkNeverInvent, emptyNeverInventCounts, type NeverInventCheck, type NeverInventCounts } from "../edits/never-invent";
 import { isAddedItem, isBadRewrite } from "../edits/rewrite-rules";
@@ -167,6 +168,8 @@ function dropReason(resume: Resume, edit: TextResumeEdit, duplicate: boolean, op
 function shapeReason(resume: Resume, edit: TextResumeEdit): DropReason | null {
   if (editStatus(resume, edit) !== "pending" || !applyResumeEdits(resume, [edit]).ok) return "invalidTarget";
   if (isAddedItem(edit)) return "addedItem";
+  // "Jest" -> "Jest": nothing changes.
+  if (edit.op === "replace" && sameText(edit.before, edit.after)) return "badRewrite";
   if (isBadRewrite(edit)) return "badRewrite";
   return null;
 }

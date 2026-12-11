@@ -233,3 +233,27 @@ describe("B1: false rejections found by the eval are fixed; real inventions stay
     ]);
   });
 });
+
+describe("follow-ups from the final eval", () => {
+  const ex = UI_ENGINEER_EXTRACTION;
+  const wire = { discarded: emptyInvalidTargetCounts(), addedItems: 0, overLimit: 0 };
+  const summary = (after: string): AnalysisSuggestion => ({ op: "replace", target: { section: "summary", field: "summary" }, before: resume.summary!, after, reason: "r", priority: "high" });
+
+  it("\"accessible UI\" is met by the resume's \"accessible\" (UI is only what it's about)", () => {
+    expect(textHasTerm("Made the customer portal accessible to screen-reader users", "accessible UI")).toBe(true);
+    expect(textHasTerm("Built UI flows", "accessible UI")).toBe(false);
+  });
+
+  it("a natural summary with 9 job terms is kept; a keyword list is stuffing", () => {
+    const natural = "Frontend engineer with about 3 years of experience building responsive, accessible UIs in React and Redux, adopting TypeScript, integrating REST APIs, and writing unit tests with Jest and React Testing Library.";
+    const listy = "Frontend engineer with about 3 years of experience building UI components using JavaScript, TypeScript, HTML5, CSS3, React and Redux.";
+    const out = postFilterTailoring(resume, [summary(natural), summary(listy)], wire, ex, { collectRejected: true });
+    expect(out.suggestions.map((s) => s.op !== "reorder" && s.after)).toEqual([natural]);
+    expect(out.rejected.map((r) => r.reason)).toEqual(["jdStuffing"]);
+  });
+
+  it("a replace that changes nothing is dropped", () => {
+    const noop: AnalysisSuggestion = { op: "replace", target: { section: "skills", itemId: "sk-tools", field: "skills", index: 4 }, before: "Jest", after: "Jest", reason: "r", priority: "low" };
+    expect(postFilterTailoring(resume, [noop], wire, ex).suggestions).toEqual([]);
+  });
+});

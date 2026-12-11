@@ -272,6 +272,16 @@ function consumeCompounds(text: string, variants: readonly string[]): string {
 /* ----------------------------------------------------------- word forms */
 
 const STOP_WORDS: ReadonlySet<string> = new Set(["and", "of", "the", "in", "for", "with", "to", "a", "an", "on", "&"]);
+/** What a concept is about, not the concept: "accessible UI" is met by "accessible" alone. Skipped when other words remain. */
+const CARRIER_WORDS: ReadonlySet<string> = new Set(["ui", "uis", "interface", "interfaces", "component", "components", "web", "app", "apps", "application", "applications", "pages", "page"]);
+/** Alias spellings that are concepts, not names: a term made of one of them still matches its word forms. */
+const CONCEPT_ALIASES: ReadonlySet<string> = new Set(["accessibility", "accessible", "responsive"]);
+/** A concept term's words that must be found: carrier words dropped when another word remains. */
+function conceptWords(term: string): string[] {
+  const words = normalizeTerm(term).split(/[\s-]+/).filter((w) => w && !STOP_WORDS.has(w));
+  const core = words.filter((w) => !CARRIER_WORDS.has(w));
+  return core.length > 0 ? core : words;
+}
 const SUFFIXES = [
   "izations", "isations", "ibilities", "abilities", "ization", "isation", "ibility", "ability", "iveness", "ations", "ation", "nesses",
   "ments", "ment", "ness", "izing", "ising", "ized", "ised", "izes", "ises", "ize", "ise", "ible", "able", "ings", "ing", "ions", "ion",
@@ -296,9 +306,9 @@ export function wordStem(word: string): string {
 /**
  * Is this JD term a concept ("accessibility", "performance optimization",
  * "unit testing") rather than a tech name? Concept terms also match other
- * forms of their words; tech names ("GitHub", "SCSS", "Node.js", a word that
- * is itself a TERM_ALIASES spelling, any COMPOUND_NAMES name) and short words
- * ("C", "Go") only match as written. A
+ * forms of their words (a word with TERM_ALIASES spellings through those);
+ * tech names ("GitHub", "SCSS", "Node.js", a single TERM_ALIASES name, any
+ * COMPOUND_NAMES name) and short words ("C", "Go") only match as written. A
  * capitalized single name ("Jest") stems to itself or a harmless form.
  */
 export function isConceptTerm(term: string): boolean {
@@ -306,10 +316,10 @@ export function isConceptTerm(term: string): boolean {
   const t = normalizeTerm(raw);
   if (!/^[a-z][a-z -]*$/.test(t) || COMPOUND_NAMES.includes(t)) return false;
   // "GitHub", "SCSS", "jQuery": internal or all capitals mark a name.
-  if (raw.split(/\s+/).some((w) => /[a-z][A-Z]/.test(w) || (w.length > 1 && w === w.toUpperCase()))) return false;
-  const words = t.split(/[\s-]+/).filter((w) => !STOP_WORDS.has(w));
+  if (raw.split(/\s+/).some((w) => !CARRIER_WORDS.has(w.toLowerCase()) && (/[a-z][A-Z]/.test(w) || (w.length > 1 && w === w.toUpperCase())))) return false;
+  const words = conceptWords(t);
   // Every word a real word (4+ letters) that isn't itself a tech spelling ("react", "node", "excel").
-  return words.length > 0 && words.every((w) => w.length >= 4 && !ALIASES.has(w));
+  return words.length > 0 && words.every((w) => w.length >= 4 || ALIASES.has(w)) && !(words.length === 1 && ALIASES.has(words[0]!) && !CONCEPT_ALIASES.has(words[0]!));
 }
 
 /**
@@ -319,7 +329,7 @@ export function isConceptTerm(term: string): boolean {
  * something else ("Access") only counts when the term itself uses it.
  */
 function hasWordForms(text: string, term: string): boolean {
-  const words = normalizeTerm(term).split(/[\s-]+/).filter((w) => w && !STOP_WORDS.has(w));
+  const words = conceptWords(term);
   const stems = words.map(wordStem);
   return text.split(/\n|[.;!?](?:\s|$)/).some((line) => {
     const forms = new Map<string, Set<string>>();
@@ -329,6 +339,8 @@ function hasWordForms(text: string, term: string): boolean {
       forms.get(stem)!.add(w);
     }
     return stems.every((stem, i) => {
+      // A word with its own spellings ("accessible" -> accessibility, a11y) is found through them.
+      if (ALIASES.has(words[i]!) && hasExact(line, words[i]!)) return true;
       const seen = forms.get(stem);
       if (!seen) return false;
       return [...seen].some((w) => !NOT_A_FORM.has(w) || w === words[i]);
@@ -345,6 +357,12 @@ function hasWordForms(text: string, term: string): boolean {
  * "C++" or "R&D"), so they don't match random letters.
  */
 export function textHasTerm(text: string, term: string): boolean {
+  // Concept words in another form: "accessible" for "accessibility", "tested" for "testing".
+  return hasExact(text, term) || (isConceptTerm(term) && hasWordForms(consumeCompounds(normalizeDashes(text), termVariants(term)), term));
+}
+
+/** Any spelling of the term as written (no word forms). */
+function hasExact(text: string, term: string): boolean {
   const variants = termVariants(term);
   // Longest name first: "React" isn't found inside "React Testing Library".
   const plain = consumeCompounds(normalizeDashes(text), variants);
@@ -357,8 +375,7 @@ export function textHasTerm(text: string, term: string): boolean {
     }
     return new RegExp(`(^|[^a-z0-9])${escapeRe(v)}($|[^a-z0-9])`).test(lower);
   });
-  // Concept words in another form: "accessible" for "accessibility", "tested" for "testing".
-  return exact || (isConceptTerm(term) && hasWordForms(plain, term));
+  return exact;
 }
 
 /** Where a term can be found in a resume. `prominent` = where a recruiter or ATS looks first. */
