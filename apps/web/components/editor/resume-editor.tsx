@@ -25,6 +25,7 @@ import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-
 import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { PlaceholderDownloadDialog } from "@/components/resume/placeholder-download-dialog";
+import { editorQuery } from "@/lib/editor-href";
 import { tailorHref } from "@/lib/tailor-href";
 import type { TailoringContext } from "@/lib/tailoring/context";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -786,13 +787,14 @@ function isTextEntry(target: EventTarget | null): boolean {
   return false;
 }
 
-/** Shallow URL update (?section=…&view=…): deep-linkable, no server round trip, form state kept. */
+/**
+ * Shallow URL update (editorQuery: ?view=…, Edit's section, Tailoring's job):
+ * deep-linkable, no server round trip, form state kept. A param of another
+ * mode is dropped; Tailoring keeps the job it was opened with.
+ */
 function syncUrl(section: EditorSectionKey, view: EditorView) {
-  const params = new URLSearchParams();
-  if (section !== "personal") params.set("section", section);
-  if (view !== "edit") params.set("view", view);
-  const query = params.toString();
-  window.history.replaceState(null, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
+  const job = view === "tailoring" ? new URLSearchParams(window.location.search).get("job") : null;
+  window.history.replaceState(null, "", `${window.location.pathname}${editorQuery({ view, section, job })}`);
 }
 
 const NO_COPIES: TailoringContext = Object.freeze({ kind: "base", copies: [], initialJob: null, usage: null });

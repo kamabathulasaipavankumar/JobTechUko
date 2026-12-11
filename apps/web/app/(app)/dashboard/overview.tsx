@@ -1,3 +1,4 @@
+import { editorHref } from "@/lib/editor-href";
 import { ATS_BAND_LABEL, atsBand, type UsageSummary } from "@jobtechuko/shared";
 import {
   ArrowRightIcon,
@@ -127,7 +128,7 @@ export function Tiles({ stats, usage }: { stats: DashboardStats; usage: UsageSum
     <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" aria-label="Your resume stats">
       <Tile
         i={1}
-        href={stats.bestAts ? `/resume/${stats.bestAts.id}?view=analysis` : "#resumes"}
+        href={stats.bestAts ? editorHref(stats.bestAts.id, { view: "analysis" }) : "#resumes"}
         icon={GaugeIcon}
         label="ATS score"
         visual={stats.bestAts ? <ProgressRing value={stats.bestAts.score} size={44} stroke={5} band={atsBand(stats.bestAts.score)} /> : null}
@@ -169,7 +170,7 @@ export function Tiles({ stats, usage }: { stats: DashboardStats; usage: UsageSum
       </Tile>
       <Tile
         i={3}
-        href={stats.lowestAts ? `/resume/${stats.lowestAts.id}?view=analysis` : "#resumes"}
+        href={stats.lowestAts ? editorHref(stats.lowestAts.id, { view: "analysis" }) : "#resumes"}
         icon={ShieldCheckIcon}
         label="Average ATS score"
         badge={
@@ -192,7 +193,7 @@ export function Tiles({ stats, usage }: { stats: DashboardStats; usage: UsageSum
       </Tile>
       <Tile
         i={4}
-        href={latest ? `/resume/${latest}?view=analysis` : "#resumes"}
+        href={latest ? editorHref(latest, { view: "analysis" }) : "#resumes"}
         icon={SparklesIcon}
         label="AI analyses"
         badge={
@@ -237,7 +238,7 @@ export function GettingStarted({ stats }: { stats: DashboardStats }) {
       title: "Get AI feedback",
       body: "Open a resume, then Analysis → Get AI feedback.",
       state: analyzed ? "done" : built ? "next" : "todo",
-      href: `/resume/${latest.id}?view=analysis`,
+      href: editorHref(latest.id, { view: "analysis" }),
       cta: "Open your latest resume",
     },
     {

@@ -1,3 +1,4 @@
+import { editorHref } from "@/lib/editor-href";
 import type { StrengthHintTarget } from "@jobtechuko/shared";
 import type { DashboardItem } from "./types";
 
@@ -6,8 +7,7 @@ const INSIGHTS_SHOWN = 5;
 
 /** Where a hint or tile sends the student in the editor. */
 export function hintHref(id: string, target: StrengthHintTarget) {
-  if (target === "analysis") return `/resume/${id}?view=analysis`;
-  return target === "personal" ? `/resume/${id}` : `/resume/${id}?section=${target}`;
+  return target === "analysis" ? editorHref(id, { view: "analysis" }) : editorHref(id, { section: target });
 }
 
 type Insight = { key: string; text: string; where: string; href: string; placeholder: boolean };

@@ -1,5 +1,6 @@
 "use client";
 
+import { editorHref } from "@/lib/editor-href";
 import {
   ATS_BAND_LABEL,
   atsBand,
@@ -461,7 +462,7 @@ export function ResumeCard({ item, latest, index }: { item: DashboardItem; lates
           Edit
         </Link>
         <Link
-          href={`/resume/${item.id}?view=analysis`}
+          href={editorHref(item.id, { view: "analysis" })}
           className={cn(buttonVariants({ variant: "outline", size: "sm" }), "bg-card")}
           aria-label={`Improve ${item.title}`}
         >
