@@ -37,7 +37,7 @@ import type { TextEditCore, TextResumeEdit } from "./schema";
 export type NeverDropResult = { ok: true } | { ok: false; dropped: string[] };
 
 /** The resume's own vocabulary that must not disappear: skills, tech stacks, organizations. */
-function resumeTerms(resume: Resume): string[] {
+export function resumeTerms(resume: Resume): string[] {
   const terms = [
     ...resume.skills.flatMap((group) => group.skills),
     ...resume.projects.flatMap((project) => project.techStack),
