@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { UI_ENGINEER_EXTRACTION, UI_ENGINEER_RESUME } from "../fixtures/ui-engineer-job";
 import { ResumeSchema } from "../schemas/resume";
 import { jobTerms, matchJob, SCORE_VERSION } from "./match";
-import { findTerm, resumePlaces, termAlternatives, textHasTerm } from "./terms";
+import { findTerm, isConceptTerm, resumePlaces, termAlternatives, textHasTerm, wordStem } from "./terms";
 
 const resume = ResumeSchema.parse(UI_ENGINEER_RESUME);
 const match = () => matchJob(resume, UI_ENGINEER_EXTRACTION);
@@ -48,5 +48,37 @@ describe("scoring v4 on the UI Engineer case", () => {
     expect(reactPlaces).toContain("Software Engineer at Example Software Pvt Ltd"); // the Redux bullet
     const rtlBullet = "Unit tested UI flows with Jest and React Testing Library, raising coverage to 80%";
     expect(textHasTerm(rtlBullet, "React")).toBe(false);
+  });
+});
+
+describe("A3: word forms of concept words", () => {
+  it("stems", () => {
+    expect(wordStem("accessible")).toBe(wordStem("accessibility"));
+    expect(wordStem("optimized")).toBe(wordStem("optimization"));
+    expect(wordStem("tested")).toBe(wordStem("testing"));
+  });
+
+  it("concept terms match other forms in one line; names don't", () => {
+    expect(textHasTerm("Made the customer portal accessible to screen-reader users", "accessibility")).toBe(true);
+    expect(textHasTerm("Optimized page load performance by code-splitting routes", "performance optimization")).toBe(true);
+    expect(textHasTerm("Unit tested UI flows with Jest", "unit testing")).toBe(true);
+    // Both words must be in the same line.
+    expect(textHasTerm("Optimized SQL queries.\nWrote performance notes", "performance optimization")).toBe(false);
+    // A name is not a word form.
+    expect(textHasTerm("Built reports in Microsoft Access", "accessibility")).toBe(false);
+    expect(isConceptTerm("accessibility")).toBe(true);
+    expect(isConceptTerm("Performance Optimization")).toBe(true);
+    for (const t of ["GitHub", "SCSS", "Node.js", "React", "CSS3", "React Testing Library"]) expect(isConceptTerm(t), t).toBe(false);
+  });
+
+  it("the fixture: accessibility, unit testing (scored) and performance optimization (not scored) are found in the work bullets", () => {
+    for (const label of ["accessibility", "unit testing"]) {
+      const t = termOf(label);
+      expect(t, label).toMatchObject({ credit: 0.6 });
+      expect(t!.places.map((p) => p.label)).toEqual(["Software Engineer at Example Software Pvt Ltd"]);
+    }
+    // A process word (not scored), but its status is found the same way.
+    const perf = match().generic.find((g) => g.term === "performance optimization");
+    expect(perf?.places.map((p) => p.label)).toEqual(["Software Engineer at Example Software Pvt Ltd"]);
   });
 });

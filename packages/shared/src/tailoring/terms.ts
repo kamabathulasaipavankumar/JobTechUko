@@ -263,9 +263,77 @@ function consumeCompounds(text: string, variants: readonly string[]): string {
   return out;
 }
 
+/* ----------------------------------------------------------- word forms */
+
+const STOP_WORDS: ReadonlySet<string> = new Set(["and", "of", "the", "in", "for", "with", "to", "a", "an", "on", "&"]);
+const SUFFIXES = [
+  "izations", "isations", "ibilities", "abilities", "ization", "isation", "ibility", "ability", "iveness", "ations", "ation", "nesses",
+  "ments", "ment", "ness", "izing", "ising", "ized", "ised", "izes", "ises", "ize", "ise", "ible", "able", "ings", "ing", "ions", "ion",
+  "ers", "er", "ed", "es", "s",
+] as const;
+/** Bare words that name something else: "Access" (the database) isn't accessibility, "Express" isn't expressing. */
+const NOT_A_FORM: ReadonlySet<string> = new Set(["access", "express", "spring", "swift", "rust", "test"]);
+
+/**
+ * A light stem for concept words: "accessible" / "accessibility" -> "access",
+ * "optimized" / "optimization" -> "optim", "tested" / "testing" -> "test".
+ * Strips one common suffix, keeping at least 4 letters.
+ */
+export function wordStem(word: string): string {
+  const w = word.toLowerCase();
+  for (const suffix of SUFFIXES) {
+    if (w.endsWith(suffix) && w.length - suffix.length >= 4) return w.slice(0, -suffix.length);
+  }
+  return w;
+}
+
+/**
+ * Is this JD term a concept ("accessibility", "performance optimization",
+ * "unit testing") rather than a tech name? Concept terms also match other
+ * forms of their words; tech names ("GitHub", "SCSS", "Node.js", a word that
+ * is itself a TERM_ALIASES spelling, any COMPOUND_NAMES name) and short words
+ * ("C", "Go") only match as written. A
+ * capitalized single name ("Jest") stems to itself or a harmless form.
+ */
+export function isConceptTerm(term: string): boolean {
+  const raw = term.trim();
+  const t = normalizeTerm(raw);
+  if (!/^[a-z][a-z -]*$/.test(t) || COMPOUND_NAMES.includes(t)) return false;
+  // "GitHub", "SCSS", "jQuery": internal or all capitals mark a name.
+  if (raw.split(/\s+/).some((w) => /[a-z][A-Z]/.test(w) || (w.length > 1 && w === w.toUpperCase()))) return false;
+  const words = t.split(/[\s-]+/).filter((w) => !STOP_WORDS.has(w));
+  // Every word a real word (4+ letters) that isn't itself a tech spelling ("react", "node", "excel").
+  return words.length > 0 && words.every((w) => w.length >= 4 && !ALIASES.has(w));
+}
+
+/**
+ * A concept term found through other forms of its words, all in one line
+ * ("performance optimization" in "Optimized page load performance";
+ * "accessibility" in "Made the portal accessible"). A bare word that names
+ * something else ("Access") only counts when the term itself uses it.
+ */
+function hasWordForms(text: string, term: string): boolean {
+  const words = normalizeTerm(term).split(/[\s-]+/).filter((w) => w && !STOP_WORDS.has(w));
+  const stems = words.map(wordStem);
+  return text.split(/\n|[.;!?](?:\s|$)/).some((line) => {
+    const forms = new Map<string, Set<string>>();
+    for (const w of line.toLowerCase().match(/[a-z]+/g) ?? []) {
+      const stem = wordStem(w);
+      if (!forms.has(stem)) forms.set(stem, new Set());
+      forms.get(stem)!.add(w);
+    }
+    return stems.every((stem, i) => {
+      const seen = forms.get(stem);
+      if (!seen) return false;
+      return [...seen].some((w) => !NOT_A_FORM.has(w) || w === words[i]);
+    });
+  });
+}
+
 /**
  * Whole-term match (a compound name such as "React Testing Library" is
- * consumed first, so "React" isn't found inside it). Long spellings: case-insensitive, not inside a longer
+ * consumed first, so "React" isn't found inside it); a concept term also
+ * matches other forms of its words in one line (isConceptTerm). Long spellings: case-insensitive, not inside a longer
  * word. Spellings of 1-2 characters ("C", "R", "AI", "JS") are matched in
  * the ORIGINAL case only and never next to +, #, & or . ("C" isn't found in
  * "C++" or "R&D"), so they don't match random letters.
@@ -275,7 +343,7 @@ export function textHasTerm(text: string, term: string): boolean {
   // Longest name first: "React" isn't found inside "React Testing Library".
   const plain = consumeCompounds(normalizeDashes(text), variants);
   const lower = plain.toLowerCase();
-  return variants.some((v) => {
+  const exact = variants.some((v) => {
     if (v.replace(/[^a-z0-9]/g, "").length <= 2) {
       // The upper-case form ("AI", "C#") and the JD's own spelling when it is this variant.
       const exact = new Set([v.toUpperCase(), term.trim()].filter((s) => normalizeTerm(s) === v));
@@ -283,6 +351,8 @@ export function textHasTerm(text: string, term: string): boolean {
     }
     return new RegExp(`(^|[^a-z0-9])${escapeRe(v)}($|[^a-z0-9])`).test(lower);
   });
+  // Concept words in another form: "accessible" for "accessibility", "tested" for "testing".
+  return exact || (isConceptTerm(term) && hasWordForms(plain, term));
 }
 
 /** Where a term can be found in a resume. `prominent` = where a recruiter or ATS looks first. */
