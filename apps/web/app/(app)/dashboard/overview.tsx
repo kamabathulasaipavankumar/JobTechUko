@@ -229,7 +229,7 @@ export function GettingStarted({ stats }: { stats: DashboardStats }) {
   const steps: Step[] = [
     {
       title: "Build your resume",
-      body: "Education, projects and skills filled in (strength 60 or more).",
+      body: "Fill in education, projects and skills.",
       state: built ? "done" : "next",
       href: `/resume/${latest.id}`,
       cta: "Continue your latest resume",

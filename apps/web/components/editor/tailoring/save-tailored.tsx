@@ -76,20 +76,32 @@ export function SaveTailored({
   const title = tailoredTitle(tailored, { role: jobRole(job), company: job.company });
   const delta = matchDeltaText(baseMatch.score, tailoredMatch.score);
   const count = applied === 1 ? "1 change" : `${applied} changes`;
-  const score = baseMatch.score !== null && tailoredMatch.score !== null ? ` · match ${baseMatch.score} → ${tailoredMatch.score}` : "";
+  const scored = baseMatch.score !== null && tailoredMatch.score !== null;
 
   return (
     <>
-      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 -mb-4 border-t bg-card/95 px-4 py-3 backdrop-blur supports-backdrop-filter:bg-card/85 sm:-mx-6 sm:-mb-6 sm:px-6 md:bottom-0">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <p className="text-sm tabular-nums">
+      {/* One line on phones too ("3 changes · 65→69" + Save), so with the bottom tabs it stays compact. */}
+      <div
+        data-save-bar=""
+        className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 -mb-4 border-t bg-card/95 px-4 py-2 backdrop-blur supports-backdrop-filter:bg-card/85 sm:-mx-6 sm:-mb-6 sm:px-6 sm:py-3 md:bottom-0"
+      >
+        <div className="flex items-center justify-between gap-3 sm:gap-4">
+          <p className="min-w-0 text-sm tabular-nums">
             {applied === 0 ? (
-              <span className="text-muted-foreground">Accept at least one change to save a tailored copy.</span>
+              <span className="text-muted-foreground">
+                <span className="sm:hidden">Accept a change to save.</span>
+                <span className="max-sm:hidden">Accept at least one change to save a tailored copy.</span>
+              </span>
             ) : (
               <>
-                <span aria-hidden>
+                <span aria-hidden className="whitespace-nowrap">
                   <span className="font-semibold">{count}</span>
-                  {score}
+                  {scored ? (
+                    <>
+                      <span className="sm:hidden">{` · ${baseMatch.score}→${tailoredMatch.score}`}</span>
+                      <span className="max-sm:hidden">{` · match ${baseMatch.score} → ${tailoredMatch.score}`}</span>
+                    </>
+                  ) : null}
                 </span>
                 <span className="sr-only">
                   {count} accepted. {delta.spoken}
@@ -97,8 +109,9 @@ export function SaveTailored({
               </>
             )}
           </p>
-          <Button onClick={() => setOpen(true)} disabled={applied === 0 || saving} className="shrink-0">
-            Save as new resume
+          <Button onClick={() => setOpen(true)} disabled={applied === 0 || saving} className="shrink-0" aria-label="Save as new resume">
+            <span className="sm:hidden">Save</span>
+            <span className="max-sm:hidden">Save as new resume</span>
           </Button>
         </div>
       </div>

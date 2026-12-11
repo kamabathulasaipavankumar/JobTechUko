@@ -102,7 +102,8 @@ test.describe("tailoring", () => {
 
       await expect(status).toContainText(/up \d+/);
       await expect(save).toBeEnabled();
-      await expect(page.getByText(/^2 changes · match \d+ → \d+$/)).toBeVisible();
+      // What shows at this width (phones get the short "2 changes · 58→63").
+      await expect(page.locator("[data-save-bar] p")).toHaveText(/^2 changes · match \d+ → \d+/, { useInnerText: true });
     });
 
     await test.step("the preview shows the tailored copy; the base is untouched", async () => {

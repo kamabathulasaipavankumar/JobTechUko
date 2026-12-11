@@ -16,7 +16,8 @@ import {
 /**
  * Review screenshots of the editor's Tailoring mode (fake provider) at 1280
  * and 375 px: before a match, after the match, the proposals with two changes
- * accepted (and, on phones, the Preview tab), the save dialog, a tailored
+ * accepted (and, on phones, the Preview tab and the viewport scrolled to the
+ * last card above the Save bar), the save dialog, a tailored
  * copy's view and the tailored card on the dashboard. Its own Playwright
  * project ("screens"), never part of the pass/fail run; runs only with
  * SCREENSHOTS_DIR set. CI (e2e job, this branch) saves them to
@@ -63,6 +64,19 @@ test.describe("tailoring screenshots", () => {
     await page.getByRole("group", { name: /^Suggested change: Projects · / }).first().getByRole("button", { name: /^Accept: / }).click();
     await page.getByRole("button", { name: /^Accept new order: / }).first().click();
     await shoot(page, "3-cards");
+
+    // Phones, the viewport only (not the full page), scrolled to the bottom: the last card's
+    // buttons sit above the sticky Save bar, which sits above the bottom tabs.
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.waitForTimeout(400);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(300);
+    const lastButton = page.locator("#workspace-panel-tailoring [role=\"group\"] button:visible").last();
+    const saveBar = page.locator("[data-save-bar]");
+    const [button, bar] = await Promise.all([lastButton.boundingBox(), saveBar.boundingBox()]);
+    expect(button && bar && button.y + button.height <= bar.y, "the last card's buttons clear the Save bar").toBe(true);
+    await page.screenshot({ path: `${DIR}/3-cards-bottom-375.png` });
+    await page.setViewportSize({ width: 1280, height: 900 });
 
     // Phones: the tailored copy in the Preview tab.
     await page.setViewportSize({ width: 375, height: 812 });

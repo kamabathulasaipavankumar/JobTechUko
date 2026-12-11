@@ -18,16 +18,31 @@ export function matchDeltaText(before: number | null, after: number | null): { s
   return { shown: `Match with this job: ${before} → ${after} (${change})`, spoken: `Match with this job: ${before} to ${after}, ${change}` };
 }
 
-/** The line itself: the visible text (aria-hidden) with a trend icon, and the spoken text for screen readers. */
+/**
+ * The line itself: the visible text (aria-hidden) with a trend icon, and the
+ * spoken text for screen readers. The icon is glued to the first word (one
+ * nowrap run inside normal text), so it never sits alone on a line when the
+ * text wraps at 375px.
+ */
 export function MatchDelta({ before, after }: { before: number | null; after: number | null }) {
   const { shown, spoken } = matchDeltaText(before, after);
   const diff = before !== null && after !== null ? after - before : 0;
   const Icon = diff > 0 ? TrendingUpIcon : diff < 0 ? TrendingDownIcon : null;
+  const space = shown.indexOf(" ");
+  const first = space < 0 ? shown : shown.slice(0, space);
+  const rest = space < 0 ? "" : shown.slice(space);
   return (
     <span>
-      <span aria-hidden className="inline-flex flex-wrap items-center gap-x-1.5 tabular-nums">
-        {Icon ? <Icon className="size-4 shrink-0" /> : null}
-        {shown}
+      <span aria-hidden className="tabular-nums">
+        {Icon ? (
+          <span className="whitespace-nowrap" data-match-trend="">
+            <Icon className="mr-1.5 inline size-4 shrink-0 align-[-0.2em]" />
+            {first}
+          </span>
+        ) : (
+          first
+        )}
+        {rest}
       </span>
       <span className="sr-only">{spoken}</span>
     </span>

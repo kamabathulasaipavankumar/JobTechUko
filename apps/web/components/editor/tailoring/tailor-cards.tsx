@@ -102,7 +102,8 @@ export function TailorCards({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    // A focused or scrolled-to control clears the sticky Save bar (plus the bottom tabs on phones).
+    <div className="flex flex-col gap-4 [&_:is(button,textarea,input)]:scroll-mb-[calc(8rem+env(safe-area-inset-bottom))] md:[&_:is(button,textarea,input)]:scroll-mb-24">
       {cards.length === 0 ? (
         <p className="rounded-xl border bg-card p-4 text-sm">
           The AI found nothing to change that your resume can back up. You can still add a skill you really have in Edit, then check

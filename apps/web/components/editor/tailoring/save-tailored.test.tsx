@@ -27,14 +27,18 @@ describe("SaveTailored", () => {
   it("can't save before a change is accepted", () => {
     const html = bar(0);
     expect(html).toContain("Accept at least one change to save a tailored copy.");
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Save as new resume/);
+    expect(html).toContain("Accept a change to save."); // phones
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Save as new resume"/);
   });
 
   it("shows the accepted count and the match before and after", () => {
     const html = bar(2);
-    expect(html).toContain("2 changes</span> · match 50 → 58");
+    expect(html).toContain(" · match 50 → 58"); // sm and up
+    expect(html).toContain(" · 50→58"); // phones: one line with the Save button
+    expect(html).toContain('<span class="font-semibold">2 changes</span>');
     expect(html).toContain("2 changes accepted. Match with this job: 50 to 58, up 8");
-    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Save as new resume/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*aria-label="Save as new resume"/);
+    expect(html).toMatch(/aria-label="Save as new resume"[^>]*>.*<span class="sm:hidden">Save<\/span>/);
   });
 });
 

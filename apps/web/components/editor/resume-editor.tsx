@@ -605,7 +605,7 @@ export function ResumeEditor({
             />
           ) : null}
           {/* Middle panel: the active mode (hidden, still mounted, in design mode: forms keep their state). */}
-          <div className={cn("min-w-0 pb-24 md:overflow-y-auto md:border-r md:pb-8", view === "preview" && "max-md:hidden", design && "hidden")}>
+          <div className={cn("min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom)+2.5rem)] md:overflow-y-auto md:border-r md:pb-8", view === "preview" && "max-md:hidden", design && "hidden")}>
             <section
               id={panelId("edit")}
               role="tabpanel"

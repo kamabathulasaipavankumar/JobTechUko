@@ -291,16 +291,15 @@ export function SuggestionCard({
       {/* Stale: the buttons stay (disabled) and Decline still works, so the card can be dismissed. */}
       {status === "fixed" ? (
         onUndo ? (
-          <Button variant="ghost" className="w-full sm:w-auto sm:self-start" aria-label={`Undo: ${location}`} onClick={onUndo}>
+          <Button variant="ghost" className="self-start" aria-label={`Undo: ${location}`} onClick={onUndo}>
             <Undo2Icon data-icon="inline-start" aria-hidden />
             Undo
           </Button>
         ) : null
       ) : actions.kind === "reorder" ? (
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
-            className="w-full sm:w-auto"
             disabled={!canAct}
             aria-label={`Accept new order: ${location}`}
             onClick={actions.onAccept}
@@ -308,13 +307,13 @@ export function SuggestionCard({
             <CheckIcon data-icon="inline-start" aria-hidden />
             Accept
           </Button>
-          <Button variant="ghost" className="w-full sm:w-auto" aria-label={`Decline new order: ${location}`} onClick={actions.onDecline}>
+          <Button variant="ghost" aria-label={`Decline new order: ${location}`} onClick={actions.onDecline}>
             <XIcon data-icon="inline-start" aria-hidden />
             Decline
           </Button>
         </div>
       ) : actions.kind === "rule" ? (
-        <Button variant="outline" className="w-full sm:w-auto sm:self-start" onClick={actions.onFix} aria-label={`Fix: ${location}`}>
+        <Button variant="outline" className="self-start" onClick={actions.onFix} aria-label={`Fix: ${location}`}>
           <WrenchIcon data-icon="inline-start" aria-hidden />
           Fix
         </Button>
@@ -328,11 +327,10 @@ export function SuggestionCard({
               Fill in {slots.length === 1 ? "the blank" : "every blank"} to accept, or accept without that part.
             </p>
           ) : null}
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <div className="flex flex-wrap gap-2">
             {editing || status === "pending" || status === "stale" ? (
               <Button
                 variant="outline"
-                className="w-full sm:w-auto"
                 disabled={!ready}
                 aria-describedby={slots.length > 0 && !filled ? `${editId}-why-disabled` : undefined}
                 aria-label={`Accept${editing ? " my version" : ""}: ${location}`}
@@ -345,7 +343,6 @@ export function SuggestionCard({
             {withoutPart && canAct ? (
               <Button
                 variant="ghost"
-                className="w-full sm:w-auto"
                 aria-label={`Accept without this part: ${location}`}
                 title={withoutPart}
                 onClick={() => accept(withoutPart)}
@@ -358,7 +355,6 @@ export function SuggestionCard({
               <>
                 <Button
                   variant="ghost"
-                  className="w-full sm:w-auto"
                   disabled={!ready}
                   onClick={() => {
                     actions.onFixWithAi(result);
@@ -368,7 +364,7 @@ export function SuggestionCard({
                   <EyeIcon data-icon="inline-start" aria-hidden />
                   Preview my version
                 </Button>
-                <Button variant="ghost" className="w-full sm:w-auto" onClick={() => setEditing(false)}>
+                <Button variant="ghost" onClick={() => setEditing(false)}>
                   Cancel
                 </Button>
               </>
@@ -377,7 +373,6 @@ export function SuggestionCard({
                 {status === "pending" || status === "stale" ? (
                   <Button
                     variant="ghost"
-                    className="w-full sm:w-auto"
                     disabled={!ready}
                     aria-label={`${label.preview}: ${location}`}
                     data-tour={tour ? "fix-with-ai" : undefined}
@@ -390,7 +385,6 @@ export function SuggestionCard({
                 {takesText ? (
                   <Button
                     variant="ghost"
-                    className="w-full sm:w-auto"
                     disabled={!canAct}
                     aria-label={`Edit: ${location}`}
                     onClick={startEditing}
@@ -400,7 +394,7 @@ export function SuggestionCard({
                   </Button>
                 ) : null}
                 {status === "pending" || status === "stale" ? (
-                  <Button variant="ghost" className="w-full sm:w-auto" aria-label={`Decline suggestion: ${location}`} onClick={actions.onDecline}>
+                  <Button variant="ghost" aria-label={`Decline suggestion: ${location}`} onClick={actions.onDecline}>
                     <XIcon data-icon="inline-start" aria-hidden />
                     Decline
                   </Button>

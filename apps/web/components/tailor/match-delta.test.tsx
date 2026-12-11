@@ -15,6 +15,12 @@ describe("MatchDelta", () => {
     expect(html).toMatch(/<span aria-hidden="true"[^>]*>.*→/); // the arrow is never read
   });
 
+  it("keeps the trend icon on the first word's line (never alone when the text wraps)", () => {
+    const html = renderToStaticMarkup(<MatchDelta before={65} after={69} />);
+    expect(html).toMatch(/<span class="whitespace-nowrap" data-match-trend="">\s*<svg[^>]*>.*?<\/svg>Match<\/span> with this job: 65 → 69 \(up 4\)/);
+    expect(html).not.toContain("flex-wrap");
+  });
+
   it("says “no change yet” with one number when nothing moved", () => {
     const html = renderToStaticMarkup(<MatchDelta before={58} after={58} />);
     expect(spoken(html)).toBe("Match with this job: 58, no change yet");
