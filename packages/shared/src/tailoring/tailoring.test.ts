@@ -292,6 +292,7 @@ describe("job title: never \"Untitled job\"", () => {
     const noRole = { title: storedJobTitle(null, null, "Vodafone"), company: "Vodafone" };
     expect(jobRole(noRole)).toBeNull();
     expect(jobRole({ title: NO_ROLE_TITLE, company: null })).toBeNull();
+    expect(jobRole({ title: "Untitled job", company: "Vodafone" })).toBeNull(); // stored by older versions
     expect(jobRole({ title: "Frontend Developer", company: "Vodafone" })).toBe("Frontend Developer");
     expect(tailoredForLabel(noRole)).toBe("Vodafone");
     expect(tailoredForLabel({ title: "Frontend Developer", company: null })).toBe("Frontend Developer");

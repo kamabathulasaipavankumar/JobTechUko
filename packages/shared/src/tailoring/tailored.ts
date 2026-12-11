@@ -43,7 +43,8 @@ export function storedJobTitle(typed: string | null | undefined, role: string | 
 /** The job's role from a stored row, or null when `title` is only a stand-in (the company, or NO_ROLE_TITLE). */
 export function jobRole(job: { title: string; company?: string | null }): string | null {
   const title = job.title.trim();
-  if (!title || title === NO_ROLE_TITLE) return null;
+  // "Untitled job": what jobs stored before storedJobTitle existed.
+  if (!title || title === NO_ROLE_TITLE || title === "Untitled job") return null;
   if (job.company && sameText(title.toLowerCase(), job.company.trim().toLowerCase())) return null;
   return title;
 }
