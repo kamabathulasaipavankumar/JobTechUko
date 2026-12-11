@@ -5,6 +5,7 @@ import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "./job";
 import { jobTerms, textHasJobTerm } from "./match";
 import { resumeCorpus } from "../edits/never-invent";
+import { unstatedYears as unstatedYearsIn } from "../edits/years-claims";
 import { resumeHasTerm, termVariants, textHasTerm } from "./terms";
 
 /**
@@ -19,8 +20,9 @@ import { resumeHasTerm, termVariants, textHasTerm } from "./terms";
  *   "RESTful services"), never a new skill.
  * - jdStuffing: a headline with more than 3, or a summary with more than 10,
  *   distinct JD terms, or a summary clause that lists 5+ bare JD terms.
- * - years of experience the resume doesn't state ("10 years of experience"):
- *   counted as neverInventNumber (unstatedYears).
+ * - years of experience the resume doesn't state in the same form ("10 years
+ *   of experience", "3 years" for "about 3 years"): counted as
+ *   neverInventNumber (unstatedYears, edits/years-claims.ts).
  * The job's role title may appear in a headline or summary ("Aspiring
  * Frontend Developer"); the company name may not (never-invent catches it).
  */
@@ -60,21 +62,13 @@ export function jdSkillsNotInResume(resume: Resume, text: string, extraction: Jo
   return [...scorable.flatMap((t) => t.spellings), ...generic, ...soft].filter((t) => textHasTerm(text, t) && !resumeHasTerm(resume, t));
 }
 
-const YEARS_CLAIM = /\b(\d{1,2}(?:\.\d)?)\s*\+?\s*(?:years?|yrs?)\b/gi;
-
 /**
  * "10 years of experience", "3+ yrs": years claimed in `text` that the resume
- * doesn't state in the same words. Experience requirements aren't JD skills,
- * so this is what stops a job's "2+ years" (or an injected "10 years")
- * reaching a headline or summary; the number alone can be in the resume for
- * another reason (a CGPA out of 10).
+ * doesn't make in the same form (never-invent runs this for every proposal;
+ * it runs here first so a job's "2+ years" is reported before the JD terms).
  */
 export function unstatedYears(resume: Resume, text: string): string[] {
-  const corpus = resumeCorpus(resume);
-  return [...text.matchAll(YEARS_CLAIM)].map((m) => m[0]).filter((claim) => {
-    const n = claim.match(/\d+(?:\.\d)?/)![0];
-    return !new RegExp(`\\b${n.replace(".", "\\.")}\\s*\\+?\\s*(?:years?|yrs?)\\b`, "i").test(corpus);
-  });
+  return unstatedYearsIn(text, resumeCorpus(resume));
 }
 
 /** The tailoring checks for one proposal, with the terms that failed. */
