@@ -71,6 +71,8 @@ export const JobExtractionSchema = z.object({
   keywords: z.array(term).max(JOB_EXTRACTION_LIMITS.keywords),
   /** Years-of-experience requirements ("2+ years of frontend development"): never skills. Absent in jobs matched before job-match v2. */
   experience: z.array(ExperienceRequirementSchema).max(JOB_EXTRACTION_LIMITS.experience).optional(),
+  /** Where the job is, when the model put it after the company ("Example Systems, Bengaluru"): split off by splitCompanyLocation. */
+  location: z.string().trim().min(1).max(100).nullable().optional(),
 });
 export type JobExtraction = z.infer<typeof JobExtractionSchema>;
 
@@ -122,9 +124,54 @@ export function termInJd(term: string, jdText: string): boolean {
   });
 }
 
+/** Places a JD puts after the company name: Indian cities and states, India, and work modes. Lowercase. */
+const LOCATION_WORDS = new Set([
+  "bengaluru", "bangalore", "hyderabad", "secunderabad", "chennai", "mumbai", "navi mumbai", "pune", "delhi", "new delhi", "delhi ncr", "ncr",
+  "gurugram", "gurgaon", "noida", "greater noida", "faridabad", "ghaziabad", "kolkata", "ahmedabad", "gandhinagar", "kochi", "cochin",
+  "coimbatore", "madurai", "jaipur", "chandigarh", "mohali", "indore", "bhopal", "thiruvananthapuram", "trivandrum", "mysuru", "mysore",
+  "mangaluru", "mangalore", "nagpur", "nashik", "lucknow", "kanpur", "bhubaneswar", "visakhapatnam", "vizag", "vijayawada", "vadodara",
+  "surat", "goa", "patna", "ranchi", "guwahati", "dehradun", "hubli", "belgaum", "belagavi", "tiruchirappalli", "trichy", "warangal",
+  "karnataka", "telangana", "tamil nadu", "maharashtra", "kerala", "andhra pradesh", "gujarat", "west bengal", "uttar pradesh",
+  "haryana", "rajasthan", "punjab", "odisha", "madhya pradesh", "bihar", "jharkhand", "assam", "uttarakhand",
+  "india", "remote", "hybrid", "on-site", "onsite", "work from home", "wfh", "pan india", "multiple locations",
+]);
+
+const isLocation = (part: string) => {
+  const pieces = part.split(/\s*(?:,|\/|\band\b|&)\s*/).map((p) => p.toLowerCase().replace(/[.\s]+$/, "").trim()).filter(Boolean);
+  return pieces.length > 0 && pieces.every((p) => LOCATION_WORDS.has(p));
+};
+
+/**
+ * "Example Systems Pvt Ltd, Bengaluru" -> company "Example Systems Pvt Ltd",
+ * location "Bengaluru". Strips trailing location parts after ",", " - ",
+ * "|", "·" or in parentheses ("- Hyderabad, India", "(Remote)"), only when
+ * every word of the part is a known place or work mode; a company named
+ * after a place ("Bangalore Robotics") keeps its name.
+ */
+export function splitCompanyLocation(company: string): { company: string; location: string | null } {
+  let name = normalizeDashes(company).trim();
+  const places: string[] = [];
+  for (;;) {
+    const paren = name.match(/^(.+?)\s*\(([^()]+)\)$/);
+    if (paren && isLocation(paren[2]!)) {
+      places.unshift(paren[2]!.trim());
+      name = paren[1]!.trim();
+      continue;
+    }
+    // The longest trailing part after one separator that is all places: ", Hyderabad, India" as one.
+    const seps = [...name.matchAll(/\s*(?:,|\s-\s|\s\|\s|\s·\s)\s*/g)];
+    const cut = seps.find((m) => isLocation(name.slice(m.index + m[0].length)));
+    if (!cut || cut.index === 0) break;
+    places.unshift(name.slice(cut.index + cut[0].length).trim());
+    name = name.slice(0, cut.index).trim();
+  }
+  return { company: name, location: places.length > 0 ? places.join(", ").slice(0, 100) : null };
+}
+
 /**
  * The extraction without terms the JD doesn't contain (the model must copy,
- * never add): checked in code after every extraction. Returns the grounded
+ * never add), and with the company's name only (splitCompanyLocation):
+ * checked in code after every extraction, fresh or stored. Returns the grounded
  * extraction and how many terms were dropped.
  */
 export function groundExtraction(extraction: JobExtraction, jdText: string): { extraction: JobExtraction; dropped: number } {
@@ -135,8 +182,11 @@ export function groundExtraction(extraction: JobExtraction, jdText: string): { e
       if (!ok) dropped++;
       return ok;
     });
+  // The company name only: a location the model appended moves to `location`.
+  const split = extraction.company ? splitCompanyLocation(extraction.company) : null;
+  const place = split?.company ? { company: split.company, location: extraction.location ?? split.location } : {};
   return {
-    extraction: { ...extraction, mustHave: keep(extraction.mustHave), keywords: keep(extraction.keywords), niceToHave: keep(extraction.niceToHave) },
+    extraction: { ...extraction, ...place, mustHave: keep(extraction.mustHave), keywords: keep(extraction.keywords), niceToHave: keep(extraction.niceToHave) },
     dropped,
   };
 }
