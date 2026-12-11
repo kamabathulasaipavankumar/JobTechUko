@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { TAILOR_JD, deleteAllResumes, expect, field, hasCredentials, login, seedTailorResume, skipTourIfShown, test } from "./fixtures";
+import { TAILOR_JD, deleteAllResumes, expect, field, hasCredentials, login, resumeCard, seedTailorResume, skipTourIfShown, test } from "./fixtures";
 
 /**
  * Review screenshots of the Tailor page (fake provider): Match, Tailor and
@@ -54,11 +54,11 @@ test.describe("tailoring screenshots", () => {
     await page.waitForURL((url) => /\/resume\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.includes(baseId), { timeout: 30_000 });
     await page.goto("/dashboard");
     await skipTourIfShown(page);
-    await expect(page.getByText("Tailored for Frontend Developer")).toBeVisible();
+    const card = resumeCard(page, "Asha's resume — Frontend Developer @ Example Tech");
+    await expect(card.getByText("Tailored for Frontend Developer", { exact: true })).toBeVisible();
     await shoot(page, "4-dashboard");
     await page.goto(`${page.url().split("?")[0]}?kind=tailored`);
-    await expect(page.getByText("Tailored for Frontend Developer")).toBeVisible();
-    const card = page.getByRole("article").first();
+    await expect(card.getByText("Tailored for Frontend Developer", { exact: true })).toBeVisible();
     await card.screenshot({ path: `${DIR}/4-dashboard-card-1280.png` });
     await page.setViewportSize({ width: 375, height: 812 });
     await page.waitForTimeout(400);

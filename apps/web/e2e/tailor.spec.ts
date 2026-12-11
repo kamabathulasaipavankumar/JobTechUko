@@ -7,6 +7,7 @@ import {
   hasCredentials,
   login,
   openSection,
+  resumeCard,
   seedTailorResume,
   skipTourIfShown,
   test,
@@ -102,14 +103,22 @@ test.describe("tailoring", () => {
     await test.step("the dashboard shows the tailored copy", async () => {
       await page.goto("/dashboard");
       await skipTourIfShown(page);
-      const card = page.getByRole("article").filter({ has: page.getByRole("link", { name: "Asha's resume — Frontend Developer @ Example Tech" }) });
-      await expect(card.getByText("Tailored for Frontend Developer")).toBeVisible();
-      await expect(card.getByText(/^Match \d+/)).toBeVisible();
-      await expect(card.getByText(/^From /)).toBeVisible();
+      const title = "Asha's resume — Frontend Developer @ Example Tech";
+      const expectTailoredCard = async () => {
+        const card = resumeCard(page, title);
+        await expect(card).toHaveCount(1);
+        await expect(card.getByRole("link", { name: title, exact: true })).toBeVisible();
+        // The chip names the job's role; the company is on the line under it.
+        await expect(card.getByText("Tailored for Frontend Developer", { exact: true })).toBeVisible();
+        await expect(card.getByText("at Example Tech", { exact: true })).toBeVisible();
+        await expect(card.getByText(/^Match \d+ \(up from \d+\)$/)).toBeVisible();
+        await expect(card.getByText(/^From /)).toBeVisible();
+      };
+      await expectTailoredCard();
 
       await page.getByRole("combobox").filter({ hasText: "All resumes" }).selectOption("tailored");
       await page.waitForURL(/kind=tailored/);
-      await expect(page.getByRole("link", { name: "Asha's resume — Frontend Developer @ Example Tech" })).toBeVisible();
+      await expectTailoredCard();
       await expect(page.getByRole("article")).toHaveCount(1);
     });
 

@@ -168,9 +168,20 @@ export async function newResume(page: Page) {
   await navigateOrFail(page, /\/resume\/[0-9a-f-]{36}/, errorToast(page), "Create blank");
 }
 
-/** The dashboard's ⋯ menu of one resume. */
+/** The dashboard's ⋯ menu of one resume (exact title: "Resume" never matches "Resume (2)"). */
 export function cardMenu(page: Page, title: string | RegExp) {
-  return page.getByRole("button", { name: typeof title === "string" ? `More actions for ${title}` : title });
+  return typeof title === "string"
+    ? page.getByRole("button", { name: `More actions for ${title}`, exact: true })
+    : page.getByRole("button", { name: title });
+}
+
+/**
+ * One resume's card on the dashboard (grid view), found by its exact title.
+ * Other links on the page name the title too ("Edit …", "Improve …", the
+ * getting-started links), so never look the title up page-wide.
+ */
+export function resumeCard(page: Page, title: string) {
+  return page.getByRole("article").filter({ has: page.getByRole("link", { name: title, exact: true }) });
 }
 
 /** Wait for autosave to finish ("Saved" in the editor's status). */
