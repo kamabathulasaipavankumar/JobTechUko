@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StoredSuggestion } from "../ai/analysis";
 import { sampleResume } from "../fixtures/sample-resume";
 import { ResumeSchema } from "../schemas/resume";
-import { acceptedEdit, buildTailored } from "./accept";
+import { acceptedEdit, buildTailored, reorderPreview } from "./accept";
 
 const base = ResumeSchema.parse(sampleResume);
 const bullet = base.experience[0]!.bullets[0]!;
@@ -56,5 +56,22 @@ describe("buildTailored", () => {
   it("acceptedEdit: the student's text replaces the AI's; reorders and removes are kept as they are", () => {
     expect(acceptedEdit(suggestions[0]!, "Mine")).toMatchObject({ after: "Mine" });
     expect(acceptedEdit(suggestions[2]!, "ignored")).toBe(suggestions[2]);
+  });
+
+  it("a reworded bullet never makes the reorder of its list stale; Now/After show the new text", () => {
+    const reworded = "Built 6 REST APIs in Node.js/Express for 400 users.";
+    const second = base.experience[0]!.bullets[1]!;
+    // Accept the text change first, then the reorder.
+    const before = reorderPreview(base, suggestions, [{ id: "s1", text: reworded }], "r1");
+    expect(before).toEqual({ status: "pending", now: [reworded, second], after: [second, reworded] });
+    const accepted = [{ id: "s1", text: reworded }, { id: "r1" }];
+    expect(reorderPreview(base, suggestions, accepted, "r1")).toEqual({ status: "accepted", now: [reworded, second], after: [second, reworded] });
+    const t = buildTailored(base, suggestions, accepted);
+    expect(t.skipped).toEqual([]);
+    expect(t.resume.experience[0]!.bullets).toEqual([second, reworded]);
+  });
+
+  it("reorderPreview: null for a text change", () => {
+    expect(reorderPreview(base, suggestions, [], "s1")).toBeNull();
   });
 });

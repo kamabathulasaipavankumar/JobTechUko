@@ -31,6 +31,8 @@ function labels(resume: Resume, edit: Reorder, ids: readonly string[]): string[]
 export function ReorderCard({
   edit,
   base,
+  now,
+  after: afterValues,
   location,
   status,
   onAccept,
@@ -40,6 +42,9 @@ export function ReorderCard({
   edit: Reorder;
   /** The base resume: names of the projects and skill groups. */
   base: Resume;
+  /** The list in the tailored copy as it is now, and with this reorder (reorderPreview). */
+  now: readonly string[];
+  after: readonly string[];
   location: string;
   status: ReorderStatus;
   onAccept: () => void;
@@ -47,8 +52,8 @@ export function ReorderCard({
   onUndo: () => void;
 }) {
   const priority = edit.priority ?? "medium";
-  const before = labels(base, edit, edit.before);
-  const after = labels(base, edit, edit.after);
+  const before = labels(base, edit, now);
+  const after = labels(base, edit, afterValues);
   return (
     <section
       aria-label={`Reorder: ${location}`}

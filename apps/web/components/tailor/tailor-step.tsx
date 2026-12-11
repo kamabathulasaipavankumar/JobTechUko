@@ -4,6 +4,7 @@ import {
   acceptedEdit,
   applyResumeEdits,
   editStatus,
+  reorderPreview,
   targetFallbacks,
   type AcceptedChange,
   type JobMatch,
@@ -31,7 +32,7 @@ const LABELS = Object.freeze({ what: "Proposed change", why: "Why it helps for t
 
 type Card =
   | { kind: "text"; s: Exclude<StoredSuggestion, { op: "reorder" }>; status: SuggestionStatus; declined: boolean }
-  | { kind: "reorder"; s: Extract<StoredSuggestion, { op: "reorder" }>; status: ReorderStatus; declined: boolean };
+  | { kind: "reorder"; s: Extract<StoredSuggestion, { op: "reorder" }>; status: ReorderStatus; now: string[]; after: string[]; declined: boolean };
 
 /**
  * Step 2: the AI's proposals for this job (text changes, re-checked against
@@ -104,14 +105,9 @@ export function TailorStep({
     const list = suggestions.map((s): Card => {
       const isDeclined = declinedIds.has(s.id);
       if (s.op === "reorder") {
-        const status: ReorderStatus = acceptedIds.has(s.id)
-          ? skippedIds.has(s.id)
-            ? "stale"
-            : "accepted"
-          : editStatus(tailored, s) === "stale"
-            ? "stale"
-            : "pending";
-        return { kind: "reorder", s, status, declined: isDeclined };
+        // Judged by rebuilding from the base: rewording a bullet never makes its list's reorder stale.
+        const preview = reorderPreview(base, suggestions, accepted, s.id)!;
+        return { kind: "reorder", s, status: preview.status, now: preview.now, after: preview.after, declined: isDeclined };
       }
       const status: SuggestionStatus = acceptedIds.has(s.id)
         ? skippedIds.has(s.id)
@@ -125,7 +121,7 @@ export function TailorStep({
       return { kind: "text", s, status, declined: isDeclined };
     });
     return list.sort((a, b) => PRIORITY_ORDER[a.s.priority ?? "medium"] - PRIORITY_ORDER[b.s.priority ?? "medium"]);
-  }, [suggestions, acceptedIds, declinedIds, skippedIds, tailored, draft]);
+  }, [base, suggestions, accepted, acceptedIds, declinedIds, skippedIds, tailored, draft]);
 
   const visible = cards.filter((c) => !c.declined || showDeclined);
   const appliedCount = accepted.length - skipped.length;
@@ -199,6 +195,8 @@ export function TailorStep({
                 <ReorderCard
                   edit={card.s}
                   base={base}
+                  now={card.now}
+                  after={card.after}
                   location={locationLabel(base, card.s.target)}
                   status={card.status}
                   onAccept={() => (card.declined ? (onRestore(card.s.id), accept({ id: card.s.id })) : accept({ id: card.s.id }))}

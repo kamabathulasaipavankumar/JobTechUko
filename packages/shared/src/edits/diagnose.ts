@@ -56,7 +56,7 @@ export function diagnoseEdit(resume: Resume, edit: ResumeEdit): InvalidTargetRea
     const list = reorderList(resume as unknown as Plain, edit.target);
     if (!list) return "itemNotFound";
     if (sameSequence(list.values, edit.after)) return "alreadyApplied";
-    if (!sameSequence(list.values, edit.before)) return "beforeMismatch";
+    if (!isPermutation(list.values, edit.before)) return "beforeMismatch";
     if (!isPermutation(edit.before, edit.after)) return "invalidShape";
     return applyResumeEdits(resume, [edit]).ok ? null : "invalidResult";
   }

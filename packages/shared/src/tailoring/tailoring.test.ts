@@ -169,6 +169,12 @@ describe("reorder edits and the code-made reorders", () => {
     const changed = { ...base, skills: [{ ...base.skills[0]!, skills: ["TypeScript", "Java"] }, base.skills[1]!] };
     expect(editStatus(changed, reorder)).toBe("stale");
     expect(applyResumeEdits(changed, [reorder])).toEqual({ ok: false, failures: [{ id: "x", reason: "stale" }] });
+    // Same elements in another order: still the same set, so it applies.
+    const shuffled = { ...base, skills: [{ ...base.skills[0]!, skills: ["Java", "SQL", "TypeScript", "Python"] }, base.skills[1]!] };
+    expect(editStatus(shuffled, reorder)).toBe("pending");
+    expect(diagnoseEdit(shuffled, reorder)).toBeNull();
+    const reapplied = applyResumeEdits(shuffled, [reorder]);
+    expect(reapplied.ok && reapplied.resume.skills[0]!.skills).toEqual(["SQL", "Python", "Java", "TypeScript"]);
     const sneaky: ResumeEdit = { ...reorder, after: ["SQL", "Python", "Java", "Kubernetes"] };
     expect(applyResumeEdits(base, [sneaky])).toEqual({ ok: false, failures: [{ id: "x", reason: "invalid" }] });
     expect(diagnoseEdit(base, sneaky)).toBe("invalidShape");

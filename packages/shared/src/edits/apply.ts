@@ -70,7 +70,8 @@ function applyOne(doc: Plain, edit: EditCore): EditFailureReason | null {
   if (edit.op === "reorder") {
     const list = reorderList(doc, edit.target);
     if (!list) return "not_editable";
-    if (!sameSequence(list.values, edit.before)) return "stale";
+    // Same elements, in any order: an earlier reorder of this list doesn't make it stale.
+    if (!isPermutation(list.values, edit.before)) return "stale";
     if (!isPermutation(edit.before, edit.after)) return "invalid";
     // Keep the stored strings (or ids) exactly as they are, in the new order.
     const taken = new Set<number>();
@@ -131,7 +132,7 @@ export function editStatus(resume: Resume, edit: ResumeEdit): EditStatus {
     const list = reorderList(resume as unknown as Plain, edit.target);
     if (!list) return "stale";
     if (sameSequence(list.values, edit.after)) return "applied";
-    return sameSequence(list.values, edit.before) ? "pending" : "stale";
+    return isPermutation(list.values, edit.before) ? "pending" : "stale";
   }
   const kind = fieldKind(edit.target);
   const holder = container(resume as unknown as Plain, edit.target);

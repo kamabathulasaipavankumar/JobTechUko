@@ -1,5 +1,6 @@
 import type { StoredSuggestion } from "../ai/analysis";
 import { applyResumeEdits } from "../edits/apply";
+import { reorderList } from "../edits/reorder";
 import type { ResumeEdit } from "../edits/schema";
 import type { Resume } from "../schemas/resume";
 
@@ -58,4 +59,34 @@ export function buildTailored(base: Resume, suggestions: readonly StoredSuggesti
     }
   }
   return { resume, applied, skipped };
+}
+
+export type ReorderPreview = {
+  status: "pending" | "accepted" | "stale";
+  /** The list in the tailored copy without this reorder (the student's current text). */
+  now: string[];
+  /** The same list with it: item ids for projects and skill groups, else the strings. */
+  after: string[];
+};
+
+/**
+ * A reorder card against the tailored copy. A reorder is a permutation of the
+ * base's elements and buildTailored applies it before any text change, so
+ * rewording a bullet of that list never makes it stale; Now / After show the
+ * current (reworded) text. Stale only when it really can't apply.
+ */
+export function reorderPreview(
+  base: Resume,
+  suggestions: readonly StoredSuggestion[],
+  accepted: readonly AcceptedChange[],
+  id: string,
+): ReorderPreview | null {
+  const suggestion = suggestions.find((s) => s.id === id);
+  if (suggestion?.op !== "reorder") return null;
+  const without = accepted.filter((c) => c.id !== id);
+  const values = (r: Resume) => reorderList(r as unknown as Record<string, unknown>, suggestion.target)?.values ?? [];
+  const now = values(buildTailored(base, suggestions, without).resume);
+  const withIt = buildTailored(base, suggestions, [...without, { id }]);
+  if (withIt.skipped.includes(id)) return { status: "stale", now, after: [...suggestion.after] };
+  return { status: without.length < accepted.length ? "accepted" : "pending", now, after: values(withIt.resume) };
 }
