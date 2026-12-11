@@ -1,13 +1,14 @@
 "use client";
 
 import {
+  type AcceptedChange,
   buildTailored,
+  type JobExtraction,
+  jobRole,
   matchGains,
   matchJob,
   parseMatchEvent,
   parseProposalsEvent,
-  type AcceptedChange,
-  type JobExtraction,
   type Resume,
   type TailorJob,
 } from "@jobtechuko/shared";
@@ -83,7 +84,7 @@ export function TailorFlow({
   const seed = useMemo<TailorSession>(() => {
     if (initialJob && restored?.match?.job.id !== initialJob.job.id) {
       return {
-        ...emptySession({ description: initialJob.description, title: initialJob.job.title, company: initialJob.job.company ?? "" }),
+        ...emptySession({ description: initialJob.description, title: jobRole(initialJob.job) ?? "", company: initialJob.job.company ?? "" }),
         match: { job: initialJob.job, extraction: initialJob.extraction, reused: true },
       };
     }

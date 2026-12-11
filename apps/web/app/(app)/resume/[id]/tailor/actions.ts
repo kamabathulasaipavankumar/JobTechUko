@@ -1,12 +1,13 @@
 "use server";
 
 import {
+  hashResumeContent,
+  jobRole,
+  matchJob,
   ResumeIdSchema,
   ResumeSchema,
   ResumeTailoringSchema,
   SCORE_VERSION,
-  hashResumeContent,
-  matchJob,
   tailoredTitle,
 } from "@jobtechuko/shared";
 import { z } from "zod";
@@ -58,7 +59,7 @@ export async function createTailoredResume(input: unknown): Promise<CreateTailor
     .from("resumes")
     .insert({
       user_id: user.id,
-      title: tailoredTitle(data, { role: job.job.title, company: job.job.company }),
+      title: tailoredTitle(data, { role: jobRole(job.job), company: job.job.company }),
       data,
       ...resumeMetadata(data),
       job_id: job.job.id,

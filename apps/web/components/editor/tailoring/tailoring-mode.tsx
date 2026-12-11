@@ -1,6 +1,12 @@
 "use client";
 
-import { matchGains, matchJob, type Resume } from "@jobtechuko/shared";
+import {
+  jobLine,
+  jobRole,
+  matchGains,
+  matchJob,
+  type Resume,
+} from "@jobtechuko/shared";
 import { ChevronRightIcon, InfoIcon, RefreshCwIcon, TargetIcon } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
@@ -56,7 +62,7 @@ export function TailoringMode({
                     className="flex min-h-11 items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="font-medium break-words">{copy.job ? copy.job.title : copy.title}</span>
+                      <span className="font-medium break-words">{copy.job ? (jobRole(copy.job) ?? copy.title) : copy.title}</span>
                       <span className="text-muted-foreground">
                         {copy.job?.company ? `${copy.job.company} · ` : ""}
                         {copy.matchAfter !== null ? `Job match ${copy.matchAfter}` : "Not scored"}
@@ -97,7 +103,7 @@ function CopyTailoring({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <h2 className="font-heading text-lg font-bold">
-          {job ? `Tailored for ${job.job.title}${job.job.company ? ` at ${job.job.company}` : ""}` : "Tailored resume"}
+          {job ? `Tailored for ${jobLine(job.job)}` : "Tailored resume"}
         </h2>
         {base ? (
           <p className="text-sm text-muted-foreground">

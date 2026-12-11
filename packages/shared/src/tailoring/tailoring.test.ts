@@ -18,7 +18,7 @@ import {
 import { MIN_SCORABLE_TERMS, matchGains, matchJob } from "./match";
 import { jdSkillsNotInResume, postFilterTailoring } from "./filter";
 import { tailoringReorders } from "./reorders";
-import { PDF_NAME_MAX, resumePdfFileName, tailoredTitle, tailoringChanges, tailoringReadiness } from "./tailored";
+import { NO_ROLE_TITLE, PDF_NAME_MAX, jobLine, jobRole, resumePdfFileName, storedJobTitle, tailoredForLabel, tailoredTitle, tailoringChanges, tailoringReadiness } from "./tailored";
 import { isSoftSkill, termKey, textHasTerm } from "./terms";
 
 const resume = (): Resume => ResumeSchema.parse(sampleResume);
@@ -239,6 +239,7 @@ describe("tailored copy helpers", () => {
   it("names the copy after the student, role and company", () => {
     expect(tailoredTitle(resume(), { role: "Frontend Developer", company: "Zoho" })).toBe("Ananya's resume — Frontend Developer @ Zoho");
     expect(tailoredTitle(resume(), { role: null, company: null })).toBe("Ananya's resume — tailored");
+    expect(tailoredTitle(resume(), { role: null, company: "Vodafone" })).toBe("Ananya's resume — Vodafone");
     expect(tailoredTitle(resume(), { role: "x".repeat(300), company: "Zoho" }).length).toBeLessThanOrEqual(200);
   });
 
@@ -278,3 +279,30 @@ describe("tailored copy helpers", () => {
     });
   });
 });
+
+describe("job title: never \"Untitled job\"", () => {
+  it("stores the typed title, else the JD's role, else the company, else a stand-in", () => {
+    expect(storedJobTitle(" Frontend Dev ", "Frontend Developer", "Vodafone")).toBe("Frontend Dev");
+    expect(storedJobTitle("", "Frontend Developer", "Vodafone")).toBe("Frontend Developer");
+    expect(storedJobTitle(null, null, "Vodafone")).toBe("Vodafone");
+    expect(storedJobTitle(undefined, null, null)).toBe(NO_ROLE_TITLE);
+  });
+
+  it("a stand-in title is never read back as a role; labels, names and PDF names follow", () => {
+    const noRole = { title: storedJobTitle(null, null, "Vodafone"), company: "Vodafone" };
+    expect(jobRole(noRole)).toBeNull();
+    expect(jobRole({ title: NO_ROLE_TITLE, company: null })).toBeNull();
+    expect(jobRole({ title: "Frontend Developer", company: "Vodafone" })).toBe("Frontend Developer");
+    expect(tailoredForLabel(noRole)).toBe("Vodafone");
+    expect(tailoredForLabel({ title: "Frontend Developer", company: null })).toBe("Frontend Developer");
+    expect(tailoredForLabel({ title: NO_ROLE_TITLE, company: null })).toBe("a job");
+    expect([noRole, { title: "Frontend Developer", company: "Vodafone" }, { title: NO_ROLE_TITLE, company: null }].map(jobLine)).toEqual([
+      "Vodafone",
+      "Frontend Developer at Vodafone",
+      "this job",
+    ]);
+    expect(tailoredTitle(resume(), { role: jobRole(noRole), company: noRole.company })).toBe("Ananya's resume — Vodafone");
+    expect(resumePdfFileName("Ananya Rao", { role: jobRole(noRole), company: noRole.company })).toBe("Ananya_Rao_Resume_Vodafone.pdf");
+  });
+});
+

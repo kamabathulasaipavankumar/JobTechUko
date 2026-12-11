@@ -1,6 +1,11 @@
 "use client";
 
-import { ATS_BAND_LABEL, atsBand } from "@jobtechuko/shared";
+import {
+  ATS_BAND_LABEL,
+  atsBand,
+  jobLine,
+  tailoredForLabel,
+} from "@jobtechuko/shared";
 import { ResumeTemplate, getTemplateSpec } from "@jobtechuko/templates";
 import {
   CircleAlertIcon,
@@ -300,10 +305,10 @@ function TailoredChips({ item }: { item: DashboardItem }) {
     <>
       <li
         className="inline-flex max-w-full items-start gap-1 rounded-xl border border-ring px-2 py-0.5 font-semibold"
-        title={t.job.company ? `${t.job.title} at ${t.job.company}` : undefined}
+        title={jobLine(t.job)}
       >
         <TargetIcon className="mt-0.5 size-3 shrink-0" aria-hidden />
-        <span className="min-w-0 [overflow-wrap:anywhere]">Tailored for {t.job.company ?? t.job.title}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">Tailored for {tailoredForLabel(t.job)}</span>
       </li>
       {t.matchAfter !== null ? (
         <li className="rounded-full border px-2 py-0.5 font-medium tabular-nums">

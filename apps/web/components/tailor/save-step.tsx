@@ -1,6 +1,14 @@
 "use client";
 
-import { tailoredTitle, tailoringChanges, type JobMatch, type Resume, type TailorJob, type TermGain } from "@jobtechuko/shared";
+import {
+  type JobMatch,
+  jobRole,
+  type Resume,
+  tailoredTitle,
+  tailoringChanges,
+  type TailorJob,
+  type TermGain,
+} from "@jobtechuko/shared";
 import { CheckIcon, LoaderCircleIcon } from "lucide-react";
 import { useMemo, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
@@ -55,7 +63,7 @@ export function SaveStep({
   onSave: () => void;
 }) {
   const lines = useMemo(() => changeLines(base, tailored, gains), [base, tailored, gains]);
-  const title = tailoredTitle(tailored, { role: job.title, company: job.company });
+  const title = tailoredTitle(tailored, { role: jobRole(job), company: job.company });
 
   return (
     <section aria-labelledby="save-step-heading" className="flex flex-col gap-6">

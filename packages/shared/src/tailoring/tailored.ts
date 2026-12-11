@@ -27,11 +27,46 @@ export type ResumeTailoring = z.infer<typeof ResumeTailoringSchema>;
 
 type JobLabel = { role?: string | null; company?: string | null };
 
+/**
+ * `jobs.title` must not be empty, so a job with no title typed and no role in
+ * the JD stores its company (or NO_ROLE_TITLE) there instead. Never shown as
+ * a role: read it back through jobRole().
+ */
+export const NO_ROLE_TITLE = "Job";
+
+/** What to store in `jobs.title`: the title typed, else the JD's role, else the company, else NO_ROLE_TITLE. */
+export function storedJobTitle(typed: string | null | undefined, role: string | null | undefined, company: string | null | undefined): string {
+  for (const v of [typed, role, company]) if (v?.trim()) return v.trim().slice(0, 200);
+  return NO_ROLE_TITLE;
+}
+
+/** The job's role from a stored row, or null when `title` is only a stand-in (the company, or NO_ROLE_TITLE). */
+export function jobRole(job: { title: string; company?: string | null }): string | null {
+  const title = job.title.trim();
+  if (!title || title === NO_ROLE_TITLE) return null;
+  if (job.company && sameText(title.toLowerCase(), job.company.trim().toLowerCase())) return null;
+  return title;
+}
+
+/** The job in a sentence: "Frontend Developer at Vodafone", "Vodafone", "Frontend Developer", or "this job". */
+export function jobLine(job: { title: string; company?: string | null }): string {
+  const role = jobRole(job);
+  const company = job.company?.trim();
+  return role && company ? `${role} at ${company}` : role || company || "this job";
+}
+
+/** Who a copy is tailored for, short: the company, else the role, else "a job" ("Tailored for Vodafone"). */
+export function tailoredForLabel(job: { title: string; company?: string | null }): string {
+  return job.company?.trim() || jobRole(job) || "a job";
+}
+
 /** "Sai's resume — Frontend Developer @ Zoho" (at most 200 characters, the title limit). */
 export function tailoredTitle(resume: Resume, { role, company }: JobLabel): string {
   const first = resume.personal.fullName.trim().split(/\s+/)[0] || "My";
   const owner = first === "My" ? "My resume" : `${first}'s resume`;
-  const job = [role?.trim(), company?.trim() ? `@ ${company.trim()}` : ""].filter(Boolean).join(" ");
+  const r = role?.trim();
+  const c = company?.trim();
+  const job = r && c ? `${r} @ ${c}` : r || c || "";
   const title = `${owner} — ${job || "tailored"}`;
   return title.length <= 200 ? title : `${title.slice(0, 199).trimEnd()}…`;
 }

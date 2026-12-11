@@ -1,17 +1,19 @@
 import "server-only";
 import { jobMatchTask, resumeTailoringTask, type TailoringTaskOutput } from "@jobtechuko/ai";
 import {
-  StoredJobAnalysisSchema,
-  jdHash,
-  nextMonthlyReset,
-  postFilterTailoring,
-  tailoringReorders,
   type AnalysisStep,
   type DropReasons,
+  jdHash,
   type JobExtraction,
+  jobRole,
+  nextMonthlyReset,
+  postFilterTailoring,
   type Resume,
   type StoredJobAnalysis,
+  StoredJobAnalysisSchema,
+  storedJobTitle,
   type StoredSuggestion,
+  tailoringReorders,
   type TailorJob,
 } from "@jobtechuko/shared";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
@@ -118,8 +120,9 @@ export async function runJobMatch({
   if (!extraction.isJobDescription) return { ok: false, code: "not_a_jd", error: NOT_A_JD };
 
   const analysis: StoredJobAnalysis = { v: 1, extraction, promptVersion: jobMatchTask.version, createdAt: new Date().toISOString() };
-  const title = clip(input.title, 200) ?? clip(extraction.role, 200) ?? "Untitled job";
   const company = clip(input.company, 150) ?? clip(extraction.company, 150);
+  // Never "Untitled job": the typed title, the JD's role, else a stand-in that jobRole() reads as no role.
+  const title = storedJobTitle(clip(input.title, 200), clip(extraction.role, 200), company);
   const row = { title, company, description: input.description, description_hash: hash, analysis };
 
   const saved = existing
@@ -185,9 +188,9 @@ export async function runTailoringProposals({
 }
 
 /** A tailored copy's job title and company, for its PDF file name (undefined when unknown). */
-export async function loadJobLabel(userId: string, jobId: string): Promise<{ role: string; company: string | null } | undefined> {
+export async function loadJobLabel(userId: string, jobId: string): Promise<{ role: string | null; company: string | null } | undefined> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("jobs").select("title, company").eq("id", jobId).eq("user_id", userId).maybeSingle();
   if (error) console.error("job label read failed", dbErrorSummary(error));
-  return data ? { role: data.title, company: data.company } : undefined;
+  return data ? { role: jobRole(data), company: data.company } : undefined;
 }

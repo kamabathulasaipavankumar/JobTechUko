@@ -1,16 +1,17 @@
 "use client";
 
 import {
+  type AcceptedChange,
   acceptedEdit,
   applyResumeEdits,
   editStatus,
-  reorderPreview,
-  targetFallbacks,
-  type AcceptedChange,
+  jobLine,
   type JobMatch,
+  reorderPreview,
   type Resume,
   type StoredSuggestion,
   type TailorJob,
+  targetFallbacks,
   type TargetLike,
   type TermGain,
 } from "@jobtechuko/shared";
@@ -172,8 +173,7 @@ export function TailorStep({
         </h2>
         <p className="text-sm text-muted-foreground">
           Accept only what&apos;s true for you, or edit it first. Your base resume isn&apos;t changed: you&apos;ll save a new copy for{" "}
-          {job.title}
-          {job.company ? ` at ${job.company}` : ""}.
+          {jobLine(job)}.
         </p>
         <p role="status" aria-live="polite" aria-atomic="true" className="rounded-xl bg-muted px-4 py-3 text-sm">
           <MatchDelta before={baseMatch.score} after={tailoredMatch.score} />

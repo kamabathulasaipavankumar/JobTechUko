@@ -1,4 +1,11 @@
-import { MATCH_BAND_LABEL, matchBand, type JobMatch, type MatchedTerm, type TermGain } from "@jobtechuko/shared";
+import {
+  jobLine,
+  type JobMatch,
+  MATCH_BAND_LABEL,
+  matchBand,
+  type MatchedTerm,
+  type TermGain,
+} from "@jobtechuko/shared";
 import { CircleCheckIcon, CircleDashedIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
@@ -83,8 +90,7 @@ export function MatchResult({
             Match score
           </Heading>
           <p className="text-sm break-words text-muted-foreground">
-            {job.title}
-            {job.company ? ` @ ${job.company}` : ""}
+            {jobLine(job)}
           </p>
           <p className="text-sm" aria-live="polite" aria-atomic="true">
             {match.score === null ? (
