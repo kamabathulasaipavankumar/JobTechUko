@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { filterSuggestions } from "../ai/suggestion-filter";
 import { sampleResume } from "../fixtures/sample-resume";
 import { UI_ENGINEER_RESUME } from "../fixtures/ui-engineer-job";
 import { ResumeSchema, type Resume } from "../schemas/resume";
@@ -487,8 +488,9 @@ describe("no unverified outcomes (trailing outcome clauses)", () => {
     // "and improving" without an earlier comma is part of the student's own action.
     expect(cutUnverifiedOutcomes("Designed and improving the order service.", "the order service").cut).toBe(0);
     const QUERY = "Cut a slow report query from 4s to 300ms by adding PostgreSQL indexes.";
+    // Numbers alone don't state an outcome: the clause's words must be in the bullet too (cut; never-drop then rejects the rest).
     const numeric = replaceIn("exp-1", "experience", QUERY, "Optimized report query performance by adding PostgreSQL indexes, reducing execution time from 4s to 300ms.");
-    expect(trim(numeric)).toEqual({ status: "unchanged", edit: numeric });
+    expect(trim(numeric)).toMatchObject({ status: "cut", edit: { after: "Optimized report query performance by adding PostgreSQL indexes." } });
     // A summary sums up the resume: an activity stated elsewhere in it is kept.
     const summary: ResumeEdit = {
       id: "sum", op: "replace", target: { section: "summary", field: "summary" }, before: resume.summary!,
@@ -501,6 +503,26 @@ describe("no unverified outcomes (trailing outcome clauses)", () => {
       status: "cut",
       edit: { after: summary.after },
     });
+  });
+
+  it("the eval's added clauses: supported only by the words of the text it rewrites, never by a number alone", () => {
+    const UI = ResumeSchema.parse(UI_ENGINEER_RESUME);
+    const AGENTS = "Built reusable React components with Redux for an internal support dashboard used by 40 agents";
+    // "40" and "agents" are in the bullet, "accessible" only in another bullet of the job: cut.
+    const agents = replaceIn("exp-work", "experience", AGENTS, "Built reusable, responsive React components with Redux for an internal support dashboard, enhancing accessibility for 40 agents");
+    expect(trimUnverifiedOutcome(UI, agents)).toMatchObject({ status: "cut", edit: { after: "Built reusable, responsive React components with Redux for an internal support dashboard" } });
+    // ...and once cut it lost "40": the whole filter rejects it.
+    expect(filterSuggestions(UI, [agents]).kept).toEqual([]);
+    expect(cutUnverifiedOutcomes("Created a detailed 3D model of the pump frame using SolidWorks, adhering to engineering drawing standards.", "Made the 3D model of the pump frame in SolidWorks.").text)
+      .toBe("Created a detailed 3D model of the pump frame using SolidWorks.");
+    expect(cutUnverifiedOutcomes("Participated in a village cleanliness drive, applying systematic planning skills.", "Took part in a village cleanliness drive.").text)
+      .toBe("Participated in a village cleanliness drive.");
+    expect(cutUnverifiedOutcomes("Built a responsive budget planner with React and Chart.js, delivering accessible visual reports", "Built a responsive budget planner with React and Chart.js charts").text)
+      .toBe("Built a responsive budget planner with React and Chart.js");
+    expect(cutUnverifiedOutcomes("Built responsive landing pages with HTML5, CSS3 and JavaScript, ensuring cross-browser accessibility", "Built responsive landing pages with HTML5, CSS3 and JavaScript").cut).toBe(1);
+    expect(cutUnverifiedOutcomes("Fixed the report query, resulting in faster reports.", "Fixed the report query.").cut).toBe(1);
+    // Stated in the bullet itself: kept.
+    expect(cutUnverifiedOutcomes("Added Redis caching, reducing page load time.", "Reduced page load time by adding Redis caching.").cut).toBe(0);
   });
 
   it("keeps an outcome the original entry already states", () => {

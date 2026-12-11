@@ -12,7 +12,8 @@ import type { TextEditCore } from "./schema";
  * suggestion is kept. Only a clause that starts after a boundary counts:
  * - a comma, semicolon or dash + an -ing outcome verb (enabling, improving,
  *   increasing, ensuring, streamlining, reducing, boosting, enhancing,
- *   driving, optimizing/optimising) or "resulting in" / "leading to"
+ *   driving, optimizing/optimising, adhering, applying, delivering,
+ *   demonstrating, showcasing) or "resulting in" / "leading to"
  *   (optionally after "thereby" / "thus" / "in turn")
  * - "to" + the base form ("to improve"; a short ", designed to improve …"
  *   goes with it), "which" + a finite form ("which enabled")
@@ -21,17 +22,19 @@ import type { TextEditCore } from "./schema";
  * The same verbs elsewhere ("Improved X by caching" at the start) are the
  * student's own action and are never touched.
  * A clause is kept when the source already states that outcome: a verb of the
- * same family appears in it, and either every key content word of the clause
- * does too ("reduced load time" supports ", reducing load time by [X]%") or
- * the clause has numbers and every one is in the source ("cut from 4s to
- * 300ms" supports ", reducing execution time from 4s to 300ms"). The source is
- * the item being rewritten; for the summary and headline, which sum up the
- * whole resume, it is the whole resume.
+ * same family appears in it, every key content word of the clause does too
+ * ("reduced load time" supports ", reducing load time by [X]%"), and so does
+ * every number. A number alone never supports a clause: ", enhancing
+ * accessibility for 40 agents" is cut from "… used by 40 agents". The source
+ * is the text being rewritten (one bullet or description, not the other
+ * bullets of the entry); for the summary and headline, which sum up the whole
+ * resume, it is the whole resume.
  * Placeholders don't make a clause verified: "[X]%" on an outcome the resume
  * never mentions still invites a made-up number.
  */
 
-const ING = "enabling|improving|increasing|ensuring|streamlining|reducing|boosting|enhancing|driving|optimi[sz]ing";
+const ING =
+  "enabling|improving|increasing|ensuring|streamlining|reducing|boosting|enhancing|driving|optimi[sz]ing|adhering|applying|delivering|demonstrating|showcasing";
 const BASE = "enable|improve|increase|ensure|streamline|reduce|boost|enhance|drive|optimi[sz]e";
 const FINITE =
   "enable[sd]|improve[sd]|increase[sd]|ensure[sd]|streamline[sd]|reduce[sd]|boost(?:s|ed)|enhance[sd]|drives|drove|optimi[sz]e[sd]|resulted in|results in|leads to|led to";
@@ -56,6 +59,10 @@ const VERB_FAMILIES: readonly RegExp[] = [
   /\b(?:ensur|guarante|maintain|keep|kept)/,
   /\b(?:streamlin|simplif|automat)/,
   /\b(?:driv|drove)/,
+  /\b(?:adher|complie|comply|follow)/,
+  /\b(?:appl)/,
+  /\b(?:deliver)/,
+  /\b(?:demonstrat|showcas)/,
 ];
 
 const STOPWORDS = new Set(
@@ -82,8 +89,10 @@ function isStated(verb: string, clause: string, source: string): boolean {
   const words = contentWords(clause);
   const numbers = (clause.replace(PLACEHOLDER, " ").match(NUMBER) ?? []).map((n) => n.replace(/,/g, ""));
   const sourceNumbers = corpusNumbers(source);
-  const statedByNumbers = numbers.length > 0 && numbers.every((n) => sourceNumbers.has(n));
-  if (!statedByNumbers && words.length > 0 && !words.every((w) => known.has(wordKey(w)))) return false;
+  // The clause's own words must be in the source; its numbers too. A number alone never states an outcome
+  // (", enhancing accessibility for 40 agents" from "… used by 40 agents").
+  if (!numbers.every((n) => sourceNumbers.has(n))) return false;
+  if (words.length > 0 ? !words.every((w) => known.has(wordKey(w))) : numbers.length === 0) return false;
   if (/^(?:resulting in|leading to|resulted in|results in|leads to|led to)$/i.test(verb)) return true;
   const family = VERB_FAMILIES.find((re) => re.test(verb.toLowerCase()));
   return family ? family.test(source) : false;
@@ -141,7 +150,8 @@ export function trimUnverifiedOutcome<E extends TextEditCore>(resume: Resume, ed
     return { status: "unchanged", edit };
   }
   const wholeResume = edit.target.section === "summary" || edit.target.section === "personal";
-  const source = wholeResume ? resumeCorpus(resume) : corpusOf(entryOf(resume, edit));
+  // A bullet or description: the text it rewrites (another bullet of the same job doesn't state this one's outcome).
+  const source = wholeResume ? resumeCorpus(resume) : edit.op === "replace" ? edit.before : corpusOf(entryOf(resume, edit));
   const { text, cut } = cutUnverifiedOutcomes(edit.after, source);
   if (cut === 0) return { status: "unchanged", edit };
   const trimmed = { ...edit, after: text };
