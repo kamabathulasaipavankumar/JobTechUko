@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import type { TailoringContext } from "@/lib/tailoring/context";
 import { cn } from "@/lib/utils";
 import { JobForm } from "./job-form";
+import { SaveTailored } from "./save-tailored";
 import { TailorCards } from "./tailor-cards";
 import { TailoredCopies } from "./tailored-copies";
 import type { TailorPreview } from "./tailor-preview";
@@ -322,6 +323,21 @@ export function BaseTailoring({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {match && ownProposals && built && baseMatch && tailoredMatch ? (
+        <SaveTailored
+          base={doc}
+          tailored={built.resume}
+          applied={t.applied}
+          job={match.job}
+          baseMatch={baseMatch}
+          tailoredMatch={tailoredMatch}
+          gains={gains}
+          saving={t.saving}
+          error={t.saveError}
+          onSave={() => void t.save()}
+        />
+      ) : null}
     </div>
   );
 }

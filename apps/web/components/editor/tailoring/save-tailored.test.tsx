@@ -1,0 +1,50 @@
+import { type JobMatch, ResumeSchema, sampleResume as sampleInput } from "@jobtechuko/shared";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { changeLines, SaveTailored } from "./save-tailored";
+
+const sampleResume = ResumeSchema.parse(sampleInput);
+const job = { id: "00000000-0000-4000-8000-000000000001", title: "Frontend Developer", company: "Example Corp" };
+const match = (score: number | null) => ({ score, terms: [], soft: [], generic: [] }) as unknown as JobMatch;
+
+const bar = (applied: number) =>
+  renderToStaticMarkup(
+    <SaveTailored
+      base={sampleResume}
+      tailored={sampleResume}
+      applied={applied}
+      job={job}
+      baseMatch={match(50)}
+      tailoredMatch={match(58)}
+      gains={[]}
+      saving={false}
+      error={null}
+      onSave={() => {}}
+    />,
+  );
+
+describe("SaveTailored", () => {
+  it("can't save before a change is accepted", () => {
+    const html = bar(0);
+    expect(html).toContain("Accept at least one change to save a tailored copy.");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Save as new resume/);
+  });
+
+  it("shows the accepted count and the match before and after", () => {
+    const html = bar(2);
+    expect(html).toContain("2 changes</span> · match 50 → 58");
+    expect(html).toContain("2 changes accepted. Match with this job: 50 to 58, up 8");
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Save as new resume/);
+  });
+});
+
+describe("changeLines", () => {
+  it("names each kind of change and each term gained", () => {
+    const tailored = structuredClone(sampleResume);
+    tailored.summary = `${sampleResume.summary ?? ""} Builds React interfaces.`;
+    expect(changeLines(sampleResume, tailored, [{ key: "react", term: "React", from: 0.6, to: 1, via: "summary" }])).toEqual([
+      "Summary rewritten for this job",
+      "“React” now in your summary",
+    ]);
+  });
+});
