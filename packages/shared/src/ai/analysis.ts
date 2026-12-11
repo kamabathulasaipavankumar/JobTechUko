@@ -60,6 +60,14 @@ export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
  *   ("Relevant coursework", a new achievement, a new bullet); only a skill
  *   (skills list, tech stack) or an empty headline / summary may be added
  * - badRewrite: a text rewrite that is a single word ("Express" as a bullet)
+ * - toolNotInEntry: a bullet or description gains a tool its entry never names
+ *   (TypeScript moved onto an internship that didn't use it)
+ * - ownershipInflated: "worked on / helped / supported …" turned into a
+ *   stronger claim, or "designed / architected / from scratch …" added
+ * - tenseChanged: a past bullet made imperative ("Build …") or present on an
+ *   entry that has ended
+ * - activityChanged: the rewrite describes a different activity (under 60% of
+ *   the original's content words kept, or 3+ new words the entry doesn't have)
  * - jdSkillNotInResume (tailoring): the new text names a skill or tool from the
  *   job description that the resume doesn't mention anywhere (any spelling)
  * - jdStuffing (tailoring): a headline with more than 3, or a summary with more
@@ -80,6 +88,10 @@ export const DROP_REASONS = [
   "invalidTarget",
   "addedItem",
   "badRewrite",
+  "toolNotInEntry",
+  "activityChanged",
+  "ownershipInflated",
+  "tenseChanged",
   "jdSkillNotInResume",
   "jdStuffing",
   "jdResponsibility",

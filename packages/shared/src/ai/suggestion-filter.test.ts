@@ -67,12 +67,12 @@ describe("filterSuggestions (server post-filter for AI proposals)", () => {
 
   it("cuts an unverified outcome clause and keeps the suggestion; drops one that was only a clause", () => {
     const { kept, dropped, reasons } = filterSuggestions(resume(), [
-      replace("Designed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard, enabling real-time transaction matching."),
+      replace("Developed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard, enabling real-time transaction matching."),
       replace(`${BULLET.replace(/\.$/, "")}, improving performance.`), // only the clause is new
       replace("Developed REST endpoints, improving speed.", "Some text that isn't there"), // stale first: invalidTarget
     ]);
     expect(kept).toEqual([
-      expect.objectContaining({ id: "s1", after: "Designed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard." }),
+      expect.objectContaining({ id: "s1", after: "Developed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard." }),
     ]);
     expect(dropped).toBe(2); // removed suggestions only; the cut one was kept
     expect(reasons).toMatchObject({ unverifiedOutcome: 2, invalidTarget: 1 });

@@ -8,6 +8,7 @@ export * from "./unverified-claims";
 export * from "./unverified-outcomes";
 export { yearsClaims, type YearsClaim } from "./years-claims";
 export * from "./rewrite-rules";
+export * from "./rewrite-fidelity";
 export * from "./diagnose";
 export * from "./diff";
 export * from "./fingerprint";

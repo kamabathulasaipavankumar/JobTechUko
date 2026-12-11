@@ -6,6 +6,7 @@ import { checkNeverDrop } from "../edits/never-drop";
 import { checkNeverInvent, emptyNeverInventCounts, type NeverInventCheck, type NeverInventCounts } from "../edits/never-invent";
 import { isAddedItem, isBadRewrite } from "../edits/rewrite-rules";
 import type { EditTarget, TextResumeEdit } from "../edits/schema";
+import { checkRewriteFidelity } from "../edits/rewrite-fidelity";
 import { checkUnverifiedClaims } from "../edits/unverified-claims";
 import { trimUnverifiedOutcome } from "../edits/unverified-outcomes";
 import type { Resume } from "../schemas/resume";
@@ -73,6 +74,9 @@ export type RejectedProposal = {
  * - it adds no unverifiable praise ("proven ability", "expert", "high-traffic"),
  * - it passes the never-drop check (no skill, technology, organization or
  *   number removed from the entry),
+ * - it stays faithful to what it rewrites (checkRewriteFidelity): no tool from
+ *   another entry, the same activity, ownership ("worked on" stays modest)
+ *   and tense (no "Build …" for a past bullet),
  * - it isn't a duplicate of an earlier proposal for the same target.
  * Returns the kept proposals (with stable ids), how many were dropped (removed
  * suggestions only; a cut that keeps the suggestion isn't a drop), the
@@ -160,6 +164,9 @@ function dropReason(resume: Resume, edit: TextResumeEdit, duplicate: boolean, op
   if (!claims.ok) return drop("unverifiedClaim", [], claims.found);
   const kept = checkNeverDrop(resume, edit, { sameTerm: options.sameTerm });
   if (!kept.ok) return drop("neverDrop", [], kept.dropped);
+  // The rewrite still says what the student wrote: same tools, activity, ownership and tense.
+  const fidelity = checkRewriteFidelity(resume, edit);
+  if (!fidelity.ok) return drop(fidelity.check, [], fidelity.found);
   // Last, so a bad proposal is counted under its real problem, not as a repeat.
   return drop(duplicate ? "duplicate" : null);
 }
