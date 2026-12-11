@@ -65,7 +65,33 @@ export function tailoringFilterOptions(resume: Resume, extraction: JobExtraction
   };
 }
 
+const REASON_MAX = 300;
+
+/**
+ * "Why it helps" for a tailoring card: starts with a capital and names what
+ * the job asks for. A model reason that names no JD term (or the role) gets
+ * the JD terms its new text uses in front ("The job asks for React, SQL.
+ * Names …"); with none, it's only capitalised.
+ */
+export function jobReason(reason: string, text: string, extraction: JobExtraction): string {
+  const trimmed = reason.trim();
+  const own = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  const role = extraction.role?.trim();
+  if (jdTermsIn(own, extraction).length > 0 || (role && textHasTerm(own, role))) return own;
+  const terms = jdTermsIn(text, extraction).slice(0, 3);
+  const lead = terms.length > 0 ? `The job asks for ${terms.join(", ")}.` : role && textHasTerm(text, role) ? `The job is ${role}.` : "";
+  if (!lead) return own;
+  const full = `${lead} ${own}`;
+  return full.length <= REASON_MAX ? full : lead;
+}
+
 /** postFilterAnalysis with the tailoring checks: used by the tailoring route and the eval harness. */
 export function postFilterTailoring(resume: Resume, suggestions: readonly AnalysisSuggestion[], wire: AnalysisWireDrops, extraction: JobExtraction) {
-  return postFilterAnalysis(resume, suggestions, wire, tailoringFilterOptions(resume, extraction));
+  const result = postFilterAnalysis(resume, suggestions, wire, tailoringFilterOptions(resume, extraction));
+  return {
+    ...result,
+    suggestions: result.suggestions.map((s) =>
+      s.op === "reorder" ? s : { ...s, reason: jobReason(s.reason, s.op === "remove" ? s.before : s.after, extraction) },
+    ),
+  };
 }

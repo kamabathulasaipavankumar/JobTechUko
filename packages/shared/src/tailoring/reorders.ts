@@ -36,6 +36,8 @@ const names = (list: readonly string[]) => (list.length <= 3 ? list.join(", ") :
 export function tailoringReorders(resume: Resume, extraction: JobExtraction): StoredSuggestion[] {
   const terms: Weighted[] = jobTerms(extraction).scorable.map((t) => ({ term: t.term, weight: TERM_WEIGHTS[t.group] }));
   if (terms.length === 0) return [];
+  /** The job's terms found in `text`, for the reason ("React, SQL"). */
+  const named = (text: string) => names(terms.filter((t) => textHasTerm(text, t.term)).map((t) => t.term));
   const out: StoredSuggestion[] = [];
   const id = () => `r${out.length + 1}`;
 
@@ -62,7 +64,7 @@ export function tailoringReorders(resume: Resume, extraction: JobExtraction): St
       target: { section: "skills", field: "items" },
       before: resume.skills.map((g) => g.id),
       after: groupOrder.map((g) => g.id),
-      reason: `Moves "${groupOrder[0]!.category}" up: it has the most skills this job asks for.`,
+      reason: `Moves "${groupOrder[0]!.category}" up: it has the most skills this job asks for (${named(groupOrder[0]!.skills.join(" \n "))}).`,
       priority: "low",
     });
   }
@@ -76,7 +78,7 @@ export function tailoringReorders(resume: Resume, extraction: JobExtraction): St
       target: { section: "projects", field: "items" },
       before: resume.projects.map((p) => p.id),
       after: projectOrder.map((p) => p.id),
-      reason: `Puts "${projectOrder[0]!.name}" first: it uses more of what this job asks for.`,
+      reason: `Puts "${projectOrder[0]!.name}" first: it uses more of what this job asks for (${named(projectText(projectOrder[0]!))}).`,
       priority: "high",
     });
   }
@@ -93,7 +95,7 @@ export function tailoringReorders(resume: Resume, extraction: JobExtraction): St
         target: { section, itemId: item.id, field: "bullets" },
         before: [...item.bullets],
         after: order,
-        reason: `Leads ${label} with the point that matches this job best.`,
+        reason: `Leads ${label} with the point that matches this job best (${named(order[0]!)}).`,
         priority: "low",
       });
     }
