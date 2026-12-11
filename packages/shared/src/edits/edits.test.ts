@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sampleResume } from "../fixtures/sample-resume";
+import { UI_ENGINEER_RESUME } from "../fixtures/ui-engineer-job";
 import { ResumeSchema, type Resume } from "../schemas/resume";
 import { applyResumeEdits, editStatus, invertEdit, textAt } from "./apply";
 import { diffSide, diffWords } from "./diff";
@@ -583,3 +584,60 @@ describe("analysis: an accepted rewrite after the list was reordered", () => {
   });
 });
 
+
+describe("no added leadership verbs (inflation)", () => {
+  const ui = ResumeSchema.parse(UI_ENGINEER_RESUME);
+  const bullet = (resume: typeof ui, index: number, after: string) =>
+    checkUnverifiedClaims(resume, {
+      op: "replace",
+      target: { section: "experience", itemId: "exp-work", field: "bullets", index },
+      before: resume.experience.find((e) => e.id === "exp-work")!.bullets[index]!,
+      after,
+      reason: "",
+    });
+  const migrated = ResumeSchema.parse({
+    ...UI_ENGINEER_RESUME,
+    experience: ui.experience.map((e) =>
+      e.id === "exp-work" ? { ...e, bullets: e.bullets!.map((b, i) => (i === 5 ? "Migrated 30 JavaScript modules to TypeScript" : b)) } : e,
+    ),
+  });
+
+  it("rejects 'Drove TypeScript adoption' when the bullet only says 'Migrated'", () => {
+    expect(bullet(migrated, 5, "Drove TypeScript adoption by migrating 30 JavaScript modules to TypeScript")).toEqual({ ok: false, found: ["drove"] });
+    for (const [verb, after] of [
+      ["led", "Led the migration of 30 JavaScript modules to TypeScript"],
+      ["spearheaded", "Spearheaded the migration of 30 JavaScript modules to TypeScript"],
+      ["owned", "Owned the migration of 30 JavaScript modules to TypeScript"],
+      ["headed", "Headed the migration of 30 JavaScript modules to TypeScript"],
+      ["managed", "Managed the migration of 30 JavaScript modules to TypeScript"],
+      ["architected", "Architected the migration of 30 JavaScript modules to TypeScript"],
+      ["championed", "Championed TypeScript by migrating 30 JavaScript modules"],
+      ["driving", "Migrated 30 JavaScript modules to TypeScript, driving type safety"],
+    ] as const) {
+      expect(bullet(migrated, 5, after), after).toEqual({ ok: false, found: [verb] });
+    }
+  });
+
+  it("allows it when the original already says led / drove", () => {
+    // The fixture's own bullet: "Led the migration of 30 JavaScript modules to TypeScript".
+    expect(bullet(ui, 5, "Drove TypeScript adoption by migrating 30 JavaScript modules to TypeScript")).toEqual({ ok: true });
+  });
+
+  it("checks the rewritten bullet, not its neighbours", () => {
+    // exp-work has "Led …" in bullet 5; bullet 0 still can't gain "Spearheaded".
+    expect(bullet(ui, 0, "Spearheaded reusable React components with Redux for an internal support dashboard used by 40 agents")).toMatchObject({ ok: false });
+  });
+
+  it("leaves technical uses alone", () => {
+    expect(bullet(migrated, 5, "Migrated 30 JavaScript modules to TypeScript for test-driven, data-driven development")).toEqual({ ok: true });
+    expect(bullet(migrated, 5, "Migrated 30 JavaScript modules to TypeScript and managed app state with Redux")).toEqual({ ok: true });
+    expect(bullet(ui, 1, "Integrated REST APIs for billing and user management screens in React")).toEqual({ ok: true });
+  });
+
+  it("summary and headline: supported by anything in the resume", () => {
+    const summary = (resume: typeof ui, after: string) =>
+      checkUnverifiedClaims(resume, { op: "replace", target: { section: "summary", field: "summary" }, before: resume.summary!, after, reason: "" });
+    expect(summary(migrated, "Frontend engineer who led a TypeScript migration.")).toEqual({ ok: false, found: ["led"] });
+    expect(summary(ui, "Frontend engineer who led a TypeScript migration.")).toEqual({ ok: true });
+  });
+});
