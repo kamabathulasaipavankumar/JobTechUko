@@ -675,7 +675,7 @@ export function ResumeEditor({
                     onAddSkill={() => goTo({ section: "skills" })}
                   />
                 ) : (
-                  <ComingSoonMode mode={m} />
+                  <ComingSoonMode />
                 )}
               </section>
             ))}

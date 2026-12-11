@@ -74,8 +74,8 @@ test.describe("tailoring", () => {
       await bullet.getByRole("button", { name: /^Accept: / }).click();
       await expect(bullet.getByText("Accepted")).toBeVisible();
 
-      // The score line is a live region and moved up.
-      await expect(page.getByText(/^Match with this job:/)).toContainText("up");
+      // The score line is a live region (role status) and moved up.
+      await expect(page.getByRole("status").filter({ hasText: "Match with this job" })).toContainText(/up \d+/);
       await page.getByRole("button", { name: "Continue to save" }).click();
     });
 

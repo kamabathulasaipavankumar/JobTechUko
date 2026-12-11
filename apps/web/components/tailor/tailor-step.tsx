@@ -202,7 +202,7 @@ export function TailorStep({
           {job.title}
           {job.company ? ` at ${job.company}` : ""}.
         </p>
-        <p aria-live="polite" aria-atomic="true" className="rounded-xl bg-muted px-4 py-3 text-sm">
+        <p role="status" aria-live="polite" aria-atomic="true" className="rounded-xl bg-muted px-4 py-3 text-sm">
           <MatchDelta before={baseMatch.score} after={tailoredMatch.score} />
           <span className="sr-only">. {appliedCount === 1 ? "1 change accepted." : `${appliedCount} changes accepted.`}</span>
         </p>
