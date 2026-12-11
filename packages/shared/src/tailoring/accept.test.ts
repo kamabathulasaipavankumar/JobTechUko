@@ -74,4 +74,15 @@ describe("buildTailored", () => {
   it("reorderPreview: null for a text change", () => {
     expect(reorderPreview(base, suggestions, [], "s1")).toBeNull();
   });
+
+  it("reorder [A,B] -> [B,A] plus an accepted rewrite of A: the rewrite lands on A, now in position 2", () => {
+    const [a, b] = base.experience[0]!.bullets as [string, string];
+    // s1 targets index 0 (A); r1 moves A to index 1. Either accept order gives the same result.
+    for (const accepted of [[{ id: "s1", text: "A rewritten for 400 users." }, { id: "r1" }], [{ id: "r1" }, { id: "s1", text: "A rewritten for 400 users." }]]) {
+      const t = buildTailored(base, suggestions, accepted);
+      expect(t.skipped).toEqual([]);
+      expect(t.resume.experience[0]!.bullets).toEqual([b, "A rewritten for 400 users."]);
+    }
+    expect(a).not.toBe(b);
+  });
 });

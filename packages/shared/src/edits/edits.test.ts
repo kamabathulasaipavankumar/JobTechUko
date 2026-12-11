@@ -566,3 +566,20 @@ describe("shape rules: addedItem and badRewrite", () => {
     expect(inventedTerms("Final-year B.Tech CSE student | Backend developer", resumeCorpus(resume))).toEqual([]);
   });
 });
+
+describe("analysis: an accepted rewrite after the list was reordered", () => {
+  it("reorder [A,B] -> [B,A], then the rewrite of A (index 0 when proposed) lands on A, now in position 2", () => {
+    const base = ResumeSchema.parse(sampleResume);
+    const [a, b] = base.experience[0]!.bullets as [string, string];
+    const reordered = applyResumeEdits(base, [
+      { id: "r", op: "reorder", target: { section: "experience", itemId: "exp-1", field: "bullets" }, before: [a, b], after: [b, a], reason: "r" },
+    ]);
+    expect(reordered.ok).toBe(true);
+    if (!reordered.ok) return;
+    const rewrite = { id: "s", op: "replace" as const, target: { section: "experience" as const, itemId: "exp-1", field: "bullets", index: 0 }, before: a, after: "A rewritten.", reason: "r" };
+    expect(editStatus(reordered.resume, rewrite)).toBe("pending");
+    const result = applyResumeEdits(reordered.resume, [rewrite]);
+    expect(result.ok && result.resume.experience[0]!.bullets).toEqual([b, "A rewritten."]);
+  });
+});
+
