@@ -18,6 +18,7 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { BAND_BADGE, CountUp, ProgressRing } from "@/components/dashboard/progress-ring";
 import { buttonVariants } from "@/components/ui/button";
 import type { DashboardStats } from "@/lib/resumes";
+import { tailorHref } from "@/lib/tailor-href";
 import { cn } from "@/lib/utils";
 import { DismissGettingStarted } from "./dismiss-getting-started";
 import { dashboardInsights } from "./insights";
@@ -243,7 +244,7 @@ export function GettingStarted({ stats }: { stats: DashboardStats }) {
       title: "Tailor to a job",
       body: "Paste a job description; get a copy matched to it. Your resume stays as it is.",
       state: tailored ? "done" : built && analyzed ? "next" : "todo",
-      href: `/resume/${target.id}/tailor`,
+      href: tailorHref(target.id),
       cta: "Tailor your resume",
     },
   ];

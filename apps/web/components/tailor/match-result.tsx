@@ -34,8 +34,8 @@ function where(term: MatchedTerm): string {
  * (never scored). Icons and words carry every state, never colour alone. The
  * score line is a polite live region, so a change is announced once.
  *
- * Used on the Tailor page (Match and Tailor steps) and in the editor's
- * Tailoring mode. Nothing here adds a skill: "Add it yourself" opens the
+ * Used in the editor's Tailoring mode (a base resume's tailoring and a
+ * tailored copy's view). Nothing here adds a skill: "Add it yourself" opens the
  * editor where the student can add one they really have.
  */
 export function MatchResult({
@@ -64,7 +64,7 @@ export function MatchResult({
   /** The lists only, under a heading: the Tailoring mode's own card shows the score. */
   hideScore?: boolean;
   className?: string;
-  /** Actions under the result (the Tailor page's "Tailor my resume"). */
+  /** Actions under the result. */
   children?: ReactNode;
 }) {
   const Heading = headingLevel === 2 ? "h2" : "h3";

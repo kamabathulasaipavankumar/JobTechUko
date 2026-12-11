@@ -4,7 +4,7 @@ import { readTailorRequest } from "@/lib/tailoring/request";
 import { runJobMatch } from "@/lib/tailoring/run";
 
 /**
- * POST /api/tailor/match: the Tailor page's Match step (Step 2.5).
+ * POST /api/tailor/match: "Check my match" in the Tailoring mode (Step 2.5).
  * Body: { resumeId, description, title?, company? } (TailorMatchRequestSchema).
  *
  * Refused before any AI call (nothing counted): a JD under JD_MIN_CHARS, a

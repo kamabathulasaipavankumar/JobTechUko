@@ -8,9 +8,11 @@ import {
 import { z } from "zod";
 
 /**
- * What the Tailor page keeps in sessionStorage (this tab only) so a reload
- * doesn't lose a match or the proposals a tailoring already paid for, nor
- * what the student accepted. Cleared after saving. Plain module (testable).
+ * What the editor's Tailoring mode keeps in sessionStorage (this tab only)
+ * so a reload doesn't lose a match or the proposals a tailoring already paid
+ * for, nor what the student accepted. Cleared after saving. Plain module
+ * (testable). `step` is from the old three-step page: kept so sessions
+ * stored before still parse, and no longer read.
  */
 export const TAILOR_STEPS = ["match", "tailor", "save"] as const;
 export type TailorStep = (typeof TAILOR_STEPS)[number];

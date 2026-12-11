@@ -4,7 +4,7 @@ import { readTailorRequest } from "@/lib/tailoring/request";
 import { loadJob, runTailoringProposals } from "@/lib/tailoring/run";
 
 /**
- * POST /api/tailor/proposals: the Tailor page's Tailor step (Step 2.5).
+ * POST /api/tailor/proposals: "Tailor my resume" in the Tailoring mode (Step 2.5).
  * Body: { resumeId, jobId } (TailorProposalsRequestSchema): the user's own
  * saved resume (the page flushes nothing: the base isn't edited there) and a
  * job from the Match step.

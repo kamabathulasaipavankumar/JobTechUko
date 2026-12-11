@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { useHydrated } from "@/lib/use-hydrated";
+import { tailorHref } from "@/lib/tailor-href";
 import { cn } from "@/lib/utils";
 import { duplicateResume, renameResume } from "./actions";
 import { usePendingDeletes } from "./pending-deletes";
@@ -96,9 +97,9 @@ function useCardActions(item: DashboardItem) {
         }),
       // Placeholders are checked BEFORE downloading (the card knows how many are left).
       onDownload: () => ((item.card?.placeholders ?? 0) > 0 ? setPlaceholderOpen(true) : download()),
-      // A tailored copy's Tailor page sends the student on to its base, for the same job.
-      onTailor: () => router.push(`/resume/${item.id}/tailor`),
-      onViewJob: item.tailored ? () => router.push(`/resume/${item.id}?view=tailoring`) : undefined,
+      // A tailored copy is tailored again from its base, for the same job.
+      onTailor: () => router.push(baseId ? tailorHref(baseId, item.tailored?.job.id) : tailorHref(item.id)),
+      onViewJob: item.tailored ? () => router.push(tailorHref(item.id)) : undefined,
       onOpenBase: baseId ? () => router.push(`/resume/${baseId}`) : undefined,
       onDelete: () => setDeleteOpen(true),
     },

@@ -27,7 +27,7 @@ const CreateTailoredSchema = z.object({
 export type CreateTailoredResult = { ok: true; id: string } | { ok: false; error: string };
 
 /**
- * The Tailor page's Save step: inserts the tailored copy as a NEW row linked
+ * Tailoring's "Save as new resume": inserts the tailored copy as a NEW row linked
  * to its base and its job (B8: the base is never written, except its
  * content_hash metadata when it had none). Validates the whole document again
  * and computes both match scores here, from the stored job, never trusting

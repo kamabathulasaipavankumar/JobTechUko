@@ -25,6 +25,7 @@ import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-
 import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { PlaceholderDownloadDialog } from "@/components/resume/placeholder-download-dialog";
+import { tailorHref } from "@/lib/tailor-href";
 import type { TailoringContext } from "@/lib/tailoring/context";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
@@ -540,7 +541,7 @@ export function ResumeEditor({
   const openTailor = useCallback(() => {
     if (!copyOf) return selectView("tailoring");
     if (!copyOf.base) return selectView("tailoring");
-    router.push(`/resume/${copyOf.base.id}?view=tailoring${copyOf.job ? `&job=${copyOf.job.job.id}` : ""}`);
+    router.push(tailorHref(copyOf.base.id, copyOf.job?.job.id));
   }, [copyOf, router, selectView]);
   const requestDownload = useCallback(() => {
     if (findResumePlaceholders(docRef.current).length > 0) setPlaceholderWarning(true);

@@ -15,6 +15,7 @@ import { ScoreRing } from "@/components/editor/analysis/score-ring";
 import { MatchDelta } from "@/components/tailor/match-delta";
 import { MatchResult } from "@/components/tailor/match-result";
 import { buttonVariants } from "@/components/ui/button";
+import { tailorHref } from "@/lib/tailor-href";
 import type { TailoringContext } from "@/lib/tailoring/context";
 import { cn } from "@/lib/utils";
 import { BaseTailoring, type BaseTailoringProps } from "./base-tailoring";
@@ -50,7 +51,7 @@ function CopyTailoring({
   const match = useMemo(() => (extraction ? matchJob(doc, extraction) : null), [doc, extraction]);
   const before = useMemo(() => (extraction && base?.resume ? matchJob(base.resume, extraction) : undefined), [extraction, base]);
   const gains = useMemo(() => (match && before ? matchGains(before, match) : []), [match, before]);
-  const retailorHref = base ? `/resume/${base.id}?view=tailoring${job ? `&job=${job.job.id}` : ""}` : null;
+  const retailorHref = base ? tailorHref(base.id, job?.job.id) : null;
 
   return (
     <div className="flex flex-col gap-6">

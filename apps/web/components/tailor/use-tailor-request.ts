@@ -17,7 +17,7 @@ type Event = { type: string };
 type Final<E> = Exclude<E, { type: "progress" }>;
 
 /**
- * Runs one of the Tailor page's NDJSON requests (Match or Tailor) and follows
+ * Runs one of tailoring's NDJSON requests (Match or Tailor) and follows
  * its REAL progress events (never timers, never backwards). `cancel()` aborts
  * the fetch: before the AI answers the server refunds it; after that the call
  * counts either way, so `canCancel` turns false. Resolves to the final `done`

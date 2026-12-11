@@ -22,7 +22,7 @@ import { dbErrorSummary } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Server side of the Tailor page (Step 2.5). Called after getApiUser() /
+ * Server side of tailoring (Step 2.5, the editor's Tailoring mode). Called after getApiUser() /
  * getCurrentUser(); every query also filters on the user id (RLS too).
  * Neither function writes resumes.data (B8): the tailored copy is created by
  * createTailoredResume from what the student accepted.
