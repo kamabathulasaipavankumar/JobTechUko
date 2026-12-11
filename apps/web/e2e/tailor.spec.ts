@@ -6,6 +6,7 @@ import {
   field,
   hasCredentials,
   login,
+  openMode,
   openSection,
   resumeCard,
   seedTailorResume,
@@ -14,9 +15,11 @@ import {
 } from "./fixtures";
 
 /**
- * Tailoring (Step 2.5) with the fake provider, through both streaming routes:
- * paste a JD, check the match (You have / Missing, nothing added for the
- * student), tailor, accept two changes, save a NEW resume, see it on the
+ * Tailoring (Step 2.5) in the editor's Tailoring mode, with the fake provider,
+ * through both streaming routes: paste a JD, check the match (You have /
+ * Missing, nothing added for the student), tailor, accept two changes (the
+ * preview shows the tailored copy, Edit says the base is being edited, a
+ * reload keeps them, leaving asks first), save a NEW resume, see it on the
  * dashboard as "Tailored for …", and the base resume is unchanged.
  */
 test.describe("tailoring", () => {
@@ -26,6 +29,8 @@ test.describe("tailoring", () => {
   test("paste a JD → match → accept 2 → save a new resume; the base is unchanged", async ({ page }) => {
     test.setTimeout(180_000);
     let baseId = "";
+    // A reload with accepted, unsaved changes asks the browser first: accept it.
+    page.on("dialog", (dialog) => void (dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss()));
 
     await test.step("a base resume", async () => {
       await login(page);
@@ -33,11 +38,17 @@ test.describe("tailoring", () => {
       baseId = await seedTailorResume(page);
     });
 
-    await test.step("Tailor to job saves and opens the Tailor page", async () => {
+    await test.step("Tailor to job opens the Tailoring mode", async () => {
       await page.getByRole("button", { name: "Tailor to job" }).locator("visible=true").click();
-      await page.waitForURL(`**/resume/${baseId}/tailor`);
-      await expect(page.getByRole("heading", { level: 1, name: "Tailor to a job" })).toBeVisible();
-      await expect(page.getByRole("button", { name: /^Match/ })).toHaveAttribute("aria-current", "step");
+      await expect(page).toHaveURL(new RegExp(`/resume/${baseId}\\?view=tailoring`));
+      await expect(page.getByRole("tab", { name: "Tailoring", exact: true }).locator("visible=true")).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("heading", { level: 2, name: "Tailor this resume to a job" })).toBeVisible();
+    });
+
+    await test.step("the old Tailor page sends you here", async () => {
+      await page.goto(`/resume/${baseId}/tailor`);
+      await expect(page).toHaveURL(new RegExp(`/resume/${baseId}\\?view=tailoring$`));
+      await expect(page.getByRole("heading", { level: 2, name: "Tailor this resume to a job" })).toBeVisible();
     });
 
     await test.step("a short JD is refused before any AI call", async () => {
@@ -52,6 +63,10 @@ test.describe("tailoring", () => {
       await field(page, "Job title (optional)").fill("Frontend Developer");
       await field(page, "Company (optional)").fill("Example Tech");
       await page.getByRole("button", { name: "Check my match" }).click();
+      await expect(page.getByRole("heading", { level: 2, name: "Job match" })).toBeFocused({ timeout: 30_000 });
+      await expect(page.getByText("Frontend Developer at Example Tech")).toBeVisible();
+      // The job description folds away once matched.
+      await expect(page.getByRole("button", { name: "Edit job description" })).toHaveAttribute("aria-expanded", "false");
       const have = page.getByRole("list", { name: /^You have/ });
       const missing = page.getByRole("list", { name: /^Missing/ });
       await expect(have).toContainText("React");
@@ -61,43 +76,90 @@ test.describe("tailoring", () => {
       await expect(page.getByText("Also mentioned (not scored)", { exact: true })).toBeVisible();
     });
 
+    const status = page.getByRole("status").filter({ hasText: "Match with this job" });
+    const summary = page.getByRole("group", { name: "Suggested change: Summary" });
+    const bullet = page.getByRole("group", { name: `Suggested change: Projects · ${TAILOR_RESUME.project} · bullet 2` });
+    const save = page.getByRole("button", { name: "Save as new resume" });
+
     await test.step("tailor (1 tailoring) and accept two changes; the match goes up", async () => {
       await page.getByRole("button", { name: "Tailor my resume" }).click();
-      await expect(page.getByRole("heading", { level: 2, name: "Review the changes" })).toBeFocused({ timeout: 30_000 });
-      await expect(page.getByRole("button", { name: "Continue to save" })).toBeDisabled();
-
-      const status = page.getByRole("status").filter({ hasText: "Match with this job" });
+      await expect(page.getByRole("heading", { level: 2, name: "Suggested changes" })).toBeFocused({ timeout: 30_000 });
+      await expect(save).toBeDisabled();
       await expect(status).toContainText("(no change yet)");
 
       // Names REST APIs (only in a project bullet so far) in the summary: an honest gain.
-      const summary = page.getByRole("group", { name: "Suggested change: Summary" });
       await expect(summary).toContainText("Has worked with REST APIs");
       await summary.getByRole("button", { name: "Accept: Summary" }).click();
       await expect(summary.getByText("Accepted")).toBeVisible();
       // The live region reads naturally: "Match with this job: 65 to 69, up 4".
       await expect(status).toContainText(/\d+ to \d+, up \d+/);
 
-      const bullet = page.getByRole("group", { name: `Suggested change: Projects · ${TAILOR_RESUME.project} · bullet 2` });
       await expect(bullet).toContainText("Built the event pages in React and JavaScript");
       await bullet.getByRole("button", { name: /^Accept: / }).click();
       await expect(bullet.getByText("Accepted")).toBeVisible();
 
       await expect(status).toContainText(/up \d+/);
-      await page.getByRole("button", { name: "Continue to save" }).click();
+      await expect(save).toBeEnabled();
+      await expect(page.getByText(/^2 changes · match \d+ → \d+$/)).toBeVisible();
+    });
+
+    await test.step("the preview shows the tailored copy; the base is untouched", async () => {
+      const preview = page.getByRole("region", { name: "Resume preview" });
+      await expect(page.getByRole("region", { name: "Tailored copy" })).toBeVisible();
+      await expect(preview).toContainText("Has worked with REST APIs");
+      await expect(preview).toContainText("Built the event pages in React and JavaScript");
+
+      await openMode(page, "Edit");
+      await expect(page.getByRole("note").filter({ hasText: "You're editing your base resume." })).toContainText(
+        "2 tailoring changes are waiting in Tailoring.",
+      );
+      await expect(page.getByRole("region", { name: "Tailored copy" })).toBeHidden();
+      await expect(preview).not.toContainText("Has worked with REST APIs");
+      await openSection(page, "Summary");
+      await expect(field(page, "Professional summary")).toHaveValue(TAILOR_RESUME.summary);
+      await page.getByRole("button", { name: "Back to Tailoring" }).click();
+      await expect(summary.getByText("Accepted")).toBeVisible();
+    });
+
+    await test.step("a reload keeps the accepted changes", async () => {
+      await page.reload();
+      await expect(summary.getByText("Accepted")).toBeVisible({ timeout: 15_000 });
+      await expect(bullet.getByText("Accepted")).toBeVisible();
+      await expect(save).toBeEnabled();
+    });
+
+    await test.step("leaving with unsaved changes asks first", async () => {
+      await page.getByRole("link", { name: "Back to dashboard" }).click();
+      const leave = page.getByRole("alertdialog", { name: "Leave without saving?" });
+      await expect(leave).toContainText("You've accepted 2 changes");
+      await leave.getByRole("button", { name: "Keep tailoring" }).click();
+      await expect(leave).toBeHidden();
+      await expect(page).toHaveURL(new RegExp(`/resume/${baseId}`));
     });
 
     let copyId = "";
     await test.step("save a NEW resume linked to the base", async () => {
-      await expect(page.getByRole("heading", { level: 2, name: "Save your tailored resume" })).toBeFocused();
-      await expect(page.getByText("Summary rewritten for this job")).toBeVisible();
-      await expect(page.getByText("“REST APIs” now in your summary")).toBeVisible();
-      await expect(page.getByText("1 bullet reworded")).toBeVisible();
-      await expect(page.getByText("Asha's resume — Frontend Developer @ Example Tech")).toBeVisible();
-      await page.getByRole("button", { name: "Save tailored resume" }).click();
+      await save.click();
+      const dialog = page.getByRole("dialog", { name: "Save as a new resume?" });
+      await expect(dialog.getByText("Summary rewritten for this job")).toBeVisible();
+      await expect(dialog.getByText("“REST APIs” now in your summary")).toBeVisible();
+      await expect(dialog.getByText("1 bullet reworded")).toBeVisible();
+      await expect(dialog.getByText("Asha's resume — Frontend Developer @ Example Tech")).toBeVisible();
+      await dialog.getByRole("button", { name: "Save tailored resume" }).click();
       await page.waitForURL((url) => /\/resume\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.includes(baseId), { timeout: 30_000 });
       copyId = /\/resume\/([0-9a-f-]{36})/.exec(page.url())![1]!;
       await openSection(page, "Summary");
       await expect(field(page, "Professional summary")).toHaveValue(/Has worked with REST APIs/);
+    });
+
+    await test.step("the copy's Tailoring shows its job and the match", async () => {
+      await openMode(page, "Tailoring");
+      await expect(page.getByRole("heading", { level: 2, name: "Tailored for Frontend Developer at Example Tech" })).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: "Match with this job" })).toContainText(/up \d+/);
+      await expect(page.getByRole("link", { name: "Re-tailor for this job" })).toHaveAttribute(
+        "href",
+        new RegExp(`^/resume/${baseId}\\?view=tailoring&job=[0-9a-f-]{36}$`),
+      );
     });
 
     await test.step("the dashboard shows the tailored copy", async () => {
@@ -108,7 +170,7 @@ test.describe("tailoring", () => {
         const card = resumeCard(page, title);
         await expect(card).toHaveCount(1);
         await expect(card.getByRole("link", { name: title, exact: true })).toBeVisible();
-        // The chip names the job's role; the company is on the line under it.
+        // The chip names the company; the role is on the line under it.
         await expect(card.getByText("Tailored for Example Tech", { exact: true })).toBeVisible();
         await expect(card.getByText(/^Job match \d+ \(up from \d+\)$/)).toBeVisible();
         await expect(card.getByText(/^From /)).toBeVisible();
@@ -121,10 +183,11 @@ test.describe("tailoring", () => {
       await expect(page.getByRole("article")).toHaveCount(1);
     });
 
-    await test.step("the base resume is unchanged", async () => {
+    await test.step("the base resume is unchanged, and its tailoring was cleared", async () => {
       expect(copyId).not.toBe(baseId);
       await page.goto(`/resume/${baseId}?view=edit`);
       await expect(field(page, "Headline")).toHaveValue(TAILOR_RESUME.headline);
+      await expect(page.getByRole("note").filter({ hasText: "You're editing your base resume." })).toHaveCount(0);
       await openSection(page, "Summary");
       await expect(field(page, "Professional summary")).toHaveValue(TAILOR_RESUME.summary);
       await openSection(page, "Projects");
