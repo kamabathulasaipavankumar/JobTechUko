@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   ResumeTailoringSchema,
+  TAILORED_COPIES_SELECT,
   hashResumeContent,
   parseStoredResume,
   type JobExtraction,
@@ -9,6 +10,7 @@ import {
   type ResumeTailoring,
   type TailorJob,
 } from "@jobtechuko/shared";
+import { dbErrorSummary } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
 import { loadJob } from "./run";
 
@@ -49,12 +51,12 @@ export async function loadTailoringContext(
   if (!row.job_id) {
     const { data, error } = await supabase
       .from("resumes")
-      .select("id, title, updated_at, tailoring, job:jobs(title, company)")
+      .select(TAILORED_COPIES_SELECT)
       .eq("user_id", userId)
       .eq("base_resume_id", row.id)
       .order("updated_at", { ascending: false })
       .limit(MAX_COPIES);
-    if (error) console.error("tailored copies read failed", error.code);
+    if (error) console.error("tailored copies read failed", dbErrorSummary(error));
     return {
       kind: "base",
       copies: (data ?? []).map((copy) => ({
@@ -79,7 +81,7 @@ export async function loadTailoringContext(
           .maybeSingle()
       : Promise.resolve(null),
   ]);
-  if (base?.error) console.error("base resume read failed", base.error.code);
+  if (base?.error) console.error("base resume read failed", dbErrorSummary(base.error));
 
   let baseInfo: Extract<TailoringContext, { kind: "copy" }>["base"] = null;
   if (base?.data) {

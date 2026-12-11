@@ -16,6 +16,7 @@ import {
 } from "@jobtechuko/shared";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
 import { runAi } from "@/lib/ai/run";
+import { dbErrorSummary } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -41,7 +42,7 @@ export async function loadJob(userId: string, jobId: string): Promise<JobLoad> {
     .eq("user_id", userId)
     .maybeSingle();
   if (error) {
-    console.error("job read failed", error.code);
+    console.error("job read failed", dbErrorSummary(error));
     return { ok: false, status: 500, error: "Couldn't load the job. Check your connection and try again." };
   }
   const analysis = StoredJobAnalysisSchema.safeParse(row?.analysis);
@@ -95,7 +96,7 @@ export async function runJobMatch({
     const company = input.company !== undefined ? clip(input.company, 150) : existing.company;
     if (title !== existing.title || company !== existing.company) {
       const { error } = await supabase.from("jobs").update({ title, company }).eq("id", existing.id).eq("user_id", userId);
-      if (error) console.error("job relabel failed", error.code);
+      if (error) console.error("job relabel failed", dbErrorSummary(error));
     }
     return { ok: true, job: { id: existing.id, title, company }, extraction: stored.data.extraction, reused: true };
   }
@@ -125,7 +126,7 @@ export async function runJobMatch({
     ? await supabase.from("jobs").update(row).eq("id", existing.id).eq("user_id", userId).select("id").single()
     : await supabase.from("jobs").insert({ user_id: userId, ...row }).select("id").single();
   if (saved.error) {
-    console.error("job store failed", saved.error.code);
+    console.error("job store failed", dbErrorSummary(saved.error));
     const full = saved.error.message?.includes("Job limit");
     return {
       ok: false,
@@ -187,6 +188,6 @@ export async function runTailoringProposals({
 export async function loadJobLabel(userId: string, jobId: string): Promise<{ role: string; company: string | null } | undefined> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("jobs").select("title, company").eq("id", jobId).eq("user_id", userId).maybeSingle();
-  if (error) console.error("job label read failed", error.code);
+  if (error) console.error("job label read failed", dbErrorSummary(error));
   return data ? { role: data.title, company: data.company } : undefined;
 }

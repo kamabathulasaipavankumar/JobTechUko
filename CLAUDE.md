@@ -403,6 +403,8 @@ Workflow for a schema change:
 6. `pnpm db:types` regenerates `database.types.ts` from the remote (it writes the file only when generation succeeds). Commit it right after the remote apply, before or together with the app code that uses the new schema. `@jobtechuko/shared` re-exports `Database`, `Tables`, `TablesInsert` and `TablesUpdate`. The generated types don't reflect column grants, so `TablesUpdate<"profiles">` still includes `credits`. The database rejects that write; don't try to work around it in app code.
 7. If the change affects resume data, update `ResumeSchema` in the same PR. Postgres only checks that `data` is a JSON object; zod enforces the full shape.
 
+**PostgREST embeds:** selects with embedded relations live in `packages/shared/src/dashboard/selects.ts`, and `packages/db-tests` runs each one through PostgREST as a signed-in user. Embed only many-to-one relations to another table, by table name (`job:jobs(…)`). PostgREST doesn't resolve a self-reference by its constraint name (`resumes!resumes_base_resume_id_fkey` → PGRST200 even though the FK exists), so read a base resume in a second query by id. DB error logs use `dbErrorSummary()` (`lib/supabase/errors.ts`: code, message, hint; never `details`).
+
 Ad-hoc SQL against the remote project: `pnpm exec supabase db query --remote --read-only -f <file.sql>`. On Windows, pass multi-line SQL as a file, because the `supabase.cmd` shim rejects it as an argument. Queries run as a temporary login role, so `information_schema` hides objects that role can't access; use `pg_catalog` or `has_*_privilege()` to check grants.
 
 ## Deployment (Vercel)

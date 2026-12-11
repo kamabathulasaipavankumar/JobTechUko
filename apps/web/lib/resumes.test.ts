@@ -3,6 +3,7 @@ import {
   ResumeSchema,
   buildResumeCard,
   parseDashboardQuery,
+  RESUME_LIST_SELECT,
   sampleResume,
   weakSampleResume,
 } from "@jobtechuko/shared";
@@ -98,28 +99,57 @@ describe("listResumes", () => {
     expect(fake.queries[1]!.ops).toContainEqual(["not", "job_id", "is", null]);
   });
 
-  it("gives a tailored copy its job, base and match, and says when the base changed since", async () => {
+  it("gives a tailored copy its job, base (second query, by id) and match, and says when the base changed since", async () => {
     const tailoring = { v: 1, scoreVersion: 1, matchBefore: 48, matchAfter: 66, baseHash: "h1", tailoredAt: "2026-12-10T10:00:00.000Z" };
-    fake.respond({
-      data: [
-        { ...row("copy", current), tailoring, job: { id: "j1", title: "Frontend Developer", company: "Example Tech" }, base: { id: "base", title: "Base", content_hash: "h2" } },
-        { ...row("same", current), tailoring, job: { id: "j1", title: "Frontend Developer", company: null }, base: [{ id: "base", title: "Base", content_hash: "h1" }] },
-        { ...row("orphan", current), tailoring: null, job: { id: "j2", title: "Analyst", company: null }, base: null },
-        { ...row("base", current), tailoring: null, job: null, base: null },
-      ],
-    });
+    const job = { id: "j1", title: "Frontend Developer", company: "Example Tech" };
+    fake.respond(
+      {
+        data: [
+          { ...row("copy", current), tailoring, base_resume_id: "b1", job },
+          { ...row("same", current), tailoring, base_resume_id: "b2", job: { ...job, company: null } },
+          { ...row("orphan", current), tailoring: null, base_resume_id: null, job: { id: "j2", title: "Analyst", company: null } },
+          { ...row("base", current), tailoring: null, base_resume_id: null, job: null },
+        ],
+      },
+      {
+        data: [
+          { id: "b1", title: "Base", content_hash: "h2" },
+          { id: "b2", title: "Base 2", content_hash: "h1" },
+        ],
+      },
+    );
     const { items } = await listResumes(parseDashboardQuery({}));
-    expect(items[0]!.tailored).toEqual({
-      job: { id: "j1", title: "Frontend Developer", company: "Example Tech" },
-      base: { id: "base", title: "Base" },
-      matchBefore: 48,
-      matchAfter: 66,
-      baseUpdated: true,
-    });
-    expect(items[1]!.tailored?.baseUpdated).toBe(false);
+    expect(items[0]!.tailored).toEqual({ job, base: { id: "b1", title: "Base" }, matchBefore: 48, matchAfter: 66, baseUpdated: true });
+    expect(items[1]!.tailored).toMatchObject({ base: { id: "b2", title: "Base 2" }, baseUpdated: false });
     expect(items[2]!.tailored).toMatchObject({ base: null, matchAfter: null, baseUpdated: false });
     expect(items[3]!.tailored).toBeNull();
-    expect(fake.op(fake.queries[0]!, "select")![0]).not.toMatch(/\bdata\b/);
+
+    const [list, bases] = fake.queries;
+    expect(fake.op(list!, "select")![0]).toBe(RESUME_LIST_SELECT);
+    expect(fake.op(list!, "select")![0]).not.toMatch(/\bdata\b|resumes!/); // never data, never a resumes → resumes embed
+    expect(bases!.ops).toContainEqual(["in", "id", ["b1", "b2"]]);
+    expect(bases!.ops).toContainEqual(["eq", "user_id", "user-1"]);
+  });
+
+  it("a page without tailored copies makes no second query, and a failed base read keeps the dashboard", async () => {
+    fake.respond({ data: [{ ...row("a", current), tailoring: null, base_resume_id: null, job: null }] });
+    await listResumes(parseDashboardQuery({}));
+    expect(fake.queries).toHaveLength(1);
+
+    fake.reset();
+    fake.respond(
+      { data: [{ ...row("copy", current), tailoring: null, base_resume_id: "b1", job: { id: "j1", title: "Dev", company: null } }] },
+      { error: { code: "PGRST000", message: "boom" } },
+    );
+    const { items } = await listResumes(parseDashboardQuery({}));
+    expect(items[0]!.tailored).toMatchObject({ job: { id: "j1" }, base: null });
+  });
+
+  it("puts PostgREST's message (not only the code) in the error", async () => {
+    fake.respond({ error: { code: "PGRST200", message: "Could not find a relationship between 'resumes' and 'resumes' in the schema cache" } });
+    await expect(listResumes(parseDashboardQuery({}))).rejects.toThrow(
+      "Could not load resumes: PGRST200: Could not find a relationship between 'resumes' and 'resumes' in the schema cache",
+    );
   });
 });
 

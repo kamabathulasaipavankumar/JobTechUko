@@ -4,6 +4,8 @@ import {
   RECENT_DAYS,
   RenameResumeSchema,
   ResumeIdSchema,
+  BASE_RESUME_REF_SELECT,
+  RESUME_LIST_SELECT,
   ResumeTailoringSchema,
   ilikeContains,
   parseStoredResume,
@@ -18,6 +20,7 @@ import { z } from "zod";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { resumeMetadata } from "@/lib/resume-card";
+import { dbErrorSummary } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
 
 export type ResumeListItem = {
@@ -45,15 +48,13 @@ export type TailoredInfo = {
 
 type BaseRef = { id: string; title: string; content_hash: string | null };
 
-/** A dashboard row's tailoring details (metadata columns and two small joins, never `data`). */
-function tailoredInfo(row: {
-  tailoring: unknown;
-  job: { id: string; title: string; company: string | null } | null;
-  // A self-reference: PostgREST returns the one base as an object; the generated types say a list.
-  base: BaseRef | BaseRef[] | null;
-}): TailoredInfo | null {
+/** A dashboard row's tailoring details (metadata columns, the job embed and its base from a second query; never `data`). */
+function tailoredInfo(
+  row: { tailoring: unknown; base_resume_id: string | null; job: { id: string; title: string; company: string | null } | null },
+  bases: ReadonlyMap<string, BaseRef>,
+): TailoredInfo | null {
   if (!row.job) return null;
-  const base = Array.isArray(row.base) ? (row.base[0] ?? null) : row.base;
+  const base = row.base_resume_id ? (bases.get(row.base_resume_id) ?? null) : null;
   const tailoring = ResumeTailoringSchema.safeParse(row.tailoring).data;
   return {
     job: { id: row.job.id, title: row.job.title, company: row.job.company },
@@ -62,6 +63,23 @@ function tailoredInfo(row: {
     matchAfter: tailoring?.matchAfter ?? null,
     baseUpdated: Boolean(tailoring && base?.content_hash && base.content_hash !== tailoring.baseHash),
   };
+}
+
+/**
+ * The bases of the tailored copies on this page, by id: a second small query,
+ * because PostgREST doesn't resolve a resumes → resumes embed (see selects.ts).
+ * A failure only hides "From <base>" (logged), never the dashboard.
+ */
+async function loadBaseRefs(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  rows: ReadonlyArray<{ job: unknown; base_resume_id: string | null }>,
+): Promise<Map<string, BaseRef>> {
+  const ids = [...new Set(rows.filter((r) => r.job && r.base_resume_id).map((r) => r.base_resume_id as string))];
+  if (ids.length === 0) return new Map();
+  const { data, error } = await supabase.from("resumes").select(BASE_RESUME_REF_SELECT).eq("user_id", userId).in("id", ids);
+  if (error) console.error("base resumes read failed", dbErrorSummary(error));
+  return new Map((data ?? []).map((b) => [b.id, b]));
 }
 
 /**
@@ -75,9 +93,7 @@ export async function listResumes(query: DashboardQuery): Promise<{ items: Resum
   const supabase = await createClient();
   let request = supabase
     .from("resumes")
-    .select(
-      "id, title, updated_at, ats_score, card, page_breaks, tailoring, job:jobs(id, title, company), base:resumes!resumes_base_resume_id_fkey(id, title, content_hash)",
-    )
+    .select(RESUME_LIST_SELECT)
     .eq("user_id", user.id);
   if (query.q) request = request.ilike("title", ilikeContains(query.q));
   if (query.kind === "base") request = request.is("job_id", null);
@@ -92,9 +108,10 @@ export async function listResumes(query: DashboardQuery): Promise<{ items: Resum
       ? request.order("title", { ascending: true }).order("updated_at", { ascending: false })
       : request.order("updated_at", { ascending: false });
   const { data, error } = await request.order("id").limit(query.limit + 1);
-  if (error) throw new Error(`Could not load resumes: ${error.code}`);
+  if (error) throw new Error(`Could not load resumes: ${dbErrorSummary(error)}`);
 
   const rows = data.slice(0, query.limit);
+  const bases = await loadBaseRefs(supabase, user.id, rows);
   const cards = new Map(rows.map((r) => [r.id, readResumeCard(r.card)]));
   const stale = rows.filter((r) => !cards.get(r.id)).slice(0, DASHBOARD_PAGE_SIZE).map((r) => r.id);
   if (stale.length > 0) {
@@ -111,7 +128,7 @@ export async function listResumes(query: DashboardQuery): Promise<{ items: Resum
         atsScore: r.ats_score,
         card,
         pages: card ? storedPageCount(r.page_breaks, card.layoutKey) : null,
-        tailored: tailoredInfo(r),
+        tailored: tailoredInfo(r, bases),
       };
     }),
     hasMore: data.length > query.limit,
@@ -124,7 +141,7 @@ async function rebuildCards(userId: string, ids: string[]): Promise<Map<string, 
   const built = new Map<string, ResumeCard>();
   const { data, error } = await supabase.from("resumes").select("id, data").eq("user_id", userId).in("id", ids);
   if (error) {
-    console.error("rebuildCards read failed", error.code);
+    console.error("rebuildCards read failed", dbErrorSummary(error));
     return built;
   }
   await Promise.all(
@@ -173,7 +190,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     .select("id, title, updated_at, ats_score, analyzed_at, strength:card->strength, placeholders:card->placeholders, v:card->v")
     .eq("user_id", user.id)
     .order("updated_at", { ascending: false });
-  if (error) throw new Error(`Could not load resume stats: ${error.code}`);
+  if (error) throw new Error(`Could not load resume stats: ${dbErrorSummary(error)}`);
 
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const stats: DashboardStats = {
@@ -250,7 +267,7 @@ export async function renameResumeForCurrentUser(input: { id: unknown; title: un
     .select("id");
 
   if (error) {
-    console.error("renameResume failed", error.code);
+    console.error("renameResume failed", dbErrorSummary(error));
     return { ok: false, error: "Something went wrong. Please try again." };
   }
   if (data.length === 0) return { ok: false, error: "Resume not found. It may have been deleted." };

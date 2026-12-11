@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { BASE_RESUME_REF_SELECT, RESUME_LIST_SELECT, TAILORED_COPIES_SELECT } from "@jobtechuko/shared";
 import { afterAll, describe, expect, it } from "vitest";
 import { adminUntyped, createUser, deleteCreatedUsers, reserve, stack, type TestUser } from "./local";
 
@@ -212,5 +213,46 @@ describe("reserve_usage: job_match", () => {
   it("the internal plan allows many Match calls an hour", async () => {
     const { data } = await adminUntyped.from("plans").select("id, hourly_job_matches").in("id", ["free", "internal"]).order("id");
     expect(data).toEqual([{ id: "free", hourly_job_matches: 10 }, { id: "internal", hourly_job_matches: 1000 }]);
+  });
+});
+
+/**
+ * The app's selects with embeds (packages/shared/src/dashboard/selects.ts),
+ * exactly as the dashboard and the editor send them, through PostgREST as a
+ * signed-in user. A relationship PostgREST can't resolve (PGRST200, as the
+ * first dashboard query with a resumes → resumes embed did) fails here
+ * instead of in every signed-in e2e test.
+ */
+describe("app selects with embeds resolve through PostgREST", () => {
+  it("the dashboard list, its base refs and the Tailoring mode's copies", async () => {
+    const user = await createUser();
+    const { data: job } = await insertJob(user);
+    const { data: base } = await insertResume(user, { title: "Base", content_hash: hash(7) });
+    const { data: copy } = await insertResume(user, { title: "Copy", job_id: job!.id, base_resume_id: base!.id });
+
+    const list = await user.client.from("resumes").select(RESUME_LIST_SELECT).order("title");
+    expect(list.error).toBeNull();
+    expect(list.data!.map((r) => [r.title, r.base_resume_id, r.job])).toEqual([
+      ["Base", null, null],
+      ["Copy", base!.id, { id: job!.id, title: "Frontend Developer", company: "Example Tech" }],
+    ]);
+
+    const bases = await user.client.from("resumes").select(BASE_RESUME_REF_SELECT).in("id", [base!.id]);
+    expect(bases.error).toBeNull();
+    expect(bases.data).toEqual([{ id: base!.id, title: "Base", content_hash: hash(7) }]);
+
+    const copies = await user.client.from("resumes").select(TAILORED_COPIES_SELECT).eq("base_resume_id", base!.id);
+    expect(copies.error).toBeNull();
+    expect(copies.data!.map((r) => [r.id, r.job])).toEqual([[copy!.id, { title: "Frontend Developer", company: "Example Tech" }]]);
+  });
+
+  it("another user's rows and jobs never come back through the embeds", async () => {
+    const a = await createUser();
+    const b = await createUser();
+    const { data: job } = await insertJob(a);
+    await insertResume(a, { title: "A copy", job_id: job!.id });
+    const list = await b.client.from("resumes").select(RESUME_LIST_SELECT);
+    expect(list.error).toBeNull();
+    expect(list.data).toEqual([]);
   });
 });
