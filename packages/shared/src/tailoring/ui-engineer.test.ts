@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { UI_ENGINEER_EXTRACTION, UI_ENGINEER_JD, UI_ENGINEER_NOW, UI_ENGINEER_RESUME } from "../fixtures/ui-engineer-job";
 import { experienceLine, parseExperienceTerm, resumeExperience } from "./experience";
 import { unstatedYears } from "./filter";
+import { MAX_REORDERS, tailoringReorders } from "./reorders";
 import { groundExtraction, termInJd } from "./job";
 import { ResumeSchema } from "../schemas/resume";
 import { jobTerms, matchJob, SCORE_VERSION } from "./match";
@@ -146,5 +147,37 @@ describe("A4: experience requirements are not skills", () => {
     );
     const short = matchJob(resume, { ...UI_ENGINEER_EXTRACTION, mustHave: [], experience: [{ minYears: 4, area: null }] }, UI_ENGINEER_NOW);
     expect(short.experience[0]).toMatchObject({ met: false });
+  });
+});
+
+describe("B3/B4: reorders on the UI Engineer case", () => {
+  it("one skills card (no category moves), a bullet moved only when clearly more relevant, short reasons, at most 3", () => {
+    const cards = tailoringReorders(resume, UI_ENGINEER_EXTRACTION);
+    expect(cards.length).toBeLessThanOrEqual(MAX_REORDERS);
+    expect(cards.map((c) => [c.target.section, c.target.itemId ?? null, c.target.field])).toEqual([
+      ["experience", "exp-work", "bullets"],
+      ["skills", null, "skills"],
+    ]);
+    const [bullets, skills] = cards;
+    // The Jest / React Testing Library bullet (8) beats the React / Redux one (6) by a keyword's weight: moved to the top alone.
+    if (bullets?.op !== "reorder" || skills?.op !== "reorder") throw new Error("expected two reorders");
+    expect(bullets.after[0]).toBe("Unit tested UI flows with Jest and React Testing Library, raising coverage to 80%");
+    expect(bullets.after.slice(1)).toEqual(resume.experience[0]!.bullets.filter((_, i) => i !== 4));
+    expect(bullets.reason).toBe("Puts your Jest testing first: this job asks for Jest and React Testing Library.");
+    expect(skills.reason).toBe("Lists the skills this job asks for first in each group: Redux, React, Jest and more.");
+    expect(skills.after).toEqual([
+      "HTML5", "CSS3", "JavaScript", "TypeScript",
+      "Redux", "React", "Material UI",
+      "Jest", "React Testing Library", "Yarn", "npm", "GitHub Actions", "Webpack", "Git",
+    ]);
+    for (const c of cards) expect(c.reason.length).toBeLessThan(110);
+  });
+
+  it("no bullet reorder when the best bullet is only slightly more relevant", () => {
+    const close = { ...resume, experience: [{ ...resume.experience[0]!, bullets: ["Integrated REST APIs for billing", "Built React components with Redux"] }] };
+    // REST APIs 3 vs React + Redux 6: moved. With only React (3) vs REST APIs (3): not moved.
+    expect(tailoringReorders(close, UI_ENGINEER_EXTRACTION).some((c) => c.target.field === "bullets")).toBe(true);
+    const tie = { ...resume, experience: [{ ...resume.experience[0]!, bullets: ["Integrated REST APIs for billing", "Built React components"] }] };
+    expect(tailoringReorders(tie, UI_ENGINEER_EXTRACTION).some((c) => c.target.field === "bullets")).toBe(false);
   });
 });

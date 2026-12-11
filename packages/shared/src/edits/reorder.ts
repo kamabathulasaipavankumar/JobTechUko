@@ -3,9 +3,10 @@ import { REORDERABLE_FIELDS, type EditTarget } from "./schema";
 
 /**
  * Reordering one list of a resume (the `reorder` edit, Step 2.5). Pure helpers
- * used by applyResumeEdits / editStatus / diagnoseEdit. A target is either a
- * section's entries (`field: "items"`, no itemId; values are item ids) or a
- * list field inside one entry (values are the strings).
+ * used by applyResumeEdits / editStatus / diagnoseEdit. A target is a
+ * section's entries (`field: "items"`, no itemId; values are item ids), a
+ * list field inside one entry (values are the strings), or every skills
+ * group's skills at once (`skills.skills` without an itemId).
  */
 
 type Plain = Record<string, unknown>;
@@ -30,7 +31,7 @@ export function reorderList(doc: Plain, target: EditTarget): { values: string[];
       },
     };
   }
-  if (!target.itemId) return null;
+  if (!target.itemId) return target.section === "skills" && target.field === "skills" ? everyGroupsSkills(entries as Plain[]) : null;
   const holder = (entries as Plain[]).find((i) => i?.id === target.itemId);
   const list = holder?.[target.field];
   if (!holder || !Array.isArray(list)) return null;
@@ -57,4 +58,33 @@ export function isPermutation(before: readonly string[], after: readonly string[
     left.splice(i, 1);
   }
   return true;
+}
+
+/**
+ * `skills.skills` without an itemId: every group's skills as one list, in
+ * group order (one card for "the skills this job asks for first in each
+ * group"). Setting it reorders inside each group only: a skill never moves to
+ * another group, and the groups keep their order.
+ */
+function everyGroupsSkills(groups: Plain[]): { values: string[]; set: (order: readonly string[]) => void } | null {
+  if (groups.some((g) => !Array.isArray(g?.skills))) return null;
+  return {
+    values: groups.flatMap((g) => g.skills as string[]),
+    set: (order) => {
+      const left = [...order];
+      for (const g of groups) {
+        const own = [...(g.skills as string[])];
+        const next: string[] = [];
+        for (let i = 0; i < left.length && own.length > 0; ) {
+          const at = own.findIndex((s) => sameText(s, left[i]!));
+          if (at >= 0) {
+            next.push(left[i]!);
+            own.splice(at, 1);
+            left.splice(i, 1);
+          } else i++;
+        }
+        g.skills = [...next, ...own];
+      }
+    },
+  };
 }

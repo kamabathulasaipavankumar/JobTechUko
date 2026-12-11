@@ -50,7 +50,8 @@ const reason = z.string().trim().min(1).max(300);
  * Lists a `reorder` may reorder (Step 2.5; computed in code by tailoring,
  * never proposed by a model). `items` = the section's entries (before/after
  * hold item ids); any other field = that list inside one item (before/after
- * hold the strings). A reorder never adds, drops or rewrites anything: `after`
+ * hold the strings); `skills.skills` without an itemId = every group's skills,
+ * each reordered inside its own group. A reorder never adds, drops or rewrites anything: `after`
  * must be a permutation of `before`.
  */
 export const REORDERABLE_FIELDS: Readonly<Record<string, readonly string[]>> = Object.freeze({
@@ -62,7 +63,8 @@ export const REORDERABLE_FIELDS: Readonly<Record<string, readonly string[]>> = O
 const replaceEdit = z.object({ op: z.literal("replace"), target: EditTargetSchema, before: z.string().max(600), after: text, reason });
 const addEdit = z.object({ op: z.literal("add"), target: EditTargetSchema, before: z.null().optional(), after: text, reason });
 const removeEdit = z.object({ op: z.literal("remove"), target: EditTargetSchema, before: text, after: z.null().optional(), reason });
-const order = z.array(z.string().trim().min(1).max(600)).min(2).max(50);
+// 400: every skills group's skills in one reorder (14 groups of 25 is the schema's most).
+const order = z.array(z.string().trim().min(1).max(600)).min(2).max(400);
 const reorderEdit = z.object({ op: z.literal("reorder"), target: EditTargetSchema, before: order, after: order, reason });
 
 /**

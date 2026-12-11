@@ -3,8 +3,17 @@ import { cn } from "@/lib/utils";
 
 type Reorder = Extract<StoredSuggestion, { op: "reorder" }>;
 
-/** Names for a reorder's elements: skills and bullets are text already; projects and skill groups are ids. */
+/** Names for a reorder's elements: skills and bullets are text already; projects and skill groups are ids; every group's skills read one line per group. */
 export function reorderLabels(resume: Resume, edit: Reorder, ids: readonly string[]): string[] {
+  if (edit.target.section === "skills" && edit.target.field === "skills" && !edit.target.itemId) {
+    // Every group's skills in one list: one line per group ("Languages: TypeScript, JavaScript").
+    let at = 0;
+    return resume.skills.map((g) => {
+      const part = ids.slice(at, at + g.skills.length);
+      at += g.skills.length;
+      return `${g.category}: ${part.join(", ")}`;
+    });
+  }
   if (edit.target.field !== "items") return [...ids];
   const name = (id: string) =>
     edit.target.section === "projects"

@@ -89,7 +89,9 @@ export function TailorCards({
             : "pending";
       return { kind: "text", s, status, declined: isDeclined };
     });
-    return list.sort((a, b) => PRIORITY_ORDER[a.s.priority ?? "medium"] - PRIORITY_ORDER[b.s.priority ?? "medium"]);
+    // Rewrites before reorders, each by priority.
+    const kindRank = (c: (typeof list)[number]) => (c.kind === "reorder" ? 1 : 0);
+    return list.sort((a, b) => kindRank(a) - kindRank(b) || PRIORITY_ORDER[a.s.priority ?? "medium"] - PRIORITY_ORDER[b.s.priority ?? "medium"]);
   }, [base, suggestions, accepted, acceptedIds, declinedIds, skippedIds, tailored, draftId]);
 
   const visible = cards.filter((c) => !c.declined || showDeclined);

@@ -91,6 +91,6 @@ describe("tailoring reasons: capitalised, naming what the job asks for", () => {
     const p = resume.projects[0]!;
     const r = { ...resume, projects: [{ ...p, bullets: ["Wrote docs for the team.", BEFORE] }, ...resume.projects.slice(1)] };
     const bullets = tailoringReorders(r, extraction).find((s) => s.target.section === "projects" && s.target.field === "bullets");
-    expect(bullets?.reason).toMatch(/^Leads .+ with the point that matches this job best \(React\)\.$/);
+    expect(bullets?.reason).toMatch(/^Puts your React [a-z ]+ first: this job asks for React\.$/);
   });
 });

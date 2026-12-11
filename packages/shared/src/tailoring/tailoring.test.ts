@@ -132,19 +132,23 @@ describe("match score (deterministic)", () => {
 });
 
 describe("reorder edits and the code-made reorders", () => {
-  it("puts the job's skills first, then the group with the most of them; applies, undoes and reports status", () => {
+  it("one card puts the job's skills first inside each group (groups never move); applies, undoes and reports status", () => {
     const base = resume();
     const reorders = tailoringReorders(base, extraction());
-    expect(reorders.map((r) => [r.id, r.target.itemId ?? r.target.field])).toEqual([["r1", "sk-2"], ["r2", "items"]]);
-    expect(reorders[0]).toMatchObject({ op: "reorder", after: ["Node.js", "PostgreSQL", "Git", "Next.js"] });
+    expect(reorders.map((r) => [r.id, r.target.section, r.target.itemId ?? null, r.target.field])).toEqual([["r1", "skills", null, "skills"]]);
+    expect(reorders[0]).toMatchObject({
+      op: "reorder",
+      after: ["TypeScript", "Java", "Python", "SQL", "Node.js", "PostgreSQL", "Git", "Next.js"],
+      reason: "Lists the skills this job asks for first in each group: PostgreSQL and Git.",
+    });
     for (const r of reorders) expect(ResumeEditSchema.safeParse(r).success).toBe(true);
 
     const applied = applyResumeEdits(base, reorders);
     expect(applied.ok).toBe(true);
     if (!applied.ok) return;
-    expect(applied.resume.skills.map((g) => g.id)).toEqual(["sk-2", "sk-1"]);
-    expect(applied.resume.skills[0]!.skills).toEqual(["Node.js", "PostgreSQL", "Git", "Next.js"]);
-    expect(reorders.map((r) => editStatus(applied.resume, r))).toEqual(["applied", "applied"]);
+    expect(applied.resume.skills.map((g) => g.id)).toEqual(["sk-1", "sk-2"]);
+    expect(applied.resume.skills[1]!.skills).toEqual(["Node.js", "PostgreSQL", "Git", "Next.js"]);
+    expect(reorders.map((r) => editStatus(applied.resume, r))).toEqual(["applied"]);
     // Nothing else changed: same content apart from order.
     expect(tailoringChanges(base, applied.resume)).toMatchObject({ bulletsReworded: 0, otherText: 0, skillsAdded: [], reordered: { skills: true } });
 
@@ -152,6 +156,23 @@ describe("reorder edits and the code-made reorders", () => {
     expect(undone.ok && undone.resume).toEqual(base);
     // Already in order: no proposal.
     expect(tailoringReorders(applied.resume, extraction())).toEqual([]);
+  });
+
+  it("the all-groups skills reorder never moves a skill to another group", () => {
+    const base = resume();
+    const edit: ResumeEdit = {
+      id: "x",
+      op: "reorder",
+      target: { section: "skills", field: "skills" },
+      before: base.skills.flatMap((g) => g.skills),
+      after: ["Git", "SQL", "TypeScript", "Java", "Python", "Node.js", "Next.js", "PostgreSQL"],
+      reason: "r",
+    };
+    const applied = applyResumeEdits(base, [edit]);
+    expect(applied.ok && applied.resume.skills.map((g) => g.skills)).toEqual([
+      ["SQL", "TypeScript", "Java", "Python"],
+      ["Git", "Node.js", "Next.js", "PostgreSQL"],
+    ]);
   });
 
   it("orders bullets by relevance and keeps experience entries in their order", () => {
