@@ -534,16 +534,14 @@ export function ResumeEditor({
       setDownloading(false);
     }
   }, [docRef, flushAndWait, id, invalid]);
-  // Tailor to job: the Tailor page reads the saved row, so save the newest changes first.
-  // A tailored copy's page sends the student on to its base, for the same job.
+  // Tailor to job: the Tailoring mode. A tailored copy is tailored again from its base, for the same job.
   const router = useRouter();
-  const openTailor = useCallback(async () => {
-    if (!(await flushAndWait())) {
-      toast.error("Couldn't save your latest changes. Check your connection and try again.");
-      return;
-    }
-    router.push(`/resume/${id}/tailor`);
-  }, [flushAndWait, id, router]);
+  const copyOf = tailoring?.kind === "copy" ? tailoring : null;
+  const openTailor = useCallback(() => {
+    if (!copyOf) return selectView("tailoring");
+    if (!copyOf.base) return selectView("tailoring");
+    router.push(`/resume/${copyOf.base.id}?view=tailoring${copyOf.job ? `&job=${copyOf.job.job.id}` : ""}`);
+  }, [copyOf, router, selectView]);
   const requestDownload = useCallback(() => {
     if (findResumePlaceholders(docRef.current).length > 0) setPlaceholderWarning(true);
     else void downloadPdf();
@@ -687,9 +685,14 @@ export function ResumeEditor({
                   <TailoringMode
                     context={tailoring ?? NO_COPIES}
                     doc={doc}
-                    onTailor={openTailor}
+                    userId={userId}
+                    resumeId={id}
+                    flushAndWait={flushAndWait}
+                    onEdit={() => selectView("edit")}
                     onAddSkill={() => goTo({ section: "skills" })}
                     onPreview={setTailorPreview}
+                    onHighlight={onHighlight}
+                    onShowInPreview={showInPreview}
                   />
                 ) : (
                   <ComingSoonMode />
@@ -791,4 +794,4 @@ function syncUrl(section: EditorSectionKey, view: EditorView) {
   window.history.replaceState(null, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
 }
 
-const NO_COPIES: TailoringContext = Object.freeze({ kind: "base", copies: [] });
+const NO_COPIES: TailoringContext = Object.freeze({ kind: "base", copies: [], initialJob: null, usage: null });

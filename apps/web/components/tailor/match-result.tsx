@@ -46,6 +46,7 @@ export function MatchResult({
   headingLevel = 2,
   addHref,
   onAdd,
+  hideScore = false,
   className,
   children,
 }: {
@@ -60,6 +61,8 @@ export function MatchResult({
   addHref?: string;
   /** Instead of a link: opens the Skills section in place (the editor's Tailoring mode). */
   onAdd?: () => void;
+  /** The lists only, under a heading: the Tailoring mode's own card shows the score. */
+  hideScore?: boolean;
   className?: string;
   /** Actions under the result (the Tailor page's "Tailor my resume"). */
   children?: ReactNode;
@@ -75,6 +78,11 @@ export function MatchResult({
 
   return (
     <section aria-labelledby={headingId} className={cn("flex flex-col gap-5 rounded-xl border bg-card p-4 shadow-sm sm:p-6", className)}>
+      {hideScore ? (
+        <Heading id={headingId} className="sr-only">
+          What this job asks for
+        </Heading>
+      ) : (
       <div className="flex items-center gap-4">
         {match.score !== null ? (
           <ScoreRing
@@ -112,8 +120,9 @@ export function MatchResult({
           </p>
         </div>
       </div>
+      )}
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className={cn("grid gap-5", hideScore ? "xl:grid-cols-2" : "sm:grid-cols-2")}>
         <TermList Sub={Sub} title="You have" count={have.length} empty="None of this job's skills appear in your resume yet.">
           {have.map((t) => (
             <TermRow key={t.key} state="have" term={t.term} badge={gainOf.has(t.key) ? VIA_LABEL[gainOf.get(t.key)!.via] : null}>

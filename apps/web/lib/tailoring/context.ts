@@ -10,6 +10,8 @@ import {
   type ResumeTailoring,
   type TailorJob,
 } from "@jobtechuko/shared";
+import type { TailorUsage } from "@/components/tailor/tailor-action";
+import type { InitialJob } from "@/components/tailor/use-tailor-session";
 import { dbErrorSummary } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
 import { loadJob } from "./run";
@@ -25,13 +27,15 @@ export type TailoredCopy = {
 
 /**
  * What the editor's Tailoring mode shows for one resume:
- * - base: its tailored copies (newest first)
+ * - base: its tailored copies (newest first), the job opened with `?job=`
+ *   (Re-tailor, View job: its match shows without an AI call) and this
+ *   month's tailorings
  * - copy: its job (with the stored extraction, so the match updates live),
  *   the base it came from (null when it was deleted), and whether the base
  *   changed since tailoring ("Base updated since tailoring").
  */
 export type TailoringContext =
-  | { kind: "base"; copies: TailoredCopy[] }
+  | { kind: "base"; copies: TailoredCopy[]; initialJob: InitialJob | null; usage: TailorUsage | null }
   | {
       kind: "copy";
       job: { job: TailorJob; extraction: JobExtraction } | null;
@@ -40,25 +44,33 @@ export type TailoringContext =
     };
 
 const MAX_COPIES = 20;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Called after getCurrentUser(); every query filters on the user id (RLS too). Never reads a copy's `data`. */
 export async function loadTailoringContext(
   userId: string,
   row: { id: string; job_id: string | null; base_resume_id: string | null; tailoring?: unknown },
+  options: { jobId?: unknown; usage?: TailorUsage | null } = {},
 ): Promise<TailoringContext> {
   const supabase = await createClient();
 
   if (!row.job_id) {
-    const { data, error } = await supabase
-      .from("resumes")
-      .select(TAILORED_COPIES_SELECT)
-      .eq("user_id", userId)
-      .eq("base_resume_id", row.id)
-      .order("updated_at", { ascending: false })
-      .limit(MAX_COPIES);
+    const jobId = typeof options.jobId === "string" && UUID.test(options.jobId) ? options.jobId : null;
+    const [{ data, error }, job] = await Promise.all([
+      supabase
+        .from("resumes")
+        .select(TAILORED_COPIES_SELECT)
+        .eq("user_id", userId)
+        .eq("base_resume_id", row.id)
+        .order("updated_at", { ascending: false })
+        .limit(MAX_COPIES),
+      jobId ? loadJob(userId, jobId) : Promise.resolve(null),
+    ]);
     if (error) console.error("tailored copies read failed", dbErrorSummary(error));
     return {
       kind: "base",
+      initialJob: job?.ok ? { job: job.job, extraction: job.extraction, description: job.description } : null,
+      usage: options.usage ?? null,
       copies: (data ?? []).map((copy) => ({
         id: copy.id,
         title: copy.title,
