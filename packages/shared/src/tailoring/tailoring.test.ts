@@ -307,3 +307,15 @@ describe("job title: never \"Untitled job\"", () => {
   });
 });
 
+describe("JS spellings", () => {
+  it("\"React JS\" / \"Node JS\" in a JD match React and Node.js in a resume, and back", () => {
+    expect(textHasTerm("Skills: React, Node.js, TypeScript", "React JS")).toBe(true);
+    expect(textHasTerm("Skills: React, Node.js, TypeScript", "Node JS")).toBe(true);
+    expect(textHasTerm("Built it in React JS and Node JS", "React")).toBe(true);
+    expect(textHasTerm("Built it in React JS and Node JS", "Node.js")).toBe(true);
+    expect(termKey("React JS")).toBe(termKey("React"));
+    expect(termKey("Next JS")).toBe(termKey("Next.js"));
+    expect(textHasTerm("Skills: React", "Node JS")).toBe(false);
+  });
+});
+

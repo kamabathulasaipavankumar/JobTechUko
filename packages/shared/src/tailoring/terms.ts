@@ -87,7 +87,9 @@ export function normalizeTerm(term: string): string {
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/[.,;:!?]+$/, "");
+    .replace(/[.,;:!?]+$/, "")
+    // "React JS", "Node JS": the JD's spaced spelling of "React.js", "Node.js".
+    .replace(/^([a-z0-9]+) js$/, "$1.js");
 }
 
 const groupIndex = (groups: readonly (readonly string[])[]) => {
@@ -109,6 +111,7 @@ export function termVariants(term: string): string[] {
   for (const v of group) {
     out.add(v);
     out.add(singular(v));
+    if (v.endsWith(".js")) out.add(`${v.slice(0, -3)} js`); // a resume that writes "React JS"
   }
   out.add(t);
   out.add(singular(t));

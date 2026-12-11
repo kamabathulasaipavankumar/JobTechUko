@@ -23,7 +23,7 @@ import { findTerm, isSoftSkill, resumePlaces, termKey, type ResumePlace } from "
  * soft-skill list change: stored scores with an older version are recomputed
  * (or labelled as such).
  */
-export const SCORE_VERSION = 1;
+export const SCORE_VERSION = 2; // 2: "React JS" / "Node JS" spellings match
 export const MIN_SCORABLE_TERMS = 3;
 export const TERM_WEIGHTS = Object.freeze({ mustHave: 3, keyword: 2, niceToHave: 1 });
 export const PLACE_CREDIT = Object.freeze({ prominent: 1, other: 0.6 });
