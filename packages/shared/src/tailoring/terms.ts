@@ -53,7 +53,60 @@ export const TERM_ALIASES: readonly (readonly string[])[] = Object.freeze([
   ["user experience", "ux"],
   ["computer-aided design", "computer aided design", "cad"],
   ["gd&t", "geometric dimensioning and tolerancing"],
+  ["b.tech", "btech", "b. tech", "bachelor of technology"],
+  ["b.e.", "b.e", "bachelor of engineering"],
+  ["m.tech", "mtech", "m. tech", "master of technology"],
+  ["bca", "bachelor of computer applications"],
+  ["mca", "master of computer applications"],
+  ["b.sc", "bsc", "b.sc.", "bachelor of science"],
+  ["m.sc", "msc", "m.sc.", "master of science"],
 ]);
+
+/**
+ * Process words that aren't a concrete skill, tool or technology: shown as
+ * "Also mentioned (not scored)", never scored (a JD's "security", "best
+ * practices" or "Agile Delivery Team" says nothing a resume can show as a
+ * skill). A term is generic when EVERY word of it is here, so "CI/CD
+ * migrations" and "Azure DevOps" stay scored. Lowercase.
+ */
+export const GENERIC_WORDS: ReadonlySet<string> = new Set([
+  "agile", "scrum", "kanban", "security", "secure", "governance", "compliance", "standards", "standard", "best", "practices",
+  "practice", "debugging", "debug", "troubleshooting", "performance", "tuning", "optimization", "optimisation", "profiling",
+  "delivery", "team", "teams", "full", "stack", "full-stack", "fullstack", "end-to-end", "development", "software",
+  "engineering", "quality", "code", "coding", "review", "reviews", "documentation", "maintenance", "scalability",
+  "reliability", "innovation", "migration", "migrations", "deployment", "deployments", "process", "processes",
+  "methodology", "methodologies", "sdlc", "requirements", "stakeholder", "stakeholders", "management", "support",
+  "monitoring", "production", "environment", "environments", "solutions", "solution", "enterprise", "coe", "excellence",
+  "center", "centre", "of", "and", "&", "the", "in", "for", "with", "to", "a", "an", "modern", "strong", "good", "high",
+  "industry", "cross-functional", "practices,", "principles", "guidelines", "policies",
+]);
+
+/** Is this JD term a generic process word, not a skill a resume can show? */
+export function isGenericTerm(term: string): boolean {
+  const words = normalizeTerm(term).split(/[\s/]+/).filter(Boolean);
+  return words.length > 0 && words.every((w) => GENERIC_WORDS.has(w));
+}
+
+/** Degrees a JD may list as alternatives ("B.Tech / BCA / M.Tech"): they count as ONE education requirement. */
+const DEGREE_TERMS: ReadonlySet<string> = new Set([
+  "b.tech", "btech", "b. tech", "b.e.", "b.e", "be", "bca", "b.sc", "bsc", "b.sc.", "bs", "b.s.", "ba", "b.a.", "b.com", "bcom",
+  "bba", "m.tech", "mtech", "m. tech", "m.e.", "m.e", "mca", "m.sc", "msc", "m.sc.", "ms", "m.s.", "mba", "m.com", "ph.d", "phd",
+  "bachelor of technology", "bachelor of engineering", "bachelor of computer applications", "bachelor of science",
+  "master of technology", "master of computer applications", "master of science",
+]);
+/** "Bachelor's degree", "any graduate", "engineering degree": met by any UG or PG degree. */
+const ANY_DEGREE = /\b(bachelor'?s?( degree)?|master'?s? degree|masters? of|(any |under|post-?)graduate|graduation|degree)\b/;
+
+/** Is this JD term a degree (a specific one, or "a bachelor's degree")? */
+export function isDegreeTerm(term: string): boolean {
+  const t = normalizeTerm(term);
+  return DEGREE_TERMS.has(t) || ANY_DEGREE.test(t);
+}
+
+/** "Bachelor's degree", "any graduate": a degree requirement any UG or PG degree meets. */
+export function isAnyDegreeTerm(term: string): boolean {
+  return ANY_DEGREE.test(normalizeTerm(term)) && !DEGREE_TERMS.has(normalizeTerm(term));
+}
 
 /**
  * Soft skills: shown in their own group ("Soft skills (not scored)") and

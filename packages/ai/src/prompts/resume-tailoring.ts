@@ -5,6 +5,7 @@ import {
   JD_TERM_LIMITS,
   emptyInvalidTargetCounts,
   jobTerms,
+  resumeHasJobTerm,
   matchJob,
   relevance,
   resumeHasTerm,
@@ -42,9 +43,9 @@ export function jobForAi(resume: Resume, extraction: JobExtraction) {
     seniority: extraction.seniority,
     responsibilities: extraction.responsibilities,
     /** JD terms the resume already mentions somewhere: use the JD's wording for them where it fits. */
-    termsInResume: scorable.filter((t) => resumeHasTerm(resume, t.term)).map((t) => t.term),
+    termsInResume: scorable.filter((t) => resumeHasJobTerm(resume, t)).map((t) => t.term),
     /** JD terms the resume never mentions: never add them. */
-    termsNotInResume: scorable.filter((t) => !resumeHasTerm(resume, t.term)).map((t) => t.term),
+    termsNotInResume: scorable.filter((t) => !resumeHasJobTerm(resume, t)).map((t) => t.term),
     softSkills: soft,
   };
 }
@@ -119,8 +120,8 @@ function useJdSpelling(text: string, term: string): string | null {
 export function fakeResumeTailoring({ resume, extraction }: TailoringInput): AnalysisSuggestion[] {
   const out: AnalysisSuggestion[] = [];
   const role = extraction.role?.trim();
-  const present = jobTerms(extraction).scorable.filter((t) => resumeHasTerm(resume, t.term));
-  const weighted = present.map((t) => ({ term: t.term, weight: TERM_WEIGHTS[t.group] }));
+  const present = jobTerms(extraction).scorable.filter((t) => resumeHasJobTerm(resume, t));
+  const weighted = present.map((t) => ({ ...t, weight: TERM_WEIGHTS[t.group] }));
 
   const bullets = (["experience", "projects"] as const).flatMap((section) =>
     resume[section].flatMap((item) => item.bullets.map((text, index) => ({ section, itemId: item.id, index, text }))),

@@ -168,12 +168,14 @@ export function MatchResult({
         </TermList>
       ) : null}
 
-      {match.soft.length > 0 ? (
+      {match.soft.length + (match.generic?.length ?? 0) > 0 ? (
         <div className="flex flex-col gap-2">
-          <Sub className="text-sm font-semibold">Soft skills (not scored)</Sub>
-          <p className="text-sm text-muted-foreground">Recruiters look for these in what you did, not in a list.</p>
+          <Sub className="text-sm font-semibold">Also mentioned (not scored)</Sub>
+          <p className="text-sm text-muted-foreground">
+            Soft skills and ways of working. Recruiters look for these in what you did, not in a list.
+          </p>
           <ul className="flex flex-wrap gap-2">
-            {match.soft.map((s) => (
+            {[...match.soft, ...(match.generic ?? [])].map((s) => (
               <li key={s.term} className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm">
                 {s.places.length > 0 ? (
                   <CircleCheckIcon className="size-4 text-success" aria-hidden />

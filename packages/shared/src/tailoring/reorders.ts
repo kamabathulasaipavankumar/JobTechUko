@@ -1,8 +1,7 @@
 import type { StoredSuggestion } from "../ai/analysis";
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "./job";
-import { TERM_WEIGHTS, jobTerms } from "./match";
-import { textHasTerm } from "./terms";
+import { TERM_WEIGHTS, jobTerms, textHasJobTerm, type JobTerm } from "./match";
 
 /**
  * Reorder proposals for a job, computed in code (never by a model): they
@@ -17,11 +16,11 @@ import { textHasTerm } from "./terms";
  * Ties keep their current order (stable), so only real differences move.
  */
 
-type Weighted = { term: string; weight: number };
+type Weighted = JobTerm & { weight: number };
 
 /** Sum of the weights of the job's scorable terms found in `text`. */
 export function relevance(text: string, terms: readonly Weighted[]): number {
-  return terms.reduce((sum, t) => (textHasTerm(text, t.term) ? sum + t.weight : sum), 0);
+  return terms.reduce((sum, t) => (textHasJobTerm(text, t) ? sum + t.weight : sum), 0);
 }
 
 /** Stable order by descending score; null when nothing moves. */
@@ -34,10 +33,10 @@ function reordered<T>(items: readonly T[], score: (item: T) => number): T[] | nu
 const names = (list: readonly string[]) => (list.length <= 3 ? list.join(", ") : `${list.slice(0, 3).join(", ")} and ${list.length - 3} more`);
 
 export function tailoringReorders(resume: Resume, extraction: JobExtraction): StoredSuggestion[] {
-  const terms: Weighted[] = jobTerms(extraction).scorable.map((t) => ({ term: t.term, weight: TERM_WEIGHTS[t.group] }));
+  const terms: Weighted[] = jobTerms(extraction).scorable.map((t) => ({ ...t, weight: TERM_WEIGHTS[t.group] }));
   if (terms.length === 0) return [];
   /** The job's terms found in `text`, for the reason ("React, SQL"). */
-  const named = (text: string) => names(terms.filter((t) => textHasTerm(text, t.term)).map((t) => t.term));
+  const named = (text: string) => names(terms.filter((t) => textHasJobTerm(text, t)).map((t) => t.term));
   const out: StoredSuggestion[] = [];
   const id = () => `r${out.length + 1}`;
 

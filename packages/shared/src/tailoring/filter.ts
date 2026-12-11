@@ -3,7 +3,7 @@ import type { AnalysisSuggestion, DropReason } from "../ai/analysis";
 import type { TextResumeEdit } from "../edits/schema";
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "./job";
-import { jobTerms } from "./match";
+import { jobTerms, textHasJobTerm } from "./match";
 import { resumeHasTerm, termVariants, textHasTerm } from "./terms";
 
 /**
@@ -23,16 +23,16 @@ import { resumeHasTerm, termVariants, textHasTerm } from "./terms";
 
 export const JD_TERM_LIMITS = Object.freeze({ headline: 3, summary: 6 });
 
-/** Distinct JD terms (scorable and soft skills) that appear in `text`. */
+/** Distinct JD terms (scorable, soft skills and generic words) that appear in `text`. */
 export function jdTermsIn(text: string, extraction: JobExtraction): string[] {
-  const { scorable, soft } = jobTerms(extraction);
-  return [...scorable.map((t) => t.term), ...soft].filter((t) => textHasTerm(text, t));
+  const { scorable, soft, generic } = jobTerms(extraction);
+  return [...scorable.filter((t) => textHasJobTerm(text, t)).map((t) => t.term), ...[...soft, ...generic].filter((t) => textHasTerm(text, t))];
 }
 
 /** Scorable JD terms (skills, tools, keywords) in `text` that the resume doesn't mention anywhere. */
 export function jdSkillsNotInResume(resume: Resume, text: string, extraction: JobExtraction): string[] {
   return jobTerms(extraction)
-    .scorable.map((t) => t.term)
+    .scorable.flatMap((t) => t.spellings)
     .filter((t) => textHasTerm(text, t) && !resumeHasTerm(resume, t));
 }
 
@@ -55,7 +55,7 @@ export function tailoringDropReason(resume: Resume, edit: TextResumeEdit, extrac
  */
 export function tailoringFilterOptions(resume: Resume, extraction: JobExtraction): FilterOptions {
   const { scorable } = jobTerms(extraction);
-  const spellings = scorable.filter((t) => resumeHasTerm(resume, t.term)).flatMap((t) => termVariants(t.term));
+  const spellings = scorable.flatMap((t) => t.spellings).filter((s) => resumeHasTerm(resume, s)).flatMap((s) => termVariants(s));
   const wording = spellings.join(" \n ");
   return {
     extraCheck: (r, edit) => tailoringDropReason(r, edit, extraction),

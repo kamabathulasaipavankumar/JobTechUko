@@ -1,6 +1,6 @@
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "./job";
-import { findTerm, isSoftSkill, resumePlaces, termKey, type ResumePlace } from "./terms";
+import { findTerm, isAnyDegreeTerm, isDegreeTerm, isGenericTerm, isSoftSkill, resumePlaces, termKey, textHasTerm, type ResumePlace } from "./terms";
 
 /**
  * The match score (Step 2.5): how well a resume covers a JD's terms, computed
@@ -14,8 +14,13 @@ import { findTerm, isSoftSkill, resumePlaces, termKey, type ResumePlace } from "
  *   recruiter or ATS looks first); 0.6 when it's only elsewhere (bullets, tech
  *   stacks, descriptions, certifications); 0 when it's missing. Any spelling
  *   in TERM_ALIASES counts ("REST APIs" for "RESTful services").
- * - soft skills (SOFT_SKILLS: "team player", "communication") are never
- *   scored; they're listed apart.
+ * - soft skills (SOFT_SKILLS: "team player", "communication") and generic
+ *   process words (GENERIC_WORDS: "security", "best practices", "Agile
+ *   Delivery Team") are never scored; they're listed apart ("Also mentioned").
+ * - degrees the JD lists as alternatives ("B.Tech", "BCA", "M.Tech") are ONE
+ *   education requirement ("B.Tech / BCA / M.Tech"), in the highest group
+ *   any of them had, met (credit 1) when Education has any of them; "a
+ *   bachelor's degree" is met by any undergraduate or postgraduate degree.
  * - fewer than MIN_SCORABLE_TERMS scorable terms: no score ("Not enough
  *   technical terms to score").
  *
@@ -23,7 +28,7 @@ import { findTerm, isSoftSkill, resumePlaces, termKey, type ResumePlace } from "
  * soft-skill list change: stored scores with an older version are recomputed
  * (or labelled as such).
  */
-export const SCORE_VERSION = 2; // 2: "React JS" / "Node JS" spellings match
+export const SCORE_VERSION = 3; // 2: "React JS" / "Node JS" spellings match; 3: generic words unscored, degree alternatives one term
 export const MIN_SCORABLE_TERMS = 3;
 export const TERM_WEIGHTS = Object.freeze({ mustHave: 3, keyword: 2, niceToHave: 1 });
 export const PLACE_CREDIT = Object.freeze({ prominent: 1, other: 0.6 });
@@ -33,6 +38,8 @@ export type TermGroup = keyof typeof TERM_WEIGHTS;
 export type MatchedTerm = {
   term: string;
   key: string;
+  /** Every spelling that meets it: the term, or each degree alternative. */
+  spellings: string[];
   group: TermGroup;
   weight: number;
   /** 1, 0.6 or 0. */
@@ -48,13 +55,31 @@ export type JobMatch = {
   terms: MatchedTerm[];
   /** Soft skills from the JD (never scored), with where the resume mentions them. */
   soft: Array<{ term: string; places: ResumePlace[] }>;
+  /** Generic process words from the JD (never scored). */
+  generic: Array<{ term: string; places: ResumePlace[] }>;
 };
 
-/** The JD's terms in scoring order, one per key, soft skills apart. */
-export function jobTerms(extraction: JobExtraction): { scorable: Array<{ term: string; key: string; group: TermGroup }>; soft: string[] } {
+/** One scorable JD term: its label, key, group and every spelling that meets it. */
+export type JobTerm = { term: string; key: string; group: TermGroup; spellings: string[] };
+
+/** Does the resume mention this JD term (any of its spellings)? */
+export function resumeHasJobTerm(resume: Resume, term: Pick<JobTerm, "spellings">): boolean {
+  const places = resumePlaces(resume);
+  return term.spellings.some((s) => findTerm(places, s).length > 0);
+}
+
+/** Does `text` mention this JD term (any of its spellings)? */
+export function textHasJobTerm(text: string, term: Pick<JobTerm, "spellings">): boolean {
+  return term.spellings.some((s) => textHasTerm(text, s));
+}
+
+/** The JD's terms in scoring order, one per key; soft skills and generic words apart; degrees as one term. */
+export function jobTerms(extraction: JobExtraction): { scorable: JobTerm[]; soft: string[]; generic: string[] } {
   const seen = new Set<string>();
-  const scorable: Array<{ term: string; key: string; group: TermGroup }> = [];
+  const scorable: JobTerm[] = [];
   const soft: string[] = [];
+  const generic: string[] = [];
+  let degree: JobTerm | null = null;
   const lists: Array<[TermGroup, readonly string[]]> = [
     ["mustHave", extraction.mustHave],
     ["keyword", extraction.keywords],
@@ -66,24 +91,48 @@ export function jobTerms(extraction: JobExtraction): { scorable: Array<{ term: s
       if (!key || seen.has(key)) continue;
       seen.add(key);
       if (isSoftSkill(term)) soft.push(term);
-      else scorable.push({ term, key, group });
+      else if (isGenericTerm(term)) generic.push(term);
+      else if (isDegreeTerm(term)) {
+        if (degree) {
+          degree.spellings.push(term);
+          degree.term = degree.spellings.join(" / ");
+        } else {
+          degree = { term, key: "degree", group, spellings: [term] };
+          scorable.push(degree);
+        }
+      } else scorable.push({ term, key, group, spellings: [term] });
     }
   }
-  return { scorable, soft };
+  return { scorable, soft, generic };
+}
+
+/** Where Education meets a degree requirement (any alternative; "a bachelor's degree" = any UG/PG entry). */
+function degreePlaces(resume: Resume, places: readonly ResumePlace[], spellings: readonly string[]): ResumePlace[] {
+  const education = places.filter((p) => p.section === "education");
+  const found = education.filter((p) => spellings.some((s) => textHasTerm(p.text, s)));
+  if (found.length > 0 || !spellings.some(isAnyDegreeTerm)) return found;
+  const degreeIds = new Set(resume.education.filter((e) => e.level === "undergraduate" || e.level === "postgraduate").map((e) => e.id));
+  return education.filter((p) => p.itemId !== undefined && degreeIds.has(p.itemId));
 }
 
 export function matchJob(resume: Resume, extraction: JobExtraction): JobMatch {
   const places = resumePlaces(resume);
-  const { scorable, soft } = jobTerms(extraction);
-  const terms = scorable.map(({ term, key, group }) => {
+  const { scorable, soft, generic } = jobTerms(extraction);
+  const terms = scorable.map(({ term, key, group, spellings }) => {
+    if (key === "degree") {
+      // Education is where a degree belongs: full credit there.
+      const found = degreePlaces(resume, places, spellings);
+      return { term, key, group, spellings, weight: TERM_WEIGHTS[group], credit: found.length > 0 ? 1 : 0, places: found };
+    }
     const found = findTerm(places, term);
     const credit = found.length === 0 ? 0 : found.some((p) => p.prominent) ? PLACE_CREDIT.prominent : PLACE_CREDIT.other;
-    return { term, key, group, weight: TERM_WEIGHTS[group], credit, places: found };
+    return { term, key, group, spellings, weight: TERM_WEIGHTS[group], credit, places: found };
   });
   const total = terms.reduce((sum, t) => sum + t.weight, 0);
   const earned = terms.reduce((sum, t) => sum + t.weight * t.credit, 0);
   const score = terms.length < MIN_SCORABLE_TERMS || total === 0 ? null : Math.round((100 * earned) / total);
-  return { version: SCORE_VERSION, score, terms, soft: soft.map((term) => ({ term, places: findTerm(places, term) })) };
+  const listed = (list: string[]) => list.map((term) => ({ term, places: findTerm(places, term) }));
+  return { version: SCORE_VERSION, score, terms, soft: listed(soft), generic: listed(generic) };
 }
 
 /** Match bands for the ring (the same three colours as the ATS score; the label is always shown as text). */
