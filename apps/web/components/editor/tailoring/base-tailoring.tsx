@@ -14,7 +14,7 @@ import {
 } from "@jobtechuko/shared";
 import { ChevronDownIcon, SearchXIcon, TargetIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScoreRing } from "@/components/editor/analysis/score-ring";
 import { MatchDelta } from "@/components/tailor/match-delta";
 import { MatchResult } from "@/components/tailor/match-result";
@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import type { TailoringContext } from "@/lib/tailoring/context";
 import { cn } from "@/lib/utils";
 import { JobForm } from "./job-form";
+import { settlePendingFocus } from "./pending-focus";
 import { FilteredDebug } from "./filtered-debug";
 import { SaveTailored } from "./save-tailored";
 import { TailorCards } from "./tailor-cards";
@@ -88,19 +89,28 @@ export function BaseTailoring({
 
   const matchHeadingRef = useRef<HTMLHeadingElement>(null);
   const changesHeadingRef = useRef<HTMLHeadingElement>(null);
-  const focusLater = (ref: React.RefObject<HTMLElement | null>) => requestAnimationFrame(() => ref.current?.focus());
+  // Focus after a request: settled after the commit that renders the heading (see pending-focus.ts),
+  // not in a frame queued when the request resolved, which could run before that commit.
+  // The job description folds (hidden) in that same commit, so focus never lands on its fold button.
+  const [pendingFocus, setPendingFocus] = useState<"match" | "changes" | null>(null);
+  useLayoutEffect(() => {
+    if (pendingFocus === null) return;
+    const left = settlePendingFocus(pendingFocus, (target) => (target === "match" ? matchHeadingRef : changesHeadingRef).current);
+    if (left === null) setPendingFocus(null);
+    // Re-checked on every commit that can mount a heading: the match card, the proposals, the request ending.
+  }, [pendingFocus, match, baseMatch, tailoredMatch, ownProposals, built, matchReq.run.phase, proposalsReq.run.phase]);
 
   const check = async () => {
     if (await t.check()) {
       setJdOpen(null);
       setListsOpen(null);
-      focusLater(matchHeadingRef);
+      setPendingFocus("match");
     }
   };
   const tailor = async () => {
     if (await t.tailor()) {
       setListsOpen(null);
-      focusLater(changesHeadingRef);
+      setPendingFocus("changes");
     }
   };
 
