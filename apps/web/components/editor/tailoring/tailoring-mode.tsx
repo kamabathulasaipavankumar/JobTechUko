@@ -13,6 +13,7 @@ import { useMemo } from "react";
 import { MatchResult } from "@/components/tailor/match-result";
 import { Button } from "@/components/ui/button";
 import type { TailoringContext } from "@/lib/tailoring/context";
+import type { TailorPreview } from "./tailor-preview";
 
 /**
  * The editor's Tailoring mode (?view=tailoring).
@@ -32,6 +33,8 @@ export function TailoringMode({
   doc: Resume;
   onTailor: () => void;
   onAddSkill: () => void;
+  /** The tailored copy to show in the preview (Tailoring on a base resume), or null. */
+  onPreview?: (preview: TailorPreview | null) => void;
 }) {
   if (context.kind === "base") {
     return (

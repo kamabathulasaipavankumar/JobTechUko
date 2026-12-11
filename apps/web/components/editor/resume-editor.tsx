@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { AnalysisMode } from "./analysis/analysis-mode";
 import { DraftToolbar } from "./draft-toolbar";
 import { TailoringMode } from "./tailoring/tailoring-mode";
+import { EditingBaseBanner, TailoredPreviewBanner, type TailorPreview } from "./tailoring/tailor-preview";
 import { PreviewConnector } from "./preview-connector";
 import { ResumePreviewPane, type PreviewPagination } from "./resume-preview-pane";
 import { SaveStatus } from "./save-status";
@@ -42,6 +43,7 @@ import {
   SECTION_INTRO,
   getEditorSection,
   modeOfView,
+  type WorkspaceMode,
   type EditorSectionKey,
   type EditorView,
 } from "./sections";
@@ -134,6 +136,8 @@ export function ResumeEditor({
   const [section, setSection] = useState<EditorSectionKey>(initialSection);
   const [view, setView] = useState<EditorView>(initialView);
   const mode = modeOfView(view);
+  // The mode the phone's Preview tab was opened from: Tailoring previews its copy there.
+  const [previewOf, setPreviewOf] = useState<WorkspaceMode>(mode);
   // Tab roles only where tabs exist: the bottom tabs (phones) control the preview panel.
   const isMd = useMediaQuery("(min-width: 48rem)");
   const [designTab, setDesignTab] = useState<DesignTab>("templates");
@@ -161,6 +165,7 @@ export function ResumeEditor({
     (next: EditorView) => {
       setView(next);
       if (next !== "preview") setPinned(null);
+      if (next !== "preview" && next !== "design") setPreviewOf(modeOfView(next));
       syncUrl(section, next);
       if (!isMd) window.scrollTo({ top: 0 });
     },
@@ -377,6 +382,16 @@ export function ResumeEditor({
     setDraft(null);
     announce("Draft declined. Your resume is unchanged.");
   }, [announce]);
+
+  /* ---------------------------------------------------------- Tailoring
+   * The Tailoring mode reports its tailored copy; the preview shows it while
+   * that mode is open (and on the phone's Preview tab opened from it). The
+   * editor's document, autosave and undo never see it.
+   */
+  const [tailorPreview, setTailorPreview] = useState<TailorPreview | null>(null);
+  const [showTailorMarks, setShowTailorMarks] = useState(true);
+  const showTailored = tailorPreview !== null && (mode === "tailoring" || (view === "preview" && previewOf === "tailoring"));
+  const tailorPending = tailorPreview?.pending ?? 0;
 
   /* ---------------------------------------------------------- Highlight
    * Hovering, focusing or tapping a suggestion highlights its exact target in
@@ -598,6 +613,7 @@ export function ResumeEditor({
               hidden={mode !== "edit"}
               className="p-4 sm:p-6"
             >
+              {tailorPending > 0 ? <EditingBaseBanner pending={tailorPending} onBack={() => selectView("tailoring")} /> : null}
               <SectionRegistryProvider value={registry}>
                 <div className="grid gap-6 2xl:grid-cols-[12rem_minmax(0,1fr)]">
                   <div className="2xl:sticky 2xl:top-0 2xl:self-start">
@@ -673,6 +689,7 @@ export function ResumeEditor({
                     doc={doc}
                     onTailor={openTailor}
                     onAddSkill={() => goTo({ section: "skills" })}
+                    onPreview={setTailorPreview}
                   />
                 ) : (
                   <ComingSoonMode />
@@ -694,12 +711,14 @@ export function ResumeEditor({
             )}
           >
             <ResumePreviewPane
-              resume={previewDoc}
+              resume={showTailored ? tailorPreview.resume : previewDoc}
               zoom={zoom}
               className="mx-auto w-full max-w-[52rem]"
               tools={<PreviewTools canUndo={canUndo} canRedo={canRedo} onUndo={doUndo} onRedo={doRedo} zoom={zoom} onZoom={setZoom} />}
               banner={
-                draft ? (
+                showTailored ? (
+                  <TailoredPreviewBanner preview={tailorPreview} showChanges={showTailorMarks} onToggleShow={() => setShowTailorMarks((v) => !v)} />
+                ) : draft ? (
                   <DraftToolbar
                     count={draft.length}
                     stale={!draftResult?.ok}
@@ -711,9 +730,9 @@ export function ResumeEditor({
                 ) : null
               }
               highlight={highlightKeys}
-              draftTargets={draftResult?.ok ? draftTargets : undefined}
-              showDraft={showDraftChanges}
-              onDraftClick={onDraftClick}
+              draftTargets={showTailored ? tailorPreview.marks : draftResult?.ok ? draftTargets : undefined}
+              showDraft={showTailored ? showTailorMarks : showDraftChanges}
+              onDraftClick={showTailored ? undefined : onDraftClick}
               onHighlightElement={onHighlightElement}
               onPagination={onPagination}
             />
