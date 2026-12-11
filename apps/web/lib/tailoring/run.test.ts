@@ -42,7 +42,7 @@ const extraction: JobExtraction = {
   responsibilities: [],
   keywords: ["Git"],
 };
-const stored = { v: 1, extraction, promptVersion: 1, createdAt: "2026-12-10T10:00:00.000Z" };
+const stored = { v: 1, extraction, promptVersion: 2, createdAt: "2026-12-10T10:00:00.000Z" };
 const JOB = "0b9c6a1e-5d4f-4e3a-8b2c-1d0e9f8a7b6c";
 
 beforeEach(() => {
@@ -69,6 +69,22 @@ describe("runJobMatch", () => {
     expect(result).toMatchObject({ ok: true, job: { company: "Example Payments" } });
     expect(fake.op(fake.queries[1], "update")).toEqual([{ title: "Software Engineer", company: "Example Payments" }]);
     expect(runAi).not.toHaveBeenCalled();
+  });
+
+  it("an extraction by an older prompt version is made again and replaces the stored one", async () => {
+    fake.respond({ data: { id: JOB, title: "Software Engineer", company: null, analysis: { ...stored, promptVersion: 1 } } }, { data: { id: JOB } });
+    const result = await runJobMatch({ userId: "user-1", input: { description: JD } });
+    expect(result).toMatchObject({ ok: true, reused: false, job: { id: JOB } });
+    expect(runAi).toHaveBeenCalledOnce();
+    const [row] = fake.op(fake.queries[1], "update") as [Record<string, unknown>];
+    expect(row).toMatchObject({ description_hash: jdHash(JD), analysis: { promptVersion: 2 } });
+  });
+
+  it("a reused extraction keeps only terms its JD contains", async () => {
+    const invented = { ...stored, extraction: { ...extraction, keywords: ["Git", "feedback orientation"] } };
+    fake.respond({ data: { id: JOB, title: "Software Engineer", company: null, analysis: invented } });
+    const result = await runJobMatch({ userId: "user-1", input: { description: JD } });
+    expect(result.ok && result.extraction.keywords).toEqual(["Git"]);
   });
 
   it("a new JD is extracted (job_match) and stored with its hash", async () => {

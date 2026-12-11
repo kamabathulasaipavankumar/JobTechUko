@@ -51,7 +51,9 @@ export async function loadJob(userId: string, jobId: string): Promise<JobLoad> {
   }
   const analysis = StoredJobAnalysisSchema.safeParse(row?.analysis);
   if (!row || !analysis.success) return { ok: false, status: 404, error: JOB_NOT_FOUND };
-  return { ok: true, job: { id: row.id, title: row.title, company: row.company }, extraction: analysis.data.extraction, description: row.description };
+  // Jobs extracted before grounding existed may hold a phrase their JD doesn't say: dropped here too.
+  const extraction = groundExtraction(analysis.data.extraction, row.description).extraction;
+  return { ok: true, job: { id: row.id, title: row.title, company: row.company }, extraction, description: row.description };
 }
 
 export type MatchRunResult =
@@ -65,8 +67,9 @@ const clip = (text: string | null | undefined, max: number) => {
 
 /**
  * Match step: the JD's extraction, from the user's saved job for the same JD
- * (normalized hash; no AI call, nothing counted) or from jobMatchTask (metered
- * as job_match). A text the model says isn't a JD is not stored, but counts.
+ * (normalized hash; no AI call, nothing counted) when it was made by the
+ * current prompt version, or from jobMatchTask (metered as job_match; an
+ * older extraction of the same JD is replaced). A text the model says isn't a JD is not stored, but counts.
  */
 export async function runJobMatch({
   userId,
@@ -94,7 +97,8 @@ export async function runJobMatch({
   }
 
   const stored = StoredJobAnalysisSchema.safeParse(existing?.analysis);
-  if (existing && stored.success) {
+  // An extraction by an older prompt version is made again (and replaces it): no reuse.
+  if (existing && stored.success && stored.data.promptVersion >= jobMatchTask.version) {
     // Same JD = same job: reuse it at no cost. A newly typed title or company replaces the saved one.
     const title = clip(input.title, 200) ?? existing.title;
     const company = input.company !== undefined ? clip(input.company, 150) : existing.company;
@@ -102,7 +106,7 @@ export async function runJobMatch({
       const { error } = await supabase.from("jobs").update({ title, company }).eq("id", existing.id).eq("user_id", userId);
       if (error) console.error("job relabel failed", dbErrorSummary(error));
     }
-    return { ok: true, job: { id: existing.id, title, company }, extraction: stored.data.extraction, reused: true };
+    return { ok: true, job: { id: existing.id, title, company }, extraction: groundExtraction(stored.data.extraction, input.description).extraction, reused: true };
   }
 
   let extraction: JobExtraction;
