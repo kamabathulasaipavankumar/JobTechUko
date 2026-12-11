@@ -8,7 +8,7 @@ import {
   type PlaceholderSlot,
   type SuggestionPriority,
 } from "@jobtechuko/shared";
-import { CheckIcon, CircleAlertIcon, EyeIcon, PencilIcon, ScissorsIcon, SparklesIcon, Undo2Icon, WrenchIcon, XIcon } from "lucide-react";
+import { ArrowDownUpIcon, CheckIcon, CircleAlertIcon, EyeIcon, PencilIcon, ScissorsIcon, SparklesIcon, Undo2Icon, WrenchIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,6 +60,12 @@ type Actions =
       /** Applies the change with this text straight away (one undo step). Never called with a placeholder left. */
       onAccept: (text: string) => void;
       onDecline: () => void;
+    }
+  | {
+      /** A new order for a list (computed in code, not by the AI): nothing to edit or fill in. */
+      kind: "reorder";
+      onAccept: () => void;
+      onDecline: () => void;
     };
 
 /**
@@ -68,7 +74,8 @@ type Actions =
  * preview), its priority, "+N pts" when re-scoring proves it, "What to
  * improve", "Why and how to fix" and its actions. Hovering, focusing or
  * tapping it highlights the exact place in the preview (`onHighlight`).
- * Knows nothing about resumes, so tailoring and chat can reuse it.
+ * Knows nothing about resumes, so tailoring and chat can reuse it; tailoring's
+ * reorders use it too (`actions.kind: "reorder"`: Accept / Decline / Undo).
  *
  * The student is always in control of the text: "Edit" opens the AI's version
  * for editing (also while it's a draft in the preview), and every placeholder
@@ -120,6 +127,7 @@ export function SuggestionCard({
   const ref = useRef<HTMLElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isAi = actions.kind === "ai";
+  const isReorder = actions.kind === "reorder";
   const aiAfter = actions.kind === "ai" ? (actions.after ?? "") : "";
   const [editing, setEditing] = useState(false);
   // The student's version: the AI's text until they fill a placeholder or edit it.
@@ -167,7 +175,7 @@ export function SuggestionCard({
     <section
       ref={ref}
       role="group"
-      aria-label={`${isAi ? "Suggested change" : "Tip"}: ${location}`}
+      aria-label={`${isReorder ? "New order" : isAi ? "Suggested change" : "Tip"}: ${location}`}
       data-suggestion-id={id}
       data-tour={tour ? "suggestion-card" : undefined}
       onPointerEnter={() => onHighlight(ref.current)}
@@ -194,6 +202,11 @@ export function SuggestionCard({
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
             <SparklesIcon className="size-3.5" aria-hidden />
             AI
+          </span>
+        ) : isReorder ? (
+          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <ArrowDownUpIcon className="size-3.5" aria-hidden />
+            New order
           </span>
         ) : null}
         {status === "fixed" ? (
@@ -283,6 +296,23 @@ export function SuggestionCard({
             Undo
           </Button>
         ) : null
+      ) : actions.kind === "reorder" ? (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            variant="outline"
+            className="w-full sm:w-auto"
+            disabled={!canAct}
+            aria-label={`Accept new order: ${location}`}
+            onClick={actions.onAccept}
+          >
+            <CheckIcon data-icon="inline-start" aria-hidden />
+            Accept
+          </Button>
+          <Button variant="ghost" className="w-full sm:w-auto" aria-label={`Decline new order: ${location}`} onClick={actions.onDecline}>
+            <XIcon data-icon="inline-start" aria-hidden />
+            Decline
+          </Button>
+        </div>
       ) : actions.kind === "rule" ? (
         <Button variant="outline" className="w-full sm:w-auto sm:self-start" onClick={actions.onFix} aria-label={`Fix: ${location}`}>
           <WrenchIcon data-icon="inline-start" aria-hidden />

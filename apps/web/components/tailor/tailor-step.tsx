@@ -26,14 +26,14 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { MatchDelta } from "./match-delta";
 import { MatchResult } from "./match-result";
-import { ReorderCard, type ReorderStatus } from "./reorder-card";
+import { ReorderLists, reorderLabels } from "./reorder-card";
 
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 } as const;
 const LABELS = Object.freeze({ what: "Proposed change", why: "Why it helps for this job", preview: "Preview", fixed: "Accepted" });
 
 type Card =
   | { kind: "text"; s: Exclude<StoredSuggestion, { op: "reorder" }>; status: SuggestionStatus; declined: boolean }
-  | { kind: "reorder"; s: Extract<StoredSuggestion, { op: "reorder" }>; status: ReorderStatus; now: string[]; after: string[]; declined: boolean };
+  | { kind: "reorder"; s: Extract<StoredSuggestion, { op: "reorder" }>; status: SuggestionStatus; now: string[]; after: string[]; declined: boolean };
 
 /**
  * Step 2: the AI's proposals for this job (text changes, re-checked against
@@ -108,7 +108,8 @@ export function TailorStep({
       if (s.op === "reorder") {
         // Judged by rebuilding from the base: rewording a bullet never makes its list's reorder stale.
         const preview = reorderPreview(base, suggestions, accepted, s.id)!;
-        return { kind: "reorder", s, status: preview.status, now: preview.now, after: preview.after, declined: isDeclined };
+        const status: SuggestionStatus = preview.status === "accepted" ? "fixed" : preview.status;
+        return { kind: "reorder", s, status, now: preview.now, after: preview.after, declined: isDeclined };
       }
       const status: SuggestionStatus = acceptedIds.has(s.id)
         ? skippedIds.has(s.id)
@@ -192,16 +193,28 @@ export function TailorStep({
           {visible.map((card) =>
             card.kind === "reorder" ? (
               <div key={card.s.id} className={cn(card.declined && "opacity-60")}>
-                <ReorderCard
-                  edit={card.s}
-                  base={base}
-                  now={card.now}
-                  after={card.after}
+                <SuggestionCard
+                  id={card.s.id}
                   location={locationLabel(base, card.s.target)}
+                  priority={card.s.priority ?? "medium"}
                   status={card.status}
-                  onAccept={() => (card.declined ? (onRestore(card.s.id), accept({ id: card.s.id })) : accept({ id: card.s.id }))}
-                  onDecline={() => onDecline(card.s.id)}
+                  labels={LABELS}
+                  whatToImprove={<ReorderLists now={reorderLabels(base, card.s, card.now)} after={reorderLabels(base, card.s, card.after)} />}
+                  why={card.s.reason}
+                  actions={{
+                    kind: "reorder",
+                    onAccept: () => {
+                      if (card.declined) onRestore(card.s.id);
+                      accept({ id: card.s.id });
+                    },
+                    onDecline: () => onDecline(card.s.id),
+                  }}
                   onUndo={() => onUndo(card.s.id)}
+                  onShowInPreview={() => {
+                    setHighlight(card.s.target);
+                    revealPreview();
+                  }}
+                  onHighlight={(el) => setHighlight(el ? card.s.target : null)}
                 />
               </div>
             ) : (
