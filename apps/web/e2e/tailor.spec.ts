@@ -58,7 +58,7 @@ test.describe("tailoring", () => {
       await expect(missing).toContainText("TypeScript");
       await expect(missing).toContainText("Redux");
       await expect(page.getByText(/We never add a skill for you/)).toBeVisible();
-      await expect(page.getByText(/Soft skills \(not scored\)/)).toBeVisible();
+      await expect(page.getByText("Also mentioned (not scored)", { exact: true })).toBeVisible();
     });
 
     await test.step("tailor (1 tailoring) and accept two changes; the match goes up", async () => {
