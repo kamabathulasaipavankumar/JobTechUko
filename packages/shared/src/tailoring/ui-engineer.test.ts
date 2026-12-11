@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { UI_ENGINEER_EXTRACTION, UI_ENGINEER_JD, UI_ENGINEER_NOW, UI_ENGINEER_RESUME } from "../fixtures/ui-engineer-job";
 import { experienceLine, parseExperienceTerm, resumeExperience } from "./experience";
-import { unstatedYears } from "./filter";
+import { postFilterTailoring, unstatedYears } from "./filter";
+import { emptyInvalidTargetCounts } from "../edits/diagnose";
+import type { TextResumeEdit } from "../edits/schema";
+import type { AnalysisSuggestion } from "../ai/analysis";
 import { MAX_REORDERS, tailoringReorders } from "./reorders";
 import { groundExtraction, termInJd } from "./job";
 import { ResumeSchema } from "../schemas/resume";
@@ -70,8 +73,8 @@ describe("A3: word forms of concept words", () => {
     expect(textHasTerm("Optimized SQL queries.\nWrote performance notes", "performance optimization")).toBe(false);
     // A name is not a word form.
     expect(textHasTerm("Built reports in Microsoft Access", "accessibility")).toBe(false);
-    expect(isConceptTerm("accessibility")).toBe(true);
     expect(isConceptTerm("Performance Optimization")).toBe(true);
+    expect(isConceptTerm("maintainability")).toBe(true);
     for (const t of ["GitHub", "SCSS", "Node.js", "React", "CSS3", "React Testing Library"]) expect(isConceptTerm(t), t).toBe(false);
   });
 
@@ -179,5 +182,54 @@ describe("B3/B4: reorders on the UI Engineer case", () => {
     expect(tailoringReorders(close, UI_ENGINEER_EXTRACTION).some((c) => c.target.field === "bullets")).toBe(true);
     const tie = { ...resume, experience: [{ ...resume.experience[0]!, bullets: ["Integrated REST APIs for billing", "Built React components"] }] };
     expect(tailoringReorders(tie, UI_ENGINEER_EXTRACTION).some((c) => c.target.field === "bullets")).toBe(false);
+  });
+});
+
+describe("B1: false rejections found by the eval are fixed; real inventions stay blocked", () => {
+  const ex = UI_ENGINEER_EXTRACTION;
+  const wire = { discarded: emptyInvalidTargetCounts(), addedItems: 0, overLimit: 0 };
+  const replace = (target: TextResumeEdit["target"], before: string, after: string): AnalysisSuggestion => ({ op: "replace", target, before, after, reason: "r", priority: "medium" });
+  const intern = { section: "experience", itemId: "exp-intern", field: "bullets", index: 0 } as const;
+  const work = (index: number) => ({ section: "experience", itemId: "exp-work", field: "bullets", index }) as const;
+
+  it("\"responsive UI\" for a resume that says \"responsive landing pages\" is kept", () => {
+    const out = postFilterTailoring(resume, [replace(intern, resume.experience[1]!.bullets[0]!, "Developed responsive UI landing pages using HTML5, CSS3 and JavaScript")], wire, ex);
+    expect(out.dropReasons.jdSkillNotInResume).toBe(0);
+    expect(out.suggestions).toHaveLength(1);
+  });
+
+  it("the expected summary for this job passes: \"Accessibility (WCAG)\" and \"accessible\" are one term, at most 8", () => {
+    expect(jobTerms({ ...ex, mustHave: [...ex.mustHave, "Accessibility (WCAG)"], keywords: ["accessible", ...ex.keywords] }).scorable.filter((t) => /access/i.test(t.term))).toHaveLength(1);
+    const summary = "Frontend engineer with about 3 years of experience building responsive, accessible UIs in React and Redux, integrating REST APIs and unit testing with Jest and React Testing Library.";
+    const out = postFilterTailoring(resume, [replace({ section: "summary", field: "summary" }, resume.summary!, summary)], wire, ex, { collectRejected: true });
+    expect(out.rejected).toEqual([]);
+    expect(out.suggestions).toHaveLength(1);
+  });
+
+  it("a JD way of working or technique the resume never mentions is blocked (\"profiling\", \"code reviews\")", () => {
+    const withProfiling = { ...ex, keywords: [...ex.keywords, "profiling"] };
+    const out = postFilterTailoring(resume, [
+      replace(work(3), resume.experience[0]!.bullets[3]!, "Improved page performance through Webpack code-splitting and profiling techniques"),
+      replace(work(1), resume.experience[0]!.bullets[1]!, "Integrated REST APIs for billing and user management screens and took part in code reviews"),
+    ], wire, withProfiling, { collectRejected: true });
+    expect(out.suggestions).toEqual([]);
+    expect(out.rejected.map((r) => [r.reason, r.terms])).toEqual([
+      ["jdSkillNotInResume", ["profiling"]],
+      ["jdSkillNotInResume", ["code reviews"]],
+    ]);
+  });
+
+  it("real inventions and drops stay blocked: WCAG, a dropped number, a dropped \"reusable\"", () => {
+    const out = postFilterTailoring(resume, [
+      replace(work(2), resume.experience[0]!.bullets[2]!, "Improved accessibility (WCAG) of the customer portal by fixing keyboard navigation and ARIA labels"),
+      replace(work(4), resume.experience[0]!.bullets[4]!, "Wrote unit tests with Jest and React Testing Library for UI flows"),
+      replace(work(0), resume.experience[0]!.bullets[0]!, "Built responsive React and Redux UI components for an internal support dashboard used by 40 agents"),
+    ], wire, { ...ex, mustHave: [...ex.mustHave, "WCAG"] }, { collectRejected: true });
+    expect(out.suggestions).toEqual([]);
+    expect(out.rejected.map((r) => [r.reason, r.terms])).toEqual([
+      ["jdSkillNotInResume", ["WCAG"]],
+      ["neverDrop", ["80"]],
+      ["neverDrop", ["reusable"]],
+    ]);
   });
 });

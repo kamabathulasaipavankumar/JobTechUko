@@ -12,11 +12,12 @@ import { resumeHasTerm, termVariants, textHasTerm } from "./terms";
  * never-drop, unverified outcome, unverified praise, added item, bad rewrite,
  * duplicates, the cap), plus two of its own, run before never-invent so their
  * drops are counted under their own reason:
- * - jdSkillNotInResume: the new text names a skill or tool from the JD that
- *   the resume doesn't mention anywhere (any spelling in TERM_ALIASES). The JD
+ * - jdSkillNotInResume: the new text names a skill, tool, way of working or
+ *   soft skill from the JD that the resume doesn't mention anywhere (any
+ *   spelling in TERM_ALIASES, any word form of a concept). The JD
  *   may supply WORDING for what the resume already says ("REST APIs" ->
  *   "RESTful services"), never a new skill.
- * - jdStuffing: a headline with more than 3, or a summary with more than 6,
+ * - jdStuffing: a headline with more than 3, or a summary with more than 8,
  *   distinct JD terms.
  * - years of experience the resume doesn't state ("10 years of experience"):
  *   counted as neverInventNumber (unstatedYears).
@@ -24,7 +25,7 @@ import { resumeHasTerm, termVariants, textHasTerm } from "./terms";
  * Frontend Developer"); the company name may not (never-invent catches it).
  */
 
-export const JD_TERM_LIMITS = Object.freeze({ headline: 3, summary: 6 });
+export const JD_TERM_LIMITS = Object.freeze({ headline: 3, summary: 8 });
 
 /** Distinct JD terms (scorable, soft skills and generic words) that appear in `text`. */
 export function jdTermsIn(text: string, extraction: JobExtraction): string[] {
@@ -32,11 +33,15 @@ export function jdTermsIn(text: string, extraction: JobExtraction): string[] {
   return [...scorable.filter((t) => textHasJobTerm(text, t)).map((t) => t.term), ...[...soft, ...generic].filter((t) => textHasTerm(text, t))];
 }
 
-/** Scorable JD terms (skills, tools, keywords) in `text` that the resume doesn't mention anywhere. */
+/**
+ * JD terms in `text` that the resume doesn't mention anywhere: skills and
+ * tools, and also the unscored ones ("profiling", "Agile", "code reviews",
+ * "communication"): saying the student did them is a claim the resume
+ * doesn't make.
+ */
 export function jdSkillsNotInResume(resume: Resume, text: string, extraction: JobExtraction): string[] {
-  return jobTerms(extraction)
-    .scorable.flatMap((t) => t.spellings)
-    .filter((t) => textHasTerm(text, t) && !resumeHasTerm(resume, t));
+  const { scorable, soft, generic } = jobTerms(extraction);
+  return [...scorable.flatMap((t) => t.spellings), ...generic, ...soft].filter((t) => textHasTerm(text, t) && !resumeHasTerm(resume, t));
 }
 
 const YEARS_CLAIM = /\b(\d{1,2}(?:\.\d)?)\s*\+?\s*(?:years?|yrs?)\b/gi;

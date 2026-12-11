@@ -121,9 +121,11 @@ export function jobTerms(extraction: JobExtraction): { scorable: JobTerm[]; soft
   for (const [group, list] of lists) {
     for (const term of list) {
       const key = termKey(term);
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
       const parts = termAlternatives(term);
+      // A term already listed, or one of whose alternatives is ("accessible" after "Accessibility (WCAG)").
+      const keys = [key, ...parts.map(termKey)];
+      if (!key || keys.some((k) => seen.has(k))) continue;
+      for (const k of keys) seen.add(k);
       const years = parseExperienceTerm(term);
       if (years) addExperience(years);
       else if (isSoftSkill(term)) soft.push(term);

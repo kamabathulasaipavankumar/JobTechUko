@@ -232,10 +232,10 @@ describe("tailoring post-filter", () => {
     expect(out.dropReasons.jdSkillNotInResume).toBe(2);
   });
 
-  it("drops keyword stuffing: more than 3 JD terms in a headline or 6 in a summary (jdStuffing)", () => {
+  it("drops keyword stuffing: more than 3 JD terms in a headline or 8 in a summary (jdStuffing)", () => {
     const out = postFilterTailoring(resume(), [
       headline("Final-year B.Tech CSE student · Node.js, TypeScript, PostgreSQL and Git developer"),
-      summary("Computer Science undergraduate building REST APIs in Node.js and TypeScript with PostgreSQL, SQL, Python, Java and Git, with a strong foundation in data structures and databases."),
+      summary("Computer Science undergraduate building REST APIs in Node.js and TypeScript with PostgreSQL, SQL, Python, Java, Next.js and Git, with a strong foundation in data structures and databases."),
     ], wire(), ex);
     expect(out.suggestions).toEqual([]);
     expect(out.dropReasons.jdStuffing).toBe(2);
