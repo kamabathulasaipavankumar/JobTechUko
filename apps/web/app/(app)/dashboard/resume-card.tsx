@@ -292,19 +292,22 @@ function Thumb({ item, className }: { item: DashboardItem; className?: string })
   );
 }
 
-/** "Tailored for Frontend Developer" and the match, from the copy's metadata. */
+/** "Tailored for Example Tech" (the role without a company) and the job match, from the copy's metadata. */
 function TailoredChips({ item }: { item: DashboardItem }) {
   const t = item.tailored;
   if (!t) return null;
   return (
     <>
-      <li className="inline-flex max-w-full items-center gap-1 rounded-full border border-ring px-2 py-0.5 font-semibold">
-        <TargetIcon className="size-3 shrink-0" aria-hidden />
-        <span className="truncate">Tailored for {t.job.title}</span>
+      <li
+        className="inline-flex max-w-full items-start gap-1 rounded-xl border border-ring px-2 py-0.5 font-semibold"
+        title={t.job.company ? `${t.job.title} at ${t.job.company}` : undefined}
+      >
+        <TargetIcon className="mt-0.5 size-3 shrink-0" aria-hidden />
+        <span className="min-w-0 [overflow-wrap:anywhere]">Tailored for {t.job.company ?? t.job.title}</span>
       </li>
       {t.matchAfter !== null ? (
         <li className="rounded-full border px-2 py-0.5 font-medium tabular-nums">
-          Match {t.matchAfter}
+          Job match {t.matchAfter}
           {t.matchBefore !== null && t.matchAfter > t.matchBefore ? <span className="text-muted-foreground"> (up from {t.matchBefore})</span> : null}
         </li>
       ) : null}
@@ -318,7 +321,6 @@ function TailoredBase({ item }: { item: DashboardItem }) {
   if (!t) return null;
   return (
     <div className="relative z-10 flex flex-col gap-1 text-xs text-muted-foreground">
-      {t.job.company ? <span>at {t.job.company}</span> : null}
       {t.base ? (
         <span>
           From{" "}
@@ -407,7 +409,7 @@ export function ResumeCard({ item, latest, index }: { item: DashboardItem; lates
             <span className="rounded-full bg-card p-0.5 shadow-sm">
               <ProgressRing value={card.strength} size={48} stroke={4.5} band={card.band}>
                 <span className="flex flex-col items-center leading-none">
-                  <span className="text-[0.55rem] font-semibold tracking-wide text-muted-foreground">SCORE</span>
+                  <span className="text-[0.5rem] font-semibold text-muted-foreground">Strength</span>
                   <span className="font-heading text-sm font-bold tabular-nums">{card.strength}</span>
                 </span>
               </ProgressRing>

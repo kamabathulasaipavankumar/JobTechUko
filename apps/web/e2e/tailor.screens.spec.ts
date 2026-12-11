@@ -55,10 +55,10 @@ test.describe("tailoring screenshots", () => {
     await page.goto("/dashboard");
     await skipTourIfShown(page);
     const card = resumeCard(page, "Asha's resume — Frontend Developer @ Example Tech");
-    await expect(card.getByText("Tailored for Frontend Developer", { exact: true })).toBeVisible();
+    await expect(card.getByText("Tailored for Example Tech", { exact: true })).toBeVisible();
     await shoot(page, "4-dashboard");
     await page.goto(`${page.url().split("?")[0]}?kind=tailored`);
-    await expect(card.getByText("Tailored for Frontend Developer", { exact: true })).toBeVisible();
+    await expect(card.getByText("Tailored for Example Tech", { exact: true })).toBeVisible();
     await card.screenshot({ path: `${DIR}/4-dashboard-card-1280.png` });
     await page.setViewportSize({ width: 375, height: 812 });
     await page.waitForTimeout(400);

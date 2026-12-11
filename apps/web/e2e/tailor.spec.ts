@@ -109,9 +109,8 @@ test.describe("tailoring", () => {
         await expect(card).toHaveCount(1);
         await expect(card.getByRole("link", { name: title, exact: true })).toBeVisible();
         // The chip names the job's role; the company is on the line under it.
-        await expect(card.getByText("Tailored for Frontend Developer", { exact: true })).toBeVisible();
-        await expect(card.getByText("at Example Tech", { exact: true })).toBeVisible();
-        await expect(card.getByText(/^Match \d+ \(up from \d+\)$/)).toBeVisible();
+        await expect(card.getByText("Tailored for Example Tech", { exact: true })).toBeVisible();
+        await expect(card.getByText(/^Job match \d+ \(up from \d+\)$/)).toBeVisible();
         await expect(card.getByText(/^From /)).toBeVisible();
       };
       await expectTailoredCard();

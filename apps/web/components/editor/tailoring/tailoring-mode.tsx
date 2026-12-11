@@ -59,7 +59,7 @@ export function TailoringMode({
                       <span className="font-medium break-words">{copy.job ? copy.job.title : copy.title}</span>
                       <span className="text-muted-foreground">
                         {copy.job?.company ? `${copy.job.company} · ` : ""}
-                        {copy.matchAfter !== null ? `Match ${copy.matchAfter}` : "Not scored"}
+                        {copy.matchAfter !== null ? `Job match ${copy.matchAfter}` : "Not scored"}
                       </span>
                     </span>
                     <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
