@@ -44,15 +44,15 @@ Status: **Done** (shipped on `main`), **Partial** (some parts exist), **Planned*
 | F8 | Upload and parse an existing resume (PDF, DOCX, pasted text) into `ResumeSchema` | Done (2.4) | `POST /api/import` + review screen at `/resume/import`. Contacts are redacted before the AI; values not in the file are dropped in code. The landing page still never uploads (the student picks the file again after sign-up). |
 | F9 | Rule-based ATS score (free, instant, no AI) | Done (2.3) | `scoreResume` in shared (5 weighted categories, targeted tips); live in the editor; the dashboard averages it (`resumes.ats_score`) and folds it into the cards' strength score (20 of 100 points). |
 | F10 | AI resume analysis (section-by-section feedback with suggested edits) | Done (2.3; reworked in 2.4b) | Metered (analysis quota). Proposals pass code-level never-invent and never-drop filters; latest result stored with a content hash. 2.4b: streamed progress with Cancel, AI-rated priority, drafts in the preview. PR B: every card is editable (inline Edit, also from a click on its draft), Accept applies the student's version directly; placeholders ("[X]%") get fill-in inputs (numbers only where a number goes) and block Accept until filled, or "Accept without this part"; a top-bar chip and a download warning catch any placeholder left in the resume. |
-| F11 | Jobs: save a JD (title, company, link, text) | Planned (2.5) | The same table backs the tracker (F15). |
-| F12 | JD tailoring with keyword handling and clarifying questions | Planned (2.5) | Metered. See §2.1. |
+| F11 | Jobs: save a JD (title, company, link, text) | In progress (2.5) | `jobs` table built: a JD is saved (with its extraction) when the student checks a match. No Jobs pages yet. The same table backs the tracker (F15). |
+| F12 | JD tailoring with keyword handling and clarifying questions | In review (2.5) | Metered. See §2.1. The editor's Tailoring mode: free job match (You have / Missing, computed in code), 1 tailoring for proposals (never-invent and never-drop filtered, plus reorders computed in code), accept / edit / decline with the tailored copy in the preview, "Save as new resume" (a new row; the base is never written). No clarifying questions: "Add it yourself" sends the student to Skills instead. |
 | F13 | AI chat assistant in the editor that proposes structured edits as accept / decline / edit cards | Planned (2.6) | Daily message limit. |
 | F14 | Cover letters (from a resume + job, editable, PDF/DOCX) | Planned (2.7) | Metered. |
 | F15 | Job tracker: Saved → Applied → Interview → Offer / Rejected | Planned (2.8) | Free, no AI. |
 | F16 | Plans and quotas: Free plan with monthly per-feature quotas, daily chat limit, usage display | Done (2.2); paid plans later (F17) | `plans`, `ai_usage`, server-only `reserve_usage`/`complete_usage`/`refund_usage`, header usage menu. |
 | F17 | Paid plans and credit top-ups | Later | Needs real legal pages and a payment provider first. |
 | F18 | DPDP consent, privacy notice, account deletion, data export | Partial: consent at sign-up + one-time prompt and interim notice done (2.2); deletion/export planned (2.10) | Full reviewed legal text before launch. |
-| F19 | Editor workspace: mode rail (Analysis, Tailoring, Edit, Chat), always-visible preview, inline rename, document undo/redo, preview zoom, phone bottom tabs, "Report a bug" | Done (2.4b) | Tailoring and Chat show "Coming soon" until 2.5 / 2.6. Feedback goes to the `feedback` table (insert-only for users, 20 per India day). |
+| F19 | Editor workspace: mode rail (Analysis, Tailoring, Edit, Chat), always-visible preview, inline rename, document undo/redo, preview zoom, phone bottom tabs, "Report a bug" | Done (2.4b) | Tailoring is built (2.5); Chat shows "Coming soon" until 2.6. Feedback goes to the `feedback` table (insert-only for users, 20 per India day). |
 
 ### 2.1 Rules for every AI feature
 
@@ -187,7 +187,7 @@ Full CRUD for the owner. Cap: 50 per user.
 ### 5.5 `resumes` changes
 
 - `job_id uuid null references jobs(id) on delete set null`: set on tailored copies. Deleting the job keeps the resume.
-- `source_resume_id uuid null references resumes(id) on delete set null`: the base resume a tailored copy came from, so the dashboard can group copies under their base.
+- `base_resume_id uuid null references resumes(id) on delete set null` (planned as `source_resume_id`): the base resume a tailored copy came from, so the dashboard can group copies under their base.
 - **Resume caps (decided):** **50 base resumes** (`job_id is null`) and **200 tailored copies** (`job_id is not null`) per user, enforced separately by replacing the `enforce_resume_limit` trigger (`20261202051525_limits_and_hardening.sql`). The trigger also runs on update when `job_id` changes, so a row can't move between the two pools to dodge a cap.
 - `analysis jsonb null` (≤ 64 KB, `StoredAnalysisSchema`), `analysis_hash text null`, `analyzed_at` and `ats_score smallint` (done in 2.3): the **latest** AI analysis of this resume and a hash of the analyzed content (`hashResumeContent()` in shared: cyrb53 rather than SHA-256, because WebCrypto isn't synchronous in React Native; it's for change detection only: canonical JSON of the content sections, excluding `meta.templateId` and style, so a template change doesn't make it outdated). When the current hash differs, the UI shows the analysis as **outdated** with a "Re-analyze" action. Written only by the analysis route, never by autosave.
 - `card jsonb null` (≤ 16 KB, must carry a numeric `v`) and `page_breaks jsonb null` (`{ key, breaks }`, ≤ 50 breaks) (done in PR C, migration `20261209104048_dashboard_cards_and_page_breaks.sql`): the dashboard card (`ResumeCardSchema`: strength, band, top 2 hints, placeholders, template, layout key, a trimmed page-1 copy for the thumbnail) written with every `data` write, and the preview's page breaks for one layout key. Metadata: neither bumps `updated_at`. `profiles.getting_started_dismissed_at` (user-writable, column grant) hides the dashboard's "Getting started".
@@ -353,7 +353,8 @@ Two merges to `main`; the user approves each.
 
 ### 2.5 Jobs + tailoring
 
-- **Moved here from 2.2:** the `jobs` table, `resumes.job_id`, `resumes.source_resume_id` and the separate caps (50 base resumes, 200 tailored copies).
+- **Moved here from 2.2:** the `jobs` table, `resumes.job_id`, `resumes.source_resume_id` (built as **`base_resume_id`**) and the separate caps (50 base resumes, 200 tailored copies).
+- **Built (in review):** tailoring is a mode of the editor (`?view=tailoring`), not a separate page: the job match card, the JD form, You have / Missing, "Tailor my resume", the proposals as cards, the tailored copy in the preview and "Save as new resume" with a confirm dialog. `/resume/<id>/tailor` redirects there. Jobs pages and clarifying questions are not built.
 
 - **Jobs pages** (add/edit/delete, paste JD); JD analysis cached in `jobs.analysis`.
 - **Tailoring flow** with keyword findings, clarifying questions and an evidence-checked validator; creates the tailored copy; B7.
