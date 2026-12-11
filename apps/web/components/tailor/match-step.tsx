@@ -96,7 +96,8 @@ export function MatchStep({
 
   const change = (field: keyof FieldErrors, value: string) => {
     onInput({ [field]: value });
-    // Re-check only a field that shows an error (never before the student is done with it).
+    // Errors show after "Check my match", then re-check as you type only while shown. Never on blur:
+    // a message appearing between mouse-down and mouse-up moves the button and swallows the click.
     if (errors[field]) setErrors((current) => ({ ...current, [field]: validate({ ...input, [field]: value })[field] }));
   };
 
@@ -118,7 +119,6 @@ export function MatchStep({
             id={`${ids}-jd`}
             value={input.description}
             onChange={(e) => change("description", e.target.value)}
-            onBlur={() => length > 0 && setErrors((current) => ({ ...current, description: validate(input).description }))}
             rows={10}
             maxLength={JD_MAX_CHARS}
             disabled={busy}
