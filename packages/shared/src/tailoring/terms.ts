@@ -65,7 +65,8 @@ export const TERM_ALIASES: readonly (readonly string[])[] = Object.freeze([
 ]);
 
 /**
- * Process words that aren't a concrete skill, tool or technology: shown as
+ * Process words and ways of working that aren't a concrete skill, tool or
+ * technology ("code reviews", "pair programming", "growth mindset"): shown as
  * "Also mentioned (not scored)", never scored (a JD's "security", "best
  * practices" or "Agile Delivery Team" says nothing a resume can show as a
  * skill). A term is generic when EVERY word of it is here, so "CI/CD
@@ -81,6 +82,10 @@ export const GENERIC_WORDS: ReadonlySet<string> = new Set([
   "monitoring", "production", "environment", "environments", "solutions", "solution", "enterprise", "coe", "excellence",
   "center", "centre", "of", "and", "&", "the", "in", "for", "with", "to", "a", "an", "modern", "strong", "good", "high",
   "industry", "cross-functional", "practices,", "principles", "guidelines", "policies",
+  // Ways of working: "pair programming", "growth mindset", "continuous improvement", "feedback culture".
+  "pair", "programming", "mindset", "growth", "continuous", "improvement", "improvements", "feedback", "orientation",
+  "oriented", "culture", "mentoring", "mentorship", "learning", "knowledge", "sharing", "collaboration", "collaborative",
+  "ceremonies", "sprint", "sprints", "retrospectives", "stand-ups", "standups", "ways", "working", "work", "mindful",
 ]);
 
 /** Is this JD term a generic process word, not a skill a resume can show? */

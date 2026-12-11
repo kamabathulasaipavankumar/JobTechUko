@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { UI_ENGINEER_EXTRACTION, UI_ENGINEER_RESUME } from "../fixtures/ui-engineer-job";
+import { UI_ENGINEER_EXTRACTION, UI_ENGINEER_JD, UI_ENGINEER_RESUME } from "../fixtures/ui-engineer-job";
+import { groundExtraction, termInJd } from "./job";
 import { ResumeSchema } from "../schemas/resume";
 import { jobTerms, matchJob, SCORE_VERSION } from "./match";
 import { findTerm, isConceptTerm, resumePlaces, termAlternatives, textHasTerm, wordStem } from "./terms";
@@ -80,5 +81,29 @@ describe("A3: word forms of concept words", () => {
     // A process word (not scored), but its status is found the same way.
     const perf = match().generic.find((g) => g.term === "performance optimization");
     expect(perf?.places.map((p) => p.label)).toEqual(["Software Engineer at Example Software Pvt Ltd"]);
+  });
+});
+
+describe("A5: ways of working are not scored; the extraction keeps only what the JD says", () => {
+  it("code reviews, pair programming, growth mindset, continuous improvement, Agile: Also mentioned, each with its status", () => {
+    const m = match();
+    const apart = [...m.soft, ...m.generic];
+    for (const t of ["code reviews", "pair programming", "growth mindset", "continuous improvement", "Agile"]) {
+      expect(apart.map((a) => a.term), t).toContain(t);
+      expect(m.terms.map((x) => x.term), t).not.toContain(t);
+    }
+    // Every item has a status: where the resume shows it, or nowhere.
+    for (const a of apart) expect(Array.isArray(a.places), a.term).toBe(true);
+  });
+
+  it("a phrase the JD never says is dropped (\"feedback orientation\"); everything else stays", () => {
+    expect(termInJd("feedback orientation", UI_ENGINEER_JD)).toBe(false);
+    for (const t of ["2+ years frontend development", "CSS3/SCSS", "accessibility", "data visualization libraries (AmCharts, D3.js)", "B.Tech / B.E. in Computer Science", "growth mindset", "performance optimization", "unit testing"]) {
+      expect(termInJd(t, UI_ENGINEER_JD), t).toBe(true);
+    }
+    const { extraction, dropped } = groundExtraction(UI_ENGINEER_EXTRACTION, UI_ENGINEER_JD);
+    expect(dropped).toBe(1);
+    expect(extraction.keywords).not.toContain("feedback orientation");
+    expect(extraction.mustHave).toEqual(UI_ENGINEER_EXTRACTION.mustHave);
   });
 });

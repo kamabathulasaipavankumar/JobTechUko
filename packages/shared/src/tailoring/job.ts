@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { normalizeDashes } from "../edits/dashes";
 import { hashText } from "../edits/fingerprint";
+import { normalizeTerm, termAlternatives, termVariants, textHasTerm, wordStem } from "./terms";
 
 /**
  * A job description (JD) pasted by the student, and what the AI extracts from
@@ -97,4 +98,42 @@ export function cleanExtraction(extraction: JobExtraction): JobExtraction {
   const keywords = unique(extraction.keywords);
   const niceToHave = unique(extraction.niceToHave);
   return { ...extraction, mustHave, keywords, niceToHave };
+}
+
+const GROUND_STOP = new Set(["and", "or", "of", "the", "in", "for", "with", "to", "a", "an", "on", "at", "as", "such", "similar"]);
+
+/**
+ * Is this extracted term in the JD? It is when the JD has it (any spelling or
+ * word form, textHasTerm), or has every word of one of its alternatives (in
+ * any form: "frontend development" for "2+ years of frontend development
+ * experience"). "Feedback orientation" from a JD that only says "giving and
+ * receiving feedback" isn't.
+ */
+export function termInJd(term: string, jdText: string): boolean {
+  if (textHasTerm(jdText, term)) return true;
+  const stems = new Set((normalizeDashes(jdText).toLowerCase().match(/[a-z0-9][a-z0-9+#.]*/g) ?? []).map((w) => wordStem(w.replace(/\.$/, ""))));
+  return termAlternatives(term).some((alt) => {
+    if (termVariants(alt).some((v) => textHasTerm(jdText, v))) return true;
+    const words = (normalizeTerm(alt).match(/[a-z0-9][a-z0-9+#.]*/g) ?? []).map((w) => w.replace(/\.$/, "")).filter((w) => !GROUND_STOP.has(w));
+    return words.length > 0 && words.every((w) => stems.has(wordStem(w)));
+  });
+}
+
+/**
+ * The extraction without terms the JD doesn't contain (the model must copy,
+ * never add): checked in code after every extraction. Returns the grounded
+ * extraction and how many terms were dropped.
+ */
+export function groundExtraction(extraction: JobExtraction, jdText: string): { extraction: JobExtraction; dropped: number } {
+  let dropped = 0;
+  const keep = (list: readonly string[]) =>
+    list.filter((t) => {
+      const ok = termInJd(t, jdText);
+      if (!ok) dropped++;
+      return ok;
+    });
+  return {
+    extraction: { ...extraction, mustHave: keep(extraction.mustHave), keywords: keep(extraction.keywords), niceToHave: keep(extraction.niceToHave) },
+    dropped,
+  };
 }

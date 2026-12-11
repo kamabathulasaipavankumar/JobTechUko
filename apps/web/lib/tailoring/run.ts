@@ -3,6 +3,7 @@ import { jobMatchTask, resumeTailoringTask, type TailoringTaskOutput } from "@jo
 import {
   type AnalysisStep,
   type DropReasons,
+  groundExtraction,
   jdHash,
   type JobExtraction,
   jobRole,
@@ -109,7 +110,10 @@ export async function runJobMatch({
       signal,
       onProgress: (step) => onStep?.(step === "reserved" ? "started" : step === "answered" ? "answered" : "checked"),
     });
-    extraction = result.data;
+    // Only terms the JD really contains: the model must copy, never add ("feedback orientation").
+    const grounded = groundExtraction(result.data, input.description);
+    if (grounded.dropped > 0) console.info("job match dropped terms not in the JD", grounded.dropped);
+    extraction = grounded.extraction;
   } catch (error) {
     const code = aiErrorCode(error);
     if (code === "ai:cancelled") console.info("job match cancelled");

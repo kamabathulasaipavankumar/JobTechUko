@@ -183,18 +183,28 @@ export function MatchResult({
           <p className="text-sm text-muted-foreground">
             Soft skills and ways of working. Recruiters look for these in what you did, not in a list.
           </p>
-          <ul className="flex flex-wrap gap-2">
-            {[...match.soft, ...(match.generic ?? [])].map((s) => (
-              <li key={s.term} className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm">
-                {s.places.length > 0 ? (
-                  <CircleCheckIcon className="size-4 text-success" aria-hidden />
-                ) : (
-                  <CircleDashedIcon className="size-4 text-muted-foreground" aria-hidden />
-                )}
-                {s.term}
-                <span className="sr-only">{s.places.length > 0 ? ": mentioned in your resume" : ": not mentioned"}</span>
-              </li>
-            ))}
+          <ul className="flex flex-col gap-1.5">
+            {[...match.soft, ...(match.generic ?? [])].map((s) => {
+              const labels = [...new Set(s.places.map((p) => p.label))];
+              return (
+                <li key={s.term} className="flex items-start gap-2 text-sm">
+                  {labels.length > 0 ? (
+                    <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                  ) : (
+                    <CircleDashedIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  )}
+                  <span className="min-w-0 break-words">
+                    <span className="font-medium">{s.term}</span>
+                    <span className="sr-only">: </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {labels.length === 0
+                        ? "Not in your resume"
+                        : `In ${labels.length <= 2 ? labels.join(", ") : `${labels.slice(0, 2).join(", ")} and ${labels.length - 2} more`}`}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : null}
