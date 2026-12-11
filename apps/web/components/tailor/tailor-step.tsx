@@ -13,7 +13,7 @@ import {
   type TargetLike,
   type TermGain,
 } from "@jobtechuko/shared";
-import { ArrowRightIcon, ChevronDownIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { useMemo, useState, type RefObject } from "react";
 import { locationLabel } from "@/components/editor/analysis/locations";
 import { ResumePreviewPane } from "@/components/editor/resume-preview-pane";
@@ -22,6 +22,7 @@ import { SuggestionCard, type SuggestionStatus } from "@/components/proposals/su
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
+import { MatchDelta } from "./match-delta";
 import { MatchResult } from "./match-result";
 import { ReorderCard, type ReorderStatus } from "./reorder-card";
 
@@ -31,30 +32,6 @@ const LABELS = Object.freeze({ what: "Proposed change", why: "Why it helps for t
 type Card =
   | { kind: "text"; s: Exclude<StoredSuggestion, { op: "reorder" }>; status: SuggestionStatus; declined: boolean }
   | { kind: "reorder"; s: Extract<StoredSuggestion, { op: "reorder" }>; status: ReorderStatus; declined: boolean };
-
-/** "54 → 62 (+8)" with an icon and words, never colour alone. */
-export function MatchDelta({ before, after }: { before: number | null; after: number | null }) {
-  if (before === null || after === null) return <span>Not enough technical terms to score this job.</span>;
-  const diff = after - before;
-  const Icon = diff >= 0 ? TrendingUpIcon : TrendingDownIcon;
-  return (
-    <span className="inline-flex flex-wrap items-center gap-x-2">
-      <span>
-        Match with this job: <span className="tabular-nums">{before}</span>
-      </span>
-      <ArrowRightIcon className="size-4" aria-label="to" />
-      <span className="font-semibold tabular-nums">{after}</span>
-      {diff !== 0 ? (
-        <span className="inline-flex items-center gap-1 text-sm">
-          <Icon className="size-4" aria-hidden />
-          {diff > 0 ? `up ${diff}` : `down ${-diff}`}
-        </span>
-      ) : (
-        <span className="text-sm text-muted-foreground">(no change yet)</span>
-      )}
-    </span>
-  );
-}
 
 /**
  * Step 2: the AI's proposals for this job (text changes, re-checked against

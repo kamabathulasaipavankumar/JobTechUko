@@ -5,7 +5,7 @@ import { CheckIcon, LoaderCircleIcon } from "lucide-react";
 import { useMemo, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorNote } from "./match-step";
-import { MatchDelta } from "./tailor-step";
+import { MatchDelta } from "./match-delta";
 
 const VIA = { headline: "headline", summary: "summary", skills: "skills", elsewhere: "resume" } as const;
 

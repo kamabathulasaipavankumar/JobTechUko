@@ -216,7 +216,13 @@ function TermRow({ state, term, badge, children }: { state: "have" | "missing"; 
       <span className="min-w-0 break-words">
         <span className="sr-only">{state === "have" ? "You have: " : "Missing: "}</span>
         <span className="font-medium">{term}</span>
-        {badge ? <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{badge}</span> : null}
+        {badge ? (
+          <>
+            <span className="sr-only">, </span>
+            <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">{badge}</span>
+          </>
+        ) : null}
+        <span className="sr-only">: </span>
         <span className="block text-xs text-muted-foreground">{children}</span>
       </span>
     </li>

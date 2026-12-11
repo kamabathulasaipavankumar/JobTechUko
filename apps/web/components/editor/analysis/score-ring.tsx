@@ -30,6 +30,8 @@ export function ScoreRing({ score, band, label, className }: { score: number; ba
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="font-heading text-3xl leading-none font-bold tabular-nums">{score}</span>
+        {/* Read as "58, Fair match", not "58Fair match" (the stack is visual only). */}
+        <span className="sr-only">, </span>
         <span className="mt-1 text-xs font-semibold">{label ?? ATS_BAND_LABEL[band]}</span>
       </div>
     </div>
