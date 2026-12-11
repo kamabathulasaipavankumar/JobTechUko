@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { UI_ENGINEER_EXTRACTION, UI_ENGINEER_JD, UI_ENGINEER_RESUME } from "../fixtures/ui-engineer-job";
+import { UI_ENGINEER_EXTRACTION, UI_ENGINEER_JD, UI_ENGINEER_NOW, UI_ENGINEER_RESUME } from "../fixtures/ui-engineer-job";
+import { experienceLine, parseExperienceTerm, resumeExperience } from "./experience";
+import { unstatedYears } from "./filter";
 import { groundExtraction, termInJd } from "./job";
 import { ResumeSchema } from "../schemas/resume";
 import { jobTerms, matchJob, SCORE_VERSION } from "./match";
 import { findTerm, isConceptTerm, resumePlaces, termAlternatives, textHasTerm, wordStem } from "./terms";
 
 const resume = ResumeSchema.parse(UI_ENGINEER_RESUME);
-const match = () => matchJob(resume, UI_ENGINEER_EXTRACTION);
+const match = () => matchJob(resume, UI_ENGINEER_EXTRACTION, UI_ENGINEER_NOW);
 const termOf = (label: string) => match().terms.find((t) => t.term === label);
 
 describe("scoring v4 on the UI Engineer case", () => {
@@ -105,5 +107,44 @@ describe("A5: ways of working are not scored; the extraction keeps only what the
     expect(dropped).toBe(1);
     expect(extraction.keywords).not.toContain("feedback orientation");
     expect(extraction.mustHave).toEqual(UI_ENGINEER_EXTRACTION.mustHave);
+  });
+});
+
+describe("A4: experience requirements are not skills", () => {
+  it("parses years-of-experience terms", () => {
+    expect(parseExperienceTerm("2+ years frontend development")).toEqual({ minYears: 2, area: "frontend development" });
+    expect(parseExperienceTerm("1-3 years of experience in Java")).toEqual({ minYears: 1, area: "Java" });
+    expect(parseExperienceTerm("Minimum 2 years experience")).toEqual({ minYears: 2, area: null });
+    expect(parseExperienceTerm("3 yrs+ React")).toEqual({ minYears: 3, area: "React" });
+    for (const t of ["React", "B.Tech", "HTML5", "2D CAD", "Excel 2019"]) expect(parseExperienceTerm(t), t).toBeNull();
+  });
+
+  it("computes years from dates: work in full, internships apart (counted half), overlaps once", () => {
+    expect(resumeExperience(resume, UI_ENGINEER_NOW)).toEqual({ work: 35 / 12, internships: 0.5 });
+    const overlapping = {
+      ...resume,
+      experience: [
+        { ...resume.experience[0]!, dates: { start: "2024-01", end: "2024-12", current: false } },
+        { ...resume.experience[0]!, id: "x", dates: { start: "2024-07", end: "2025-06", current: false } },
+      ],
+    };
+    expect(resumeExperience(overlapping, UI_ENGINEER_NOW).work).toBe(1.5);
+  });
+
+  it("a years claim the resume doesn't state is caught (the summary's \"3 years\" is fine)", () => {
+    expect(unstatedYears(resume, "Frontend engineer with about 3 years of experience in React")).toEqual([]);
+    expect(unstatedYears(resume, "Frontend engineer with 2+ years of frontend development")).toEqual(["2+ years"]);
+  });
+
+  it("the fixture: not scored, shown as Met with ~2.9 years", () => {
+    const m = match();
+    expect(m.terms.map((t) => t.term)).not.toContain("2+ years frontend development");
+    expect(m.experience).toHaveLength(1);
+    expect(m.experience[0]).toMatchObject({ minYears: 2, area: "frontend development", met: true });
+    expect(experienceLine(m.experience[0]!)).toBe(
+      "Experience: 2+ years of frontend development asked, you have ~2.9 years of work (plus 6 months of internships, counted as half): Met",
+    );
+    const short = matchJob(resume, { ...UI_ENGINEER_EXTRACTION, mustHave: [], experience: [{ minYears: 4, area: null }] }, UI_ENGINEER_NOW);
+    expect(short.experience[0]).toMatchObject({ met: false });
   });
 });

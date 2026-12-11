@@ -1,4 +1,5 @@
 import {
+  experienceLine,
   jobLine,
   type JobMatch,
   MATCH_BAND_LABEL,
@@ -175,6 +176,25 @@ export function MatchResult({
             </TermRow>
           ))}
         </TermList>
+      ) : null}
+
+      {(match.experience?.length ?? 0) > 0 ? (
+        <div className="flex flex-col gap-2">
+          <Sub className="text-sm font-semibold">Experience (not scored)</Sub>
+          <ul className="flex flex-col gap-1.5">
+            {match.experience.map((e) => (
+              <li key={`${e.minYears}-${e.area ?? ""}`} className="flex items-start gap-2 text-sm">
+                {e.met ? (
+                  <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                ) : (
+                  <CircleDashedIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                )}
+                <span className="min-w-0 break-words">{experienceLine(e)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-muted-foreground">From the dates of your work entries. Internships count half.</p>
+        </div>
       ) : null}
 
       {match.soft.length + (match.generic?.length ?? 0) > 0 ? (

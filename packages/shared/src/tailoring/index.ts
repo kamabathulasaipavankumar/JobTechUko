@@ -1,5 +1,6 @@
 export * from "./job";
 export * from "./terms";
+export * from "./experience";
 export * from "./match";
 export * from "./reorders";
 export * from "./filter";

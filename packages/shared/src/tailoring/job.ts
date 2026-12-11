@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { normalizeDashes } from "../edits/dashes";
 import { hashText } from "../edits/fingerprint";
+import { ExperienceRequirementSchema } from "./experience";
 import { normalizeTerm, termAlternatives, termVariants, textHasTerm, wordStem } from "./terms";
 
 /**
@@ -52,7 +53,7 @@ export type Seniority = z.infer<typeof SenioritySchema>;
 /** One skill, tool or keyword from the JD ("React", "REST APIs", "AutoCAD"). */
 const term = z.string().trim().min(1).max(60);
 
-export const JOB_EXTRACTION_LIMITS = Object.freeze({ mustHave: 15, niceToHave: 15, keywords: 20, responsibilities: 8 });
+export const JOB_EXTRACTION_LIMITS = Object.freeze({ mustHave: 15, niceToHave: 15, keywords: 20, responsibilities: 8, experience: 3 });
 
 /**
  * What the Match step's model returns for a JD (validated with zod).
@@ -68,6 +69,8 @@ export const JobExtractionSchema = z.object({
   niceToHave: z.array(term).max(JOB_EXTRACTION_LIMITS.niceToHave),
   responsibilities: z.array(z.string().trim().min(1).max(200)).max(JOB_EXTRACTION_LIMITS.responsibilities),
   keywords: z.array(term).max(JOB_EXTRACTION_LIMITS.keywords),
+  /** Years-of-experience requirements ("2+ years of frontend development"): never skills. Absent in jobs matched before job-match v2. */
+  experience: z.array(ExperienceRequirementSchema).max(JOB_EXTRACTION_LIMITS.experience).optional(),
 });
 export type JobExtraction = z.infer<typeof JobExtractionSchema>;
 

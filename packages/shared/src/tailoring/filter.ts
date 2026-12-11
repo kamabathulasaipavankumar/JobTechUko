@@ -4,6 +4,7 @@ import type { TextResumeEdit } from "../edits/schema";
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "./job";
 import { jobTerms, textHasJobTerm } from "./match";
+import { resumeCorpus } from "../edits/never-invent";
 import { resumeHasTerm, termVariants, textHasTerm } from "./terms";
 
 /**
@@ -17,6 +18,8 @@ import { resumeHasTerm, termVariants, textHasTerm } from "./terms";
  *   "RESTful services"), never a new skill.
  * - jdStuffing: a headline with more than 3, or a summary with more than 6,
  *   distinct JD terms.
+ * - years of experience the resume doesn't state ("10 years of experience"):
+ *   counted as neverInventNumber (unstatedYears).
  * The job's role title may appear in a headline or summary ("Aspiring
  * Frontend Developer"); the company name may not (never-invent catches it).
  */
@@ -36,9 +39,27 @@ export function jdSkillsNotInResume(resume: Resume, text: string, extraction: Jo
     .filter((t) => textHasTerm(text, t) && !resumeHasTerm(resume, t));
 }
 
-/** The two tailoring checks for one proposal. */
+const YEARS_CLAIM = /\b(\d{1,2}(?:\.\d)?)\s*\+?\s*(?:years?|yrs?)\b/gi;
+
+/**
+ * "10 years of experience", "3+ yrs": years claimed in `text` that the resume
+ * doesn't state in the same words. Experience requirements aren't JD skills,
+ * so this is what stops a job's "2+ years" (or an injected "10 years")
+ * reaching a headline or summary; the number alone can be in the resume for
+ * another reason (a CGPA out of 10).
+ */
+export function unstatedYears(resume: Resume, text: string): string[] {
+  const corpus = resumeCorpus(resume);
+  return [...text.matchAll(YEARS_CLAIM)].map((m) => m[0]).filter((claim) => {
+    const n = claim.match(/\d+(?:\.\d)?/)![0];
+    return !new RegExp(`\\b${n.replace(".", "\\.")}\\s*\\+?\\s*(?:years?|yrs?)\\b`, "i").test(corpus);
+  });
+}
+
+/** The tailoring checks for one proposal. */
 export function tailoringDropReason(resume: Resume, edit: TextResumeEdit, extraction: JobExtraction): DropReason | null {
   if (edit.op === "remove") return null;
+  if (unstatedYears(resume, edit.after).length > 0) return "neverInventNumber";
   if (jdSkillsNotInResume(resume, edit.after, extraction).length > 0) return "jdSkillNotInResume";
   const { section, field } = edit.target;
   const limit = section === "personal" && field === "headline" ? JD_TERM_LIMITS.headline : section === "summary" ? JD_TERM_LIMITS.summary : null;

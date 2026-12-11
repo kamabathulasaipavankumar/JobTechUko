@@ -1,4 +1,5 @@
 import type { Resume } from "../schemas/resume";
+import { checkExperience, parseExperienceTerm, resumeExperience, type ExperienceCheck, type ExperienceRequirement } from "./experience";
 import type { JobExtraction } from "./job";
 import {
   degreeToken,
@@ -36,6 +37,8 @@ import {
  * - alternatives in one term ("CSS3/SCSS", "Jenkins / GitHub Actions / Azure
  *   DevOps", "data visualization libraries (AmCharts, D3.js)"; termAlternatives)
  *   are ONE requirement, met by ANY part; credit is the best part's.
+ * - experience requirements ("2+ years frontend development") aren't skills:
+ *   never scored, checked against the resume's dates (JobMatch.experience).
  * - fewer than MIN_SCORABLE_TERMS scorable terms: no score ("Not enough
  *   technical terms to score").
  *
@@ -75,6 +78,8 @@ export type JobMatch = {
   soft: Array<{ term: string; places: ResumePlace[] }>;
   /** Generic process words from the JD (never scored). */
   generic: Array<{ term: string; places: ResumePlace[] }>;
+  /** Years-of-experience requirements against the resume's dates (never scored). */
+  experience: ExperienceCheck[];
 };
 
 /** One scorable JD term: its label, key, group and every spelling that meets it. */
@@ -91,9 +96,19 @@ export function textHasJobTerm(text: string, term: Pick<JobTerm, "spellings">): 
   return term.spellings.some((s) => textHasTerm(text, s));
 }
 
-/** The JD's terms in scoring order, one per key; soft skills and generic words apart; degrees as one term. */
-export function jobTerms(extraction: JobExtraction): { scorable: JobTerm[]; soft: string[]; generic: string[] } {
+/**
+ * The JD's terms in scoring order, one per key; soft skills, generic words and
+ * experience requirements ("2+ years frontend development", in a term list or
+ * in `extraction.experience`) apart; degrees as one term.
+ */
+export function jobTerms(extraction: JobExtraction): { scorable: JobTerm[]; soft: string[]; generic: string[]; experience: ExperienceRequirement[] } {
   const seen = new Set<string>();
+  const experience: ExperienceRequirement[] = [];
+  const addExperience = (r: ExperienceRequirement) => {
+    const same = (a: string | null) => (a ?? "").toLowerCase().replace(/\s+/g, " ");
+    if (!experience.some((e) => e.minYears === r.minYears && same(e.area) === same(r.area))) experience.push(r);
+  };
+  for (const r of extraction.experience ?? []) addExperience(r);
   const scorable: JobTerm[] = [];
   const soft: string[] = [];
   const generic: string[] = [];
@@ -109,7 +124,9 @@ export function jobTerms(extraction: JobExtraction): { scorable: JobTerm[]; soft
       if (!key || seen.has(key)) continue;
       seen.add(key);
       const parts = termAlternatives(term);
-      if (isSoftSkill(term)) soft.push(term);
+      const years = parseExperienceTerm(term);
+      if (years) addExperience(years);
+      else if (isSoftSkill(term)) soft.push(term);
       else if (isGenericTerm(term)) generic.push(term);
       else if (parts.every(isDegreeTerm)) {
         // "B.E. in Computer Science" is met by a B.E.: the degree is what's checked.
@@ -124,7 +141,7 @@ export function jobTerms(extraction: JobExtraction): { scorable: JobTerm[]; soft
       } else scorable.push({ term, key, group, spellings: parts });
     }
   }
-  return { scorable, soft, generic };
+  return { scorable, soft, generic, experience };
 }
 
 /** Where Education meets a degree requirement (any alternative; "a bachelor's degree" = any UG/PG entry). */
@@ -136,9 +153,10 @@ function degreePlaces(resume: Resume, places: readonly ResumePlace[], spellings:
   return education.filter((p) => p.itemId !== undefined && degreeIds.has(p.itemId));
 }
 
-export function matchJob(resume: Resume, extraction: JobExtraction): JobMatch {
+/** `now`: the date a current job is counted up to (experience requirements). */
+export function matchJob(resume: Resume, extraction: JobExtraction, now: Date = new Date()): JobMatch {
   const places = resumePlaces(resume);
-  const { scorable, soft, generic } = jobTerms(extraction);
+  const { scorable, soft, generic, experience } = jobTerms(extraction);
   const terms = scorable.map(({ term, key, group, spellings }) => {
     if (key === "degree") {
       // Education is where a degree belongs: full credit there.
@@ -154,7 +172,15 @@ export function matchJob(resume: Resume, extraction: JobExtraction): JobMatch {
   const earned = terms.reduce((sum, t) => sum + t.weight * t.credit, 0);
   const score = terms.length < MIN_SCORABLE_TERMS || total === 0 ? null : Math.round((100 * earned) / total);
   const listed = (list: string[]) => list.map((term) => ({ term, places: findTerm(places, term) }));
-  return { version: SCORE_VERSION, score, terms, soft: listed(soft), generic: listed(generic) };
+  const years = experience.length > 0 ? resumeExperience(resume, now) : null;
+  return {
+    version: SCORE_VERSION,
+    score,
+    terms,
+    soft: listed(soft),
+    generic: listed(generic),
+    experience: years ? experience.map((r) => checkExperience(r, years)) : [],
+  };
 }
 
 /** Match bands for the ring (the same three colours as the ATS score; the label is always shown as text). */

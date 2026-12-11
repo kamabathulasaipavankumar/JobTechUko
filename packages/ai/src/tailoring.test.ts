@@ -72,10 +72,34 @@ describe("job match task (the JD is untrusted)", () => {
         niceToHave: ["SQL", "Figma"],
         keywords: ["React"],
         responsibilities: ["Build UI screens", ""],
+        experience: [],
       }),
     );
     expect(out).toMatchObject({ role: null, seniority: "unspecified", mustHave: ["React", "SQL"], niceToHave: ["Figma"], keywords: [] });
     expect(out.responsibilities).toEqual(["Build UI screens"]);
+  });
+
+  it("fromWire: years of experience are moved out of the term lists into `experience`", () => {
+    const out = JobExtractionSchema.parse(
+      jobExtractionFromWire({
+        isJobDescription: true,
+        role: "UI Engineer",
+        company: "Example Systems",
+        seniority: "junior",
+        mustHave: ["React", "2+ years frontend development"],
+        niceToHave: [],
+        keywords: ["Minimum 1 year of experience in testing"],
+        responsibilities: [],
+        experience: [{ minYears: 3, area: "  " }, { minYears: 99, area: "x" }],
+      }),
+    );
+    expect(out.mustHave).toEqual(["React"]);
+    expect(out.keywords).toEqual([]);
+    expect(out.experience).toEqual([
+      { minYears: 3, area: null },
+      { minYears: 2, area: "frontend development" },
+      { minYears: 1, area: "testing" },
+    ]);
   });
 
   it("fake: finds the JD's terms, the nice-to-haves after their heading, the responsibilities and the role", () => {
