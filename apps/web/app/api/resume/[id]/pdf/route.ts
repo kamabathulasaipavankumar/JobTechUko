@@ -1,8 +1,9 @@
-import { currentPageBreaks, findResumePlaceholders, parseStoredResume, pdfFileName } from "@jobtechuko/shared";
+import { currentPageBreaks, findResumePlaceholders, parseStoredResume, resumePdfFileName } from "@jobtechuko/shared";
 import { layoutKey, parsePageBreaks } from "@jobtechuko/templates";
 import { renderResumePdfChecked } from "@jobtechuko/templates/pdf";
 import { getCurrentUser } from "@/lib/auth";
 import { getResume } from "@/lib/resumes";
+import { loadJobLabel } from "@/lib/tailoring/run";
 
 /**
  * GET /api/resume/:id/pdf: the signed-in user's resume as an A4 PDF, in the
@@ -23,7 +24,7 @@ import { getResume } from "@/lib/resumes";
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/resume/[id]/pdf">) {
   // Redirects to /login without a valid session (proxy.ts is not the security boundary).
-  await getCurrentUser();
+  const user = await getCurrentUser();
   const { id } = await ctx.params;
   // Validates the id and filters by user_id on top of RLS; 404 for a missing or foreign resume.
   const row = await getResume(id);
@@ -55,7 +56,9 @@ export async function GET(request: Request, ctx: RouteContext<"/api/resume/[id]/
     });
   }
 
-  const fileName = pdfFileName(resume.personal.fullName);
+  // A tailored copy: "<Name>_Resume_<Company>_<Role>.pdf".
+  const job = row.job_id ? await loadJobLabel(user.id, row.job_id) : undefined;
+  const fileName = resumePdfFileName(resume.personal.fullName, job);
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",

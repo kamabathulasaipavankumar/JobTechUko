@@ -1,5 +1,5 @@
 /**
- * The dashboard's list options, from the URL (?q=&sort=&filter=&limit=).
+ * The dashboard's list options, from the URL (?q=&sort=&filter=&kind=&limit=).
  * Anything unknown falls back to the default, so a hand-edited URL never errors.
  */
 export const DASHBOARD_SORTS = ["updated", "name"] as const;
@@ -15,6 +15,16 @@ export const DASHBOARD_FILTER_LABEL: Readonly<Record<DashboardFilter, string>> =
   needs_work: "Needs work",
 });
 
+/** Base resumes, tailored copies (Step 2.5), or both. */
+export const DASHBOARD_KINDS = ["all", "base", "tailored"] as const;
+export type DashboardKind = (typeof DASHBOARD_KINDS)[number];
+
+export const DASHBOARD_KIND_LABEL: Readonly<Record<DashboardKind, string>> = Object.freeze({
+  all: "All",
+  base: "Base",
+  tailored: "Tailored",
+});
+
 /** "Recent" = changed in the last 7 days. */
 export const RECENT_DAYS = 7;
 /** Cards per "page"; "Show more" adds this many. The 50-resume cap bounds the rest. */
@@ -22,7 +32,7 @@ export const DASHBOARD_PAGE_SIZE = 12;
 export const DASHBOARD_LIMIT_MAX = 60; // ≥ the 50-resume cap
 export const DASHBOARD_QUERY_MAX = 100;
 
-export type DashboardQuery = { q: string; sort: DashboardSort; filter: DashboardFilter; limit: number };
+export type DashboardQuery = { q: string; sort: DashboardSort; filter: DashboardFilter; kind: DashboardKind; limit: number };
 
 type Params = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -36,11 +46,12 @@ export function parseDashboardQuery(params: Params): DashboardQuery {
     .slice(0, DASHBOARD_QUERY_MAX);
   const sort = DASHBOARD_SORTS.find((s) => s === one(params.sort)) ?? "updated";
   const filter = DASHBOARD_FILTERS.find((f) => f === one(params.filter)) ?? "all";
+  const kind = DASHBOARD_KINDS.find((k) => k === one(params.kind)) ?? "all";
   const rawLimit = Number(one(params.limit));
   const limit = Number.isInteger(rawLimit)
     ? Math.min(DASHBOARD_LIMIT_MAX, Math.max(DASHBOARD_PAGE_SIZE, Math.ceil(rawLimit / DASHBOARD_PAGE_SIZE) * DASHBOARD_PAGE_SIZE))
     : DASHBOARD_PAGE_SIZE;
-  return { q, sort, filter, limit };
+  return { q, sort, filter, kind, limit };
 }
 
 /** The URL search string for these options; defaults are left out. */
@@ -50,6 +61,7 @@ export function dashboardSearch(query: Partial<DashboardQuery>): string {
   if (query.q) set("q", query.q);
   if (query.sort && query.sort !== "updated") set("sort", query.sort);
   if (query.filter && query.filter !== "all") set("filter", query.filter);
+  if (query.kind && query.kind !== "all") set("kind", query.kind);
   if (query.limit && query.limit !== DASHBOARD_PAGE_SIZE) set("limit", String(query.limit));
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 }

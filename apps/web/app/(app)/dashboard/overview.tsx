@@ -1,4 +1,5 @@
-import { STRENGTH_BAND_LABEL, strengthBand, type StrengthHintTarget, type UsageSummary } from "@jobtechuko/shared";
+import { editorHref } from "@/lib/editor-href";
+import { ATS_BAND_LABEL, atsBand, type UsageSummary } from "@jobtechuko/shared";
 import {
   ArrowRightIcon,
   BriefcaseBusinessIcon,
@@ -11,7 +12,6 @@ import {
   MailIcon,
   ShieldCheckIcon,
   SparklesIcon,
-  TargetIcon,
 } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
@@ -19,20 +19,16 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { BAND_BADGE, CountUp, ProgressRing } from "@/components/dashboard/progress-ring";
 import { buttonVariants } from "@/components/ui/button";
 import type { DashboardStats } from "@/lib/resumes";
+import { tailorHref } from "@/lib/tailor-href";
 import { cn } from "@/lib/utils";
 import { DismissGettingStarted } from "./dismiss-getting-started";
+import { dashboardInsights } from "./insights";
 import { NewResumeMenu, type DuplicateSource } from "./new-resume-button";
 import { SURFACE } from "./resume-card";
 import type { DashboardItem } from "./types";
 
 const delay = (i: number): CSSProperties => ({ animationDelay: `${i * 40}ms` });
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** Where a hint or tile sends the student in the editor. */
-export function hintHref(id: string, target: StrengthHintTarget) {
-  if (target === "analysis") return `/resume/${id}?view=analysis`;
-  return target === "personal" ? `/resume/${id}` : `/resume/${id}?section=${target}`;
-}
 
 export function Welcome({
   firstName,
@@ -47,7 +43,7 @@ export function Welcome({
   const greeting = firstVisit ? "Welcome" : "Welcome back";
   const summary = [
     plural(stats.total, "resume"),
-    stats.best ? `best strength ${stats.best.strength}` : null,
+    stats.bestAts ? `best ATS score ${stats.bestAts.score}` : null,
     stats.placeholders > 0 ? `${plural(stats.placeholders, "placeholder")} to fill` : null,
   ].filter(Boolean);
   return (
@@ -132,20 +128,20 @@ export function Tiles({ stats, usage }: { stats: DashboardStats; usage: UsageSum
     <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" aria-label="Your resume stats">
       <Tile
         i={1}
-        href={stats.best ? `/resume/${stats.best.id}` : "#resumes"}
+        href={stats.bestAts ? editorHref(stats.bestAts.id, { view: "analysis" }) : "#resumes"}
         icon={GaugeIcon}
-        label="Overall score"
-        visual={stats.best ? <ProgressRing value={stats.best.strength} size={44} stroke={5} band={strengthBand(stats.best.strength)} /> : null}
+        label="ATS score"
+        visual={stats.bestAts ? <ProgressRing value={stats.bestAts.score} size={44} stroke={5} band={atsBand(stats.bestAts.score)} /> : null}
       >
-        {stats.best ? (
+        {stats.bestAts ? (
           <span className={BIG}>
-            <CountUp value={stats.best.strength} />
+            <CountUp value={stats.bestAts.score} />
             {OUT_OF}
           </span>
         ) : (
           <span className={BIG}>–</span>
         )}
-        <span className="text-xs text-muted-foreground">Best resume strength</span>
+        <span className="text-xs text-muted-foreground">Your best resume</span>
       </Tile>
       <Tile
         i={2}
@@ -174,13 +170,13 @@ export function Tiles({ stats, usage }: { stats: DashboardStats; usage: UsageSum
       </Tile>
       <Tile
         i={3}
-        href={stats.lowestAts ? `/resume/${stats.lowestAts.id}?view=analysis` : "#resumes"}
+        href={stats.lowestAts ? editorHref(stats.lowestAts.id, { view: "analysis" }) : "#resumes"}
         icon={ShieldCheckIcon}
         label="Average ATS score"
         badge={
           stats.averageAts !== null ? (
-            <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", BAND_BADGE[strengthBand(stats.averageAts)])}>
-              {STRENGTH_BAND_LABEL[strengthBand(stats.averageAts)]}
+            <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", BAND_BADGE[atsBand(stats.averageAts)])}>
+              {ATS_BAND_LABEL[atsBand(stats.averageAts)]}
             </span>
           ) : undefined
         }
@@ -197,7 +193,7 @@ export function Tiles({ stats, usage }: { stats: DashboardStats; usage: UsageSum
       </Tile>
       <Tile
         i={4}
-        href={latest ? `/resume/${latest}?view=analysis` : "#resumes"}
+        href={latest ? editorHref(latest, { view: "analysis" }) : "#resumes"}
         icon={SparklesIcon}
         label="AI analyses"
         badge={
@@ -216,22 +212,24 @@ export function Tiles({ stats, usage }: { stats: DashboardStats; usage: UsageSum
   );
 }
 
-type Step = { title: string; body: string; state: "done" | "next" | "todo" | "soon"; href?: string; cta?: string };
+type Step = { title: string; body: string; state: "done" | "next" | "todo"; href?: string; cta?: string };
 
 /**
- * Three steps until dismissed (stored on the profile) or both real steps are
- * done: a resume worth sending (strength 60+), AI feedback, then tailoring (coming).
+ * Three steps until dismissed (stored on the profile) or all are done: a resume
+ * worth sending (strength 60+), AI feedback, then a first tailored copy.
  */
 export function GettingStarted({ stats }: { stats: DashboardStats }) {
   const latest = stats.latest;
   if (!latest) return null;
   const built = (stats.best?.strength ?? 0) >= 60;
   const analyzed = stats.analyzed;
-  if (built && analyzed) return null;
+  const tailored = stats.tailored > 0;
+  if (built && analyzed && tailored) return null;
+  const target = stats.tailorTarget ?? latest;
   const steps: Step[] = [
     {
       title: "Build your resume",
-      body: "Education, projects and skills filled in (strength 60 or more).",
+      body: "Fill in education, projects and skills.",
       state: built ? "done" : "next",
       href: `/resume/${latest.id}`,
       cta: "Continue your latest resume",
@@ -240,10 +238,16 @@ export function GettingStarted({ stats }: { stats: DashboardStats }) {
       title: "Get AI feedback",
       body: "Open a resume, then Analysis → Get AI feedback.",
       state: analyzed ? "done" : built ? "next" : "todo",
-      href: `/resume/${latest.id}?view=analysis`,
+      href: editorHref(latest.id, { view: "analysis" }),
       cta: "Open your latest resume",
     },
-    { title: "Tailor to a job", body: "Match your resume to a job description.", state: "soon" },
+    {
+      title: "Tailor to a job",
+      body: "Paste a job description; get a copy matched to it. Your resume stays as it is.",
+      state: tailored ? "done" : built && analyzed ? "next" : "todo",
+      href: tailorHref(target.id),
+      cta: "Tailor your resume",
+    },
   ];
   const done = steps.filter((s) => s.state === "done").length;
   return (
@@ -252,7 +256,7 @@ export function GettingStarted({ stats }: { stats: DashboardStats }) {
         <h2 id="start-heading" className="font-heading text-base font-semibold">
           Getting started
         </h2>
-        <p className="text-sm text-muted-foreground">{done} of 2 done</p>
+        <p className="text-sm text-muted-foreground">{done} of {steps.length} done</p>
       </div>
       <DismissGettingStarted className="absolute top-2 right-2" />
       <ol className="mt-4 grid gap-3 md:grid-cols-3">
@@ -262,7 +266,6 @@ export function GettingStarted({ stats }: { stats: DashboardStats }) {
             className={cn(
               "flex gap-3 rounded-lg border p-3",
               step.state === "next" && "border-ring bg-accent/40",
-              step.state === "soon" && "border-dashed",
             )}
           >
             <span
@@ -270,21 +273,16 @@ export function GettingStarted({ stats }: { stats: DashboardStats }) {
                 "inline-flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
                 step.state === "done" && "bg-success text-success-foreground",
                 step.state === "next" && "bg-primary text-primary-foreground",
-                (step.state === "todo" || step.state === "soon") && "bg-muted text-muted-foreground",
+                step.state === "todo" && "bg-muted text-muted-foreground",
               )}
               aria-hidden
             >
               {step.state === "done" ? <CheckIcon className="size-4" /> : i + 1}
             </span>
             <div className="flex min-w-0 flex-col gap-0.5">
-              <p className={cn("font-medium", step.state === "soon" && "text-muted-foreground")}>
+              <p className="font-medium">
                 {step.title}
                 {step.state === "done" ? <span className="ml-2 text-sm font-semibold text-success">Done</span> : null}
-                {step.state === "soon" ? (
-                  <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
-                    Coming soon
-                  </span>
-                ) : null}
               </p>
               <p className="text-sm text-muted-foreground">{step.body}</p>
               {step.state === "next" && step.href ? (
@@ -303,33 +301,9 @@ export function GettingStarted({ stats }: { stats: DashboardStats }) {
   );
 }
 
-const INSIGHTS_SHOWN = 5;
-
 export function Recommendations({ items }: { items: DashboardItem[] }) {
-  const insights = [
-    ...items.flatMap((item) =>
-      item.card && item.card.placeholders > 0
-        ? [{
-            key: `${item.id}:placeholders`,
-            text: `Fill ${plural(item.card.placeholders, "placeholder")}`,
-            where: item.title,
-            href: `/resume/${item.id}?fill=1`,
-            placeholder: true,
-          }]
-        : [],
-    ),
-    ...items.flatMap((item) =>
-      (item.card?.hints ?? []).map((h) => ({
-        key: `${item.id}:${h.id}`,
-        text: h.text,
-        where: `${item.title} · +${h.points} pts`,
-        href: hintHref(item.id, h.target),
-        placeholder: false,
-      })),
-    ),
-  ].slice(0, INSIGHTS_SHOWN);
+  const insights = dashboardInsights(items);
   const coming = [
-    { icon: TargetIcon, title: "Tailor to a job", body: "Paste a job description; get honest, targeted changes." },
     { icon: MailIcon, title: "Cover letters", body: "Written from your resume and the job." },
     { icon: BriefcaseBusinessIcon, title: "Job tracker", body: "Your applications and follow-ups in one place." },
   ];

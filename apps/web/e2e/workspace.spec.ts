@@ -152,12 +152,15 @@ test.describe("editor workspace", () => {
       await noSidewaysScroll();
     });
 
-    await test.step("Analysis shows the score; Tailoring and Chat say coming soon", async () => {
+    await test.step("Analysis shows the score; Tailoring waits for content; Chat says coming soon", async () => {
       await openMode(page, "Analysis");
       await expect(page.getByRole("heading", { name: "ATS score" })).toBeVisible();
       await noSidewaysScroll();
       await openMode(page, "Tailoring");
-      await expect(page.getByRole("heading", { name: "Tailoring is coming soon" })).toBeVisible();
+      // A new, empty resume has nothing to tailor yet.
+      await expect(page.getByRole("heading", { name: "Nothing to tailor yet" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Open Edit" }).locator("visible=true")).toBeVisible();
+      await noSidewaysScroll();
       await openMode(page, "Chat");
       await expect(page.getByRole("heading", { name: "Chat is coming soon" })).toBeVisible();
     });

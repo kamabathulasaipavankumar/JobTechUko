@@ -11,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/auth";
 import { getResume } from "@/lib/resumes";
+import { loadTailoringContext } from "@/lib/tailoring/context";
 import { getMyUsage } from "@/lib/usage";
 
 export const metadata: Metadata = { title: "Edit resume" };
@@ -29,6 +30,10 @@ async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">)
   const [user, row, usage] = await Promise.all([getCurrentUser(), getResume(id), getMyUsage()]); // getResume 404s if missing, invalid or not yours
   // Upgrades older stored versions (e.g. v1) before validating.
   const parsed = parseStoredResume(row.data);
+  const tailoring = await loadTailoringContext(user.id, row, {
+    jobId: query.job,
+    usage: usage ? { ...usage.monthly.tailoring, credits: usage.credits, nextReset: usage.nextMonthlyReset } : null,
+  });
 
   if (!parsed.success) {
     console.error("Resume data failed validation", row.id, parsed.error.issues.slice(0, 5));
@@ -63,6 +68,7 @@ async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">)
       nextReset={usage?.nextMonthlyReset ?? nextMonthlyReset(new Date())}
       initialPageBreaks={row.page_breaks}
       fill={query.fill === "1"}
+      tailoring={tailoring}
     />
   );
 }

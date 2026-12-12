@@ -46,16 +46,46 @@ export type EditTarget = z.infer<typeof EditTargetSchema>;
 
 const reason = z.string().trim().min(1).max(300);
 
-/** The three operations, without the proposal id (as produced by a model). */
-export const EditCoreSchema = z.discriminatedUnion("op", [
-  /** Replace a text field, or one element of a list field (`before` = current text). */
-  z.object({ op: z.literal("replace"), target: EditTargetSchema, before: z.string().max(600), after: text, reason }),
-  /** Add an element to a list field (at `target.index`, or at the end). */
-  z.object({ op: z.literal("add"), target: EditTargetSchema, before: z.null().optional(), after: text, reason }),
-  /** Remove one element of a list field (`before` = the element's text). */
-  z.object({ op: z.literal("remove"), target: EditTargetSchema, before: text, after: z.null().optional(), reason }),
-]);
+/**
+ * Lists a `reorder` may reorder (Step 2.5; computed in code by tailoring,
+ * never proposed by a model). `items` = the section's entries (before/after
+ * hold item ids); any other field = that list inside one item (before/after
+ * hold the strings); `skills.skills` without an itemId = every group's skills,
+ * each reordered inside its own group. A reorder never adds, drops or rewrites anything: `after`
+ * must be a permutation of `before`.
+ */
+export const REORDERABLE_FIELDS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  projects: ["items", "bullets"],
+  experience: ["bullets"],
+  skills: ["items", "skills"],
+});
+
+const replaceEdit = z.object({ op: z.literal("replace"), target: EditTargetSchema, before: z.string().max(600), after: text, reason });
+const addEdit = z.object({ op: z.literal("add"), target: EditTargetSchema, before: z.null().optional(), after: text, reason });
+const removeEdit = z.object({ op: z.literal("remove"), target: EditTargetSchema, before: text, after: z.null().optional(), reason });
+// 400: every skills group's skills in one reorder (14 groups of 25 is the schema's most).
+const order = z.array(z.string().trim().min(1).max(600)).min(2).max(400);
+const reorderEdit = z.object({ op: z.literal("reorder"), target: EditTargetSchema, before: order, after: order, reason });
+
+/**
+ * The three text operations, without the proposal id (what a model may produce):
+ * - replace: a text field, or one element of a list field (`before` = current text)
+ * - add: an element to a list field (at `target.index`, or at the end)
+ * - remove: one element of a list field (`before` = the element's text)
+ */
+export const TextEditCoreSchema = z.discriminatedUnion("op", [replaceEdit, addEdit, removeEdit]);
+export type TextEditCore = z.infer<typeof TextEditCoreSchema>;
+
+/** Every operation: the text ones plus `reorder` (code-made, see REORDERABLE_FIELDS). */
+export const EditCoreSchema = z.discriminatedUnion("op", [replaceEdit, addEdit, removeEdit, reorderEdit]);
 export type EditCore = z.infer<typeof EditCoreSchema>;
+export type ReorderEdit = z.infer<typeof reorderEdit> & { id: string };
 
 export const ResumeEditSchema = z.intersection(EditCoreSchema, z.object({ id: z.string().min(1).max(40) }));
 export type ResumeEdit = z.infer<typeof ResumeEditSchema>;
+export type TextResumeEdit = TextEditCore & { id: string };
+
+/** Is this a text edit (not a reorder)? */
+export function isTextEdit<E extends { op: string }>(edit: E): edit is Exclude<E, { op: "reorder" }> {
+  return edit.op !== "reorder";
+}

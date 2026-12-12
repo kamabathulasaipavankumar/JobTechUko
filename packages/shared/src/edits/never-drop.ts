@@ -1,4 +1,5 @@
 import type { Resume } from "../schemas/resume";
+import { textHasTerm } from "../tailoring/terms";
 import { applyResumeEdits } from "./apply";
 import { CONCEPT_TERMS, FACT_TERMS } from "./lexicon";
 import {
@@ -11,13 +12,13 @@ import {
   isSentenceStart,
 } from "./never-invent";
 import { PLACEHOLDER } from "./placeholders";
-import type { EditCore, ResumeEdit } from "./schema";
+import type { TextEditCore, TextResumeEdit } from "./schema";
 
 /**
  * Code-level "never drop" check for AI change proposals, the mirror of
  * never-invent. A rewrite may improve the wording AROUND the student's facts,
  * but it must not quietly remove them. It is rejected when a term in its
- * `before` text no longer appears anywhere in the same entry after the change:
+ * `before` text is missing afterwards:
  * - a number (metrics, counts, years)
  * - a skill or technology: FACT_TERMS, CONCEPT_TERMS (e.g. "component
  *   architecture", "reusable"), and the resume's own skills and tech stacks
@@ -25,15 +26,18 @@ import type { EditCore, ResumeEdit } from "./schema";
  * - a proper-noun, acronym or tech-shaped token (Material UI, HTML5/CSS3, Node.js)
  * So "JavaScript, Tailwind CSS and Bootstrap" → "modern UI frameworks" is
  * rejected, while moving "React" into a sentence that still names it passes.
- * "The same entry" is the whole item (a project's name, description, bullets
- * and tech stack; a skill group), the Basics, or the summary: a term may move
- * from a bullet to another bullet of the same item.
+ * A rewrite (`replace`) must keep every term in its OWN new text: a term
+ * still in the project's tech stack or another bullet doesn't excuse dropping
+ * it from this one ("React, Konva and PDF.js" → "React" was let through that
+ * way). Another spelling of the same term counts (TERM_ALIASES: "ReactJS" →
+ * "React"). A `remove` loses its text, so its terms must still be somewhere
+ * in the same entry (the item, the Basics or the summary).
  */
 
 export type NeverDropResult = { ok: true } | { ok: false; dropped: string[] };
 
 /** The resume's own vocabulary that must not disappear: skills, tech stacks, organizations. */
-function resumeTerms(resume: Resume): string[] {
+export function resumeTerms(resume: Resume): string[] {
   const terms = [
     ...resume.skills.flatMap((group) => group.skills),
     ...resume.projects.flatMap((project) => project.techStack),
@@ -77,7 +81,7 @@ export function protectedTerms(before: string, resume: Resume): { numbers: strin
 }
 
 /** The entry an edit belongs to, in `resume`: the item, the Basics, or the summary. */
-export function entryOf(resume: Resume, edit: EditCore): unknown {
+export function entryOf(resume: Resume, edit: TextEditCore): unknown {
   const { section, itemId } = edit.target;
   if (section === "personal") return resume.personal;
   if (section === "summary") return resume.summary ?? "";
@@ -85,19 +89,29 @@ export function entryOf(resume: Resume, edit: EditCore): unknown {
   return items.find((item) => item.id === itemId) ?? "";
 }
 
-/** Checks one proposal: every protected term of its `before` text is still in the entry afterwards. */
-export function checkNeverDrop(resume: Resume, edit: EditCore & { id?: string }): NeverDropResult {
+/**
+ * Checks one proposal: every protected term of its `before` text is in its
+ * new text (a replace) or still in the entry (a remove). Another spelling of
+ * the same term counts ("REST" kept as "RESTful services", TERM_ALIASES);
+ * `sameTerm` may widen that further.
+ */
+export function checkNeverDrop(
+  resume: Resume,
+  edit: TextEditCore & { id?: string },
+  { sameTerm }: { sameTerm?: (term: string, entry: string) => boolean } = {},
+): NeverDropResult {
   if (edit.op === "add" || !edit.before) return { ok: true };
-  const applied = applyResumeEdits(resume, [{ ...edit, id: edit.id ?? "check" } as ResumeEdit]);
+  const applied = applyResumeEdits(resume, [{ ...edit, id: edit.id ?? "check" } as TextResumeEdit]);
   // A proposal that can't be applied is rejected by the target checks, not here.
   if (!applied.ok) return { ok: true };
 
-  const entry = corpusOf(entryOf(applied.resume, edit)).replace(PLACEHOLDER, " ");
+  const kept = (edit.op === "replace" ? edit.after : corpusOf(entryOf(applied.resume, edit))).replace(PLACEHOLDER, " ");
+  const corpus = corpusOf(kept);
   const { numbers, terms } = protectedTerms(edit.before, resume);
-  const known = corpusNumbers(entry);
+  const known = corpusNumbers(corpus);
   const dropped = [
     ...numbers.filter((n) => !known.has(n)),
-    ...terms.filter((term) => !corpusHas(entry, term)),
+    ...terms.filter((term) => !corpusHas(corpus, term) && !textHasTerm(kept, term) && !sameTerm?.(term, kept)),
   ];
   return dropped.length > 0 ? { ok: false, dropped } : { ok: true };
 }

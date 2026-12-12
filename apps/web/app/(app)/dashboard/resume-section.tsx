@@ -90,7 +90,7 @@ function Section({
   const [view, setView] = useResumeView();
   const { hidden } = usePendingDeletes();
   const shown = items.filter((i) => !hidden.has(i.id));
-  const filtered = query.q !== "" || query.filter !== "all";
+  const filtered = query.q !== "" || query.filter !== "all" || query.kind !== "all";
 
   const href = (patch: Partial<DashboardQuery>) => `/dashboard${dashboardSearch({ ...query, limit: undefined, ...patch })}`;
 
@@ -130,6 +130,20 @@ function Section({
           <Suspense fallback={null}>
             <ResumeSearch className="min-w-0 flex-1 basis-40 lg:hidden" />
           </Suspense>
+          <label className="flex items-center">
+            <span className="sr-only">Type</span>
+            <select
+              value={query.kind}
+              onChange={(e) =>
+                startTransition(() => router.replace(href({ kind: e.target.value as DashboardQuery["kind"] }), { scroll: false }))
+              }
+              className="h-11 rounded-lg border border-input bg-card px-3 text-base shadow-xs focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background focus-visible:outline-none sm:h-9 sm:text-sm"
+            >
+              <option value="all">All resumes</option>
+              <option value="base">Base resumes</option>
+              <option value="tailored">Tailored copies</option>
+            </select>
+          </label>
           <label className="flex items-center">
             <span className="sr-only">Sort by</span>
             <select
@@ -173,7 +187,13 @@ function Section({
           <div className={cn(SURFACE, "flex flex-col items-center gap-3 border-dashed px-6 py-12 text-center")}>
             <SearchXIcon className="size-8 text-muted-foreground" aria-hidden />
             <p className="font-heading font-semibold">
-              {query.q ? `No resumes match “${query.q}”` : `No ${DASHBOARD_FILTER_LABEL[query.filter].toLowerCase()} resumes yet`}
+              {query.q
+                ? `No resumes match “${query.q}”`
+                : query.filter !== "all"
+                  ? `No ${DASHBOARD_FILTER_LABEL[query.filter].toLowerCase()} ${query.kind === "tailored" ? "tailored copies" : "resumes"} yet`
+                  : query.kind === "tailored"
+                    ? "No tailored copies yet"
+                    : "No base resumes yet"}
             </p>
             <Link href="/dashboard" scroll={false} className={buttonVariants({ variant: "outline" })}>
               Show all resumes

@@ -87,6 +87,25 @@ export const credentials = {
 };
 export const hasCredentials = Boolean(credentials.email && credentials.password);
 
+/**
+ * The page is on `path` with exactly these query params, in any order (a
+ * param set to null must be absent; others may be present). Never compare
+ * whole URL strings: param order and params of other modes aren't the test.
+ */
+/** One query param of the current URL, for `expect.poll(urlParam(page, "view")).toBe("design")`. */
+export function urlParam(page: Page, name: string) {
+  return () => new URL(page.url()).searchParams.get(name);
+}
+
+export async function expectUrl(page: Page, path: string, params: Record<string, string | null> = {}) {
+  await expect
+    .poll(() => {
+      const url = new URL(page.url());
+      return { path: url.pathname, ...Object.fromEntries(Object.keys(params).map((k) => [k, url.searchParams.get(k)])) };
+    }, { timeout: 15_000 })
+    .toEqual({ path, ...params });
+}
+
 export async function login(page: Page) {
   await page.goto("/login");
   // Fill and submit once React has hydrated the form (data-hydrated), so the
@@ -168,9 +187,20 @@ export async function newResume(page: Page) {
   await navigateOrFail(page, /\/resume\/[0-9a-f-]{36}/, errorToast(page), "Create blank");
 }
 
-/** The dashboard's ⋯ menu of one resume. */
+/** The dashboard's ⋯ menu of one resume (exact title: "Resume" never matches "Resume (2)"). */
 export function cardMenu(page: Page, title: string | RegExp) {
-  return page.getByRole("button", { name: typeof title === "string" ? `More actions for ${title}` : title });
+  return typeof title === "string"
+    ? page.getByRole("button", { name: `More actions for ${title}`, exact: true })
+    : page.getByRole("button", { name: title });
+}
+
+/**
+ * One resume's card on the dashboard (grid view), found by its exact title.
+ * Other links on the page name the title too ("Edit …", "Improve …", the
+ * getting-started links), so never look the title up page-wide.
+ */
+export function resumeCard(page: Page, title: string) {
+  return page.getByRole("article").filter({ has: page.getByRole("link", { name: title, exact: true }) });
 }
 
 /** Wait for autosave to finish ("Saved" in the editor's status). */
@@ -343,4 +373,60 @@ export async function importsUsed(page: Page): Promise<number> {
   const match = /(\d+)\/\d+ this month/.exec(text);
   if (!match) throw new Error(`Couldn't read the import count from: ${text}`);
   return Number(match[1]);
+}
+
+/** A fictional student's resume for tailoring (fake provider): one project, skills, a headline and a summary. */
+export const TAILOR_RESUME = Object.freeze({
+  name: "Asha Verma",
+  headline: "Final-year B.Tech CSE student",
+  summary: "Final-year student who builds web apps with JavaScript",
+  skills: ["Python", "SQL", "JavaScript", "ReactJS", "HTML", "CSS", "Git"],
+  project: "CampusConnect",
+  // REST APIs (a JD must-have) only in a bullet: partial credit, so the fake summary proposal
+  // that names it raises the match honestly.
+  bullets: ["Designed the database schema in SQL and wrote REST APIs for 300 campus events", "Built the event pages in ReactJS and JavaScript"],
+});
+
+/** A fictional fresher JD: React, TypeScript and Redux asked for; Next.js and Jest nice to have. */
+export const TAILOR_JD = [
+  "Frontend Developer (Fresher)",
+  "We are looking for a Frontend Developer to join our product team in Bengaluru.",
+  "Responsibilities:",
+  "- Build responsive pages in React and TypeScript",
+  "- Work with designers to turn screens into reusable components",
+  "- Connect the UI to REST APIs and fix bugs reported by users",
+  "Requirements:",
+  "- Good knowledge of JavaScript, React, TypeScript, HTML and CSS",
+  "- Familiar with Git and Redux",
+  "- Good communication and teamwork",
+  "Nice to have:",
+  "- Next.js, Jest",
+].join("\n");
+
+/** Creates TAILOR_RESUME through the editor and waits until it's saved. Returns its id. */
+export async function seedTailorResume(page: Page): Promise<string> {
+  await newResume(page);
+  const id = /\/resume\/([0-9a-f-]{36})/.exec(page.url())![1]!;
+  await field(page, "Full name").fill(TAILOR_RESUME.name);
+  await field(page, "Headline").fill(TAILOR_RESUME.headline);
+  await openSection(page, "Summary");
+  await field(page, "Professional summary").fill(TAILOR_RESUME.summary);
+  await openSection(page, "Skills");
+  await page.getByRole("button", { name: "Add skill group" }).click();
+  await field(page, "Category").fill("Technical");
+  for (const [i, skill] of TAILOR_RESUME.skills.entries()) {
+    await field(page, `Skill ${i + 1}`).fill(skill);
+    if (i < TAILOR_RESUME.skills.length - 1) await field(page, `Skill ${i + 1}`).press("Enter");
+  }
+  await field(page, `Skill ${TAILOR_RESUME.skills.length}`).blur();
+  await openSection(page, "Projects");
+  await page.getByRole("button", { name: "Add project" }).click();
+  await field(page, "Project name").fill(TAILOR_RESUME.project);
+  await page.getByRole("button", { name: "Add bullet" }).click();
+  await field(page, "Bullet 1").fill(TAILOR_RESUME.bullets[0]!);
+  await field(page, "Bullet 1").press("Enter");
+  await field(page, "Bullet 2").fill(TAILOR_RESUME.bullets[1]!);
+  await field(page, "Bullet 2").blur();
+  await waitForSaved(page);
+  return id;
 }

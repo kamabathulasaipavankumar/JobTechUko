@@ -41,8 +41,10 @@ export function findPlaceholders(text: string): PlaceholderSlot[] {
   });
 }
 
-export function hasPlaceholder(text: string | null | undefined): boolean {
-  return !!text && findPlaceholders(text).length > 0;
+export function hasPlaceholder(text: string | readonly string[] | null | undefined): boolean {
+  // A reorder's lists hold the resume's own text: check each element anyway.
+  if (Array.isArray(text)) return text.some((t) => hasPlaceholder(t));
+  return !!text && findPlaceholders(text as string).length > 0;
 }
 
 /** A number: "40", "2.5", "1,200". */

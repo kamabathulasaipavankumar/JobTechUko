@@ -24,6 +24,11 @@ export function hashResumeLayout(resume: Resume, layoutVersion: number): string 
   return `${layoutVersion}:${cyrb53(canonicalJson(resume)).toString(16).padStart(14, "0")}`;
 }
 
+/** cyrb53 of a string as 14 hex digits (change detection and de-duplication only, not security). */
+export function hashText(text: string): string {
+  return cyrb53(text).toString(16).padStart(14, "0");
+}
+
 /** JSON with object keys sorted, so key order never changes the hash. */
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;

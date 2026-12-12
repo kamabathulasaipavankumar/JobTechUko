@@ -1,4 +1,5 @@
 import {
+  urlParam,
   UNDO_WINDOW_MS,
   cardMenu,
   deleteAllResumes,
@@ -55,7 +56,7 @@ test.describe("dashboard", () => {
       await page.waitForURL("**/dashboard");
       const card = page.getByRole("article").filter({ hasText: "Untitled resume" });
       await expect(card).toBeVisible();
-      await expect(card.getByText(/^Strength \d+ out of 100, (Strong|Good|Needs work)\.$/)).toBeAttached();
+      await expect(card.getByText(/^ATS score \d+ out of 100, (Strong|Good|Needs work)\.$/)).toBeAttached();
       await expect(card.getByText("1 placeholder to fill")).toBeVisible();
       await expect(card.getByText("1 page", { exact: true })).toBeVisible();
       await expect(card.getByText("Classic", { exact: true })).toBeVisible();
@@ -83,7 +84,7 @@ test.describe("dashboard", () => {
 
     await test.step("search finds the copy only", async () => {
       await page.getByRole("searchbox", { name: "Search resumes" }).first().fill("Copy of");
-      await expect(page).toHaveURL(/q=Copy\+of|q=Copy%20of/);
+      await expect.poll(urlParam(page, "q")).toBe("Copy of");
       await expect(page.getByRole("link", { name: `Copy of ${title}`, exact: true })).toBeVisible();
       await expect(page.getByRole("link", { name: title, exact: true })).toBeHidden();
       await page.goto("/dashboard");
@@ -109,7 +110,7 @@ test.describe("dashboard", () => {
       await page.getByRole("alertdialog").getByRole("button", { name: "Open to fill" }).click();
       await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
       await expect(field(page, "Professional summary")).toBeFocused();
-      await expect(page).not.toHaveURL(/fill=1/);
+      await expect.poll(urlParam(page, "fill")).toBeNull();
       // ...and keeps it: the closing "Open to fill" dialog must not take focus back.
       await page.waitForTimeout(1_000);
       await expect(field(page, "Professional summary")).toBeFocused();

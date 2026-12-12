@@ -4,19 +4,23 @@ import {
   RECENT_DAYS,
   RenameResumeSchema,
   ResumeIdSchema,
+  BASE_RESUME_REF_SELECT,
+  RESUME_LIST_SELECT,
+  ResumeTailoringSchema,
   ilikeContains,
   parseStoredResume,
   readResumeCard,
   storedPageCount,
-  strengthBand,
+  atsBand,
   type DashboardQuery,
   type ResumeCard,
-  type StrengthBand,
+  type AtsBand,
 } from "@jobtechuko/shared";
 import { z } from "zod";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { resumeMetadata } from "@/lib/resume-card";
+import { dbErrorSummary } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
 
 export type ResumeListItem = {
@@ -28,7 +32,55 @@ export type ResumeListItem = {
   card: ResumeCard | null;
   /** From the stored page breaks, when they were measured on this exact layout; else null. */
   pages: number | null;
+  /** A tailored copy (Step 2.5): its job, its base and the match; null for a base resume. */
+  tailored: TailoredInfo | null;
 };
+
+export type TailoredInfo = {
+  job: { id: string; title: string; company: string | null };
+  /** Null when the base was deleted. */
+  base: { id: string; title: string } | null;
+  matchBefore: number | null;
+  matchAfter: number | null;
+  /** The base changed after this copy was made. */
+  baseUpdated: boolean;
+};
+
+type BaseRef = { id: string; title: string; content_hash: string | null };
+
+/** A dashboard row's tailoring details (metadata columns, the job embed and its base from a second query; never `data`). */
+function tailoredInfo(
+  row: { tailoring: unknown; base_resume_id: string | null; job: { id: string; title: string; company: string | null } | null },
+  bases: ReadonlyMap<string, BaseRef>,
+): TailoredInfo | null {
+  if (!row.job) return null;
+  const base = row.base_resume_id ? (bases.get(row.base_resume_id) ?? null) : null;
+  const tailoring = ResumeTailoringSchema.safeParse(row.tailoring).data;
+  return {
+    job: { id: row.job.id, title: row.job.title, company: row.job.company },
+    base: base ? { id: base.id, title: base.title } : null,
+    matchBefore: tailoring?.matchBefore ?? null,
+    matchAfter: tailoring?.matchAfter ?? null,
+    baseUpdated: Boolean(tailoring && base?.content_hash && base.content_hash !== tailoring.baseHash),
+  };
+}
+
+/**
+ * The bases of the tailored copies on this page, by id: a second small query,
+ * because PostgREST doesn't resolve a resumes → resumes embed (see selects.ts).
+ * A failure only hides "From <base>" (logged), never the dashboard.
+ */
+async function loadBaseRefs(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  rows: ReadonlyArray<{ job: unknown; base_resume_id: string | null }>,
+): Promise<Map<string, BaseRef>> {
+  const ids = [...new Set(rows.filter((r) => r.job && r.base_resume_id).map((r) => r.base_resume_id as string))];
+  if (ids.length === 0) return new Map();
+  const { data, error } = await supabase.from("resumes").select(BASE_RESUME_REF_SELECT).eq("user_id", userId).in("id", ids);
+  if (error) console.error("base resumes read failed", dbErrorSummary(error));
+  return new Map((data ?? []).map((b) => [b.id, b]));
+}
 
 /**
  * One page of the current user's resumes for the dashboard: searched by title,
@@ -41,22 +93,28 @@ export async function listResumes(query: DashboardQuery): Promise<{ items: Resum
   const supabase = await createClient();
   let request = supabase
     .from("resumes")
-    .select("id, title, updated_at, ats_score, card, page_breaks")
+    .select(RESUME_LIST_SELECT)
     .eq("user_id", user.id);
   if (query.q) request = request.ilike("title", ilikeContains(query.q));
+  if (query.kind === "base") request = request.is("job_id", null);
+  else if (query.kind === "tailored") request = request.not("job_id", "is", null);
   if (query.filter === "recent") {
     request = request.gte("updated_at", new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString());
-  } else if (query.filter === "strong" || query.filter === "needs_work") {
-    request = request.eq("card->>band", query.filter);
+  } else if (query.filter === "strong") {
+    // The ATS score's bands (atsBand): the one score the dashboard shows.
+    request = request.gte("ats_score", 80);
+  } else if (query.filter === "needs_work") {
+    request = request.lt("ats_score", 60);
   }
   request =
     query.sort === "name"
       ? request.order("title", { ascending: true }).order("updated_at", { ascending: false })
       : request.order("updated_at", { ascending: false });
   const { data, error } = await request.order("id").limit(query.limit + 1);
-  if (error) throw new Error(`Could not load resumes: ${error.code}`);
+  if (error) throw new Error(`Could not load resumes: ${dbErrorSummary(error)}`);
 
   const rows = data.slice(0, query.limit);
+  const bases = await loadBaseRefs(supabase, user.id, rows);
   const cards = new Map(rows.map((r) => [r.id, readResumeCard(r.card)]));
   const stale = rows.filter((r) => !cards.get(r.id)).slice(0, DASHBOARD_PAGE_SIZE).map((r) => r.id);
   if (stale.length > 0) {
@@ -73,6 +131,7 @@ export async function listResumes(query: DashboardQuery): Promise<{ items: Resum
         atsScore: r.ats_score,
         card,
         pages: card ? storedPageCount(r.page_breaks, card.layoutKey) : null,
+        tailored: tailoredInfo(r, bases),
       };
     }),
     hasMore: data.length > query.limit,
@@ -85,18 +144,19 @@ async function rebuildCards(userId: string, ids: string[]): Promise<Map<string, 
   const built = new Map<string, ResumeCard>();
   const { data, error } = await supabase.from("resumes").select("id, data").eq("user_id", userId).in("id", ids);
   if (error) {
-    console.error("rebuildCards read failed", error.code);
+    console.error("rebuildCards read failed", dbErrorSummary(error));
     return built;
   }
   await Promise.all(
     data.map(async (row) => {
       const parsed = parseStoredResume(row.data);
       if (!parsed.success) return;
-      const { card, ats_score } = resumeMetadata(parsed.data);
+      // content_hash too: rows saved before it existed get it here (metadata only).
+      const { card, ats_score, content_hash } = resumeMetadata(parsed.data);
       built.set(row.id, readResumeCard(card)!);
       const { error: writeError } = await supabase
         .from("resumes")
-        .update({ card, ats_score })
+        .update({ card, ats_score, content_hash })
         .eq("id", row.id)
         .eq("user_id", userId);
       if (writeError) console.error("rebuildCards write failed", writeError.code);
@@ -109,15 +169,22 @@ export type DashboardStats = {
   total: number;
   /** Most recently changed resume. */
   latest: { id: string; title: string } | null;
-  /** Highest strength (null until any card exists). */
+  /** Highest strength (null until any card exists): internal, for Getting started only. */
   best: { id: string; strength: number } | null;
-  bands: Record<StrengthBand, number>;
+  /** Highest ATS score: the score the dashboard shows. */
+  bestAts: { id: string; score: number } | null;
+  /** Resumes per ATS band. */
+  bands: Record<AtsBand, number>;
   /** Mean of the rule-based ATS scores, and the resume with the lowest one. */
   averageAts: number | null;
   lowestAts: { id: string; score: number } | null;
   placeholders: number;
   /** At least one resume has an AI analysis. */
   analyzed: boolean;
+  /** Tailored copies (rows with a base resume). */
+  tailored: number;
+  /** The base resume to tailor first: the strongest, else the latest. */
+  tailorTarget: { id: string } | null;
 };
 
 /**
@@ -130,41 +197,49 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("resumes")
-    .select("id, title, updated_at, ats_score, analyzed_at, strength:card->strength, placeholders:card->placeholders, v:card->v")
+    .select(
+      "id, title, updated_at, ats_score, analyzed_at, base_resume_id, strength:card->strength, placeholders:card->placeholders, v:card->v",
+    )
     .eq("user_id", user.id)
     .order("updated_at", { ascending: false });
-  if (error) throw new Error(`Could not load resume stats: ${error.code}`);
+  if (error) throw new Error(`Could not load resume stats: ${dbErrorSummary(error)}`);
 
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const stats: DashboardStats = {
     total: data.length,
     latest: data[0] ? { id: data[0].id, title: data[0].title } : null,
     best: null,
+    bestAts: null,
     bands: { strong: 0, good: 0, needs_work: 0 },
     averageAts: null,
     lowestAts: null,
     placeholders: 0,
     analyzed: data.some((r) => r.analyzed_at !== null),
+    tailored: data.filter((r) => r.base_resume_id !== null).length,
+    tailorTarget: null,
   };
+  let bestBase: { id: string; strength: number } | null = null;
   let atsSum = 0;
   let atsCount = 0;
   for (const row of data) {
     const strength = num(row.strength);
     const placeholders = num(row.placeholders) ?? 0;
     if (strength !== null && num(row.v) !== null) {
-      // The stored band caps at Good with placeholders; recompute it the same way.
-      const band = strengthBand(strength);
-      stats.bands[placeholders > 0 && band === "strong" ? "good" : band] += 1;
       if (!stats.best || strength > stats.best.strength) stats.best = { id: row.id, strength };
+      if (row.base_resume_id === null && (!bestBase || strength > bestBase.strength)) bestBase = { id: row.id, strength };
     }
     stats.placeholders += placeholders;
     if (row.ats_score !== null) {
+      stats.bands[atsBand(row.ats_score)] += 1;
+      if (!stats.bestAts || row.ats_score > stats.bestAts.score) stats.bestAts = { id: row.id, score: row.ats_score };
       atsSum += row.ats_score;
       atsCount += 1;
       if (!stats.lowestAts || row.ats_score < stats.lowestAts.score) stats.lowestAts = { id: row.id, score: row.ats_score };
     }
   }
   stats.averageAts = atsCount > 0 ? Math.round(atsSum / atsCount) : null;
+  const latestBase = data.find((r) => r.base_resume_id === null);
+  stats.tailorTarget = bestBase ? { id: bestBase.id } : latestBase ? { id: latestBase.id } : null;
   return stats;
 }
 
@@ -177,7 +252,7 @@ export async function getResume(id: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("resumes")
-    .select("id, title, data, template_id, updated_at, analysis, page_breaks")
+    .select("id, title, data, template_id, updated_at, analysis, page_breaks, base_resume_id, job_id, tailoring")
     .eq("id", parsedId.data)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -210,7 +285,7 @@ export async function renameResumeForCurrentUser(input: { id: unknown; title: un
     .select("id");
 
   if (error) {
-    console.error("renameResume failed", error.code);
+    console.error("renameResume failed", dbErrorSummary(error));
     return { ok: false, error: "Something went wrong. Please try again." };
   }
   if (data.length === 0) return { ok: false, error: "Resume not found. It may have been deleted." };

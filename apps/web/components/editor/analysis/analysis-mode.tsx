@@ -8,12 +8,14 @@ import {
   formatResetDate,
     hashResumeContent,
   hasPlaceholder,
+  isTextEdit,
   scoreResume,
   type AtsSuggestion,
   type AtsTarget,
   type Resume,
   type StoredAnalysis,
   type StoredSuggestion,
+  type TextSuggestion,
   type SuggestionPriority,
   type TargetLike,
 } from "@jobtechuko/shared";
@@ -31,14 +33,14 @@ import { ScoreRing } from "./score-ring";
 import { useAnalysisRun } from "./use-analysis-run";
 
 /** The suggestion with the student's text (a removal has none). */
-const withText = (s: StoredSuggestion, text: string) => (s.op === "remove" ? s : ({ ...s, after: text } as StoredSuggestion));
+const withText = (s: TextSuggestion, text: string) => (s.op === "remove" ? s : ({ ...s, after: text } as TextSuggestion));
 
 const PRIORITY_ORDER: Record<SuggestionPriority, number> = { high: 0, medium: 1, low: 2 };
 /** Re-scoring is cheap, but bounded anyway. */
 const MAX_RESCORES = 8;
 
 type Card =
-  | { kind: "ai"; key: string; priority: SuggestionPriority; points: number; status: SuggestionStatus; suggestion: StoredSuggestion; declined: boolean }
+  | { kind: "ai"; key: string; priority: SuggestionPriority; points: number; status: SuggestionStatus; suggestion: TextSuggestion; declined: boolean }
   | { kind: "rule"; key: string; priority: SuggestionPriority; points: 0; status: SuggestionStatus; tip: AtsSuggestion };
 
 /**
@@ -159,7 +161,8 @@ export function AnalysisMode({
   }, [analysis, deferred, ats.score]);
 
   const cards = useMemo(() => {
-    const ai: Card[] = (analysis?.suggestions ?? []).map((s) => {
+    // The analysis only stores text suggestions (a reorder comes from tailoring only).
+    const ai: Card[] = (analysis?.suggestions ?? []).filter(isTextEdit).map((s) => {
       const own = mine.get(s.id);
       const state = own !== undefined && editStatus(doc, withText(s, own)) === "applied" ? "applied" : editStatus(doc, s);
       const status: SuggestionStatus =
@@ -192,20 +195,20 @@ export function AnalysisMode({
   const list = tab === "active" ? cards.active : cards.fixed;
   const firstAiKey = cards.active.find((c) => c.kind === "ai" && c.status === "pending")?.key;
 
-  const remember = (s: StoredSuggestion, text: string) => {
+  const remember = (s: TextSuggestion, text: string) => {
     if (s.op !== "remove" && text !== s.after) setMine((prev) => new Map(prev).set(s.id, text));
   };
 
-  function fixWithAi(s: StoredSuggestion, text: string) {
+  function fixWithAi(s: TextSuggestion, text: string) {
     remember(s, text);
     onDraft([withText(s, text)]);
   }
 
-  function accept(s: StoredSuggestion, text: string) {
+  function accept(s: TextSuggestion, text: string) {
     if (onAccept(withText(s, text))) remember(s, text);
   }
 
-  function decline(s: StoredSuggestion) {
+  function decline(s: TextSuggestion) {
     setDeclined((prev) => new Set(prev).add(s.id));
     setAnnouncement("Suggestion declined.");
     onHighlight(null, null);

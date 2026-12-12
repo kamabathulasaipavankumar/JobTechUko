@@ -2,7 +2,8 @@ import type { Resume } from "../schemas/resume";
 import { normalizeDashes } from "./dashes";
 import { FACT_TERMS } from "./lexicon";
 import { PLACEHOLDER } from "./placeholders";
-import type { EditCore } from "./schema";
+import type { TextEditCore } from "./schema";
+import { unstatedYears } from "./years-claims";
 
 /**
  * Code-level "never invent" check for AI change proposals. A proposal may
@@ -10,6 +11,8 @@ import type { EditCore } from "./schema";
  * placeholders like "[X]%" or "[N]" where a number would help. It is rejected
  * if its new text introduces anything that looks like a new fact:
  * - a number (metrics, dates, years, counts) not already in the resume
+ * - a years claim the resume doesn't make in the same form: "3 years" or "3+ years"
+ *   when it says "about 3 years" (years-claims.ts)
  * - an organization / degree / tool look-alike: a capitalized word mid-sentence,
  *   an acronym, or a tech-shaped token (Node.js, C++, CI/CD) not in the resume
  * - a known skill, degree or employer term (FACT_TERMS) not in the resume
@@ -109,6 +112,8 @@ export function inventedFindings(text: string, corpus: string): InventedFinding[
   for (const n of clean.match(NUMBER) ?? []) {
     if (!known.has(n.replace(/,/g, ""))) add(n, "number");
   }
+  // 1b. Years claims: the resume's own words, qualifier included ("about 3 years" never becomes "3 years" or "3+ years").
+  for (const claim of unstatedYears(clean, corpus)) add(claim, "number");
 
   // 2. Proper-noun, acronym and tech-shaped tokens (as written).
   const words = clean.split(/\s+/).filter(Boolean);
@@ -138,9 +143,15 @@ export function inventedFindings(text: string, corpus: string): InventedFinding[
 }
 
 /** Checks one proposal against the resume it applies to. */
-export function checkNeverInvent(resume: Resume, edit: EditCore & { id?: string }): NeverInventResult {
+export function checkNeverInvent(
+  resume: Resume,
+  edit: TextEditCore & { id?: string },
+  { allow }: { allow?: string } = {},
+): NeverInventResult {
   if (edit.op === "remove") return { ok: true };
-  const corpus = resumeCorpus(resume);
+  // `allow`: extra words this proposal may use (tailoring: the role title in a headline). Never numbers.
+  const extra = allow ? ` ${normalizeDashes(allow).toLowerCase().replace(NUMBER, " ")} ` : "";
+  const corpus = resumeCorpus(resume) + extra;
   const found = inventedFindings(edit.after, corpus);
 
   // A new skill / tech-stack entry must already be mentioned somewhere in the resume.

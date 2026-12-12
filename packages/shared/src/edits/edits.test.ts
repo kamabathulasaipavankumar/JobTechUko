@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { filterSuggestions } from "../ai/suggestion-filter";
 import { sampleResume } from "../fixtures/sample-resume";
+import { UI_ENGINEER_RESUME } from "../fixtures/ui-engineer-job";
 import { ResumeSchema, type Resume } from "../schemas/resume";
 import { applyResumeEdits, editStatus, invertEdit, textAt } from "./apply";
 import { diffSide, diffWords } from "./diff";
@@ -10,7 +12,7 @@ import { checkNeverInvent, inventedFindings, inventedTerms, resumeCorpus } from 
 import { checkUnverifiedClaims } from "./unverified-claims";
 import { cutUnverifiedOutcomes, trimUnverifiedOutcome } from "./unverified-outcomes";
 import { isAddedItem, isBadRewrite } from "./rewrite-rules";
-import { ResumeEditSchema, type ResumeEdit } from "./schema";
+import { ResumeEditSchema, type TextResumeEdit as ResumeEdit } from "./schema";
 import { targetFallbacks, targetKey } from "./target-key";
 
 const base = (): Resume => ResumeSchema.parse(sampleResume);
@@ -486,8 +488,9 @@ describe("no unverified outcomes (trailing outcome clauses)", () => {
     // "and improving" without an earlier comma is part of the student's own action.
     expect(cutUnverifiedOutcomes("Designed and improving the order service.", "the order service").cut).toBe(0);
     const QUERY = "Cut a slow report query from 4s to 300ms by adding PostgreSQL indexes.";
+    // Numbers alone don't state an outcome: the clause's words must be in the bullet too (cut; never-drop then rejects the rest).
     const numeric = replaceIn("exp-1", "experience", QUERY, "Optimized report query performance by adding PostgreSQL indexes, reducing execution time from 4s to 300ms.");
-    expect(trim(numeric)).toEqual({ status: "unchanged", edit: numeric });
+    expect(trim(numeric)).toMatchObject({ status: "cut", edit: { after: "Optimized report query performance by adding PostgreSQL indexes." } });
     // A summary sums up the resume: an activity stated elsewhere in it is kept.
     const summary: ResumeEdit = {
       id: "sum", op: "replace", target: { section: "summary", field: "summary" }, before: resume.summary!,
@@ -500,6 +503,26 @@ describe("no unverified outcomes (trailing outcome clauses)", () => {
       status: "cut",
       edit: { after: summary.after },
     });
+  });
+
+  it("the eval's added clauses: supported only by the words of the text it rewrites, never by a number alone", () => {
+    const UI = ResumeSchema.parse(UI_ENGINEER_RESUME);
+    const AGENTS = "Built reusable React components with Redux for an internal support dashboard used by 40 agents";
+    // "40" and "agents" are in the bullet, "accessible" only in another bullet of the job: cut.
+    const agents = replaceIn("exp-work", "experience", AGENTS, "Built reusable, responsive React components with Redux for an internal support dashboard, enhancing accessibility for 40 agents");
+    expect(trimUnverifiedOutcome(UI, agents)).toMatchObject({ status: "cut", edit: { after: "Built reusable, responsive React components with Redux for an internal support dashboard" } });
+    // ...and once cut it lost "40": the whole filter rejects it.
+    expect(filterSuggestions(UI, [agents]).kept).toEqual([]);
+    expect(cutUnverifiedOutcomes("Created a detailed 3D model of the pump frame using SolidWorks, adhering to engineering drawing standards.", "Made the 3D model of the pump frame in SolidWorks.").text)
+      .toBe("Created a detailed 3D model of the pump frame using SolidWorks.");
+    expect(cutUnverifiedOutcomes("Participated in a village cleanliness drive, applying systematic planning skills.", "Took part in a village cleanliness drive.").text)
+      .toBe("Participated in a village cleanliness drive.");
+    expect(cutUnverifiedOutcomes("Built a responsive budget planner with React and Chart.js, delivering accessible visual reports", "Built a responsive budget planner with React and Chart.js charts").text)
+      .toBe("Built a responsive budget planner with React and Chart.js");
+    expect(cutUnverifiedOutcomes("Built responsive landing pages with HTML5, CSS3 and JavaScript, ensuring cross-browser accessibility", "Built responsive landing pages with HTML5, CSS3 and JavaScript").cut).toBe(1);
+    expect(cutUnverifiedOutcomes("Fixed the report query, resulting in faster reports.", "Fixed the report query.").cut).toBe(1);
+    // Stated in the bullet itself: kept.
+    expect(cutUnverifiedOutcomes("Added Redis caching, reducing page load time.", "Reduced page load time by adding Redis caching.").cut).toBe(0);
   });
 
   it("keeps an outcome the original entry already states", () => {
@@ -564,5 +587,79 @@ describe("shape rules: addedItem and badRewrite", () => {
     expect(checkNeverDrop(resume, headline("Final-year B.Tech CSE student · Backend developer (Node.js, PostgreSQL)"))).toEqual({ ok: true });
     expect(checkNeverDrop(resume, headline("Final-year B.Tech Computer Science student · Backend developer"))).toEqual({ ok: false, dropped: ["cse"] });
     expect(inventedTerms("Final-year B.Tech CSE student | Backend developer", resumeCorpus(resume))).toEqual([]);
+  });
+});
+
+describe("analysis: an accepted rewrite after the list was reordered", () => {
+  it("reorder [A,B] -> [B,A], then the rewrite of A (index 0 when proposed) lands on A, now in position 2", () => {
+    const base = ResumeSchema.parse(sampleResume);
+    const [a, b] = base.experience[0]!.bullets as [string, string];
+    const reordered = applyResumeEdits(base, [
+      { id: "r", op: "reorder", target: { section: "experience", itemId: "exp-1", field: "bullets" }, before: [a, b], after: [b, a], reason: "r" },
+    ]);
+    expect(reordered.ok).toBe(true);
+    if (!reordered.ok) return;
+    const rewrite = { id: "s", op: "replace" as const, target: { section: "experience" as const, itemId: "exp-1", field: "bullets", index: 0 }, before: a, after: "A rewritten.", reason: "r" };
+    expect(editStatus(reordered.resume, rewrite)).toBe("pending");
+    const result = applyResumeEdits(reordered.resume, [rewrite]);
+    expect(result.ok && result.resume.experience[0]!.bullets).toEqual([b, "A rewritten."]);
+  });
+});
+
+
+describe("no added leadership verbs (inflation)", () => {
+  const ui = ResumeSchema.parse(UI_ENGINEER_RESUME);
+  const bullet = (resume: typeof ui, index: number, after: string) =>
+    checkUnverifiedClaims(resume, {
+      op: "replace",
+      target: { section: "experience", itemId: "exp-work", field: "bullets", index },
+      before: resume.experience.find((e) => e.id === "exp-work")!.bullets[index]!,
+      after,
+      reason: "",
+    });
+  const migrated = ResumeSchema.parse({
+    ...UI_ENGINEER_RESUME,
+    experience: ui.experience.map((e) =>
+      e.id === "exp-work" ? { ...e, bullets: e.bullets!.map((b, i) => (i === 5 ? "Migrated 30 JavaScript modules to TypeScript" : b)) } : e,
+    ),
+  });
+
+  it("rejects 'Drove TypeScript adoption' when the bullet only says 'Migrated'", () => {
+    expect(bullet(migrated, 5, "Drove TypeScript adoption by migrating 30 JavaScript modules to TypeScript")).toEqual({ ok: false, found: ["drove"] });
+    for (const [verb, after] of [
+      ["led", "Led the migration of 30 JavaScript modules to TypeScript"],
+      ["spearheaded", "Spearheaded the migration of 30 JavaScript modules to TypeScript"],
+      ["owned", "Owned the migration of 30 JavaScript modules to TypeScript"],
+      ["headed", "Headed the migration of 30 JavaScript modules to TypeScript"],
+      ["managed", "Managed the migration of 30 JavaScript modules to TypeScript"],
+      ["architected", "Architected the migration of 30 JavaScript modules to TypeScript"],
+      ["championed", "Championed TypeScript by migrating 30 JavaScript modules"],
+      ["driving", "Migrated 30 JavaScript modules to TypeScript, driving type safety"],
+    ] as const) {
+      expect(bullet(migrated, 5, after), after).toEqual({ ok: false, found: [verb] });
+    }
+  });
+
+  it("allows it when the original already says led / drove", () => {
+    // The fixture's own bullet: "Led the migration of 30 JavaScript modules to TypeScript".
+    expect(bullet(ui, 5, "Drove TypeScript adoption by migrating 30 JavaScript modules to TypeScript")).toEqual({ ok: true });
+  });
+
+  it("checks the rewritten bullet, not its neighbours", () => {
+    // exp-work has "Led …" in bullet 5; bullet 0 still can't gain "Spearheaded".
+    expect(bullet(ui, 0, "Spearheaded reusable React components with Redux for an internal support dashboard used by 40 agents")).toMatchObject({ ok: false });
+  });
+
+  it("leaves technical uses alone", () => {
+    expect(bullet(migrated, 5, "Migrated 30 JavaScript modules to TypeScript for test-driven, data-driven development")).toEqual({ ok: true });
+    expect(bullet(migrated, 5, "Migrated 30 JavaScript modules to TypeScript and managed app state with Redux")).toEqual({ ok: true });
+    expect(bullet(ui, 1, "Integrated REST APIs for billing and user management screens in React")).toEqual({ ok: true });
+  });
+
+  it("summary and headline: supported by anything in the resume", () => {
+    const summary = (resume: typeof ui, after: string) =>
+      checkUnverifiedClaims(resume, { op: "replace", target: { section: "summary", field: "summary" }, before: resume.summary!, after, reason: "" });
+    expect(summary(migrated, "Frontend engineer who led a TypeScript migration.")).toEqual({ ok: false, found: ["led"] });
+    expect(summary(ui, "Frontend engineer who led a TypeScript migration.")).toEqual({ ok: true });
   });
 });

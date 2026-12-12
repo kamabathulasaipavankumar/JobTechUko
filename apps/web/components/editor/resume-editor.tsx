@@ -15,8 +15,9 @@ import {
   type TargetLike,
   type TemplateId,
 } from "@jobtechuko/shared";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { layoutKey } from "@jobtechuko/templates";
 import { renameResumeTitle, savePageBreaks, saveResumeData } from "@/app/(app)/resume/[id]/actions";
@@ -24,9 +25,15 @@ import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-
 import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { PlaceholderDownloadDialog } from "@/components/resume/placeholder-download-dialog";
+import { editorQuery } from "@/lib/editor-href";
+import { tailorHref } from "@/lib/tailor-href";
+import type { TailoringContext } from "@/lib/tailoring/context";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { AnalysisMode } from "./analysis/analysis-mode";
 import { DraftToolbar } from "./draft-toolbar";
+import { TailoringMode } from "./tailoring/tailoring-mode";
+import { EditingBaseBanner, TailoredPreviewBanner, type TailorPreview } from "./tailoring/tailor-preview";
 import { PreviewConnector } from "./preview-connector";
 import { ResumePreviewPane, type PreviewPagination } from "./resume-preview-pane";
 import { SaveStatus } from "./save-status";
@@ -38,6 +45,7 @@ import {
   SECTION_INTRO,
   getEditorSection,
   modeOfView,
+  type WorkspaceMode,
   type EditorSectionKey,
   type EditorView,
 } from "./sections";
@@ -77,6 +85,7 @@ export function ResumeEditor({
   nextReset,
   initialPageBreaks = null,
   fill = false,
+  tailoring,
 }: {
   id: string;
   /** For per-user browser state (the one-time workspace tour). */
@@ -94,6 +103,8 @@ export function ResumeEditor({
   initialPageBreaks?: unknown;
   /** `?fill=1` (the dashboard's "Open to fill"): jump to the first placeholder on open. */
   fill?: boolean;
+  /** The Tailoring mode: this resume's tailored copies, or (a copy) its job and base. */
+  tailoring?: TailoringContext;
 }) {
   // The preview's page breaks. Autosave sends them with the document when they
   // were measured on that exact document with its font loaded (final), so the
@@ -127,6 +138,8 @@ export function ResumeEditor({
   const [section, setSection] = useState<EditorSectionKey>(initialSection);
   const [view, setView] = useState<EditorView>(initialView);
   const mode = modeOfView(view);
+  // The mode the phone's Preview tab was opened from: Tailoring previews its copy there.
+  const [previewOf, setPreviewOf] = useState<WorkspaceMode>(mode);
   // Tab roles only where tabs exist: the bottom tabs (phones) control the preview panel.
   const isMd = useMediaQuery("(min-width: 48rem)");
   const [designTab, setDesignTab] = useState<DesignTab>("templates");
@@ -154,6 +167,7 @@ export function ResumeEditor({
     (next: EditorView) => {
       setView(next);
       if (next !== "preview") setPinned(null);
+      if (next !== "preview" && next !== "design") setPreviewOf(modeOfView(next));
       syncUrl(section, next);
       if (!isMd) window.scrollTo({ top: 0 });
     },
@@ -371,6 +385,16 @@ export function ResumeEditor({
     announce("Draft declined. Your resume is unchanged.");
   }, [announce]);
 
+  /* ---------------------------------------------------------- Tailoring
+   * The Tailoring mode reports its tailored copy; the preview shows it while
+   * that mode is open (and on the phone's Preview tab opened from it). The
+   * editor's document, autosave and undo never see it.
+   */
+  const [tailorPreview, setTailorPreview] = useState<TailorPreview | null>(null);
+  const [showTailorMarks, setShowTailorMarks] = useState(true);
+  const showTailored = tailorPreview !== null && (mode === "tailoring" || (view === "preview" && previewOf === "tailoring"));
+  const tailorPending = tailorPreview?.pending ?? 0;
+
   /* ---------------------------------------------------------- Highlight
    * Hovering, focusing or tapping a suggestion highlights its exact target in
    * the preview (and draws a connector on desktop). The card's location label
@@ -512,6 +536,14 @@ export function ResumeEditor({
       setDownloading(false);
     }
   }, [docRef, flushAndWait, id, invalid]);
+  // Tailor to job: the Tailoring mode. A tailored copy is tailored again from its base, for the same job.
+  const router = useRouter();
+  const copyOf = tailoring?.kind === "copy" ? tailoring : null;
+  const openTailor = useCallback(() => {
+    if (!copyOf) return selectView("tailoring");
+    if (!copyOf.base) return selectView("tailoring");
+    router.push(tailorHref(copyOf.base.id, copyOf.job?.job.id));
+  }, [copyOf, router, selectView]);
   const requestDownload = useCallback(() => {
     if (findResumePlaceholders(docRef.current).length > 0) setPlaceholderWarning(true);
     else void downloadPdf();
@@ -539,7 +571,7 @@ export function ResumeEditor({
         placeholderCount={placeholders.length}
         onShowPlaceholder={showPlaceholder}
         onOpenAnalysis={() => selectView("analysis")}
-        onTailor={() => selectView("tailoring")}
+        onTailor={openTailor}
         onOpenTemplates={openDesign}
         designOpen={design}
         onDownloadPdf={requestDownload}
@@ -573,7 +605,7 @@ export function ResumeEditor({
             />
           ) : null}
           {/* Middle panel: the active mode (hidden, still mounted, in design mode: forms keep their state). */}
-          <div className={cn("min-w-0 pb-24 md:overflow-y-auto md:border-r md:pb-8", view === "preview" && "max-md:hidden", design && "hidden")}>
+          <div className={cn("min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom)+2.5rem)] md:overflow-y-auto md:border-r md:pb-8", view === "preview" && "max-md:hidden", design && "hidden")}>
             <section
               id={panelId("edit")}
               role="tabpanel"
@@ -581,6 +613,7 @@ export function ResumeEditor({
               hidden={mode !== "edit"}
               className="p-4 sm:p-6"
             >
+              {tailorPending > 0 ? <EditingBaseBanner pending={tailorPending} onBack={() => selectView("tailoring")} /> : null}
               <SectionRegistryProvider value={registry}>
                 <div className="grid gap-6 2xl:grid-cols-[12rem_minmax(0,1fr)]">
                   <div className="2xl:sticky 2xl:top-0 2xl:self-start">
@@ -650,7 +683,22 @@ export function ResumeEditor({
 
             {(["tailoring", "chat"] as const).map((m) => (
               <section key={m} id={panelId(m)} role="tabpanel" aria-labelledby={railTabId(m)} hidden={mode !== m} className="p-4 sm:p-6">
-                <ComingSoonMode mode={m} />
+                {m === "tailoring" ? (
+                  <TailoringMode
+                    context={tailoring ?? NO_COPIES}
+                    doc={doc}
+                    userId={userId}
+                    resumeId={id}
+                    flushAndWait={flushAndWait}
+                    onEdit={() => selectView("edit")}
+                    onAddSkill={() => goTo({ section: "skills" })}
+                    onPreview={setTailorPreview}
+                    onHighlight={onHighlight}
+                    onShowInPreview={showInPreview}
+                  />
+                ) : (
+                  <ComingSoonMode />
+                )}
               </section>
             ))}
           </div>
@@ -668,12 +716,14 @@ export function ResumeEditor({
             )}
           >
             <ResumePreviewPane
-              resume={previewDoc}
+              resume={showTailored ? tailorPreview.resume : previewDoc}
               zoom={zoom}
               className="mx-auto w-full max-w-[52rem]"
               tools={<PreviewTools canUndo={canUndo} canRedo={canRedo} onUndo={doUndo} onRedo={doRedo} zoom={zoom} onZoom={setZoom} />}
               banner={
-                draft ? (
+                showTailored ? (
+                  <TailoredPreviewBanner preview={tailorPreview} showChanges={showTailorMarks} onToggleShow={() => setShowTailorMarks((v) => !v)} />
+                ) : draft ? (
                   <DraftToolbar
                     count={draft.length}
                     stale={!draftResult?.ok}
@@ -685,9 +735,9 @@ export function ResumeEditor({
                 ) : null
               }
               highlight={highlightKeys}
-              draftTargets={draftResult?.ok ? draftTargets : undefined}
-              showDraft={showDraftChanges}
-              onDraftClick={onDraftClick}
+              draftTargets={showTailored ? tailorPreview.marks : draftResult?.ok ? draftTargets : undefined}
+              showDraft={showTailored ? showTailorMarks : showDraftChanges}
+              onDraftClick={showTailored ? undefined : onDraftClick}
               onHighlightElement={onHighlightElement}
               onPagination={onPagination}
             />
@@ -715,7 +765,7 @@ export function ResumeEditor({
         onKeepEditing={tour.closeFinish}
         onTailor={() => {
           tour.closeFinish();
-          selectView("tailoring");
+          void openTailor();
         }}
       />
       <ReportBugDialog open={reportOpen} onOpenChange={setReportOpen} />
@@ -737,24 +787,14 @@ function isTextEntry(target: EventTarget | null): boolean {
   return false;
 }
 
-/** Shallow URL update (?section=…&view=…): deep-linkable, no server round trip, form state kept. */
+/**
+ * Shallow URL update (editorQuery: ?view=…, Edit's section, Tailoring's job):
+ * deep-linkable, no server round trip, form state kept. A param of another
+ * mode is dropped; Tailoring keeps the job it was opened with.
+ */
 function syncUrl(section: EditorSectionKey, view: EditorView) {
-  const params = new URLSearchParams();
-  if (section !== "personal") params.set("section", section);
-  if (view !== "edit") params.set("view", view);
-  const query = params.toString();
-  window.history.replaceState(null, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
+  const job = view === "tailoring" ? new URLSearchParams(window.location.search).get("job") : null;
+  window.history.replaceState(null, "", `${window.location.pathname}${editorQuery({ view, section, job })}`);
 }
 
-/** Media query as state (false on the server and before hydration). */
-function useMediaQuery(query: string) {
-  return useSyncExternalStore(
-    (onChange) => {
-      const list = window.matchMedia(query);
-      list.addEventListener("change", onChange);
-      return () => list.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
-}
+const NO_COPIES: TailoringContext = Object.freeze({ kind: "base", copies: [], initialJob: null, usage: null });

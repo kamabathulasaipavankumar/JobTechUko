@@ -46,12 +46,14 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/dashboard">, 
     title: r.title,
     updatedAt: r.updatedAt,
     updatedLabel: formatRelativeTime(r.updatedAt, now),
+    atsScore: r.atsScore,
     updatedTitle: formatUpdatedAt(r.updatedAt),
     card: r.card,
     pages: r.pages,
+    tailored: r.tailored,
   }));
   const sources = items.map(({ id, title }) => ({ id, title }));
-  const defaultView = query.q === "" && query.filter === "all" && query.sort === "updated";
+  const defaultView = query.q === "" && query.filter === "all" && query.kind === "all" && query.sort === "updated";
 
   return (
     <div className="flex flex-col gap-6 sm:gap-8">

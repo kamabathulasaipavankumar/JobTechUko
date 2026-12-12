@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { Locator } from "@playwright/test";
 import { extractText, getDocumentProxy } from "unpdf";
 import {
+  urlParam,
   deleteAllResumes,
   downloadPdfFromEditor,
   expect,
@@ -81,7 +82,7 @@ test.describe("style settings", () => {
       await page.reload();
       await expect(previewPage(page).first()).toHaveAttribute("data-font", "tinos");
       await openStyle();
-      await expect(page).toHaveURL(/view=design/);
+      await expect.poll(urlParam(page, "view")).toBe("design");
       await expect(sheet.getByLabel("Font")).toHaveValue("tinos");
       await expect(sheet.getByText(/^110% · 9\.\dpt$/)).toBeVisible();
       await expect(sheet.getByRole("radio", { name: "Navy" })).toBeChecked();
@@ -136,7 +137,7 @@ test.describe("style settings", () => {
       const opener = page.getByRole("button", { name: /^Templates/ }).locator("visible=true");
       await opener.click();
       await expect(panel).toBeVisible();
-      await expect(page).toHaveURL(/view=design/);
+      await expect.poll(urlParam(page, "view")).toBe("design");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       const article = previewPage(page).first();
       await expect(article).toBeVisible();
@@ -154,7 +155,7 @@ test.describe("style settings", () => {
       await page.reload();
       await expect(panel).toBeVisible();
       await closeTemplates(page);
-      await expect(page).not.toHaveURL(/view=design/);
+      await expect.poll(urlParam(page, "view")).not.toBe("design");
     });
 
     await test.step("an element a browser extension appends to <body> never scrolls the page", async () => {
