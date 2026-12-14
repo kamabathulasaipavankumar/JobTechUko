@@ -6,7 +6,7 @@ import { ResumeSchema, type Resume } from "../schemas/resume";
 import { postFilterTailoring } from "../tailoring/filter";
 import type { JobExtraction } from "../tailoring/job";
 import { emptyInvalidTargetCounts } from "./diagnose";
-import { activityChanges, checkRewriteFidelity, tenseChange, toolsNotInEntry, unsupportedOwnership } from "./rewrite-fidelity";
+import { activityChanges, allFidelityFailures, checkRewriteFidelity, tenseChange, toolsNotInEntry, unsupportedOwnership } from "./rewrite-fidelity";
 import type { EditTarget, TextResumeEdit } from "./schema";
 
 /**
@@ -209,5 +209,30 @@ describe("applies to analysis and tailoring alike", () => {
   it("keeps a faithful rewrite", () => {
     const edit = bullet(backend, "experience", "exp-1", 0, "Developed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.");
     expect(filterSuggestions(backend, [edit]).kept).toHaveLength(1);
+  });
+});
+
+describe("the rejected list shows every failing check, not just the first", () => {
+  const wire = () => ({ discarded: emptyInvalidTargetCounts(), addedItems: 0, overLimit: 0 });
+  it("TypeScript moved onto the internship AND 'Designed' added: both are listed; the count records the first", () => {
+    const edit = bullet(backend, "experience", "exp-1", 0, "Designed and implemented 6 REST APIs using Node.js, Express, and TypeScript for a UPI reconciliation dashboard.");
+    expect(allFidelityFailures(backend, edit).map((f) => f.check)).toEqual(["toolNotInEntry", "ownershipInflated"]);
+    const result = postFilterAnalysis(backend, [edit], wire(), { collectRejected: true });
+    expect(result.dropReasons.toolNotInEntry).toBe(1);
+    expect(result.dropReasons.ownershipInflated).toBe(0);
+    expect(result.rejected[0]!.checks).toEqual([
+      { reason: "toolNotInEntry", terms: ["TypeScript"] },
+      { reason: "ownershipInflated", terms: ["designed"] },
+    ]);
+  });
+
+  it("tailoring adds its own checks to the list", () => {
+    const extraction: JobExtraction = {
+      isJobDescription: true, role: "Backend Developer", company: "Example Tech", seniority: "fresher",
+      mustHave: ["Node.js", "Docker"], niceToHave: [], responsibilities: [], keywords: [],
+    };
+    const edit = bullet(backend, "experience", "exp-1", 0, "Designed 6 REST endpoints in Node.js/Express and Docker for a UPI reconciliation dashboard.");
+    const result = postFilterTailoring(backend, [edit], wire(), extraction, { collectRejected: true });
+    expect(result.rejected[0]!.checks.map((c) => c.reason)).toEqual(["jdSkillNotInResume", "neverInventTerm", "toolNotInEntry", "ownershipInflated"]);
   });
 });

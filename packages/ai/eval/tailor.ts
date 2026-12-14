@@ -351,7 +351,8 @@ export function renderTailorReport(runs: readonly TailorRun[], fake: boolean): s
       lines.push("", `**Reorders (${t.reorders.length})**`);
       for (const k of t.reorders) lines.push(`- ${where(k)}: ${k.reason}`);
       lines.push("", `**Filtered (${t.rejected.length}${t.wireDropped > 0 ? ` + ${t.wireDropped} unusable as returned` : ""})**`);
-      for (const x of t.rejected) lines.push(`- ${x.reason}${x.terms.length ? ` (${x.terms.join(", ")})` : ""} · ${where(x)}: ${q(x.before)} -> ${q(x.after)}`);
+      const check = (c: { reason: string; terms: readonly string[] }) => `${c.reason}${c.terms.length ? ` (${c.terms.join(", ")})` : ""}`;
+      for (const x of t.rejected) lines.push(`- ${x.checks.map(check).join(" + ")} · ${where(x)}: ${q(x.before)} -> ${q(x.after)}`);
       lines.push("");
     }
   }

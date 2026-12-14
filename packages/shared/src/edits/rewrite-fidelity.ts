@@ -51,25 +51,32 @@ const isWholeResume = (edit: TextEditCore) => edit.target.section === "summary" 
 
 /** Checks one proposal; the first check that fails wins (in the order above). */
 export function checkRewriteFidelity(resume: Resume, edit: TextEditCore): FidelityResult {
-  if (edit.op === "remove" || LIST_TERM_FIELDS.has(edit.target.field)) return { ok: true };
-  const fail = (check: FidelityCheck, found: string[]): FidelityResult => ({ ok: false, check, found });
+  const [first] = allFidelityFailures(resume, edit);
+  return first ? { ok: false, ...first } : { ok: true };
+}
+
+/** Every fidelity check that fails, in order (each run on its own). */
+export function allFidelityFailures(resume: Resume, edit: TextEditCore): Array<{ check: FidelityCheck; found: string[] }> {
+  if (edit.op === "remove" || LIST_TERM_FIELDS.has(edit.target.field)) return [];
+  const out: Array<{ check: FidelityCheck; found: string[] }> = [];
+  const fail = (check: FidelityCheck, found: string[]) => {
+    if (found.length) out.push({ check, found });
+  };
   if (isWholeResume(edit)) {
-    const strong = unsupportedOwnership(edit.after, edit.op === "replace" ? edit.before : "", resumeCorpus(resume));
-    return strong.length ? fail("ownershipInflated", strong) : { ok: true };
+    fail("ownershipInflated", unsupportedOwnership(edit.after, edit.op === "replace" ? edit.before : "", resumeCorpus(resume)));
+    return out;
   }
   const entry = entryOf(resume, edit);
   const entryText = corpusOf(entry);
   const before = edit.op === "replace" ? edit.before : "";
-  const tools = toolsNotInEntry(resume, edit.after, entryText);
-  if (tools.length) return fail("toolNotInEntry", tools);
-  const ownership = unsupportedOwnership(edit.after, before, before);
-  if (ownership.length) return fail("ownershipInflated", ownership);
-  if (!before) return { ok: true };
+  fail("toolNotInEntry", toolsNotInEntry(resume, edit.after, entryText));
+  fail("ownershipInflated", unsupportedOwnership(edit.after, before, before));
+  if (!before) return out;
   const tense = tenseChange(before, edit.after, isCurrent(entry));
-  if (tense) return fail("tenseChanged", [tense]);
+  fail("tenseChanged", tense ? [tense] : []);
   // A restated result (", reducing execution time from 4 s to 300 ms") isn't new wording.
-  const activity = activityChanges(before, withoutStatedOutcomes(edit.after, before), entryText);
-  return activity.length ? fail("activityChanged", activity) : { ok: true };
+  fail("activityChanged", activityChanges(before, withoutStatedOutcomes(edit.after, before), entryText));
+  return out;
 }
 
 // --- toolNotInEntry -------------------------------------------------------

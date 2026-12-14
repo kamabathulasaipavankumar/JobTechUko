@@ -77,24 +77,31 @@ export function unstatedYears(resume: Resume, text: string): string[] {
   return unstatedYearsIn(text, resumeCorpus(resume));
 }
 
-/** The tailoring checks for one proposal, with the terms that failed. */
+/** The tailoring checks for one proposal, with the terms that failed: the first that fails. */
 export function tailoringDropReason(resume: Resume, edit: TextResumeEdit, extraction: JobExtraction): ExtraDrop | null {
-  if (edit.op === "remove") return null;
+  return tailoringDropReasons(resume, edit, extraction)[0] ?? null;
+}
+
+/** Every tailoring check that fails on one proposal, in order. */
+export function tailoringDropReasons(resume: Resume, edit: TextResumeEdit, extraction: JobExtraction): ExtraDrop[] {
+  if (edit.op === "remove") return [];
+  const out: ExtraDrop[] = [];
   const years = unstatedYears(resume, edit.after);
-  if (years.length > 0) return { reason: "neverInventNumber", terms: years };
+  if (years.length > 0) out.push({ reason: "neverInventNumber", terms: years });
   const missing = jdSkillsNotInResume(resume, edit.after, extraction);
-  if (missing.length > 0) return { reason: "jdSkillNotInResume", terms: missing };
+  if (missing.length > 0) out.push({ reason: "jdSkillNotInResume", terms: missing });
   const { section, field } = edit.target;
   if (field !== "skills" && field !== "techStack") {
     const source = section === "summary" || section === "personal" ? resumeCorpus(resume) : corpusOf(entryOf(resume, edit));
     const leaks = responsibilityLeaks(edit.after, edit.op === "replace" ? edit.before : "", source, extraction.responsibilities);
-    if (leaks.length > 0) return { reason: "jdResponsibility", terms: leaks };
+    if (leaks.length > 0) out.push({ reason: "jdResponsibility", terms: leaks });
   }
   const limit = section === "personal" && field === "headline" ? JD_TERM_LIMITS.headline : section === "summary" ? JD_TERM_LIMITS.summary : null;
   const used = limit !== null ? jdTermsIn(edit.after, extraction) : [];
-  if (limit !== null && used.length > limit) return { reason: "jdStuffing", terms: used };
-  if (section === "summary" && jdListRun(edit.after, extraction) >= JD_LIST_RUN) return { reason: "jdStuffing", terms: used };
-  return null;
+  if ((limit !== null && used.length > limit) || (section === "summary" && jdListRun(edit.after, extraction) >= JD_LIST_RUN)) {
+    out.push({ reason: "jdStuffing", terms: used });
+  }
+  return out;
 }
 
 /**
@@ -110,6 +117,7 @@ export function tailoringFilterOptions(resume: Resume, extraction: JobExtraction
   const wording = spellings.join(" \n ");
   return {
     extraCheck: (r, edit) => tailoringDropReason(r, edit, extraction),
+    extraChecks: (r, edit) => tailoringDropReasons(r, edit, extraction),
     allow: (edit) =>
       edit.target.section === "personal" || edit.target.section === "summary" ? `${wording} \n ${extraction.role ?? ""}` : wording,
     sameTerm: (term, entry) => textHasTerm(entry, term),

@@ -57,9 +57,16 @@ export const TAILOR_MAX_PROPOSALS = 30;
  * proposal the filter removed, with the check and the terms that caused it,
  * so a too-strict filter can be seen. Content: never logged or stored.
  */
-export const RejectedProposalSchema = z.object({
+const FailedCheckSchema = z.object({
   reason: z.enum(DROP_REASONS),
   terms: z.array(z.string().max(600)).max(20),
+});
+export const RejectedProposalSchema = z.object({
+  /** The first check that failed (what the counts record). */
+  reason: z.enum(DROP_REASONS),
+  terms: z.array(z.string().max(600)).max(20),
+  /** Every check that fails on this proposal, the first one included. */
+  checks: z.array(FailedCheckSchema).max(20).default([]),
   op: z.string().max(20),
   target: EditTargetSchema,
   before: z.string().max(600).nullable(),

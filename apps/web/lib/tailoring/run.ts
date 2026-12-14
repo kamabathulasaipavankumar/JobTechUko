@@ -207,10 +207,18 @@ export async function runTailoringProposals({
 
 const clip600 = (t: string | null) => (t === null ? null : t.slice(0, 600));
 
+const clipTerms = (terms: readonly string[]) => terms.slice(0, 20).map((t) => t.slice(0, 600));
+
 /** The dev-only rejected list, clipped to what ProposalsDebugSchema accepts. */
 function debugList(rejected: ReturnType<typeof postFilterTailoring>["rejected"], dropped: number): ProposalsDebug {
   return {
-    rejected: rejected.slice(0, 40).map((r) => ({ ...r, terms: r.terms.slice(0, 20).map((t) => t.slice(0, 600)), before: clip600(r.before), after: clip600(r.after) })),
+    rejected: rejected.slice(0, 40).map((r) => ({
+      ...r,
+      terms: clipTerms(r.terms),
+      checks: r.checks.slice(0, 20).map((c) => ({ reason: c.reason, terms: clipTerms(c.terms) })),
+      before: clip600(r.before),
+      after: clip600(r.after),
+    })),
     wireDropped: Math.max(0, dropped - rejected.length),
   };
 }
