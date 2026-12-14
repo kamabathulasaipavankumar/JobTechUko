@@ -37,6 +37,7 @@ export function FilteredDebug({ debug }: { debug: ProposalsDebug | null }) {
       <ol className="mt-3 flex list-decimal flex-col gap-3 pl-5">
         {debug.rejected.map((r, i) => (
           <li key={i} className="break-words">
+            {r.round === 2 ? <p className="text-muted-foreground">Repair round, rejected again</p> : null}
             {(r.checks.length > 0 ? r.checks : [{ reason: r.reason, terms: r.terms }]).map((c) => (
               <p key={c.reason}>
                 <span className="font-semibold">{REASON[c.reason]}</span>

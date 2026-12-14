@@ -67,6 +67,8 @@ export const RejectedProposalSchema = z.object({
   terms: z.array(z.string().max(600)).max(20),
   /** Every check that fails on this proposal, the first one included. */
   checks: z.array(FailedCheckSchema).max(20).default([]),
+  /** 1: the model's first answer; 2: its repair, rejected again. */
+  round: z.union([z.literal(1), z.literal(2)]).default(1),
   op: z.string().max(20),
   target: EditTargetSchema,
   before: z.string().max(600).nullable(),

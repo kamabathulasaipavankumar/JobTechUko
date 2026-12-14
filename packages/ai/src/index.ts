@@ -10,7 +10,7 @@ export { parseAiConfig, type AiConfig, DEFAULT_GROQ_MAIN_MODEL, DEFAULT_GROQ_FAL
 export { AiError, QuotaError, type AiErrorCode } from "./errors";
 export { defineTask, type AiTask, type WireFormat } from "./task";
 export { generateStructured, describeFailure, type GenerateResult } from "./generate";
-export { runMeteredTask, type AiProgress, type MeteredResult, type PostProcess } from "./metered";
+export { runMeteredTask, type AiProgress, type MeteredResult, type PostProcess, type PostProcessTools, type Processed } from "./metered";
 export type { UsageLedger, Reservation, CompletionMeta, ReserveOptions } from "./ledger";
 export { createModels, type ModelOptions, type ModelRef } from "./providers";
 export { healthCheckTask, HealthCheckSchema } from "./prompts/health-check";
@@ -25,3 +25,12 @@ export {
   type TailoringInput,
   type TailoringTaskOutput,
 } from "./prompts/resume-tailoring";
+export {
+  resumeTailoringRepairTask,
+  tailorWithRepair,
+  RESUME_TAILORING_REPAIR_INSTRUCTIONS,
+  type RepairCall,
+  type RepairStats,
+  type TailoringRepairInput,
+  type TailoringWithRepair,
+} from "./prompts/resume-tailoring-repair";

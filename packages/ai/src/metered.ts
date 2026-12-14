@@ -17,7 +17,23 @@ export type MeteredResult<O> = GenerateResult<O> & {
  * that fail the never-invent check. Its count is recorded on the usage row.
  * If it throws, the call is refunded like any other failure.
  */
-export type PostProcess<O, P> = (data: O) => { data: P; droppedSuggestions?: number };
+export type PostProcess<O, P> = (
+  data: O,
+  tools: PostProcessTools,
+) => Processed<P> | Promise<Processed<P>>;
+
+export type Processed<P> = { data: P; droppedSuggestions?: number };
+
+/**
+ * What a post-process step may do besides checking: `followUp` makes ONE more
+ * model call inside the same reservation (e.g. tailoring's repair round): same
+ * models, timeout and cancel signal, its tokens added to the usage row, never
+ * metered as a call of its own. It throws like generateStructured; the step
+ * decides what a failed follow-up means (tailoring keeps the first answer).
+ */
+export type PostProcessTools = {
+  followUp: <I2, O2>(task: AiTask<I2, O2>, input: I2) => Promise<O2>;
+};
 
 /**
  * Real progress, for a progress UI (no timers): `reserved` (quota taken, the
@@ -34,7 +50,8 @@ export type AiProgress = "reserved" | "answered" | "checked";
  * 2. Reserve atomically (quota, top-up, daily limits, global cap); refused -> QuotaError.
  *    Fake-provider calls don't count toward (or hit) the global daily cap.
  * 3. Call with fallback and one repair (generateStructured).
- * 4. Post-process (optional), then complete (tokens, model, dropped count).
+ * 4. Post-process (optional; may make one follow-up call in the same
+ *    reservation), then complete (tokens, model, dropped count).
  *    Any failure -> refund (at most once), then rethrow.
  * `signal` cancels the model call: refunded with code "cancelled" (which
  * counts toward the per-user daily cap, not the quota). Once the model has
@@ -89,15 +106,33 @@ export async function runMeteredTask<I, O, P = O>({
       signal,
     });
     onProgress?.("answered");
-    const processed = postProcess
-      ? postProcess(result.data)
+    let extraIn = 0;
+    let extraOut = 0;
+    let followUps = 0;
+    const tools: PostProcessTools = {
+      followUp: async (followTask, followInput) => {
+        if (++followUps > 1) throw new AiError("provider_unavailable", "At most one follow-up call");
+        const more = await generateStructured({
+          task: followTask,
+          input: followInput,
+          models: models ?? createModels(config, followTask, followInput, modelOptions),
+          timeoutMs,
+          signal,
+        });
+        extraIn += more.inputTokens;
+        extraOut += more.outputTokens;
+        return more.data;
+      },
+    };
+    const processed: Processed<P> = postProcess
+      ? await postProcess(result.data, tools)
       : { data: result.data as unknown as P, droppedSuggestions: undefined };
     onProgress?.("checked");
     await ledger.complete(reservation.id, {
       provider: result.provider,
       model: result.model,
-      inputTokens: result.inputTokens,
-      outputTokens: result.outputTokens,
+      inputTokens: result.inputTokens + extraIn,
+      outputTokens: result.outputTokens + extraOut,
       latencyMs: result.latencyMs,
       droppedSuggestions: processed.droppedSuggestions,
     });

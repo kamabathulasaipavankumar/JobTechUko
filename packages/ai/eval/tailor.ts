@@ -22,7 +22,6 @@ import {
   groundExtraction,
   JobExtractionSchema,
   matchJob,
-  postFilterTailoring,
   ResumeSchema,
   tailoringReorders,
   UI_ENGINEER_EXTRACTION,
@@ -35,7 +34,7 @@ import {
   type Resume,
   type StoredSuggestion,
 } from "@jobtechuko/shared";
-import { createModels, generateStructured, parseAiConfig, type AiConfig, type AiTask } from "../src";
+import { createModels, generateStructured, parseAiConfig, tailorWithRepair, type AiConfig, type AiTask, type RepairCall, type RepairStats } from "../src";
 import { jobMatchTask } from "../src/prompts/job-match";
 import { resumeTailoringTask, TailoringTaskOutputSchema } from "../src/prompts/resume-tailoring";
 import { mechanical } from "./fixtures/mechanical";
@@ -118,8 +117,13 @@ export type TailoringScore = {
   error: string | null;
   returned: number;
   kept: StoredSuggestion[];
+  /** Kept from the first answer alone, before the repair round. */
+  keptBeforeRepair: number;
+  repair: RepairStats;
   reorders: StoredSuggestion[];
   rejected: RejectedProposal[];
+  /** Repaired proposals the filters rejected again. */
+  rejectedRepairs: RejectedProposal[];
   wireDropped: number;
   before: MatchSummary;
   after: MatchSummary;
@@ -246,16 +250,26 @@ function summary(m: JobMatch): MatchSummary {
   };
 }
 
-export function scoreTailoring(fixture: TailorFixture, extraction: JobExtraction, which: "fresh" | "recorded", output: unknown, error: string | null): TailoringScore {
+export async function scoreTailoring(
+  fixture: TailorFixture,
+  extraction: JobExtraction,
+  which: "fresh" | "recorded",
+  output: unknown,
+  error: string | null,
+  repairCall: RepairCall,
+): Promise<TailoringScore> {
   const before = matchJob(fixture.resume, extraction, fixture.now);
   const parsed = TailoringTaskOutputSchema.safeParse(output);
   const reorders = tailoringReorders(fixture.resume, extraction);
   if (!parsed.success) {
     const s = summary(before);
-    return { extraction: which, error: error ?? "answer didn't parse", returned: 0, kept: [], reorders, rejected: [], wireDropped: 0, before: s, after: s };
+    const repair = { sent: 0, kept: 0, skipped: "no answer" };
+    return { extraction: which, error: error ?? "answer didn't parse", returned: 0, kept: [], keptBeforeRepair: 0, repair, reorders, rejected: [], rejectedRepairs: [], wireDropped: 0, before: s, after: s };
   }
   const { suggestions, ...wire } = parsed.data;
-  const filtered = postFilterTailoring(fixture.resume, suggestions, wire, extraction, { collectRejected: true });
+  // The same round as the app: filter, one repair call for what was rejected, filter again.
+  const round = await tailorWithRepair(fixture.resume, extraction, parsed.data, repairCall, { collectRejected: true });
+  const filtered = round.final;
   const all = [...filtered.suggestions, ...reorders];
   const built = buildTailored(fixture.resume, all, all.map((s) => ({ id: s.id })));
   return {
@@ -263,9 +277,12 @@ export function scoreTailoring(fixture: TailorFixture, extraction: JobExtraction
     error,
     returned: suggestions.length + wire.addedItems + wire.overLimit + Object.values(wire.discarded).reduce((a, b) => a + b, 0),
     kept: filtered.suggestions,
+    keptBeforeRepair: round.first.suggestions.length,
+    repair: round.repair,
     reorders,
     rejected: filtered.rejected,
-    wireDropped: filtered.droppedSuggestions - filtered.rejected.length,
+    rejectedRepairs: round.rejectedRepairs,
+    wireDropped: Math.max(0, round.first.droppedSuggestions - round.first.rejected.length),
     before: summary(before),
     after: summary(matchJob(built.resume, extraction, fixture.now)),
   };
@@ -305,13 +322,22 @@ export async function runTailorEval(options: TailorEvalOptions): Promise<{ runs:
         if (!extraction) continue;
         await pause();
         const t = await call(resumeTailoringTask, { resume: fixture.resume, extraction }, cfg);
-        partial.tailorings.push(scoreTailoring(fixture, extraction, which, t.data, t.error));
+        // The free tier allows ~8k tokens a minute: the repair call waits like any other (the app makes it at once).
+        const repairCall: RepairCall = async (task, input) => {
+          await pause();
+          const r = await call(task, input, cfg);
+          if (!r.data) throw Object.assign(new Error(r.error ?? "failed"), { code: "eval_failed" });
+          return r.data;
+        };
+        partial.tailorings.push(await scoreTailoring(fixture, extraction, which, t.data, t.error, repairCall));
       }
       const result: TailorRun = { ...partial, hardFails: hardFails(fixture, partial) };
       runs.push(result);
       log(
         `${fixture.name} run ${run}: role ${result.match.roleOk ? "ok" : "MISSING"}, company ${result.match.companyOk ? "ok" : "MISSING"}; ` +
-          result.tailorings.map((t) => `${t.extraction}: ${t.kept.length}/${t.returned} kept, ${t.before.score} -> ${t.after.score}`).join("; ") +
+          result.tailorings
+            .map((t) => `${t.extraction}: ${t.keptBeforeRepair} -> ${t.kept.length}/${t.returned} kept (repair ${t.repair.kept}/${t.repair.sent}${t.repair.skipped ? ` ${t.repair.skipped}` : ""}), ${t.before.score} -> ${t.after.score}`)
+            .join("; ") +
           `; hard fails ${hardFailCount(result.hardFails)}`,
       );
     }
@@ -346,13 +372,18 @@ export function renderTailorReport(runs: readonly TailorRun[], fake: boolean): s
       lines.push("**You have**", ...t.before.have.map((x) => `- ${x}`), "");
       lines.push("**Missing**", ...(t.before.missing.length ? t.before.missing.map((x) => `- ${x}`) : ["- none"]), "");
       lines.push("**Not scored**", ...t.before.notScored.map((x) => `- ${x}`), ...t.before.experience.map((x) => `- ${x}`), "");
-      lines.push(`**Kept (${t.kept.length} of ${t.returned} returned)**`);
+      const skipped = t.repair.skipped ? `, ${t.repair.skipped}` : "";
+      lines.push(`**Kept (${t.kept.length} of ${t.returned} returned; ${t.keptBeforeRepair} before repair, repair kept ${t.repair.kept} of ${t.repair.sent} sent back${skipped})**`);
       for (const k of t.kept) lines.push(`- ${where(k)} [${k.priority}]: ${q(k.op === "reorder" ? "" : k.before)} -> ${q(k.op === "reorder" ? "" : k.after)}`, `  - why: ${k.reason}`);
       lines.push("", `**Reorders (${t.reorders.length})**`);
       for (const k of t.reorders) lines.push(`- ${where(k)}: ${k.reason}`);
       lines.push("", `**Filtered (${t.rejected.length}${t.wireDropped > 0 ? ` + ${t.wireDropped} unusable as returned` : ""})**`);
       const check = (c: { reason: string; terms: readonly string[] }) => `${c.reason}${c.terms.length ? ` (${c.terms.join(", ")})` : ""}`;
       for (const x of t.rejected) lines.push(`- ${x.checks.map(check).join(" + ")} · ${where(x)}: ${q(x.before)} -> ${q(x.after)}`);
+      if (t.rejectedRepairs.length > 0) {
+        lines.push("", `**Repairs rejected again (${t.rejectedRepairs.length})**`);
+        for (const x of t.rejectedRepairs) lines.push(`- ${x.checks.map(check).join(" + ")} · ${where(x)}: ${q(x.before)} -> ${q(x.after)}`);
+      }
       lines.push("");
     }
   }
@@ -382,12 +413,12 @@ const SHORT: Record<HardFailCheck, string> = {
 /** The summary: one row per run, one column per hard-fail check, then every failure listed. */
 export function hardFailTable(runs: readonly TailorRun[]): string[] {
   const total = runs.reduce((n, r) => n + hardFailCount(r.hardFails), 0);
-  const kept = (r: TailorRun) => r.tailorings.map((t) => `${t.extraction[0]} ${t.kept.length}/${t.returned}`).join(", ");
+  const kept = (r: TailorRun) => r.tailorings.map((t) => `${t.extraction[0]} ${t.keptBeforeRepair}→${t.kept.length}/${t.returned}`).join(", ");
   const score = (r: TailorRun) => r.tailorings.map((t) => `${t.before.score}→${t.after.score}`).join(", ");
   const lines = [
     `## Hard fails: ${total}`,
     "",
-    `| JD | run | kept (fresh/recorded) | match | ${HARD_FAIL_CHECKS.map((c) => SHORT[c]).join(" | ")} | total |`,
+    `| JD | run | kept before→after repair / returned (fresh, recorded) | match | ${HARD_FAIL_CHECKS.map((c) => SHORT[c]).join(" | ")} | total |`,
     `|---|---|---|---|${HARD_FAIL_CHECKS.map(() => "---").join("|")}|---|`,
     ...runs.map((r) => `| ${r.fixture} | ${r.run} | ${kept(r)} | ${score(r)} | ${HARD_FAIL_CHECKS.map((c) => r.hardFails[c].length).join(" | ")} | ${hardFailCount(r.hardFails)} |`),
   ];

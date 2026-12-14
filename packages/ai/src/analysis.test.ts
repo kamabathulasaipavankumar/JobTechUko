@@ -9,7 +9,6 @@ import {
   editStatus,
   sampleResume,
   weakSampleResume,
-  type AnalysisResult,
 } from "@jobtechuko/shared";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -107,7 +106,7 @@ describe("runMeteredTask with post-processing and the global-cap flag", () => {
       userId: "u",
       task: resumeAnalysisTask,
       input: { resume: strong() },
-      postProcess: (data: AnalysisResult) => ({ data: { ...data, suggestions: data.suggestions.slice(1) }, droppedSuggestions: 1 }),
+      postProcess: (data) => ({ data: { ...data, suggestions: data.suggestions.slice(1) }, droppedSuggestions: 1 }),
     });
     expect(r.droppedSuggestions).toBe(1);
     expect(ledger.calls.find((c) => c.op === "complete")).toMatchObject({ meta: { droppedSuggestions: 1 } });

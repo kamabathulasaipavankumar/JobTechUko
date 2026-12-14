@@ -108,7 +108,7 @@ export function tailoringFromWire(value: unknown): unknown {
   return parsed.success ? suggestionsFromWire(parsed.data.suggestions) : value;
 }
 
-const tailoringWire: WireFormat<TailoringTaskOutput> = {
+export const tailoringWire: WireFormat<TailoringTaskOutput> = {
   schema: TailoringWireSchema,
   fromWire: tailoringFromWire,
   toWire: (output) => ({ suggestions: suggestionsToWire(output.suggestions) }),
