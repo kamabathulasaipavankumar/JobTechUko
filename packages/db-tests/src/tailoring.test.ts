@@ -138,6 +138,39 @@ describe("tailored copies: links to the same user's job and base resume", () => 
 });
 
 describe("resume caps: 50 base resumes and 200 tailored copies", () => {
+  it("counts base slots before import and enforces the cap if another save takes the last slot", { timeout: 60_000 }, async () => {
+    const user = await createUser();
+    const job = await insertJob(user);
+    expect(job.error).toBeNull();
+    const jobId = job.data!.id as string;
+    const baseCount = async () => {
+      const result = await client(user)
+        .from("resumes")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .is("job_id", null);
+      expect(result.error).toBeNull();
+      return result.count;
+    };
+
+    await seedResumes(user, 1, null);
+    await seedResumes(user, 49, jobId);
+    expect(await baseCount()).toBe(1);
+    expect((await insertResume(user, { title: "Imported resume" })).error).toBeNull();
+
+    await seedResumes(user, 47, null);
+    await seedResumes(user, 151, jobId);
+    // Two tabs can both pass the capacity check before either saves.
+    expect(await Promise.all([baseCount(), baseCount()])).toEqual([49, 49]);
+    const duplicate = await insertResume(user, { title: "Copy of resume" });
+    expect(duplicate.error).toBeNull();
+    expect(await baseCount()).toBe(50);
+    const lateImport = await insertResume(user, { title: "Imported after review" });
+    expect(lateImport.error?.code).toBe("23514");
+    expect(lateImport.error?.message).toContain("Resume limit reached");
+    expect(await baseCount()).toBe(50);
+  });
+
   it("counts the two pools separately, also when a row would move between them", { timeout: 60_000 }, async () => {
     const user = await createUser();
     const { data: job } = await insertJob(user);
