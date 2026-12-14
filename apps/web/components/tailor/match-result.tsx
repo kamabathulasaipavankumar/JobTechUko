@@ -48,6 +48,8 @@ export function MatchResult({
   addHref,
   onAdd,
   hideScore = false,
+  onKnow,
+  addedByYou,
   className,
   children,
 }: {
@@ -64,6 +66,10 @@ export function MatchResult({
   onAdd?: () => void;
   /** The lists only, under a heading: the Tailoring mode's own card shows the score. */
   hideScore?: boolean;
+  /** "I know this" on each missing term (a base resume's tailoring): the student adds it in their own words. */
+  onKnow?: (term: string) => void;
+  /** Keys of terms the student added ("Added by you"). */
+  addedByYou?: ReadonlySet<string>;
   className?: string;
   /** Actions under the result. */
   children?: ReactNode;
@@ -126,7 +132,12 @@ export function MatchResult({
       <div className={cn("grid gap-5", hideScore ? "xl:grid-cols-2" : "sm:grid-cols-2")}>
         <TermList Sub={Sub} title="You have" count={have.length} empty="None of this job's skills appear in your resume yet.">
           {have.map((t) => (
-            <TermRow key={t.key} state="have" term={t.term} badge={gainOf.has(t.key) ? VIA_LABEL[gainOf.get(t.key)!.via] : null}>
+            <TermRow
+              key={t.key}
+              state="have"
+              term={t.term}
+              badge={addedByYou?.has(t.key) ? "Added by you" : gainOf.has(t.key) ? VIA_LABEL[gainOf.get(t.key)!.via] : null}
+            >
               {where(t)}
               {t.credit < 1 ? " (not in Skills, headline or summary yet)" : ""}
             </TermRow>
@@ -140,8 +151,11 @@ export function MatchResult({
           note={
             missing.length > 0 ? (
               <>
-                <p>We never add a skill for you. If you really have one of these, add it yourself where you used it.</p>
-                {onAdd ? (
+                <p>
+                  We never add a skill for you.{" "}
+                  {onKnow ? "If you really have one, choose I know this and say where you used it." : "If you really have one of these, add it yourself where you used it."}
+                </p>
+                {onKnow ? null : onAdd ? (
                   <div className="mt-2">
                     <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={onAdd}>
                       <PlusIcon data-icon="inline-start" aria-hidden />
@@ -161,7 +175,7 @@ export function MatchResult({
           }
         >
           {missing.map((t) => (
-            <TermRow key={t.key} state="missing" term={t.term}>
+            <TermRow key={t.key} state="missing" term={t.term} action={onKnow ? <KnowButton term={t.term} onKnow={onKnow} /> : null}>
               {GROUP_LABEL[t.group]}
             </TermRow>
           ))}
@@ -171,7 +185,13 @@ export function MatchResult({
       {nice.length > 0 ? (
         <TermList Sub={Sub} title="Nice to have" count={nice.length}>
           {nice.map((t) => (
-            <TermRow key={t.key} state={t.credit > 0 ? "have" : "missing"} term={t.term}>
+            <TermRow
+              key={t.key}
+              state={t.credit > 0 ? "have" : "missing"}
+              term={t.term}
+              badge={t.credit > 0 && addedByYou?.has(t.key) ? "Added by you" : null}
+              action={t.credit === 0 && onKnow ? <KnowButton term={t.term} onKnow={onKnow} /> : null}
+            >
               {t.credit > 0 ? where(t) : "Not in your resume"}
             </TermRow>
           ))}
@@ -262,7 +282,27 @@ function TermList({
   );
 }
 
-function TermRow({ state, term, badge, children }: { state: "have" | "missing"; term: string; badge?: string | null; children: ReactNode }) {
+function KnowButton({ term, onKnow }: { term: string; onKnow: (term: string) => void }) {
+  return (
+    <Button variant="outline" size="sm" className="shrink-0" onClick={() => onKnow(term)}>
+      I know this<span className="sr-only">: {term}</span>
+    </Button>
+  );
+}
+
+function TermRow({
+  state,
+  term,
+  badge,
+  action,
+  children,
+}: {
+  state: "have" | "missing";
+  term: string;
+  badge?: string | null;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <li className="flex items-start gap-2 text-sm">
       {state === "have" ? (
@@ -270,7 +310,7 @@ function TermRow({ state, term, badge, children }: { state: "have" | "missing"; 
       ) : (
         <CircleDashedIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
       )}
-      <span className="min-w-0 break-words">
+      <span className="min-w-0 flex-1 break-words">
         <span className="sr-only">{state === "have" ? "You have: " : "Missing: "}</span>
         <span className="font-medium">{term}</span>
         {badge ? (
@@ -282,6 +322,7 @@ function TermRow({ state, term, badge, children }: { state: "have" | "missing"; 
         <span className="sr-only">: </span>
         <span className="block text-xs text-muted-foreground">{children}</span>
       </span>
+      {action ? <span className="ml-auto">{action}</span> : null}
     </li>
   );
 }

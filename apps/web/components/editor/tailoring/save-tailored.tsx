@@ -36,6 +36,7 @@ export function changeLines(base: Resume, tailored: Resume, gains: readonly Term
   if (c.reordered.projects) lines.push("Projects reordered: the most relevant first");
   if (c.reordered.skills) lines.push("Skills reordered: the most relevant first");
   if (c.reordered.bullets > 0) lines.push(c.reordered.bullets === 1 ? "Bullets reordered in 1 entry" : `Bullets reordered in ${c.reordered.bullets} entries`);
+  if (c.skillsAdded.length > 0) lines.push(`Skills you added: ${c.skillsAdded.join(", ")}`);
   if (c.skillsRenamed.length > 0) lines.push(`Skills in the job's wording: ${c.skillsRenamed.map((r) => `${r.from} → ${r.to}`).join(", ")}`);
   for (const gain of gains) lines.push(`“${gain.term}” now in your ${VIA[gain.via]}`);
   return lines;

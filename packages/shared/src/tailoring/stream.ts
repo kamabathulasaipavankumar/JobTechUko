@@ -4,6 +4,7 @@ import { EditTargetSchema } from "../edits/schema";
 import { AnalysisStepSchema } from "../ai/analysis-stream";
 import { ResumeIdSchema } from "../schemas/resume-record";
 import { JobExtractionSchema, JobInputSchema } from "./job";
+import { UserSkillsSchema } from "./user-skills";
 
 /**
  * The Tailor page's two routes answer with NDJSON, like the analysis route:
@@ -22,7 +23,12 @@ export const TailorMatchRequestSchema = JobInputSchema.extend({ resumeId: Resume
 export type TailorMatchRequest = z.input<typeof TailorMatchRequestSchema>;
 
 /** POST /api/tailor/proposals */
-export const TailorProposalsRequestSchema = z.object({ resumeId: ResumeIdSchema, jobId: z.uuid() });
+export const TailorProposalsRequestSchema = z.object({
+  resumeId: ResumeIdSchema,
+  jobId: z.uuid(),
+  /** "I know this": the student's own skills, treated as resume text for this tailoring (session only). */
+  userSkills: UserSkillsSchema.optional(),
+});
 export type TailorProposalsRequest = z.input<typeof TailorProposalsRequestSchema>;
 
 /** The job as the Tailor page shows it. */

@@ -3,6 +3,7 @@
 import {
   type ProposalsDebug,
   type AcceptedChange,
+  applyUserSkills,
   buildTailored,
   type JobExtraction,
   jobRole,
@@ -12,6 +13,7 @@ import {
   parseProposalsEvent,
   type Resume,
   type TailorJob,
+  type UserSkill,
 } from "@jobtechuko/shared";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -20,8 +22,11 @@ import { createTailoredResume } from "@/app/(app)/resume/[id]/tailor/actions";
 import { clearSession, emptySession, parseSession, readSessionRaw, sessionKey, writeSession, type TailorSession } from "./tailor-session";
 import { useTailorRequest } from "./use-tailor-request";
 
-/** A job opened from elsewhere (`?job=`: Re-tailor, View job): its match is shown without an AI call. */
-export type InitialJob = { job: TailorJob; extraction: JobExtraction; description: string };
+/**
+ * A job opened from elsewhere (`?job=`: Re-tailor, View job): its match is shown without an AI call.
+ * `userAdded`: the skills the student added ("I know this") on the newest copy for this job.
+ */
+export type InitialJob = { job: TailorJob; extraction: JobExtraction; description: string; userAdded?: UserSkill[] };
 
 const noSubscribe = () => () => {};
 const SAVE_FAILED = "Couldn't save your latest changes first. Check your connection and try again.";
@@ -60,6 +65,7 @@ export function useTailorSession({
       return {
         ...emptySession({ description: initialJob.description, title: jobRole(initialJob.job) ?? "", company: initialJob.job.company ?? "" }),
         match: { job: initialJob.job, extraction: initialJob.extraction, reused: true },
+        userSkills: initialJob.userAdded ?? [],
       };
     }
     return restored ?? emptySession();
@@ -91,16 +97,21 @@ export function useTailorSession({
   const extraction = match?.extraction ?? null;
   const ownProposals = match && proposals?.jobId === match.job.id ? proposals : null;
   const baseMatch = useMemo(() => (extraction ? matchJob(base, extraction) : null), [base, extraction]);
+  /** The base plus the student's own skills ("I know this"): where the tailored copy starts. */
+  const withUser = useMemo(() => applyUserSkills(base, session.userSkills), [base, session.userSkills]);
+  const start = withUser.resume;
   const built = useMemo(
-    () => (ownProposals ? buildTailored(base, ownProposals.suggestions, session.accepted) : null),
-    [base, ownProposals, session.accepted],
+    () =>
+      ownProposals || session.userSkills.length > 0 ? buildTailored(start, ownProposals?.suggestions ?? [], session.accepted) : null,
+    [start, ownProposals, session.accepted, session.userSkills.length],
   );
   const tailoredMatch = useMemo(() => (built && extraction ? matchJob(built.resume, extraction) : null), [built, extraction]);
   const gains = useMemo(() => (baseMatch && tailoredMatch ? matchGains(baseMatch, tailoredMatch) : []), [baseMatch, tailoredMatch]);
-  const applied = built?.applied.length ?? 0;
+  /** Accepted changes that apply, plus the student's own skills that do. */
+  const applied = (built?.applied.length ?? 0) + withUser.applied.length;
 
-  // Accepted but not saved: the browser asks before closing the tab.
-  const dirty = session.accepted.length > 0 && !saving;
+  // Accepted (or added) but not saved: the browser asks before closing the tab.
+  const dirty = (session.accepted.length > 0 || session.userSkills.length > 0) && !saving;
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -152,7 +163,8 @@ export function useTailorSession({
       toast.error(SAVE_FAILED);
       return false;
     }
-    const done = await proposalsReq.start("/api/tailor/proposals", { resumeId, jobId: match.job.id });
+    // The student's own skills count as resume text for this tailoring (the server re-validates them).
+    const done = await proposalsReq.start("/api/tailor/proposals", { resumeId, jobId: match.job.id, userSkills: session.userSkills });
     if (!done) return false;
     setDebug(done.debug ?? null);
     update((prev) => ({
@@ -163,7 +175,7 @@ export function useTailorSession({
     }));
     router.refresh(); // the header's usage pill and "N left"
     return true;
-  }, [flushAndWait, match, ownProposals, proposalsReq, resumeId, router, update]);
+  }, [flushAndWait, match, ownProposals, proposalsReq, resumeId, router, session.userSkills, update]);
 
   const accept = useCallback(
     (change: AcceptedChange) =>
@@ -184,6 +196,19 @@ export function useTailorSession({
       })),
     [update],
   );
+  /** "I know this": adds the student's skill to the tailored copy (replacing an earlier one for the same term). */
+  const addUserSkill = useCallback(
+    (skill: UserSkill) =>
+      update((prev) => ({
+        ...prev,
+        userSkills: [...prev.userSkills.filter((u) => u.term.toLowerCase() !== skill.term.toLowerCase()), skill].slice(-20),
+      })),
+    [update],
+  );
+  const removeUserSkill = useCallback(
+    (id: string) => update((prev) => ({ ...prev, userSkills: prev.userSkills.filter((u) => u.id !== id) })),
+    [update],
+  );
   const restore = useCallback((id: string) => update((prev) => ({ ...prev, declined: prev.declined.filter((d) => d !== id) })), [update]);
 
   /** Creates the tailored copy as a NEW resume, then opens it. The base is saved first, never changed. */
@@ -196,7 +221,8 @@ export function useTailorSession({
       setSaving(false);
       return;
     }
-    const result = await createTailoredResume({ baseId: resumeId, jobId: match.job.id, data: built.resume });
+    const userAdded = session.userSkills.filter((u) => withUser.applied.includes(u.id));
+    const result = await createTailoredResume({ baseId: resumeId, jobId: match.job.id, data: built.resume, userAdded });
     if (!result.ok) {
       setSaveError(result.error);
       setSaving(false);
@@ -206,13 +232,15 @@ export function useTailorSession({
     clearSession(key);
     toast.success("Tailored resume saved. Your base resume is unchanged.");
     router.push(`/resume/${result.id}`);
-  }, [built, flushAndWait, key, match, resumeId, router]);
+  }, [built, flushAndWait, key, match, resumeId, router, session.userSkills, withUser.applied]);
 
   return {
     session,
     match,
     ownProposals,
     baseMatch,
+    start,
+    skippedUserSkills: withUser.skipped,
     built,
     tailoredMatch,
     gains,
@@ -230,6 +258,8 @@ export function useTailorSession({
     undo,
     decline,
     restore,
+    addUserSkill,
+    removeUserSkill,
     save,
   };
 }

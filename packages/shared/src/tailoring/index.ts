@@ -10,3 +10,4 @@ export * from "./accept";
 export * from "./responsibilities";
 export * from "./repair";
 export * from "./wording";
+export * from "./user-skills";

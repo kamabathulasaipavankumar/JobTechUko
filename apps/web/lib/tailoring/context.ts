@@ -69,7 +69,15 @@ export async function loadTailoringContext(
     if (error) console.error("tailored copies read failed", dbErrorSummary(error));
     return {
       kind: "base",
-      initialJob: job?.ok ? { job: job.job, extraction: job.extraction, description: job.description } : null,
+      initialJob: job?.ok
+        ? {
+            job: job.job,
+            extraction: job.extraction,
+            description: job.description,
+            // Re-tailor starts with what the student added ("I know this") on the newest copy for this job.
+            userAdded: ResumeTailoringSchema.safeParse((data ?? []).find((copy) => copy.job_id === jobId)?.tailoring).data?.userAdded,
+          }
+        : null,
       usage: options.usage ?? null,
       copies: (data ?? []).map((copy) => ({
         id: copy.id,

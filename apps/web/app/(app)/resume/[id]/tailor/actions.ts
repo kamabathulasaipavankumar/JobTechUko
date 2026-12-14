@@ -9,6 +9,7 @@ import {
   ResumeTailoringSchema,
   SCORE_VERSION,
   tailoredTitle,
+  UserAddedSchema,
 } from "@jobtechuko/shared";
 import { z } from "zod";
 import { loadResumeForAnalysis } from "@/lib/ai/analysis-run";
@@ -22,7 +23,11 @@ const CreateTailoredSchema = z.object({
   jobId: z.uuid(),
   /** The tailored document: the base with the changes the student accepted (and anything they typed). */
   data: ResumeSchema,
+  /** "I know this": the student's own skills, kept on the copy's tailoring metadata (shown as "Added by you"). */
+  userAdded: UserAddedSchema.optional(),
 });
+
+const TAILORING_MAX_BYTES = 8_000;
 
 export type CreateTailoredResult = { ok: true; id: string } | { ok: false; error: string };
 
@@ -38,7 +43,7 @@ export async function createTailoredResume(input: unknown): Promise<CreateTailor
   const user = await getCurrentUser();
   const parsed = CreateTailoredSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Some details still need fixing. Check the highlighted fields." };
-  const { baseId, jobId, data } = parsed.data;
+  const { baseId, jobId, data, userAdded } = parsed.data;
 
   const [base, job] = await Promise.all([loadResumeForAnalysis(user.id, baseId), loadJob(user.id, jobId)]);
   if (!base.ok) return { ok: false, error: base.error };
@@ -52,7 +57,13 @@ export async function createTailoredResume(input: unknown): Promise<CreateTailor
     matchAfter: matchJob(data, job.extraction).score,
     baseHash,
     tailoredAt: new Date().toISOString(),
+    ...(userAdded?.length ? { userAdded } : {}),
   });
+  // resumes.tailoring is capped at 8 KB: keep the terms, drop the lines when it would be over (rare: 20 long lines).
+  if (tailoring.userAdded && new TextEncoder().encode(JSON.stringify(tailoring)).length > TAILORING_MAX_BYTES) {
+    tailoring.userAdded = tailoring.userAdded.map((u) => (u.entry ? { ...u, entry: { ...u.entry, line: u.entry.line.slice(0, 40) } } : u));
+    if (new TextEncoder().encode(JSON.stringify(tailoring)).length > TAILORING_MAX_BYTES) delete tailoring.userAdded;
+  }
 
   const supabase = await createClient();
   const { data: row, error } = await supabase

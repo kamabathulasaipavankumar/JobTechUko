@@ -197,4 +197,59 @@ test.describe("tailoring", () => {
       await expect(field(page, "Bullet 2")).toHaveValue(TAILOR_RESUME.bullets[1]!);
     });
   });
+  test("I know this: a Missing skill added by the student; the base changes only when asked", async ({ page }) => {
+    test.setTimeout(120_000);
+    let baseId = "";
+    page.on("dialog", (dialog) => void (dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss()));
+    const preview = page.getByRole("region", { name: "Resume preview" });
+    const status = page.getByRole("status").filter({ hasText: "Match with this job" });
+    const have = page.getByRole("list", { name: /^You have/ });
+    const missing = page.getByRole("list", { name: /^Missing/ });
+
+    await test.step("a base resume and its match", async () => {
+      await login(page);
+      await skipTourIfShown(page);
+      baseId = await seedTailorResume(page);
+      await page.goto(`/resume/${baseId}?view=tailoring`);
+      await field(page, "Job description").fill(TAILOR_JD);
+      await page.getByRole("button", { name: "Check my match" }).click();
+      await expect(page.getByRole("heading", { level: 2, name: "Job match" })).toBeFocused({ timeout: 30_000 });
+      await expect(missing).toContainText("TypeScript");
+    });
+
+    await test.step("Familiar, Skills only: Added by you, the match goes up, the base is unchanged", async () => {
+      await missing.getByRole("button", { name: "I know this: TypeScript" }).click();
+      const dialog = page.getByRole("dialog", { name: "I know TypeScript" });
+      await expect(dialog.getByText("Only add skills you can answer interview questions about.")).toBeVisible();
+      await expect(dialog.getByRole("radio", { name: /^Familiar/ })).toBeChecked();
+      await expect(dialog.getByLabel("Where did you use it?")).toHaveValue("");
+      await expect(dialog.getByRole("checkbox", { name: "Also add to my base resume" })).not.toBeChecked();
+      await dialog.getByRole("button", { name: "Add TypeScript" }).click();
+      await expect(dialog).toBeHidden();
+
+      await expect(have).toContainText("TypeScript");
+      await expect(have.getByText("Added by you")).toBeVisible();
+      await expect(page.getByRole("heading", { level: 2, name: "Added by you" })).toBeVisible();
+      await expect(status).toContainText(/\d+ to \d+, up \d+/);
+      await expect(preview).toContainText("Familiar");
+      await expect(page.getByRole("button", { name: "Save as new resume" })).toBeEnabled();
+
+      // The base: Edit shows it without the skill.
+      await openMode(page, "Edit");
+      await expect(preview).not.toContainText("TypeScript");
+      await openMode(page, "Tailoring");
+    });
+
+    await test.step("with Also add to my base resume: the base gets it too (one undo step)", async () => {
+      await missing.getByRole("button", { name: "I know this: Redux" }).click();
+      const dialog = page.getByRole("dialog", { name: "I know Redux" });
+      await dialog.getByRole("radio", { name: /^Working knowledge/ }).check();
+      await dialog.getByRole("checkbox", { name: "Also add to my base resume" }).check();
+      await dialog.getByRole("button", { name: "Add Redux" }).click();
+      await expect(page.getByText("Added to your base resume")).toBeVisible();
+      await openMode(page, "Edit");
+      await expect(preview).toContainText("Redux");
+      await expect(preview).not.toContainText("TypeScript");
+    });
+  });
 });

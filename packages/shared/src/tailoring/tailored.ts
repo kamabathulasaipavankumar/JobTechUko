@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { sameText } from "../edits/same-text";
 import { isSameSkillSpelling } from "../edits/rename";
+import { UserAddedSchema } from "./user-skills";
 import { isPermutation, sameSequence } from "../edits/reorder";
 import { pdfFileName } from "../format/resume-format";
 import type { Resume } from "../schemas/resume";
@@ -23,6 +24,8 @@ export const ResumeTailoringSchema = z.object({
   matchAfter: z.number().int().min(0).max(100).nullable(),
   baseHash: z.string().min(1).max(64),
   tailoredAt: z.iso.datetime(),
+  /** "I know this": skills the student added for this job (shown as "Added by you"; a re-tailor starts with them). */
+  userAdded: UserAddedSchema.optional(),
 });
 export type ResumeTailoring = z.infer<typeof ResumeTailoringSchema>;
 

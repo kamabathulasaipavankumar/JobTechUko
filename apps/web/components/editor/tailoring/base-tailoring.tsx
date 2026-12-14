@@ -13,8 +13,15 @@ import {
   tailoringReadiness,
   targetFallbacks,
   type TargetLike,
+  cleanUserLine,
+  termKey,
+  type ResumeEdit,
+  type UserSkill,
+  USER_SKILL_LEVEL_LABEL,
+  userSkillEdits,
+  userSkillPlace,
 } from "@jobtechuko/shared";
-import { ChevronDownIcon, CircleAlertIcon, SearchXIcon, TargetIcon } from "lucide-react";
+import { ChevronDownIcon, CircleAlertIcon, SearchXIcon, TargetIcon, UserCheckIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScoreRing } from "@/components/editor/analysis/score-ring";
@@ -37,6 +44,7 @@ import { Button } from "@/components/ui/button";
 import type { TailoringContext } from "@/lib/tailoring/context";
 import { cn } from "@/lib/utils";
 import { JobForm } from "./job-form";
+import { KnowSkillDialog } from "./know-skill-dialog";
 import { settlePendingFocus } from "./pending-focus";
 import { FilteredDebug } from "./filtered-debug";
 import { SaveTailored } from "./save-tailored";
@@ -55,6 +63,8 @@ export type BaseTailoringProps = {
   onPreview: (preview: TailorPreview | null) => void;
   onHighlight: (target: TargetLike | null, from: HTMLElement | null) => void;
   onShowInPreview: (target: TargetLike) => void;
+  /** "Also add to my base resume": the editor's applyEdits (one undo step, autosave). True when written. */
+  onAddToBase: (edits: ResumeEdit[], label: string) => boolean;
 };
 
 /**
@@ -76,9 +86,10 @@ export function BaseTailoring({
   onPreview,
   onHighlight,
   onShowInPreview,
+  onAddToBase,
 }: BaseTailoringProps) {
   const t = useTailorSession({ userId, resumeId, base: doc, initialJob: context.initialJob, flushAndWait });
-  const { session, match, ownProposals, baseMatch, built, tailoredMatch, gains, matchReq, proposalsReq } = t;
+  const { session, match, ownProposals, baseMatch, start, built, tailoredMatch, gains, matchReq, proposalsReq } = t;
   const busy = matchReq.run.phase === "running" || proposalsReq.run.phase === "running";
   const ids = useId();
   const router = useRouter();
@@ -116,6 +127,26 @@ export function BaseTailoring({
     }
   };
 
+  /* "I know this": the student adds a skill they have, in their own words (never the AI's). */
+  const [knowTerm, setKnowTerm] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const addKnown = (skill: UserSkill, alsoBase: boolean) => {
+    setKnowTerm(null);
+    t.addUserSkill(skill);
+    let message = `${skill.term} added to your tailored copy.`;
+    if (alsoBase) {
+      // The base gets the same edits, through the editor (one undo step); the copy has it either way.
+      const written = onAddToBase(userSkillEdits(doc, skill), `Added ${skill.term}`);
+      message = written ? `${skill.term} added to your tailored copy and your base resume.` : message;
+    }
+    setAnnouncement(message);
+  };
+  const skipped = new Set(t.skippedUserSkills);
+  const addedByYou = useMemo(
+    () => new Set(session.userSkills.filter((u) => !t.skippedUserSkills.includes(u.id)).map((u) => termKey(u.term))),
+    [session.userSkills, t.skippedUserSkills],
+  );
+
   /* The tailored copy in the editor's preview, plus the card being previewed (not accepted yet). */
   const [draft, setDraft] = useState<AcceptedChange | null>(null);
   const byId = useMemo(() => new Map((ownProposals?.suggestions ?? []).map((s) => [s.id, s])), [ownProposals]);
@@ -134,13 +165,12 @@ export function BaseTailoring({
   }, [built, session.accepted, byId, draftSuggestion]);
   const stopPreview = useCallback(() => setDraft(null), []);
 
+  const pending = session.accepted.length + session.userSkills.length;
   useEffect(() => {
     onPreview(
-      previewDoc
-        ? { resume: previewDoc, marks, pending: session.accepted.length, previewing: draftSuggestion !== undefined, onStopPreview: stopPreview }
-        : null,
+      previewDoc ? { resume: previewDoc, marks, pending, previewing: draftSuggestion !== undefined, onStopPreview: stopPreview } : null,
     );
-  }, [onPreview, previewDoc, marks, session.accepted.length, draftSuggestion, stopPreview]);
+  }, [onPreview, previewDoc, marks, pending, draftSuggestion, stopPreview]);
   useEffect(() => () => onPreview(null), [onPreview]);
 
   /* Leaving the editor with accepted, unsaved changes asks first (switching modes doesn't: nothing is lost). */
@@ -176,6 +206,11 @@ export function BaseTailoring({
           </Button>
         </div>
         <TailoredCopies copies={context.copies} />
+
+      <KnowSkillDialog term={knowTerm} resume={doc} onClose={() => setKnowTerm(null)} onAdd={addKnown} />
+      <p className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </p>
       </div>
     );
   }
@@ -265,9 +300,42 @@ export function BaseTailoring({
               headingLevel={3}
               hideScore
               onAdd={onAddSkill}
+              onKnow={setKnowTerm}
+              addedByYou={addedByYou}
               className="border-0 p-0 shadow-none sm:p-0"
             />
           </Fold>
+
+          {session.userSkills.length > 0 ? (
+            <section aria-labelledby={`${ids}-yours`} className="flex flex-col gap-3">
+              <h2 id={`${ids}-yours`} className="font-heading text-lg font-bold">
+                Added by you
+              </h2>
+              <ul className="flex flex-col gap-3">
+                {session.userSkills.map((u) => (
+                  <li key={u.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">
+                        <UserCheckIcon className="size-3.5" aria-hidden />
+                        Added by you
+                      </span>
+                      <span className="font-medium">{u.term}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {USER_SKILL_LEVEL_LABEL[u.level]} · {userSkillPlace(doc, u)}
+                      </span>
+                    </div>
+                    {u.entry ? <p className="text-sm break-words">{cleanUserLine(u.entry.line)}</p> : null}
+                    {skipped.has(u.id) ? (
+                      <p className="text-sm text-muted-foreground">That entry is no longer in your resume, so this isn&apos;t in the copy.</p>
+                    ) : null}
+                    <Button variant="ghost" size="sm" className="self-start" onClick={() => t.removeUserSkill(u.id)}>
+                      Remove<span className="sr-only"> {u.term}</span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           {low ? (
             <p className="flex items-start gap-3 rounded-xl bg-highlight p-4 text-sm text-highlight-foreground">
@@ -288,7 +356,7 @@ export function BaseTailoring({
                 </p>
               </div>
               <TailorCards
-                base={doc}
+                base={start}
                 tailored={built.resume}
                 skipped={built.skipped}
                 suggestions={ownProposals.suggestions}
@@ -346,7 +414,7 @@ export function BaseTailoring({
         </AlertDialogContent>
       </AlertDialog>
 
-      {match && ownProposals && built && baseMatch && tailoredMatch ? (
+      {match && built && baseMatch && tailoredMatch ? (
         <SaveTailored
           base={doc}
           tailored={built.resume}
