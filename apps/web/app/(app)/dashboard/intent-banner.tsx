@@ -11,7 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 const COPY: Record<LandingChoice["intent"], { title: string; body: string }> = {
   optimize: {
     title: "Let's optimize your resume for a job",
-    body: "Start by importing your resume. For your privacy, nothing you added before signing up was uploaded, so add it again here. Matching it to a job description is coming soon.",
+    body: "Start by importing your resume. For your privacy, nothing you added before signing up was uploaded, so add it again here. Then open Tailoring to check your job match and save a tailored copy.",
   },
   edit: {
     title: "Let's improve your resume",

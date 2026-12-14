@@ -108,7 +108,7 @@ export function Audience() {
 
 const STEPS: { icon: LucideIcon; title: string; body: string }[] = [
   { icon: PencilLineIcon, title: "Add your details", body: "Start fresh or bring your current resume. Guided sections make it quick." },
-  { icon: SparklesIcon, title: "Tailor it to the role", body: "Paste a job description to see what to highlight. AI suggestions are coming soon." },
+  { icon: SparklesIcon, title: "Tailor it to the role", body: "Check your match for free within daily limits. Requesting AI suggestions uses one tailoring from your monthly allowance." },
   { icon: DownloadIcon, title: "Download and apply", body: "Export a clean, ATS-friendly PDF and start applying with confidence." },
 ];
 
@@ -150,7 +150,7 @@ export function HowItWorks() {
 
 /* ---------------------------------------------------------------- Features */
 
-const FEATURES: { icon: LucideIcon; title: string; body: string; soon?: boolean }[] = [
+const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: BadgeCheckIcon,
     title: "ATS-friendly templates",
@@ -160,7 +160,6 @@ const FEATURES: { icon: LucideIcon; title: string; body: string; soon?: boolean 
     icon: TargetIcon,
     title: "Job-description matching",
     body: "Compare your resume with a job description to see which skills and keywords to bring forward.",
-    soon: true,
   },
   {
     icon: BriefcaseIcon,
@@ -171,7 +170,6 @@ const FEATURES: { icon: LucideIcon; title: string; body: string; soon?: boolean 
     icon: FileSearchIcon,
     title: "PDF download",
     body: "Export a crisp PDF that looks the same on every device and recruiter's screen.",
-    soon: true,
   },
 ];
 
@@ -188,7 +186,7 @@ export function Features() {
           />
         </Reveal>
         <StaggerList inView className="grid gap-4 sm:grid-cols-2">
-          {FEATURES.map(({ icon: Icon, title, body, soon }) => (
+          {FEATURES.map(({ icon: Icon, title, body }) => (
             <StaggerItem key={title} className="flex gap-4 rounded-xl border bg-card p-6 shadow-sm">
               <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
                 <Icon className="size-5" aria-hidden />
@@ -196,11 +194,6 @@ export function Features() {
               <div className="flex flex-col gap-1.5">
                 <h3 className="flex flex-wrap items-center gap-2 font-heading text-lg font-semibold">
                   {title}
-                  {soon ? (
-                    <span className="rounded-full bg-highlight px-2 py-0.5 text-xs font-semibold text-highlight-foreground">
-                      Coming soon
-                    </span>
-                  ) : null}
                 </h3>
                 <p className="text-muted-foreground">{body}</p>
               </div>
