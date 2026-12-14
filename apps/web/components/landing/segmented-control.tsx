@@ -16,7 +16,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   className,
-  stackOnMobile = false,
+  stacked = false,
 }: {
   name: string;
   legend: string;
@@ -24,8 +24,8 @@ export function SegmentedControl<T extends string>({
   value: T;
   onChange: (value: T) => void;
   className?: string;
-  /** Stack options vertically below `sm` (for long labels). */
-  stackOnMobile?: boolean;
+  /** Stack options vertically (for long labels). */
+  stacked?: boolean;
 }) {
   const id = useId();
   return (
@@ -33,8 +33,8 @@ export function SegmentedControl<T extends string>({
       <legend className="sr-only">{legend}</legend>
       <div
         className={cn(
-          "grid gap-1 rounded-xl bg-muted p-1",
-          stackOnMobile ? "grid-cols-1 sm:auto-cols-fr sm:grid-flow-col" : "auto-cols-fr grid-flow-col",
+          "grid gap-2 rounded-xl bg-muted p-1",
+          stacked ? "grid-cols-1" : "auto-cols-fr grid-flow-col",
         )}
       >
         {options.map((option) => {
