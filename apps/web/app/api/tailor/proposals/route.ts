@@ -1,13 +1,15 @@
-import { TailorProposalsRequestSchema, type ProposalsStreamEvent } from "@jobtechuko/shared";
+import { applyUserSkills, TailorProposalsRequestSchema, type ProposalsStreamEvent } from "@jobtechuko/shared";
 import { jsonError, ndjsonResponse } from "@/lib/ndjson";
 import { readTailorRequest } from "@/lib/tailoring/request";
 import { loadJob, runTailoringProposals } from "@/lib/tailoring/run";
 
 /**
  * POST /api/tailor/proposals: "Tailor my resume" in the Tailoring mode (Step 2.5).
- * Body: { resumeId, jobId } (TailorProposalsRequestSchema): the user's own
- * saved resume (the page flushes nothing: the base isn't edited there) and a
- * job from the Match step.
+ * Body: { resumeId, jobId, userSkills? } (TailorProposalsRequestSchema): the
+ * user's own saved resume (the page flushes nothing: the base isn't edited
+ * there), a job from the Match step, and the skills the student added with
+ * "I know this" (validated: at most 20, 60 / 200 characters; this request
+ * only, never stored), which count as resume text for the AI and the filter.
  *
  * resumeTailoringTask, metered as tailoring (1 of the month's tailorings),
  * post-filtered (never-invent, never-drop, JD skills the resume lacks,
@@ -23,7 +25,7 @@ export async function POST(request: Request) {
   if (!job.ok) return jsonError(job.status, job.error);
   return ndjsonResponse<ProposalsStreamEvent>(async (send) => {
     const result = await runTailoringProposals({
-      resume: req.resume,
+      resume: applyUserSkills(req.resume, req.body.userSkills ?? []).resume,
       extraction: job.extraction,
       signal: request.signal,
       onStep: (step) => void send({ type: "progress", step }),

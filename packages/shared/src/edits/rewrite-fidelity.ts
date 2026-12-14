@@ -5,6 +5,7 @@ import { TECH_SHAPE, corpusHas, corpusOf, resumeCorpus } from "./never-invent";
 import { entryOf } from "./never-drop";
 import { PLACEHOLDER } from "./placeholders";
 import type { TextEditCore } from "./schema";
+import { withoutStatedOutcomes } from "./unverified-outcomes";
 import { IRREGULAR, contentKeys, words } from "./word-keys";
 
 /**
@@ -50,24 +51,32 @@ const isWholeResume = (edit: TextEditCore) => edit.target.section === "summary" 
 
 /** Checks one proposal; the first check that fails wins (in the order above). */
 export function checkRewriteFidelity(resume: Resume, edit: TextEditCore): FidelityResult {
-  if (edit.op === "remove" || LIST_TERM_FIELDS.has(edit.target.field)) return { ok: true };
-  const fail = (check: FidelityCheck, found: string[]): FidelityResult => ({ ok: false, check, found });
+  const [first] = allFidelityFailures(resume, edit);
+  return first ? { ok: false, ...first } : { ok: true };
+}
+
+/** Every fidelity check that fails, in order (each run on its own). */
+export function allFidelityFailures(resume: Resume, edit: TextEditCore): Array<{ check: FidelityCheck; found: string[] }> {
+  if (edit.op === "remove" || LIST_TERM_FIELDS.has(edit.target.field)) return [];
+  const out: Array<{ check: FidelityCheck; found: string[] }> = [];
+  const fail = (check: FidelityCheck, found: string[]) => {
+    if (found.length) out.push({ check, found });
+  };
   if (isWholeResume(edit)) {
-    const strong = unsupportedOwnership(edit.after, edit.op === "replace" ? edit.before : "", resumeCorpus(resume));
-    return strong.length ? fail("ownershipInflated", strong) : { ok: true };
+    fail("ownershipInflated", unsupportedOwnership(edit.after, edit.op === "replace" ? edit.before : "", resumeCorpus(resume)));
+    return out;
   }
   const entry = entryOf(resume, edit);
   const entryText = corpusOf(entry);
   const before = edit.op === "replace" ? edit.before : "";
-  const tools = toolsNotInEntry(resume, edit.after, entryText);
-  if (tools.length) return fail("toolNotInEntry", tools);
-  const ownership = unsupportedOwnership(edit.after, before, before);
-  if (ownership.length) return fail("ownershipInflated", ownership);
-  if (!before) return { ok: true };
+  fail("toolNotInEntry", toolsNotInEntry(resume, edit.after, entryText));
+  fail("ownershipInflated", unsupportedOwnership(edit.after, before, before));
+  if (!before) return out;
   const tense = tenseChange(before, edit.after, isCurrent(entry));
-  if (tense) return fail("tenseChanged", [tense]);
-  const activity = activityChanges(before, edit.after, entryText);
-  return activity.length ? fail("activityChanged", activity) : { ok: true };
+  fail("tenseChanged", tense ? [tense] : []);
+  // A restated result (", reducing execution time from 4 s to 300 ms") isn't new wording.
+  fail("activityChanged", activityChanges(before, withoutStatedOutcomes(edit.after, before), entryText));
+  return out;
 }
 
 // --- toolNotInEntry -------------------------------------------------------
@@ -103,20 +112,45 @@ export function toolsNotInEntry(resume: Resume, text: string, entryText: string)
 
 // --- activityChanged ------------------------------------------------------
 
-/** Generic action verbs (as keys): rewording them is fine, they don't name the activity. */
+/** Generic action and outcome verbs (as keys): rewording them is fine, they don't name the activity ("Cut" -> "Optimized"). */
 const FILLER = new Set(
   [
     "make", "do", "work", "help", "use", "utilize", "utilise", "create", "develop", "build", "write", "perform",
     "implement", "design", "feature", "involve", "part", "take", "assist", "contribute", "support", "participate",
-    "collaborate", "handle", "add", "successfully", "various", "several", "basic", "detailed", "key", "including",
+    "collaborate", "handle", "add", "cut", "reduce", "lower", "optimize", "optimise", "improve", "enhance", "increase", "boost", "successfully", "various", "several", "basic", "detailed", "key", "including",
   ].flatMap((w) => contentKeys(`${w} ${w}s ${w}ed ${w}d ${w}ing ${w.replace(/e$/, "")}ing`)),
 );
 
 const MIN_KEPT = 0.6;
 const MAX_ADDED = 2;
 
-/** What the rewrite lost or added: empty when it keeps the activity. */
+/**
+ * Trailing -ing clauses ("…, creating reusable components for responsive
+ * interfaces"; also after ";" or a dash, or "by" / "while" + -ing). Stated
+ * outcome clauses were already taken out (withoutStatedOutcomes) or cut
+ * (trimUnverifiedOutcome).
+ */
+const ING_CLAUSE = /(?:[,;]|\s[-–—]|\s(?:by|while|thereby))\s+([a-z]+ing\b[^,;]*)/gi;
+
+export function addedClauses(before: string, after: string, entryText: string): string[] {
+  const known = new Set([...contentKeys(before), ...contentKeys(entryText)]);
+  const found: string[] = [];
+  for (const m of after.replace(PLACEHOLDER, " ").matchAll(ING_CLAUSE)) {
+    const clause = m[1]!.trim();
+    const missing = contentKeys(clause).filter((k) => !FILLER.has(k) && !known.has(k));
+    if (missing.length > 0) found.push(`+clause: ${clause}`);
+  }
+  return found;
+}
+
+/**
+ * What the rewrite lost or added: empty when it keeps the activity. An added
+ * -ing clause must be backed by this entry word for word (any content word
+ * neither `before` nor the entry has fails it), however few words it adds.
+ */
 export function activityChanges(before: string, after: string, entryText: string): string[] {
+  const clauses = addedClauses(before, after, entryText);
+  if (clauses.length > 0) return clauses;
   const beforeKeys = new Set(contentKeys(before).filter((k) => !FILLER.has(k)));
   const afterKeys = new Set(contentKeys(after).filter((k) => !FILLER.has(k)));
   const known = new Set([...beforeKeys, ...contentKeys(entryText)]);

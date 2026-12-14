@@ -16,4 +16,4 @@ export const RESUME_LIST_SELECT =
 export const BASE_RESUME_REF_SELECT = "id, title, content_hash" as const;
 
 /** A base resume's tailored copies, for the editor's Tailoring mode. Never `data`. */
-export const TAILORED_COPIES_SELECT = "id, title, updated_at, tailoring, job:jobs(title, company)" as const;
+export const TAILORED_COPIES_SELECT = "id, title, updated_at, tailoring, job_id, job:jobs(title, company)" as const;

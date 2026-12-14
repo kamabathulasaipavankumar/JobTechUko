@@ -26,6 +26,13 @@ function ProjectFields({ index }: { index: number }) {
         maxLength={100}
         placeholder="CampusConnect"
       />
+      <TextField
+        name={`${base}.organization`}
+        label="Organization"
+        optional
+        maxLength={150}
+        placeholder="Company, lab or club"
+      />
       <TextField name={`${base}.role`} label="Your role" optional maxLength={100} placeholder="Team lead, backend" />
       <div className="col-span-full">
         <TextareaField

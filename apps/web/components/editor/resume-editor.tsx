@@ -11,6 +11,7 @@ import {
   type Resume,
   type ResumeStyle,
   type StoredAnalysis,
+  type ResumeEdit,
   type StoredSuggestion,
   type TargetLike,
   type TemplateId,
@@ -368,6 +369,24 @@ export function ResumeEditor({
     [announce, applyEdits, doUndo],
   );
 
+  /** "I know this" with "Also add to my base resume": the student's own skill, written like any change (B1, one undo step). */
+  const addToBase = useCallback(
+    (edits: ResumeEdit[], label: string) => {
+      const outcome = applyEdits(edits, label);
+      if (!outcome.ok) {
+        toast.error(
+          outcome.kind === "blocked"
+            ? `Fix the highlighted fields in ${outcome.sections.join(" and ")} first. It's in your tailored copy.`
+            : "Couldn't add it to your base resume. It's in your tailored copy.",
+        );
+        return false;
+      }
+      toast.success("Added to your base resume", { duration: 8000, action: { label: "Undo", onClick: () => doUndo() } });
+      return true;
+    },
+    [applyEdits, doUndo],
+  );
+
   // A click on a draft in the preview opens that suggestion's editor (Analysis mode).
   const [editRequest, setEditRequest] = useState<{ id: string; n: number } | null>(null);
   const onDraftClick = useCallback(
@@ -695,6 +714,7 @@ export function ResumeEditor({
                     onPreview={setTailorPreview}
                     onHighlight={onHighlight}
                     onShowInPreview={showInPreview}
+                    onAddToBase={addToBase}
                   />
                 ) : (
                   <ComingSoonMode />

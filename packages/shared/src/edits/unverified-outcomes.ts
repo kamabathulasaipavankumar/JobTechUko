@@ -24,7 +24,10 @@ import type { TextEditCore } from "./schema";
  * A clause is kept when the source already states that outcome: a verb of the
  * same family appears in it, every key content word of the clause does too
  * ("reduced load time" supports ", reducing load time by [X]%"), and so does
- * every number. A number alone never supports a clause: ", enhancing
+ * every number; or it restates a measured change of the source with a verb
+ * of the same family (", reducing execution time from 4 s to 300 ms" from
+ * "Cut a slow report query from 4s to 300ms"; number and unit compare with
+ * or without a space). A number alone never supports a clause: ", enhancing
  * accessibility for 40 agents" is cut from "… used by 40 agents". The source
  * is the text being rewritten (one bullet or description, not the other
  * bullets of the entry); for the summary and headline, which sum up the whole
@@ -83,8 +86,38 @@ function contentWords(text: string): string[] {
     .filter((w) => w.length > 1 && !STOPWORDS.has(w) && !/^\d/.test(w));
 }
 
+/** "4 s" -> "4s", "300 ms" -> "300ms", "40 %" -> "40%": a number and its unit compare the same either way. */
+export function joinNumberUnits(text: string): string {
+  return text
+    .replace(/(\d)\s+(%)/g, "$1$2")
+    .replace(/(\d)\s+(ms|s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|days?|x|kb|mb|gb|tb|k)\b/gi, "$1$2");
+}
+
+const QUANTITY = String.raw`\d+(?:[.,]\d+)*[a-z%]*`;
+const CHANGE = new RegExp(`from\\s+(${QUANTITY})\\s+to\\s+(${QUANTITY})`, "gi");
+
+/** The "from X to Y" measurements in `text`, units joined ("from 4 s to 300 ms" -> "4s>300ms"). */
+function changes(text: string): Set<string> {
+  return new Set([...joinNumberUnits(text).toLowerCase().matchAll(CHANGE)].map((m) => `${m[1]}>${m[2]}`));
+}
+
+/**
+ * The clause restates a measured change the source gives, with a verb of the
+ * same family: ", reducing execution time from 4 s to 300 ms" from "Cut a
+ * slow report query from 4s to 300ms". The same numbers in the same order;
+ * a bare number ("for 40 agents") is never a measurement.
+ */
+function restatesChange(clause: string, source: string): boolean {
+  const own = changes(clause);
+  if (own.size === 0) return false;
+  const stated = changes(source);
+  return [...own].every((c) => stated.has(c));
+}
+
 /** Does `source` (the original entry, lowercased) already state this clause's outcome? */
 function isStated(verb: string, clause: string, source: string): boolean {
+  const family = VERB_FAMILIES.find((re) => re.test(verb.toLowerCase()));
+  if (family && family.test(source) && restatesChange(clause, source)) return true;
   const known = new Set(contentWords(source).map(wordKey));
   const words = contentWords(clause);
   const numbers = (clause.replace(PLACEHOLDER, " ").match(NUMBER) ?? []).map((n) => n.replace(/,/g, ""));
@@ -94,7 +127,6 @@ function isStated(verb: string, clause: string, source: string): boolean {
   if (!numbers.every((n) => sourceNumbers.has(n))) return false;
   if (words.length > 0 ? !words.every((w) => known.has(wordKey(w))) : numbers.length === 0) return false;
   if (/^(?:resulting in|leading to|resulted in|results in|leads to|led to)$/i.test(verb)) return true;
-  const family = VERB_FAMILIES.find((re) => re.test(verb.toLowerCase()));
   return family ? family.test(source) : false;
 }
 
@@ -117,6 +149,31 @@ function cutSentence(sentence: string, source: string): { text: string; cut: boo
     return { text: `${kept}${end.trim()}`, cut: true };
   }
   return { text: sentence, cut: false };
+}
+
+/**
+ * `text` without the outcome clauses its source states (", reducing execution
+ * time from 4 s to 300 ms"): what is left is the rewrite's own wording, for
+ * the activity check, which shouldn't count a restated result as new words.
+ */
+export function withoutStatedOutcomes(text: string, source: string): string {
+  const lowerSource = source.toLowerCase();
+  return text
+    .split(/(?<=[.!?])\s+(?=[A-Z[])/)
+    .map((sentence) => {
+      const end = sentence.match(/[.!?]+\s*$/)?.[0] ?? "";
+      let body = sentence.slice(0, sentence.length - end.length);
+      const matches = [...body.matchAll(OUTCOME_CLAUSE)].filter((m) => m.index > 0);
+      // Last first, so earlier indexes stay valid.
+      for (const [i, match] of [...matches.entries()].reverse()) {
+        const verb = (match[1] ?? match[2] ?? match[3] ?? match[4] ?? "").replace(/\s+/g, " ");
+        const stop = matches[i + 1]?.index ?? body.length;
+        const clause = body.slice(match.index + match[0].length, stop);
+        if (isStated(verb, clause, lowerSource)) body = body.slice(0, match.index) + body.slice(stop);
+      }
+      return body + end;
+    })
+    .join(" ");
 }
 
 /** Cuts every unverified trailing outcome clause in `text`, sentence by sentence. `source` is the original entry. */

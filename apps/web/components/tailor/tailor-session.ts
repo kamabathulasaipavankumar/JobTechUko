@@ -4,6 +4,7 @@ import {
   StoredSuggestionSchema,
   TAILOR_MAX_PROPOSALS,
   TailorJobSchema,
+  UserSkillsSchema,
 } from "@jobtechuko/shared";
 import { z } from "zod";
 
@@ -36,6 +37,8 @@ export const TailorSessionSchema = z.object({
     .nullable(),
   accepted: z.array(z.object({ id: z.string().max(20), text: z.string().max(2_000).optional() })).max(TAILOR_MAX_PROPOSALS),
   declined: z.array(z.string().max(20)).max(TAILOR_MAX_PROPOSALS),
+  /** "I know this": the student's own skills for this session (older sessions have none). */
+  userSkills: UserSkillsSchema.default([]),
 });
 export type TailorSession = z.infer<typeof TailorSessionSchema>;
 
@@ -47,6 +50,7 @@ export const emptySession = (input?: Partial<TailorSession["input"]>): TailorSes
   proposals: null,
   accepted: [],
   declined: [],
+  userSkills: [],
 });
 
 /** New key (not one of the kept `resumora:` ones): per user and base resume. */

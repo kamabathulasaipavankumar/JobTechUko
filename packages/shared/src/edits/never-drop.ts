@@ -42,6 +42,7 @@ export function resumeTerms(resume: Resume): string[] {
     ...resume.skills.flatMap((group) => group.skills),
     ...resume.projects.flatMap((project) => project.techStack),
     ...resume.experience.map((item) => item.organization),
+    ...resume.projects.map((item) => item.organization ?? ""),
     ...resume.education.flatMap((item) => [item.institution, item.boardOrUniversity ?? ""]),
     ...resume.certifications.map((item) => item.issuer ?? ""),
     ...[...resume.achievements, ...resume.positionsOfResponsibility, ...resume.extracurriculars].map(

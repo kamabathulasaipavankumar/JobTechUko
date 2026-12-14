@@ -4,6 +4,7 @@ import { EditTargetSchema } from "../edits/schema";
 import { AnalysisStepSchema } from "../ai/analysis-stream";
 import { ResumeIdSchema } from "../schemas/resume-record";
 import { JobExtractionSchema, JobInputSchema } from "./job";
+import { UserSkillsSchema } from "./user-skills";
 
 /**
  * The Tailor page's two routes answer with NDJSON, like the analysis route:
@@ -22,7 +23,12 @@ export const TailorMatchRequestSchema = JobInputSchema.extend({ resumeId: Resume
 export type TailorMatchRequest = z.input<typeof TailorMatchRequestSchema>;
 
 /** POST /api/tailor/proposals */
-export const TailorProposalsRequestSchema = z.object({ resumeId: ResumeIdSchema, jobId: z.uuid() });
+export const TailorProposalsRequestSchema = z.object({
+  resumeId: ResumeIdSchema,
+  jobId: z.uuid(),
+  /** "I know this": the student's own skills, treated as resume text for this tailoring (session only). */
+  userSkills: UserSkillsSchema.optional(),
+});
 export type TailorProposalsRequest = z.input<typeof TailorProposalsRequestSchema>;
 
 /** The job as the Tailor page shows it. */
@@ -57,9 +63,18 @@ export const TAILOR_MAX_PROPOSALS = 30;
  * proposal the filter removed, with the check and the terms that caused it,
  * so a too-strict filter can be seen. Content: never logged or stored.
  */
-export const RejectedProposalSchema = z.object({
+const FailedCheckSchema = z.object({
   reason: z.enum(DROP_REASONS),
   terms: z.array(z.string().max(600)).max(20),
+});
+export const RejectedProposalSchema = z.object({
+  /** The first check that failed (what the counts record). */
+  reason: z.enum(DROP_REASONS),
+  terms: z.array(z.string().max(600)).max(20),
+  /** Every check that fails on this proposal, the first one included. */
+  checks: z.array(FailedCheckSchema).max(20).default([]),
+  /** 1: the model's first answer; 2: its repair, rejected again. */
+  round: z.union([z.literal(1), z.literal(2)]).default(1),
   op: z.string().max(20),
   target: EditTargetSchema,
   before: z.string().max(600).nullable(),

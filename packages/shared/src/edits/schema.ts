@@ -66,6 +66,14 @@ const removeEdit = z.object({ op: z.literal("remove"), target: EditTargetSchema,
 // 400: every skills group's skills in one reorder (14 groups of 25 is the schema's most).
 const order = z.array(z.string().trim().min(1).max(600)).min(2).max(400);
 const reorderEdit = z.object({ op: z.literal("reorder"), target: EditTargetSchema, before: order, after: order, reason });
+/**
+ * `rename` (code-made by tailoring, never by a model): skills spelled the
+ * job's way ("HTML" -> "HTML5"). `before[i]` becomes `after[i]` wherever it
+ * is in the skills groups (`skills.skills` without an itemId); each pair must
+ * be the same skill (`isSameSkillSpelling`), checked on apply.
+ */
+const renames = z.array(z.string().trim().min(1).max(100)).min(1).max(50);
+const renameEdit = z.object({ op: z.literal("rename"), target: EditTargetSchema, before: renames, after: renames, reason });
 
 /**
  * The three text operations, without the proposal id (what a model may produce):
@@ -76,16 +84,17 @@ const reorderEdit = z.object({ op: z.literal("reorder"), target: EditTargetSchem
 export const TextEditCoreSchema = z.discriminatedUnion("op", [replaceEdit, addEdit, removeEdit]);
 export type TextEditCore = z.infer<typeof TextEditCoreSchema>;
 
-/** Every operation: the text ones plus `reorder` (code-made, see REORDERABLE_FIELDS). */
-export const EditCoreSchema = z.discriminatedUnion("op", [replaceEdit, addEdit, removeEdit, reorderEdit]);
+/** Every operation: the text ones plus `reorder` (code-made, see REORDERABLE_FIELDS) and `rename` (code-made). */
+export const EditCoreSchema = z.discriminatedUnion("op", [replaceEdit, addEdit, removeEdit, reorderEdit, renameEdit]);
 export type EditCore = z.infer<typeof EditCoreSchema>;
 export type ReorderEdit = z.infer<typeof reorderEdit> & { id: string };
+export type RenameEdit = z.infer<typeof renameEdit> & { id: string };
 
 export const ResumeEditSchema = z.intersection(EditCoreSchema, z.object({ id: z.string().min(1).max(40) }));
 export type ResumeEdit = z.infer<typeof ResumeEditSchema>;
 export type TextResumeEdit = TextEditCore & { id: string };
 
-/** Is this a text edit (not a reorder)? */
-export function isTextEdit<E extends { op: string }>(edit: E): edit is Exclude<E, { op: "reorder" }> {
-  return edit.op !== "reorder";
+/** Is this a text edit (not a reorder or rename)? */
+export function isTextEdit<E extends { op: string }>(edit: E): edit is Exclude<E, { op: "reorder" | "rename" }> {
+  return edit.op !== "reorder" && edit.op !== "rename";
 }

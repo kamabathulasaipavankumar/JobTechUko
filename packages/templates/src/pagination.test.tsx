@@ -154,7 +154,7 @@ describe.each(TEMPLATE_IDS)("%s template: blocks (HTML)", (id) => {
     for (const entry of [...r.education, ...r.experience, ...r.projects]) {
       const bullets = "highlights" in entry ? entry.highlights : entry.bullets;
       if (bullets.length === 0) continue;
-      const title = "institution" in entry ? entry.institution : "organization" in entry ? entry.organization : entry.name;
+      const title = "institution" in entry ? entry.institution : "type" in entry ? entry.organization : entry.name;
       expect(blockText(html.indexOf(title)), title).toContain(bullets[0]!.replace(/&/g, "&amp;"));
     }
   });
@@ -199,7 +199,7 @@ describe.each(TEMPLATE_IDS)("%s template: multi-page PDF", (id) => {
     // An entry's title and date line always shares its page with its first bullet.
     for (const entry of [...r.experience, ...r.projects]) {
       if (entry.bullets.length === 0) continue;
-      const title = "role" in entry && "organization" in entry ? entry.organization : entry.name;
+      const title = "type" in entry ? entry.organization : entry.name;
       const first = entry.bullets[0]!.slice(0, 40);
       const titlePage = pageOf(pages, title);
       expect(titlePage, title).toBeGreaterThanOrEqual(0);
@@ -236,7 +236,7 @@ describe.each(TEMPLATE_IDS)("%s template: multi-page PDF", (id) => {
         ),
       );
       for (const entry of [...r.experience, ...r.projects]) {
-        const title = "organization" in entry ? entry.organization : entry.name;
+        const title = "type" in entry ? entry.organization : entry.name;
         const titlePage = pageOf(pages, title);
         expect(pages[titlePage]!.some((l) => l.text.includes(entry.bullets[0]!.slice(0, 40))), `summary ${chars}: ${title}`).toBe(true);
       }

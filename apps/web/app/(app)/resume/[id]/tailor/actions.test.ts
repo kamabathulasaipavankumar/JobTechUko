@@ -84,6 +84,31 @@ describe("createTailoredResume", () => {
     expect(row.tailoring.matchAfter).toBe(row.tailoring.matchBefore); // unchanged document, same score
   });
 
+  it("keeps the student's own skills (\"Added by you\") on the copy's tailoring metadata, within the 8 KB cap", async () => {
+    const docker = { id: "u1", term: "Docker", level: "familiar" as const, entry: null };
+    fake.respond({ data: { id: "copy-id" } }, {});
+    await createTailoredResume({ baseId: BASE, jobId: JOB, data: base, userAdded: [docker] });
+    const [row] = fake.op(fake.queries[0], "insert") as [{ tailoring: { userAdded?: unknown[] } }];
+    expect(row.tailoring.userAdded).toEqual([docker]);
+
+    // 20 long lines would pass 8 KB: the lines are cut, the skills kept.
+    fake.reset();
+    fake.respond({ data: { id: "copy-id" } }, {});
+    const long = Array.from({ length: 20 }, (_, i) => ({
+      id: `u${i}`,
+      term: `Skill number ${i} ${"x".repeat(40)}`,
+      level: "working" as const,
+      entry: { section: "projects" as const, itemId: "p".repeat(100), line: "y".repeat(200) },
+    }));
+    await createTailoredResume({ baseId: BASE, jobId: JOB, data: base, userAdded: long });
+    const [big] = fake.op(fake.queries[0], "insert") as [{ tailoring: Record<string, unknown> & { userAdded?: Array<{ term: string }> } }];
+    expect(new TextEncoder().encode(JSON.stringify(big.tailoring)).length).toBeLessThanOrEqual(8_000);
+    expect(big.tailoring.userAdded?.map((u) => u.term)).toEqual(long.map((u) => u.term));
+
+    // More than 20, or a too-long skill: refused like any invalid input.
+    expect((await createTailoredResume({ baseId: BASE, jobId: JOB, data: base, userAdded: [...long, docker] })).ok).toBe(false);
+  });
+
   it("refuses an invalid document before any query", async () => {
     const result = await createTailoredResume({ baseId: BASE, jobId: JOB, data: { ...base, personal: { ...base.personal, email: "" } } });
     expect(result.ok).toBe(false);

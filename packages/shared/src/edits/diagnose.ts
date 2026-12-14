@@ -1,5 +1,6 @@
 import type { Resume } from "../schemas/resume";
 import { applyResumeEdits, editStatus, sameText } from "./apply";
+import { checkRename, isRenameTarget } from "./rename";
 import { isPermutation, isReorderable, reorderList, sameSequence } from "./reorder";
 import { ADD_ONLY_FIELDS, EDITABLE_FIELDS, SINGLE_VALUE_SECTIONS, type ResumeEdit } from "./schema";
 
@@ -51,6 +52,15 @@ type Plain = Record<string, unknown>;
  * Order: section/field, item, list position, current text, already applied, result.
  */
 export function diagnoseEdit(resume: Resume, edit: ResumeEdit): InvalidTargetReason | null {
+  if (edit.op === "rename") {
+    if (!isRenameTarget(edit.target)) return "fieldNotEditable";
+    const status = editStatus(resume, edit);
+    if (status === "applied") return "alreadyApplied";
+    const check = checkRename(resume as unknown as Plain, edit.target, edit.before, edit.after);
+    if (check === "invalid") return "invalidShape";
+    if (check !== "ok") return "beforeMismatch";
+    return applyResumeEdits(resume, [edit]).ok ? null : "invalidResult";
+  }
   if (edit.op === "reorder") {
     if (!isReorderable(edit.target.section, edit.target.field)) return "fieldNotEditable";
     const list = reorderList(resume as unknown as Plain, edit.target);
@@ -98,7 +108,7 @@ export function diagnoseEdit(resume: Resume, edit: ResumeEdit): InvalidTargetRea
  * `add` has no `before`, so it can't be resolved this way.
  */
 export function resolveEditItem<E extends ResumeEdit>(resume: Resume, edit: E): E {
-  if (edit.op === "reorder") return edit;
+  if (edit.op === "reorder" || edit.op === "rename") return edit;
   const { section, itemId, field } = edit.target;
   if (SINGLE_VALUE_SECTIONS.includes(section)) {
     if (!itemId) return edit;

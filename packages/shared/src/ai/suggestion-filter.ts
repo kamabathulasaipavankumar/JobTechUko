@@ -1,12 +1,12 @@
 import { applyResumeEdits, editStatus } from "../edits/apply";
 import { diagnoseEdit, emptyInvalidTargetCounts, resolveEditItem, type InvalidTargetCounts } from "../edits/diagnose";
-import { normalizeDashes } from "../edits/dashes";
+import { normalizeDashes, plainVerbs } from "../edits/dashes";
 import { sameText } from "../edits/same-text";
 import { checkNeverDrop } from "../edits/never-drop";
 import { checkNeverInvent, emptyNeverInventCounts, type NeverInventCheck, type NeverInventCounts } from "../edits/never-invent";
 import { isAddedItem, isBadRewrite } from "../edits/rewrite-rules";
 import type { EditTarget, TextResumeEdit } from "../edits/schema";
-import { checkRewriteFidelity } from "../edits/rewrite-fidelity";
+import { allFidelityFailures, checkRewriteFidelity } from "../edits/rewrite-fidelity";
 import { checkUnverifiedClaims } from "../edits/unverified-claims";
 import { trimUnverifiedOutcome } from "../edits/unverified-outcomes";
 import type { Resume } from "../schemas/resume";
@@ -34,6 +34,8 @@ type TextSuggestion = TextResumeEdit & { priority?: SuggestionPriority };
 export type FilterOptions = {
   /** A reason, or a reason with the terms that caused it (for the rejected list). */
   extraCheck?: (resume: Resume, edit: TextResumeEdit) => DropReason | ExtraDrop | null;
+  /** Every failing extra check (for the rejected list); defaults to extraCheck's one. */
+  extraChecks?: (resume: Resume, edit: TextResumeEdit) => ExtraDrop[];
   allow?: (edit: TextResumeEdit) => string | undefined;
   /** never-drop: another spelling of a term counts as keeping it (tailoring: TERM_ALIASES). */
   sameTerm?: (term: string, entry: string) => boolean;
@@ -49,7 +51,10 @@ export type ExtraDrop = { reason: DropReason; terms: string[] };
 
 /** A proposal the filter removed, with why (collectRejected only). */
 export type RejectedProposal = {
+  /** The first check that failed: the one the counts record. */
   reason: DropReason;
+  /** Every check that fails on this proposal (the first included), so a false class shows up even behind another. */
+  checks: ExtraDrop[];
   /** What the check found: the invented or dropped terms, the praise word, the JD skill, the invalid-target kind. */
   terms: string[];
   op: string;
@@ -106,9 +111,12 @@ export function filterSuggestions(resume: Resume, suggestions: readonly Analysis
       if (invalid) invalidTargets[invalid]++;
       for (const check of checks) neverInventChecks[check]++;
       if (options.collectRejected) {
+        const first = { reason, terms: invalid ? [invalid] : [...terms] };
+        const others = reason === "invalidTarget" || reason === "duplicate" ? [] : failingChecks(resume, edit, options).filter((c) => c.reason !== reason);
         rejected.push({
           reason,
-          terms: invalid ? [invalid] : [...terms],
+          checks: [first, ...others],
+          terms: first.terms,
           op: edit.op,
           target: edit.target,
           before: typeof edit.before === "string" ? edit.before : null,
@@ -136,7 +144,7 @@ export function filterSuggestions(resume: Resume, suggestions: readonly Analysis
   reasons.overLimit += capped.length - shown.size;
   const final: StoredSuggestion[] = kept.filter((k) => shown.has(k));
   if (options.collectRejected) {
-    for (const k of kept) if (!shown.has(k)) rejected.push({ reason: "overLimit", terms: [], op: k.op, target: k.target, before: k.before ?? null, after: k.after ?? null });
+    for (const k of kept) if (!shown.has(k)) rejected.push({ reason: "overLimit", checks: [{ reason: "overLimit", terms: [] }], terms: [], op: k.op, target: k.target, before: k.before ?? null, after: k.after ?? null });
   }
   return { kept: final, dropped: suggestions.length - final.length, reasons, invalidTargets, neverInventChecks, rejected };
 }
@@ -146,7 +154,7 @@ const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
 function withPlainDashes(s: AnalysisSuggestion): AnalysisSuggestion {
   const out: Record<string, unknown> = { ...s };
   if (typeof s.before === "string") out.before = normalizeDashes(s.before);
-  if (typeof s.after === "string") out.after = normalizeDashes(s.after);
+  if (typeof s.after === "string") out.after = plainVerbs(normalizeDashes(s.after), s.before);
   return out as AnalysisSuggestion;
 }
 
@@ -169,6 +177,33 @@ function dropReason(resume: Resume, edit: TextResumeEdit, duplicate: boolean, op
   if (!fidelity.ok) return drop(fidelity.check, [], fidelity.found);
   // Last, so a bad proposal is counted under its real problem, not as a repeat.
   return drop(duplicate ? "duplicate" : null);
+}
+
+/**
+ * Every check that fails on one proposal, each run on its own (the filter
+ * itself stops at the first). For the rejected list only (dev server, eval).
+ */
+export function failingChecks(resume: Resume, edit: TextResumeEdit, options: FilterOptions = {}): ExtraDrop[] {
+  const out: ExtraDrop[] = [];
+  const shape = shapeReason(resume, edit);
+  if (shape) return [{ reason: shape, terms: [] }];
+  const outcome = trimUnverifiedOutcome(resume, edit);
+  if (outcome.status !== "unchanged") out.push({ reason: "unverifiedOutcome", terms: [] });
+  const text = outcome.status === "cut" ? outcome.edit : edit;
+  const extras = options.extraChecks?.(resume, text) ?? [];
+  if (!options.extraChecks) {
+    const extra = options.extraCheck?.(resume, text);
+    if (extra) extras.push(typeof extra === "string" ? { reason: extra, terms: [] } : extra);
+  }
+  out.push(...extras);
+  const invent = checkNeverInvent(resume, text, { allow: options.allow?.(text) });
+  if (!invent.ok) out.push({ reason: invent.reason === "number" ? "neverInventNumber" : "neverInventTerm", terms: invent.found });
+  const claims = checkUnverifiedClaims(resume, text);
+  if (!claims.ok) out.push({ reason: "unverifiedClaim", terms: claims.found });
+  const kept = checkNeverDrop(resume, text, { sameTerm: options.sameTerm });
+  if (!kept.ok) out.push({ reason: "neverDrop", terms: kept.dropped });
+  out.push(...allFidelityFailures(resume, text).map((f) => ({ reason: f.check, terms: f.found })));
+  return out;
 }
 
 /** Target, then shape: an invalid target, an added line / item / section, a one-word rewrite. */

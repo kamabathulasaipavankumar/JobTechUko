@@ -19,9 +19,17 @@ const replace = (after: string, before = BULLET, itemId = "exp-1"): TextEditCore
 
 describe("filterSuggestions (server post-filter for AI proposals)", () => {
   it("keeps valid proposals and gives them stable ids", () => {
-    const { kept, dropped } = filterSuggestions(resume(), [replace("Developed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard, cutting load by [X]%.")]);
+    const { kept, dropped } = filterSuggestions(resume(), [replace("Developed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard used by [N] people.")]);
     expect(dropped).toBe(0);
     expect(kept).toEqual([expect.objectContaining({ id: "s1", op: "replace" })]);
+  });
+
+  it("says \"using\", never \"leveraging\", unless the student's own text does", async () => {
+    const { plainVerbs } = await import("../edits/dashes");
+    const { kept } = filterSuggestions(resume(), [replace("Developed 6 REST endpoints leveraging Node.js/Express for a UPI reconciliation dashboard.")]);
+    expect(kept[0]?.after).toBe("Developed 6 REST endpoints using Node.js/Express for a UPI reconciliation dashboard.");
+    expect(plainVerbs("Leveraged React; it leverages hooks to leverage state.", "Built it")).toBe("Used React; it uses hooks to use state.");
+    expect(plainVerbs("Leveraged React", "Leveraged React hooks")).toBe("Leveraged React");
   });
 
   it("drops invented facts, stale text, unknown targets and duplicates, and counts them by reason", () => {

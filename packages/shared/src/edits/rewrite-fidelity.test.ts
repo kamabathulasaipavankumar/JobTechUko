@@ -6,7 +6,7 @@ import { ResumeSchema, type Resume } from "../schemas/resume";
 import { postFilterTailoring } from "../tailoring/filter";
 import type { JobExtraction } from "../tailoring/job";
 import { emptyInvalidTargetCounts } from "./diagnose";
-import { activityChanges, checkRewriteFidelity, tenseChange, toolsNotInEntry, unsupportedOwnership } from "./rewrite-fidelity";
+import { activityChanges, allFidelityFailures, checkRewriteFidelity, tenseChange, toolsNotInEntry, unsupportedOwnership } from "./rewrite-fidelity";
 import type { EditTarget, TextResumeEdit } from "./schema";
 
 /**
@@ -137,6 +137,32 @@ describe("activityChanged: the rewrite keeps the original activity", () => {
   });
 });
 
+describe("activityChanged: an added -ing clause needs this entry's support", () => {
+  // A fictional PODBIC project (a podcast booking app): its own text never mentions reusable components.
+  const podbic = (bullets: string[], description?: string): Resume =>
+    ResumeSchema.parse({
+      ...sampleResume,
+      projects: [{ id: "proj-podbic", name: "PODBIC", description, techStack: ["React", "TypeScript"], bullets }],
+    });
+  const BEFORE = "Built the booking screens of PODBIC in React and TypeScript.";
+  const AFTER = "Built the booking screens of PODBIC in React and TypeScript, creating reusable components for responsive interfaces.";
+
+  it("rejects the clause when the entry doesn't support it", () => {
+    const r = podbic([BEFORE, "Added a calendar view for hosts."]);
+    expect(check(r, bullet(r, "projects", "proj-podbic", 0, AFTER))).toBe("activityChanged");
+    expect(activityChanges(BEFORE, AFTER, "Added a calendar view for hosts.")[0]).toBe(
+      "+clause: creating reusable components for responsive interfaces.",
+    );
+    // "by" / "while" + -ing, or after a dash, are clauses too.
+    expect(activityChanges(BEFORE, `${BEFORE.slice(0, -1)} by writing reusable components.`, "")).toEqual(["+clause: writing reusable components."]);
+  });
+
+  it("keeps it when the entry says so", () => {
+    const r = podbic([BEFORE, "Made the layout responsive for phones."], "Reusable components and interfaces for a podcast booking app.");
+    expect(check(r, bullet(r, "projects", "proj-podbic", 0, AFTER))).toBe("ok");
+  });
+});
+
 describe("ownershipInflated: modest stays modest; no designed / architected the source doesn't support", () => {
   it("rejects 'Worked on the order service' -> 'Developed the order service'", () => {
     const edit = bullet(backend, "experience", "exp-2", 0, "Developed the order service for a food-delivery app processing roughly 300 daily orders.");
@@ -209,5 +235,30 @@ describe("applies to analysis and tailoring alike", () => {
   it("keeps a faithful rewrite", () => {
     const edit = bullet(backend, "experience", "exp-1", 0, "Developed 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.");
     expect(filterSuggestions(backend, [edit]).kept).toHaveLength(1);
+  });
+});
+
+describe("the rejected list shows every failing check, not just the first", () => {
+  const wire = () => ({ discarded: emptyInvalidTargetCounts(), addedItems: 0, overLimit: 0 });
+  it("TypeScript moved onto the internship AND 'Designed' added: both are listed; the count records the first", () => {
+    const edit = bullet(backend, "experience", "exp-1", 0, "Designed and implemented 6 REST APIs using Node.js, Express, and TypeScript for a UPI reconciliation dashboard.");
+    expect(allFidelityFailures(backend, edit).map((f) => f.check)).toEqual(["toolNotInEntry", "ownershipInflated"]);
+    const result = postFilterAnalysis(backend, [edit], wire(), { collectRejected: true });
+    expect(result.dropReasons.toolNotInEntry).toBe(1);
+    expect(result.dropReasons.ownershipInflated).toBe(0);
+    expect(result.rejected[0]!.checks).toEqual([
+      { reason: "toolNotInEntry", terms: ["TypeScript"] },
+      { reason: "ownershipInflated", terms: ["designed"] },
+    ]);
+  });
+
+  it("tailoring adds its own checks to the list", () => {
+    const extraction: JobExtraction = {
+      isJobDescription: true, role: "Backend Developer", company: "Example Tech", seniority: "fresher",
+      mustHave: ["Node.js", "Docker"], niceToHave: [], responsibilities: [], keywords: [],
+    };
+    const edit = bullet(backend, "experience", "exp-1", 0, "Designed 6 REST endpoints in Node.js/Express and Docker for a UPI reconciliation dashboard.");
+    const result = postFilterTailoring(backend, [edit], wire(), extraction, { collectRejected: true });
+    expect(result.rejected[0]!.checks.map((c) => c.reason)).toEqual(["jdSkillNotInResume", "neverInventTerm", "toolNotInEntry", "ownershipInflated"]);
   });
 });

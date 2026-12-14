@@ -21,10 +21,10 @@ const REASON: Record<DropReason, string> = {
 };
 
 /**
- * DEV SERVER ONLY: the proposals the tailoring filter removed, with the check
- * and the terms that caused it, to spot false rejections. The route sends the
- * list only when NODE_ENV isn't "production", so this never renders for
- * students.
+ * DEV SERVER ONLY: the proposals the tailoring filter removed, with EVERY
+ * check that fails on each (the first is the one counted) and its terms, to
+ * spot false rejections. The route sends the list only when NODE_ENV isn't
+ * "production", so this never renders for students.
  */
 export function FilteredDebug({ debug }: { debug: ProposalsDebug | null }) {
   if (!debug || (debug.rejected.length === 0 && debug.wireDropped === 0)) return null;
@@ -37,10 +37,13 @@ export function FilteredDebug({ debug }: { debug: ProposalsDebug | null }) {
       <ol className="mt-3 flex list-decimal flex-col gap-3 pl-5">
         {debug.rejected.map((r, i) => (
           <li key={i} className="break-words">
-            <p>
-              <span className="font-semibold">{REASON[r.reason]}</span>
-              {r.terms.length > 0 ? <> · {r.terms.join(", ")}</> : null}
-            </p>
+            {r.round === 2 ? <p className="text-muted-foreground">Repair round, rejected again</p> : null}
+            {(r.checks.length > 0 ? r.checks : [{ reason: r.reason, terms: r.terms }]).map((c) => (
+              <p key={c.reason}>
+                <span className="font-semibold">{REASON[c.reason]}</span>
+                {c.terms.length > 0 ? <> · {c.terms.join(", ")}</> : null}
+              </p>
+            ))}
             <p className="text-muted-foreground">
               {r.op} {r.target.section}
               {r.target.itemId ? `:${r.target.itemId}` : ""}.{r.target.field}

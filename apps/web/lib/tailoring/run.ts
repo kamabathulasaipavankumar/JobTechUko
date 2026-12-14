@@ -1,5 +1,5 @@
 import "server-only";
-import { jobMatchTask, resumeTailoringTask, type TailoringTaskOutput } from "@jobtechuko/ai";
+import { jobMatchTask, resumeTailoringTask, tailorWithRepair, type TailoringTaskOutput } from "@jobtechuko/ai";
 import {
   type AnalysisStep,
   type DropReasons,
@@ -16,6 +16,7 @@ import {
   storedJobTitle,
   type StoredSuggestion,
   tailoringReorders,
+  tailoringWording,
   type TailorJob,
 } from "@jobtechuko/shared";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
@@ -180,22 +181,24 @@ export async function runTailoringProposals({
     const result = await runAi(resumeTailoringTask, { resume, extraction }, {
       signal,
       onProgress: (step) => onStep?.(step === "reserved" ? "started" : step === "answered" ? "answered" : "checked"),
-      postProcess: ({ suggestions, ...wire }: TailoringTaskOutput) => {
-        const filtered = postFilterTailoring(resume, suggestions, wire, extraction, { collectRejected: debug });
-        return { data: filtered, droppedSuggestions: filtered.droppedSuggestions };
+      // Filter, then ONE repair round for what the filter rejected (same reservation, never an extra tailoring).
+      postProcess: async (output: TailoringTaskOutput, { followUp }) => {
+        const repaired = await tailorWithRepair(resume, extraction, output, followUp, { collectRejected: debug });
+        return { data: repaired, droppedSuggestions: repaired.final.droppedSuggestions };
       },
     });
-    const { suggestions, dropReasons, droppedSuggestions, invalidTargets, neverInventChecks, rejected } = result.data;
+    const { final, repair, rejectedRepairs } = result.data;
+    const { suggestions, dropReasons, droppedSuggestions, invalidTargets, neverInventChecks, rejected } = final;
     // Counts only, never content.
-    if (droppedSuggestions || dropReasons.unverifiedOutcome) {
-      console.info("tailoring dropped suggestions", dropReasons, "invalid targets", invalidTargets, "never-invent checks", neverInventChecks);
+    if (droppedSuggestions || dropReasons.unverifiedOutcome || repair.sent) {
+      console.info("tailoring dropped suggestions", dropReasons, "invalid targets", invalidTargets, "never-invent checks", neverInventChecks, "repair", repair);
     }
     return {
       ok: true,
-      suggestions: [...suggestions, ...tailoringReorders(resume, extraction)],
+      suggestions: [...suggestions, ...tailoringReorders(resume, extraction), ...tailoringWording(resume, extraction)],
       dropped: droppedSuggestions,
       dropReasons,
-      ...(debug ? { debug: debugList(rejected, droppedSuggestions) } : {}),
+      ...(debug ? { debug: debugList([...rejected, ...rejectedRepairs.map((r) => ({ ...r, round: 2 as const }))], droppedSuggestions) } : {}),
     };
   } catch (error) {
     const code = aiErrorCode(error);
@@ -207,11 +210,20 @@ export async function runTailoringProposals({
 
 const clip600 = (t: string | null) => (t === null ? null : t.slice(0, 600));
 
+const clipTerms = (terms: readonly string[]) => terms.slice(0, 20).map((t) => t.slice(0, 600));
+
 /** The dev-only rejected list, clipped to what ProposalsDebugSchema accepts. */
-function debugList(rejected: ReturnType<typeof postFilterTailoring>["rejected"], dropped: number): ProposalsDebug {
+function debugList(rejected: Array<ReturnType<typeof postFilterTailoring>["rejected"][number] & { round?: 1 | 2 }>, dropped: number): ProposalsDebug {
   return {
-    rejected: rejected.slice(0, 40).map((r) => ({ ...r, terms: r.terms.slice(0, 20).map((t) => t.slice(0, 600)), before: clip600(r.before), after: clip600(r.after) })),
-    wireDropped: Math.max(0, dropped - rejected.length),
+    rejected: rejected.slice(0, 40).map((r) => ({
+      ...r,
+      round: r.round ?? 1,
+      terms: clipTerms(r.terms),
+      checks: r.checks.slice(0, 20).map((c) => ({ reason: c.reason, terms: clipTerms(c.terms) })),
+      before: clip600(r.before),
+      after: clip600(r.after),
+    })),
+    wireDropped: Math.max(0, dropped - rejected.filter((r) => r.round !== 2).length),
   };
 }
 

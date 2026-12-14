@@ -1,4 +1,5 @@
 import { ResumeSchema, type Resume } from "../schemas/resume";
+import { applyRename, renameStatus } from "./rename";
 import { isPermutation, reorderList, sameSequence } from "./reorder";
 import { sameText } from "./same-text";
 import {
@@ -66,7 +67,42 @@ export function textAt(resume: Resume, target: EditTarget, hint?: string): strin
   return undefined;
 }
 
+/**
+ * A whole skills group added or removed (`add` / `remove` on `skills.items`,
+ * `itemId` = the group's id, `after` / `before` = its name). Code-made only
+ * ("I know this" adds a "Familiar" or "Other" group); a model's proposal never
+ * gets here (`items` isn't in EDITABLE_FIELDS, so diagnoseEdit refuses it).
+ * A group is added empty: the skill edit that follows fills it in the same
+ * applyResumeEdits call (the result is validated once, at the end). Only an
+ * empty group is removed (the undo of that pair, skill first).
+ */
+function isSkillGroupEdit(edit: EditCore): boolean {
+  return edit.target.section === "skills" && edit.target.field === "items" && Boolean(edit.target.itemId) && (edit.op === "add" || edit.op === "remove");
+}
+
+function applySkillGroup(doc: Plain, edit: EditCore): EditFailureReason | null {
+  const groups = doc.skills;
+  if (!Array.isArray(groups)) return "not_editable";
+  const list = groups as Plain[];
+  const id = edit.target.itemId!;
+  if (edit.op === "add") {
+    if (list.some((g) => g.id === id || sameText(String(g.category), edit.after))) return "stale";
+    doc.skills = [...list, { id, category: edit.after, skills: [] }];
+    return null;
+  }
+  if (edit.op !== "remove") return "not_editable";
+  const at = list.findIndex((g) => g.id === id && sameText(String(g.category), edit.before));
+  if (at < 0 || (list[at]!.skills as unknown[]).length > 0) return "stale";
+  doc.skills = list.filter((_, i) => i !== at);
+  return null;
+}
+
 function applyOne(doc: Plain, edit: EditCore): EditFailureReason | null {
+  if (isSkillGroupEdit(edit)) return applySkillGroup(doc, edit);
+  if (edit.op === "rename") {
+    const result = applyRename(doc, edit.target, edit.before, edit.after);
+    return result === "ok" ? null : result;
+  }
   if (edit.op === "reorder") {
     const list = reorderList(doc, edit.target);
     if (!list) return "not_editable";
@@ -128,6 +164,11 @@ export function applyResumeEdits(resume: Resume, edits: readonly ResumeEdit[]): 
 
 /** Where a proposal stands against the current document (no stored state needed). */
 export function editStatus(resume: Resume, edit: ResumeEdit): EditStatus {
+  if (isSkillGroupEdit(edit)) {
+    const exists = resume.skills.some((g) => g.id === edit.target.itemId);
+    return edit.op === "add" ? (exists ? "applied" : "pending") : exists ? "pending" : "applied";
+  }
+  if (edit.op === "rename") return renameStatus(resume as unknown as Plain, edit.target, edit.before, edit.after);
   if (edit.op === "reorder") {
     const list = reorderList(resume as unknown as Plain, edit.target);
     if (!list) return "stale";
@@ -152,7 +193,7 @@ export function editStatus(resume: Resume, edit: ResumeEdit): EditStatus {
 
 /** The edit that undoes `edit` (for Undo after accepting). */
 export function invertEdit(edit: ResumeEdit): ResumeEdit {
-  if (edit.op === "reorder") return { ...edit, id: `${edit.id}-undo`, before: edit.after, after: edit.before };
+  if (edit.op === "reorder" || edit.op === "rename") return { ...edit, id: `${edit.id}-undo`, before: edit.after, after: edit.before };
   if (edit.op === "replace") return { ...edit, id: `${edit.id}-undo`, before: edit.after, after: edit.before || "" } as ResumeEdit;
   if (edit.op === "add") return { id: `${edit.id}-undo`, op: "remove", target: edit.target, before: edit.after, reason: edit.reason };
   return { id: `${edit.id}-undo`, op: "add", target: edit.target, after: edit.before, reason: edit.reason };

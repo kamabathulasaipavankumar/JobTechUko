@@ -80,11 +80,33 @@ const str = (v: string | null | undefined): string | undefined => {
   return t ? t : undefined;
 };
 
+/** Company-name endings: "Example Systems Pvt Ltd", "Acme Technologies", "IIT Madras Robotics Club". */
+const ORG_SUFFIX = /\b(pvt\.?|private|ltd\.?|limited|llp|inc\.?|corp\.?|corporation|technologies|technology|solutions|systems|labs?|software|infotech|consultancy|services|university|college|institute|club|society|foundation)$/i;
+
+/**
+ * Is this "description" only an organization's name? A short line (at most 5
+ * words, no sentence punctuation) that is an organization the resume names
+ * elsewhere, or ends like a company or institute name.
+ */
+export function isOrganizationLine(line: string | undefined, knownOrgs: readonly string[]): boolean {
+  if (!line) return false;
+  const text = line.trim().replace(/[,.]$/, "");
+  if (!text || /[.!?;:]/.test(text.replace(/\b(pvt|ltd|inc|corp)\./gi, "$1")) || text.split(/\s+/).length > 5) return false;
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return knownOrgs.some((o) => norm(o) === norm(text)) || ORG_SUFFIX.test(text);
+}
+
 export function draftToResume(
   draft: ImportDraft,
   { newId }: { newId: () => string },
 ): { resume: Resume; stats: ImportStats } {
   const stats: ImportStats = { undated: 0, unreadableDates: 0, clipped: [] };
+  const knownOrgs = [
+    ...(draft.experience ?? []).map((e) => e.organization),
+    ...[...(draft.achievements ?? []), ...(draft.positionsOfResponsibility ?? []), ...(draft.extracurriculars ?? [])].map((h) => h.organization),
+  ]
+    .map((o) => str(o))
+    .filter((o): o is string => Boolean(o));
   const clip = <T>(section: ImportSection, list: readonly T[], max: number): T[] => {
     if (list.length > max && !stats.clipped.includes(section)) stats.clipped.push(section);
     return list.slice(0, max);
@@ -186,16 +208,21 @@ export function draftToResume(
       "projects",
       (draft.projects ?? [])
         .filter((pr) => str(pr.name) || str(pr.description) || (pr.bullets ?? []).some((b) => b.trim()))
-        .map((pr) => ({
-          id: newId(),
-          name: str(pr.name) ?? "",
-          role: str(pr.role),
-          description: str(pr.description),
-          techStack: strings("projects", pr.techStack, 15),
-          links: links("projects", pr.links, 3),
-          dates: range("projects", pr.dates),
-          bullets: strings("projects", pr.bullets, 6),
-        })),
+        .map((pr) => {
+          // An organization line taken as the description ("AOTM OCR" / "Ninestars"): it's the project's organization.
+          const orgLine = !str(pr.organization) && isOrganizationLine(str(pr.description), knownOrgs) ? str(pr.description) : undefined;
+          return {
+            id: newId(),
+            name: str(pr.name) ?? "",
+            organization: str(pr.organization) ?? orgLine,
+            role: str(pr.role),
+            description: orgLine ? undefined : str(pr.description),
+            techStack: strings("projects", pr.techStack, 15),
+            links: links("projects", pr.links, 3),
+            dates: range("projects", pr.dates),
+            bullets: strings("projects", pr.bullets, 6),
+          };
+        }),
       10,
     ),
     skills: clip(

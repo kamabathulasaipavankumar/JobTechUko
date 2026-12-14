@@ -83,6 +83,8 @@ export const ImportDraftSchema = z.object({
     .array(
       z.object({
         name: text(200),
+        /** The company, lab, club or client: a line under the project's name that is only an organization. */
+        organization: text(200),
         role: text(200),
         description: text(1500),
         techStack: list(40, 100),

@@ -297,6 +297,7 @@ describe("tailored copy helpers", () => {
       otherText: 0,
       reordered: { skills: true, projects: false, bullets: 0 },
       skillsAdded: ["Docker"],
+      skillsRenamed: [],
     });
   });
 });

@@ -80,3 +80,24 @@ describe("metered import (fake provider)", () => {
     expect(ledger.calls[1]).toMatchObject({ op: "complete", meta: { droppedSuggestions: 0 } });
   });
 });
+
+describe("fake import: a project's organization line", () => {
+  it("puts the line under a project's name that is an organization in organization", () => {
+    const text = [
+      "Asha Rao",
+      "asha@example.com",
+      "Experience",
+      "Software Intern, Ninestars",
+      "- Built OCR pipelines",
+      "Projects",
+      "AOTM OCR",
+      "Ninestars",
+      "- Trained a CRNN model for scanned forms",
+    ].join("\n");
+    const draft = fakeResumeImport(text);
+    expect(draft.projects?.[0]).toMatchObject({ name: "AOTM OCR", organization: "Ninestars" });
+    expect(draft.projects?.[0]?.description ?? null).toBeNull();
+    expect(resumeImportTask.version).toBe(2);
+    expect(resumeImportTask.instructions).toContain("never in its description");
+  });
+});

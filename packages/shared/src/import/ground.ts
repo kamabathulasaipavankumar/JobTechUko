@@ -129,6 +129,7 @@ export function groundDraft(draft: ImportDraft, sourceText: string): { draft: Im
     projects: draft.projects?.map((pr) => ({
       ...pr,
       name: keep(pr.name),
+      organization: keep(pr.organization),
       role: keep(pr.role),
       description: keep(pr.description),
       techStack: keepList(pr.techStack),

@@ -4,11 +4,12 @@ import type { TextResumeEdit } from "../edits/schema";
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "./job";
 import { jobTerms, textHasJobTerm } from "./match";
-import { corpusOf, resumeCorpus } from "../edits/never-invent";
+import { corpusOf, corpusSupportsTerm, resumeCorpus } from "../edits/never-invent";
+import { sameText } from "../edits/same-text";
 import { entryOf } from "../edits/never-drop";
 import { responsibilityLeaks } from "./responsibilities";
 import { unstatedYears as unstatedYearsIn } from "../edits/years-claims";
-import { resumeHasTerm, termVariants, textHasTerm } from "./terms";
+import { resumeHasTerm, termAlternatives, termVariants, textHasTerm } from "./terms";
 
 /**
  * The tailoring post-filter: every check the analysis uses (never-invent,
@@ -77,24 +78,38 @@ export function unstatedYears(resume: Resume, text: string): string[] {
   return unstatedYearsIn(text, resumeCorpus(resume));
 }
 
-/** The tailoring checks for one proposal, with the terms that failed. */
+/** The tailoring checks for one proposal, with the terms that failed: the first that fails. */
 export function tailoringDropReason(resume: Resume, edit: TextResumeEdit, extraction: JobExtraction): ExtraDrop | null {
-  if (edit.op === "remove") return null;
+  return tailoringDropReasons(resume, edit, extraction)[0] ?? null;
+}
+
+/** Every tailoring check that fails on one proposal, in order. */
+export function tailoringDropReasons(resume: Resume, edit: TextResumeEdit, extraction: JobExtraction): ExtraDrop[] {
+  if (edit.op === "remove") return [];
+  const out: ExtraDrop[] = [];
   const years = unstatedYears(resume, edit.after);
-  if (years.length > 0) return { reason: "neverInventNumber", terms: years };
-  const missing = jdSkillsNotInResume(resume, edit.after, extraction);
-  if (missing.length > 0) return { reason: "jdSkillNotInResume", terms: missing };
+  if (years.length > 0) out.push({ reason: "neverInventNumber", terms: years });
   const { section, field } = edit.target;
+  const missing = jdSkillsNotInResume(resume, edit.after, extraction);
+  // A skills or tech-stack entry written as a list ("React" -> "React / Angular"): every alternative must be the resume's own.
+  if (field === "skills" || field === "techStack") {
+    const corpus = resumeCorpus(resume);
+    for (const alt of termAlternatives(edit.after)) {
+      if (!corpusSupportsTerm(corpus, alt) && !missing.some((m) => sameText(m, alt))) missing.push(alt.trim());
+    }
+  }
+  if (missing.length > 0) out.push({ reason: "jdSkillNotInResume", terms: missing });
   if (field !== "skills" && field !== "techStack") {
     const source = section === "summary" || section === "personal" ? resumeCorpus(resume) : corpusOf(entryOf(resume, edit));
     const leaks = responsibilityLeaks(edit.after, edit.op === "replace" ? edit.before : "", source, extraction.responsibilities);
-    if (leaks.length > 0) return { reason: "jdResponsibility", terms: leaks };
+    if (leaks.length > 0) out.push({ reason: "jdResponsibility", terms: leaks });
   }
   const limit = section === "personal" && field === "headline" ? JD_TERM_LIMITS.headline : section === "summary" ? JD_TERM_LIMITS.summary : null;
   const used = limit !== null ? jdTermsIn(edit.after, extraction) : [];
-  if (limit !== null && used.length > limit) return { reason: "jdStuffing", terms: used };
-  if (section === "summary" && jdListRun(edit.after, extraction) >= JD_LIST_RUN) return { reason: "jdStuffing", terms: used };
-  return null;
+  if ((limit !== null && used.length > limit) || (section === "summary" && jdListRun(edit.after, extraction) >= JD_LIST_RUN)) {
+    out.push({ reason: "jdStuffing", terms: used });
+  }
+  return out;
 }
 
 /**
@@ -110,6 +125,7 @@ export function tailoringFilterOptions(resume: Resume, extraction: JobExtraction
   const wording = spellings.join(" \n ");
   return {
     extraCheck: (r, edit) => tailoringDropReason(r, edit, extraction),
+    extraChecks: (r, edit) => tailoringDropReasons(r, edit, extraction),
     allow: (edit) =>
       edit.target.section === "personal" || edit.target.section === "summary" ? `${wording} \n ${extraction.role ?? ""}` : wording,
     sameTerm: (term, entry) => textHasTerm(entry, term),
@@ -148,7 +164,7 @@ export function postFilterTailoring(
   return {
     ...result,
     suggestions: result.suggestions.map((s) =>
-      s.op === "reorder" ? s : { ...s, reason: jobReason(s.reason, s.op === "remove" ? s.before : s.after, extraction) },
+      s.op === "reorder" || s.op === "rename" ? s : { ...s, reason: jobReason(s.reason, s.op === "remove" ? s.before : s.after, extraction) },
     ),
   };
 }
