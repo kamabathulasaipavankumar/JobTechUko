@@ -16,7 +16,14 @@ test("delete only the disposable CI account, then confirm logout and failed re-l
   await page.goto("/login");
   await submitLogin();
   await expectUrl(page, "/dashboard");
+  // The disposable account accepted the previous notice. Wait for the streamed
+  // decision both times so a late prompt cannot make this test pass by accident.
+  await expect(page.locator('[data-consent="needed"]')).toBeAttached();
+  await expect(page.getByRole("alertdialog", { name: "Your privacy, in short" })).toBeVisible();
   await skipTourIfShown(page);
+  await page.reload();
+  await expect(page.locator('[data-consent="given"]')).toBeAttached();
+  await expect(page.getByRole("alertdialog", { name: "Your privacy, in short" })).toHaveCount(0);
   await newResume(page);
   await page.goto("/dashboard");
   await skipTourIfShown(page);

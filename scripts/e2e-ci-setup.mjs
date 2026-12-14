@@ -44,7 +44,7 @@ const disposableEmail = `delete-${randomUUID()}@example.test`;
 const disposablePassword = `pw-${randomUUID()}`;
 const disposable = await admin.auth.admin.createUser({
   email: disposableEmail, password: disposablePassword, email_confirm: true,
-  user_metadata: { full_name: "Disposable Student" },
+  user_metadata: { full_name: "Disposable Student", consent_version: "2026-12-03" },
 });
 if (disposable.error || !disposable.data.user) throw new Error("Disposable account setup failed");
 
