@@ -28,8 +28,9 @@ const extraction: JobExtraction = {
   niceToHave: ["Kubernetes"],
   responsibilities: [],
 };
-/** "I know this: Docker" (the term is in a visually hidden span). */
-const knowButton = (term: string) => ({ name: new RegExp(`^I know this\\s*:\\s*${term.replace(/[/]/g, "\\/")}$`) });
+/** "I know this: Docker": the exact name, as the e2e asks for it (an aria-label, never a hidden span's spacing). */
+const knowButton = (term: string) => ({ name: `I know this: ${term}` });
+const list = (name: string) => screen.getByRole("list", { name });
 
 const context: Extract<TailoringContext, { kind: "base" }> = { kind: "base", copies: [], initialJob: null, usage: null };
 
@@ -72,14 +73,19 @@ afterEach(() => {
 });
 
 describe("I know this", () => {
+  it("each list is named by its heading, without the count", () => {
+    renderTailoring();
+    for (const name of ["You have", "Missing", "Nice to have", "Also mentioned (not scored)"]) expect(list(name)).toBeTruthy();
+  });
+
   it.each([
-    ["a Missing item", "Docker"],
-    ["a Nice-to-have item", "Kubernetes"],
-  ])("opens the dialog for %s", async (_, term) => {
+    ["a Missing item", "Missing", "Docker"],
+    ["a Nice-to-have item", "Nice to have", "Kubernetes"],
+  ])("opens the dialog for %s", async (_, listName, term) => {
     renderTailoring();
     expect(screen.queryByRole("dialog")).toBeNull();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", knowButton(term)));
+      fireEvent.click(within(list(listName)).getByRole("button", knowButton(term)));
     });
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("heading", { name: `I know ${term}` })).toBeTruthy();

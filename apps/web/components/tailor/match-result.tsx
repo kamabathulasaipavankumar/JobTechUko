@@ -82,6 +82,7 @@ export function MatchResult({
   const nice = match.terms.filter((t) => t.group === "niceToHave");
   const gainOf = new Map(gains.map((g) => [g.key, g]));
   const headingId = useId();
+  const alsoId = useId();
 
   return (
     <section aria-labelledby={headingId} className={cn("flex flex-col gap-5 rounded-xl border bg-card p-4 shadow-sm sm:p-6", className)}>
@@ -219,11 +220,13 @@ export function MatchResult({
 
       {match.soft.length + (match.generic?.length ?? 0) > 0 ? (
         <div className="flex flex-col gap-2">
-          <Sub className="text-sm font-semibold">Also mentioned (not scored)</Sub>
+          <Sub id={alsoId} className="text-sm font-semibold">
+            Also mentioned (not scored)
+          </Sub>
           <p className="text-sm text-muted-foreground">
             Soft skills and ways of working. Recruiters look for these in what you did, not in a list.
           </p>
-          <ul className="flex flex-col gap-1.5">
+          <ul aria-labelledby={alsoId} className="flex flex-col gap-1.5">
             {[...match.soft, ...(match.generic ?? [])].map((s) => {
               const labels = [...new Set(s.places.map((p) => p.label))];
               return (
@@ -272,8 +275,9 @@ function TermList({
   const id = useId();
   return (
     <div className="flex flex-col gap-2">
-      <Sub id={id} className="flex items-center gap-2 text-sm font-semibold">
-        {title}
+      {/* The list is named by its title only ("Nice to have"), never the count run into it ("Nice to have2"). */}
+      <Sub className="flex items-center gap-2 text-sm font-semibold">
+        <span id={id}>{title}</span>
         <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{count}</span>
       </Sub>
       {count === 0 && empty ? <p className="text-sm text-muted-foreground">{empty}</p> : <ul aria-labelledby={id} className="flex flex-col gap-1.5">{children}</ul>}
@@ -284,8 +288,9 @@ function TermList({
 
 function KnowButton({ term, onKnow }: { term: string; onKnow: (term: string) => void }) {
   return (
-    <Button variant="outline" size="sm" className="shrink-0" onClick={() => onKnow(term)}>
-      I know this<span className="sr-only">: {term}</span>
+    // An explicit name: a visually hidden span is laid out as its own block, so Chrome named the button "I know this : Jest".
+    <Button variant="outline" size="sm" className="shrink-0" aria-label={`I know this: ${term}`} onClick={() => onKnow(term)}>
+      I know this
     </Button>
   );
 }
