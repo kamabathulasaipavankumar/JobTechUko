@@ -445,7 +445,8 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
       return entries(
         resume.projects.map((proj) => ({
           target: targetKey({ section: "projects", itemId: proj.id }),
-          title: titled(proj.name, proj.role),
+          // "Name · Organization — Role": the same string in the HTML preview and the PDF.
+          title: titled(proj.organization ? `${proj.name} · ${proj.organization}` : proj.name, proj.role),
           date: formatDateRange(proj.dates, spec.dateFormat),
           details: proj.techStack.length > 0 ? `Tech: ${proj.techStack.join(", ")}` : undefined,
           detailsTarget: targetKey({ section: "projects", itemId: proj.id, field: "techStack" }),

@@ -1,4 +1,4 @@
-import { ImportDraftSchema, untrusted, untrustedDataRule, type ImportDraft } from "@jobtechuko/shared";
+import { ImportDraftSchema, isOrganizationLine, untrusted, untrustedDataRule, type ImportDraft } from "@jobtechuko/shared";
 import { defineTask } from "../task";
 
 /**
@@ -17,6 +17,7 @@ export const RESUME_IMPORT_INSTRUCTIONS = [
   "Education: one entry per qualification. Class X / SSC / SSLC / Matriculation is level class_10; Class XII / HSC / Intermediate / PUC is class_12; B.Tech, B.E., B.Sc, B.Com, BCA, BBA and similar are undergraduate; M.Tech, MBA, M.Sc, MCA are postgraduate. The school board (CBSE, ICSE, State Board) or affiliating university goes in boardOrUniversity. Use score type cgpa (with outOf if written, e.g. 8.6/10) or percentage or grade, exactly as written.",
   "Experience: internships are type internship; jobs are full_time or part_time. Put each bullet point in bullets, word for word.",
   "Projects, skills (keep the student's grouping; use the heading they used as the category), certifications (NPTEL, Coursera, etc.), achievements, positions of responsibility, extracurriculars and languages go in their own lists.",
+  "Projects: a line under a project's name that is only a company, lab, club or client name (e.g. \"Ninestars\", \"Example Systems Pvt Ltd\") is where it was done: put it in the project's organization, never in its description. The description is only a sentence about the project.",
   'Dates: copy them as written ("Aug 2022", "2022", "06/2023"); for ongoing items set end to "Present" or current to true.',
   "PDF text from two-column layouts can be interleaved: group lines by meaning, not by order.",
 ].join("\n");
@@ -142,11 +143,15 @@ export function fakeResumeImport(text: string): ImportDraft {
   }
   draft.experience = experience;
 
-  // Projects: a short title line, then description / "Tech:" / bullets.
+  // Projects: a short title line, an organization line, then description / "Tech:" / bullets.
+  const knownOrgs = experience.map((e) => e.organization ?? "").filter(Boolean);
   const projects: NonNullable<ImportDraft["projects"]> = [];
   for (const line of get("projects")) {
     const last = projects.at(-1);
     if (BULLET_RE.test(line)) last?.bullets?.push(line.replace(BULLET_RE, ""));
+    else if (last && !last.organization && !last.description && (last.bullets?.length ?? 0) === 0 && isOrganizationLine(line, knownOrgs)) {
+      last.organization = line;
+    }
     else if (/^(tech|tech stack|technologies|tools)\s*:/i.test(line) && last) {
       last.techStack = splitParts(line.replace(/^[^:]+:/, ""));
     } else if (last && !last.description && (last.bullets?.length ?? 0) === 0 && line.split(/\s+/).length > 5) {
@@ -187,7 +192,8 @@ export function fakeResumeImport(text: string): ImportDraft {
 
 export const resumeImportTask = defineTask<{ text: string }, ImportDraft>({
   name: "resume-import",
-  version: 1,
+  // 2: a project's organization line goes in organization, never in its description.
+  version: 2,
   feature: "import",
   schema: ImportDraftSchema,
   maxOutputTokens: 6_000,

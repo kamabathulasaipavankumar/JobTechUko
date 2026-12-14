@@ -101,6 +101,8 @@ export const ExperienceSchema = z.object({
 export const ProjectSchema = z.object({
   id,
   name: z.string().min(1).max(100),
+  /** The company, lab, club or client it was done at or for ("Ninestars"); shown as "Name · Organization". */
+  organization: z.string().max(150).optional(),
   role: z.string().max(100).optional(),
   description: z.string().max(500).optional(),
   techStack: z.array(z.string().max(40)).max(15).default([]),

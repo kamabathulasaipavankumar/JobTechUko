@@ -404,7 +404,7 @@ export function resumePlaces(resume: Resume): ResumePlace[] {
     places.push({ section: "experience", itemId: e.id, label: `${e.role} at ${e.organization}`, prominent: false, text: join(e.role, e.bullets) });
   }
   for (const p of resume.projects) {
-    places.push({ section: "projects", itemId: p.id, label: `Project: ${p.name}`, prominent: false, text: join(p.name, p.role, p.description, p.bullets, p.techStack) });
+    places.push({ section: "projects", itemId: p.id, label: `Project: ${p.name}`, prominent: false, text: join(p.name, p.organization, p.role, p.description, p.bullets, p.techStack) });
   }
   for (const ed of resume.education) {
     places.push({ section: "education", itemId: ed.id, label: "Education", prominent: false, text: join(ed.degree, ed.fieldOfStudy, ed.highlights) });

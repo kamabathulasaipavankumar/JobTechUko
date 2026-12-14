@@ -264,3 +264,33 @@ describe("contact helpers", () => {
     expect(linkLabelFor("ananya.dev")).toBe("Website");
   });
 });
+
+describe("a project's organization line", () => {
+  const draft = (projects: NonNullable<ImportDraft["projects"]>, organization = "Ninestars"): ImportDraft =>
+    ImportDraftSchema.parse({
+      personal: { fullName: "Asha Rao", email: "asha@example.com" },
+      experience: [{ type: "internship", role: "Software Intern", organization, bullets: ["Built OCR pipelines"] }],
+      projects,
+    });
+
+  it("AOTM OCR / Ninestars: the organization, never the description", () => {
+    const { resume } = draftToResume(draft([{ name: "AOTM OCR", description: "Ninestars", bullets: ["Trained a CRNN model"] }]), { newId: counter() });
+    expect(resume.projects[0]).toMatchObject({ name: "AOTM OCR", organization: "Ninestars" });
+    expect(resume.projects[0]!.description).toBeUndefined();
+    expect(ResumeSchema.safeParse(resume).success).toBe(true);
+  });
+
+  it("a company-shaped line counts even when the resume names it nowhere else; a real description stays", async () => {
+    const { isOrganizationLine } = await import("./map");
+    const { resume } = draftToResume(draft([{ name: "Billing Bot", description: "Example Systems Pvt. Ltd." }], "Other Co"), { newId: counter() });
+    expect(resume.projects[0]).toMatchObject({ organization: "Example Systems Pvt. Ltd.", description: undefined });
+    const kept = draftToResume(draft([{ name: "AOTM OCR", description: "OCR for scanned forms at Ninestars." }]), { newId: counter() });
+    expect(kept.resume.projects[0]).toMatchObject({ description: "OCR for scanned forms at Ninestars." });
+    expect(kept.resume.projects[0]!.organization).toBeUndefined();
+    expect(isOrganizationLine("Smart attendance system", [])).toBe(false);
+    expect(isOrganizationLine("IIT Madras Robotics Club", [])).toBe(true);
+    // An organization the model already set is kept as is.
+    const set = draftToResume(draft([{ name: "AOTM OCR", organization: "Ninestars", description: "Example Labs" }]), { newId: counter() });
+    expect(set.resume.projects[0]).toMatchObject({ organization: "Ninestars", description: "Example Labs" });
+  });
+});
