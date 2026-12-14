@@ -1,5 +1,6 @@
 import type { Resume } from "../schemas/resume";
 import { normalizeDashes } from "./dashes";
+import { termAlternatives, termVariants, textHasTerm } from "../tailoring/terms";
 import { FACT_TERMS } from "./lexicon";
 import { PLACEHOLDER } from "./placeholders";
 import type { TextEditCore } from "./schema";
@@ -97,6 +98,20 @@ export function inventedTerms(text: string, corpus: string): string[] {
   return [...new Set(inventedFindings(text, corpus).map((f) => f.value))];
 }
 
+/**
+ * Does the resume (its lowercase corpus) support `term` the way the job
+ * matcher reads it? Every alternative of a slash / comma / "or" term must be
+ * there in some spelling ("HTML/CSS" by "HTML5, CSS3"; TERM_ALIASES), longest
+ * name first ("React" isn't found inside "React Testing Library"). Spellings
+ * of 1-2 letters ("TS", "JS") don't count against a lowercase corpus.
+ */
+export function corpusSupportsTerm(corpus: string, term: string): boolean {
+  const alternatives = termAlternatives(term);
+  return alternatives.every(
+    (alt) => textHasTerm(corpus, alt) || termVariants(alt).some((v) => v.replace(/[^a-z0-9]/g, "").length > 2 && corpusHas(corpus, v)),
+  );
+}
+
 /** Like inventedTerms, with the sub-check that found each value (reported once, by the first check, in this order). */
 export function inventedFindings(text: string, corpus: string): InventedFinding[] {
   // Keyed case-insensitively: "Google" caught as a proper noun isn't counted again as a fact term.
@@ -129,14 +144,14 @@ export function inventedFindings(text: string, corpus: string): InventedFinding[
           : null;
     if (!check) return;
     const singular = word.replace(/s$/, "");
-    if (!corpusHas(corpus, word) && !corpusHas(corpus, singular)) add(word, check);
+    if (!corpusHas(corpus, word) && !corpusHas(corpus, singular) && !corpusSupportsTerm(corpus, word)) add(word, check);
   });
 
   // 3. Known skill / degree / employer terms the token rules missed (lowercase, multi-word).
   const lower = ` ${clean.toLowerCase()} `;
   const tokens = ` ${[...found.keys()].join(" \n ")} `; // "vue" inside "Vue.js" was already found
   for (const term of FACT_TERMS) {
-    if (corpusHas(lower, term) && !corpusHas(corpus, term) && !corpusHas(tokens, term)) add(term, "factTerm");
+    if (corpusHas(lower, term) && !corpusHas(corpus, term) && !corpusHas(tokens, term) && !corpusSupportsTerm(corpus, term)) add(term, "factTerm");
   }
 
   return [...found.values()];
@@ -158,7 +173,8 @@ export function checkNeverInvent(
   const isSkillList =
     (edit.target.section === "skills" && edit.target.field === "skills") ||
     (edit.target.section === "projects" && edit.target.field === "techStack");
-  if (isSkillList && !corpusHas(corpus, edit.after.replace(PLACEHOLDER, "").trim())) {
+  const entry = edit.after.replace(PLACEHOLDER, "").trim();
+  if (isSkillList && !corpusHas(corpus, entry) && !corpusSupportsTerm(corpus, entry)) {
     found.push({ value: edit.after, check: "skillNotInResume" });
   }
 
