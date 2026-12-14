@@ -1,4 +1,5 @@
 import { ResumeSchema, type Resume } from "../schemas/resume";
+import { applyRename, renameStatus } from "./rename";
 import { isPermutation, reorderList, sameSequence } from "./reorder";
 import { sameText } from "./same-text";
 import {
@@ -67,6 +68,10 @@ export function textAt(resume: Resume, target: EditTarget, hint?: string): strin
 }
 
 function applyOne(doc: Plain, edit: EditCore): EditFailureReason | null {
+  if (edit.op === "rename") {
+    const result = applyRename(doc, edit.target, edit.before, edit.after);
+    return result === "ok" ? null : result;
+  }
   if (edit.op === "reorder") {
     const list = reorderList(doc, edit.target);
     if (!list) return "not_editable";
@@ -128,6 +133,7 @@ export function applyResumeEdits(resume: Resume, edits: readonly ResumeEdit[]): 
 
 /** Where a proposal stands against the current document (no stored state needed). */
 export function editStatus(resume: Resume, edit: ResumeEdit): EditStatus {
+  if (edit.op === "rename") return renameStatus(resume as unknown as Plain, edit.target, edit.before, edit.after);
   if (edit.op === "reorder") {
     const list = reorderList(resume as unknown as Plain, edit.target);
     if (!list) return "stale";
@@ -152,7 +158,7 @@ export function editStatus(resume: Resume, edit: ResumeEdit): EditStatus {
 
 /** The edit that undoes `edit` (for Undo after accepting). */
 export function invertEdit(edit: ResumeEdit): ResumeEdit {
-  if (edit.op === "reorder") return { ...edit, id: `${edit.id}-undo`, before: edit.after, after: edit.before };
+  if (edit.op === "reorder" || edit.op === "rename") return { ...edit, id: `${edit.id}-undo`, before: edit.after, after: edit.before };
   if (edit.op === "replace") return { ...edit, id: `${edit.id}-undo`, before: edit.after, after: edit.before || "" } as ResumeEdit;
   if (edit.op === "add") return { id: `${edit.id}-undo`, op: "remove", target: edit.target, before: edit.after, reason: edit.reason };
   return { id: `${edit.id}-undo`, op: "add", target: edit.target, after: edit.before, reason: edit.reason };

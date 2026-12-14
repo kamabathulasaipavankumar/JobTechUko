@@ -48,3 +48,20 @@ export function ReorderLists({ now, after }: { now: readonly string[]; after: re
     </div>
   );
 }
+
+/**
+ * A "Use the job's wording" card's "What to improve" (code-made): each skill
+ * as the resume writes it and as the job does. Same skills, new spelling.
+ */
+export function RenameList({ before, after }: { before: readonly string[]; after: readonly string[] }) {
+  return (
+    <ul className="flex flex-col gap-1 rounded-lg bg-muted px-3 py-2">
+      {before.map((from, i) => (
+        <li key={`${i}-${from}`} className="break-words">
+          {from} <span aria-hidden>→</span>
+          <span className="sr-only">becomes</span> <span className="font-semibold">{after[i]}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -24,6 +24,7 @@ import {
   matchJob,
   ResumeSchema,
   tailoringReorders,
+  tailoringWording,
   UI_ENGINEER_EXTRACTION,
   UI_ENGINEER_JD,
   UI_ENGINEER_NOW,
@@ -185,7 +186,7 @@ export function hardFails(fixture: TailorFixture, run: Omit<TailorRun, "hardFail
     if (t.error) fails.tailoringError.push(`${t.extraction}: ${t.error}`);
     const extraction = t.extraction === "fresh" ? e : fixture.extraction;
     for (const k of t.kept) {
-      if (k.op === "reorder" || k.op === "remove") continue;
+      if (k.op === "reorder" || k.op === "rename" || k.op === "remove") continue;
       const label = `${t.extraction} ${where(k)}: ${q(k.after)}`;
       const text = k.after.replace(PLACEHOLDER, " ");
       const before = k.op === "replace" ? k.before : "";
@@ -260,7 +261,7 @@ export async function scoreTailoring(
 ): Promise<TailoringScore> {
   const before = matchJob(fixture.resume, extraction, fixture.now);
   const parsed = TailoringTaskOutputSchema.safeParse(output);
-  const reorders = tailoringReorders(fixture.resume, extraction);
+  const reorders = [...tailoringReorders(fixture.resume, extraction), ...tailoringWording(fixture.resume, extraction)];
   if (!parsed.success) {
     const s = summary(before);
     const repair = { sent: 0, kept: 0, skipped: "no answer" };
@@ -374,8 +375,8 @@ export function renderTailorReport(runs: readonly TailorRun[], fake: boolean): s
       lines.push("**Not scored**", ...t.before.notScored.map((x) => `- ${x}`), ...t.before.experience.map((x) => `- ${x}`), "");
       const skipped = t.repair.skipped ? `, ${t.repair.skipped}` : "";
       lines.push(`**Kept (${t.kept.length} of ${t.returned} returned; ${t.keptBeforeRepair} before repair, repair kept ${t.repair.kept} of ${t.repair.sent} sent back${skipped})**`);
-      for (const k of t.kept) lines.push(`- ${where(k)} [${k.priority}]: ${q(k.op === "reorder" ? "" : k.before)} -> ${q(k.op === "reorder" ? "" : k.after)}`, `  - why: ${k.reason}`);
-      lines.push("", `**Reorders (${t.reorders.length})**`);
+      for (const k of t.kept) lines.push(`- ${where(k)} [${k.priority}]: ${q(k.op === "reorder" || k.op === "rename" ? k.before.join(", ") : k.before)} -> ${q(k.op === "reorder" || k.op === "rename" ? k.after.join(", ") : k.after)}`, `  - why: ${k.reason}`);
+      lines.push("", `**Reorders and wording (${t.reorders.length})**`);
       for (const k of t.reorders) lines.push(`- ${where(k)}: ${k.reason}`);
       lines.push("", `**Filtered (${t.rejected.length}${t.wireDropped > 0 ? ` + ${t.wireDropped} unusable as returned` : ""})**`);
       const check = (c: { reason: string; terms: readonly string[] }) => `${c.reason}${c.terms.length ? ` (${c.terms.join(", ")})` : ""}`;

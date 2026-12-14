@@ -27,8 +27,8 @@ export type AnalysisSuggestion = z.infer<typeof AnalysisSuggestionSchema>;
 /** A stored suggestion: with its id (a ResumeEdit) and priority. */
 export const StoredSuggestionSchema = z.intersection(ResumeEditSchema, prioritized);
 export type StoredSuggestion = z.infer<typeof StoredSuggestionSchema>;
-/** A stored text suggestion (replace / add / remove): what "Get AI feedback" stores; never a reorder. */
-export type TextSuggestion = Exclude<StoredSuggestion, { op: "reorder" }>;
+/** A stored text suggestion (replace / add / remove): what "Get AI feedback" stores; never a reorder or rename. */
+export type TextSuggestion = Exclude<StoredSuggestion, { op: "reorder" | "rename" }>;
 
 /** What the model must return for "Get AI feedback" (validated with zod). */
 export const AnalysisResultSchema = z.object({

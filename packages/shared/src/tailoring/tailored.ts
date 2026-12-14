@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { sameText } from "../edits/same-text";
+import { isSameSkillSpelling } from "../edits/rename";
 import { isPermutation, sameSequence } from "../edits/reorder";
 import { pdfFileName } from "../format/resume-format";
 import type { Resume } from "../schemas/resume";
@@ -137,6 +138,8 @@ export type TailoringChanges = {
   reordered: { skills: boolean; projects: boolean; bullets: number };
   /** Skills in the tailored copy that the base doesn't list (added by the student). */
   skillsAdded: string[];
+  /** Skills written the job's way ("Use the job's wording"): HTML -> HTML5. */
+  skillsRenamed: Array<{ from: string; to: string }>;
 };
 
 export function tailoringChanges(base: Resume, tailored: Resume): TailoringChanges {
@@ -147,6 +150,7 @@ export function tailoringChanges(base: Resume, tailored: Resume): TailoringChang
     otherText: 0,
     reordered: { skills: false, projects: false, bullets: 0 },
     skillsAdded: [],
+    skillsRenamed: [],
   };
   for (const section of ["experience", "projects"] as const) {
     const before = new Map<string, { bullets: string[]; description?: string }>(base[section].map((i) => [i.id, i]));
@@ -162,6 +166,16 @@ export function tailoringChanges(base: Resume, tailored: Resume): TailoringChang
     const before = new Map(base[section].map((i) => [i.id, JSON.stringify(i)]));
     for (const item of tailored[section]) if (before.has(item.id) && before.get(item.id) !== JSON.stringify(item)) changes.otherText++;
   }
+  const baseSkills = base.skills.flatMap((g) => g.skills);
+  const tailoredSkills = tailored.skills.flatMap((g) => g.skills);
+  const gone = baseSkills.filter((b) => !tailoredSkills.some((s) => sameText(b, s)));
+  for (const s of tailoredSkills.filter((t) => !baseSkills.some((b) => sameText(b, t)))) {
+    const from = gone.find((g) => isSameSkillSpelling(g, s) && !changes.skillsRenamed.some((r) => r.from === g));
+    if (from) changes.skillsRenamed.push({ from, to: s });
+    else changes.skillsAdded.push(s);
+  }
+  /** A base skill as the tailored copy spells it. */
+  const spelled = (skill: string) => changes.skillsRenamed.find((r) => r.from === skill)?.to ?? skill;
   const moved = (a: string[], b: string[]) => !sameSequence(a, b) && isPermutation(a, b);
   changes.reordered.projects = moved(base.projects.map((p) => p.id), tailored.projects.map((p) => p.id));
   const baseGroups = new Map(base.skills.map((g) => [g.id, g.skills]));
@@ -169,9 +183,7 @@ export function tailoringChanges(base: Resume, tailored: Resume): TailoringChang
     moved(base.skills.map((g) => g.id), tailored.skills.map((g) => g.id)) ||
     tailored.skills.some((g) => {
       const old = baseGroups.get(g.id);
-      return old !== undefined && moved(old, g.skills);
+      return old !== undefined && moved(old.map(spelled), g.skills);
     });
-  const baseSkills = base.skills.flatMap((g) => g.skills);
-  changes.skillsAdded = tailored.skills.flatMap((g) => g.skills).filter((s) => !baseSkills.some((b) => sameText(b, s)));
   return changes;
 }

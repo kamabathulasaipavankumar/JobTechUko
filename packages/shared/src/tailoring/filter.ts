@@ -156,7 +156,7 @@ export function postFilterTailoring(
   return {
     ...result,
     suggestions: result.suggestions.map((s) =>
-      s.op === "reorder" ? s : { ...s, reason: jobReason(s.reason, s.op === "remove" ? s.before : s.after, extraction) },
+      s.op === "reorder" || s.op === "rename" ? s : { ...s, reason: jobReason(s.reason, s.op === "remove" ? s.before : s.after, extraction) },
     ),
   };
 }

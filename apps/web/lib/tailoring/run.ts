@@ -16,6 +16,7 @@ import {
   storedJobTitle,
   type StoredSuggestion,
   tailoringReorders,
+  tailoringWording,
   type TailorJob,
 } from "@jobtechuko/shared";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
@@ -194,7 +195,7 @@ export async function runTailoringProposals({
     }
     return {
       ok: true,
-      suggestions: [...suggestions, ...tailoringReorders(resume, extraction)],
+      suggestions: [...suggestions, ...tailoringReorders(resume, extraction), ...tailoringWording(resume, extraction)],
       dropped: droppedSuggestions,
       dropReasons,
       ...(debug ? { debug: debugList([...rejected, ...rejectedRepairs.map((r) => ({ ...r, round: 2 as const }))], droppedSuggestions) } : {}),
