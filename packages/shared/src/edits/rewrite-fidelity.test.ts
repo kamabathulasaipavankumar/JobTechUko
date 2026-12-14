@@ -137,6 +137,32 @@ describe("activityChanged: the rewrite keeps the original activity", () => {
   });
 });
 
+describe("activityChanged: an added -ing clause needs this entry's support", () => {
+  // A fictional PODBIC project (a podcast booking app): its own text never mentions reusable components.
+  const podbic = (bullets: string[], description?: string): Resume =>
+    ResumeSchema.parse({
+      ...sampleResume,
+      projects: [{ id: "proj-podbic", name: "PODBIC", description, techStack: ["React", "TypeScript"], bullets }],
+    });
+  const BEFORE = "Built the booking screens of PODBIC in React and TypeScript.";
+  const AFTER = "Built the booking screens of PODBIC in React and TypeScript, creating reusable components for responsive interfaces.";
+
+  it("rejects the clause when the entry doesn't support it", () => {
+    const r = podbic([BEFORE, "Added a calendar view for hosts."]);
+    expect(check(r, bullet(r, "projects", "proj-podbic", 0, AFTER))).toBe("activityChanged");
+    expect(activityChanges(BEFORE, AFTER, "Added a calendar view for hosts.")[0]).toBe(
+      "+clause: creating reusable components for responsive interfaces.",
+    );
+    // "by" / "while" + -ing, or after a dash, are clauses too.
+    expect(activityChanges(BEFORE, `${BEFORE.slice(0, -1)} by writing reusable components.`, "")).toEqual(["+clause: writing reusable components."]);
+  });
+
+  it("keeps it when the entry says so", () => {
+    const r = podbic([BEFORE, "Made the layout responsive for phones."], "Reusable components and interfaces for a podcast booking app.");
+    expect(check(r, bullet(r, "projects", "proj-podbic", 0, AFTER))).toBe("ok");
+  });
+});
+
 describe("ownershipInflated: modest stays modest; no designed / architected the source doesn't support", () => {
   it("rejects 'Worked on the order service' -> 'Developed the order service'", () => {
     const edit = bullet(backend, "experience", "exp-2", 0, "Developed the order service for a food-delivery app processing roughly 300 daily orders.");

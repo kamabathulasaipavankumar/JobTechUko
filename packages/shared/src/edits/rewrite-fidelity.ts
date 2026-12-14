@@ -124,8 +124,33 @@ const FILLER = new Set(
 const MIN_KEPT = 0.6;
 const MAX_ADDED = 2;
 
-/** What the rewrite lost or added: empty when it keeps the activity. */
+/**
+ * Trailing -ing clauses ("…, creating reusable components for responsive
+ * interfaces"; also after ";" or a dash, or "by" / "while" + -ing). Stated
+ * outcome clauses were already taken out (withoutStatedOutcomes) or cut
+ * (trimUnverifiedOutcome).
+ */
+const ING_CLAUSE = /(?:[,;]|\s[-–—]|\s(?:by|while|thereby))\s+([a-z]+ing\b[^,;]*)/gi;
+
+export function addedClauses(before: string, after: string, entryText: string): string[] {
+  const known = new Set([...contentKeys(before), ...contentKeys(entryText)]);
+  const found: string[] = [];
+  for (const m of after.replace(PLACEHOLDER, " ").matchAll(ING_CLAUSE)) {
+    const clause = m[1]!.trim();
+    const missing = contentKeys(clause).filter((k) => !FILLER.has(k) && !known.has(k));
+    if (missing.length > 0) found.push(`+clause: ${clause}`);
+  }
+  return found;
+}
+
+/**
+ * What the rewrite lost or added: empty when it keeps the activity. An added
+ * -ing clause must be backed by this entry word for word (any content word
+ * neither `before` nor the entry has fails it), however few words it adds.
+ */
 export function activityChanges(before: string, after: string, entryText: string): string[] {
+  const clauses = addedClauses(before, after, entryText);
+  if (clauses.length > 0) return clauses;
   const beforeKeys = new Set(contentKeys(before).filter((k) => !FILLER.has(k)));
   const afterKeys = new Set(contentKeys(after).filter((k) => !FILLER.has(k)));
   const known = new Set([...beforeKeys, ...contentKeys(entryText)]);

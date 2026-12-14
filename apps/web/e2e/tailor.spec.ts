@@ -217,6 +217,16 @@ test.describe("tailoring", () => {
       await expect(missing).toContainText("TypeScript");
     });
 
+    await test.step("a Nice-to-have item opens the dialog too; Cancel adds nothing", async () => {
+      const nice = page.getByRole("list", { name: /^Nice to have/ });
+      await nice.getByRole("button", { name: "I know this: Jest" }).click();
+      const dialog = page.getByRole("dialog", { name: "I know Jest" });
+      await expect(dialog.getByText("Only add skills you can answer interview questions about.")).toBeVisible();
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("heading", { level: 2, name: "Added by you" })).toBeHidden();
+    });
+
     await test.step("Familiar, Skills only: Added by you, the match goes up, the base is unchanged", async () => {
       await missing.getByRole("button", { name: "I know this: TypeScript" }).click();
       const dialog = page.getByRole("dialog", { name: "I know TypeScript" });

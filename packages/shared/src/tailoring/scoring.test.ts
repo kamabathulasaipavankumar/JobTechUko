@@ -81,7 +81,10 @@ describe("scoring v5: business words unscored; low match", () => {
     for (const term of ["content planning", "asset management", "AI-driven workflows", "scalable services", "business strategy"]) {
       expect(isGenericTerm(term), term).toBe(true);
     }
-    for (const term of ["RESTful services", "web services", "content writing", "AWS", "digital marketing"]) {
+    for (const term of ["US stakeholders", "distributed delivery teams", "Customer self-service portals", "global clients"]) {
+      expect(isGenericTerm(term), term).toBe(true);
+    }
+    for (const term of ["RESTful services", "web services", "content writing", "AWS", "digital marketing", "customer support tools", "Remote Config"]) {
       expect(isGenericTerm(term), term).toBe(false);
     }
     const { generic, scorable } = jobTerms(job(["React", "content planning", "AI-driven workflows"], ["asset management", "scalable services"]));

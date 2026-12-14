@@ -206,11 +206,6 @@ export function BaseTailoring({
           </Button>
         </div>
         <TailoredCopies copies={context.copies} />
-
-      <KnowSkillDialog term={knowTerm} resume={doc} onClose={() => setKnowTerm(null)} onAdd={addKnown} />
-      <p className="sr-only" role="status" aria-live="polite">
-        {announcement}
-      </p>
       </div>
     );
   }
@@ -389,6 +384,11 @@ export function BaseTailoring({
       ) : null}
 
       <TailoredCopies copies={context.copies} />
+
+      <KnowSkillDialog term={knowTerm} resume={doc} onClose={() => setKnowTerm(null)} onAdd={addKnown} />
+      <p className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </p>
 
       <AlertDialog open={leaveTo !== null} onOpenChange={(open) => !open && setLeaveTo(null)}>
         <AlertDialogContent>

@@ -1,6 +1,6 @@
 import { applyResumeEdits, editStatus } from "../edits/apply";
 import { diagnoseEdit, emptyInvalidTargetCounts, resolveEditItem, type InvalidTargetCounts } from "../edits/diagnose";
-import { normalizeDashes } from "../edits/dashes";
+import { normalizeDashes, plainVerbs } from "../edits/dashes";
 import { sameText } from "../edits/same-text";
 import { checkNeverDrop } from "../edits/never-drop";
 import { checkNeverInvent, emptyNeverInventCounts, type NeverInventCheck, type NeverInventCounts } from "../edits/never-invent";
@@ -154,7 +154,7 @@ const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
 function withPlainDashes(s: AnalysisSuggestion): AnalysisSuggestion {
   const out: Record<string, unknown> = { ...s };
   if (typeof s.before === "string") out.before = normalizeDashes(s.before);
-  if (typeof s.after === "string") out.after = normalizeDashes(s.after);
+  if (typeof s.after === "string") out.after = plainVerbs(normalizeDashes(s.after), s.before);
   return out as AnalysisSuggestion;
 }
 

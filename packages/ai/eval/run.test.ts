@@ -19,7 +19,7 @@ describe("eval harness (fake provider)", () => {
     }
     expect(report.runs.find((r) => r.fixture === "sample-plus")!.kept).toBeGreaterThan(0);
     const md = readFileSync(path.join(out, "report.md"), "utf8");
-    expect(md).toContain("# AI eval: prompt v10 (fake provider)");
+    expect(md).toContain("# AI eval: prompt v11 (fake provider)");
     expect(md).toMatch(/\| \*\*keep rate\*\* \| .*%/);
     expect(md).toContain("| overLimit |");
     expect(JSON.parse(readFileSync(path.join(out, "raw", "strong-run1.json"), "utf8")).wire).toBeTruthy();

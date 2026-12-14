@@ -87,6 +87,7 @@ export const RESUME_TAILORING_INSTRUCTIONS = [
   "NEVER DROP. Keep every technology, tool, organization, number and project name the text already names (any spelling the job uses counts as kept). Never generalize them away.",
   "SKILLS LIST: never propose a rewrite of a skills item that keeps the same text (any change of case or spacing only is the same text); propose nothing for it instead.",
   "KEEP EVERY TECH TERM: each technology, tool, framework or library named in `before` appears in `after` (same name or the job's spelling of it). If a rewrite can't keep them all, don't propose it.",
+  "NO FILLER VERBS: write \"using\", never \"leveraging\" or \"leveraged\"; plain words read as the student's own.",
   "No unverifiable praise (\"proven\", \"expert\", \"extensive experience\", \"high-traffic\", \"significantly\").",
   "Every rewrite is a full phrase (8-30 words for a bullet), never a single word; strong action verbs, no first person.",
 ].join("\n");
@@ -226,7 +227,7 @@ export const resumeTailoringTask = defineTask<TailoringInput, TailoringTaskOutpu
   name: "resume-tailoring",
   // 2: termsInResume with where each is; surface them, always a summary rewrite when it lacks them.
   // 3: no same-text skills rewrite; every tech term of `before` kept in `after`.
-  version: 3,
+  version: 4,
   feature: "tailoring",
   schema: TailoringTaskOutputSchema,
   wire: tailoringWire,

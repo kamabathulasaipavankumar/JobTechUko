@@ -72,6 +72,7 @@ export const RESUME_ANALYSIS_INSTRUCTIONS = [
   'Also keep specific engineering claims such as "reusable, scalable component architecture"; do not shorten them to "clean code" or drop them.',
   "SKILLS LIST: never propose a rewrite of a skills item that keeps the same text (any change of case or spacing only is the same text); propose nothing for it instead.",
   "KEEP EVERY TECH TERM: each technology, tool, framework or library named in `before` appears in `after` (same name or the job's spelling of it). If a rewrite can't keep them all, don't propose it.",
+  "NO FILLER VERBS: write \"using\", never \"leveraging\" or \"leveraged\"; plain words read as the student's own.",
   "A NEW or rewritten summary may only name technologies, tools and skills that already appear in the resume, by their exact names. Never use generic phrases such as \"modern UI frameworks\", \"various technologies\", \"latest tools\" or \"cutting-edge\", and no empty claims like \"passionate\" unless the resume says so.",
   'NO UNVERIFIABLE PRAISE. Never add a claim the resume doesn\'t support: no skill level ("proven ability", "expert", "expertise", "extensive experience", "highly skilled", "track record"), no unstated scale ("high-traffic", "large-scale", "enterprise-grade", "millions of users") and no superlatives ("industry-leading", "world-class", "cutting-edge", "significantly"). Describe only what the resume states: "handling about 300 orders a day", not "high-traffic"; "built 6 REST endpoints", not "expert in backend development". A suggestion that adds such a phrase is discarded.',
   "Only state an outcome or result if the resume already states it. Describe what the student did, not what it achieved, unless the resume gives the result.",
@@ -346,7 +347,7 @@ const analysisWire: WireFormat<AnalysisTaskOutput> = {
 export const resumeAnalysisTask = defineTask<{ resume: Resume }, AnalysisTaskOutput>({
   name: "resume-analysis",
   // 10: no same-text skills rewrite; every tech term of `before` kept in `after`.
-  version: 10,
+  version: 11,
   feature: "analysis",
   schema: AnalysisTaskOutputSchema,
   wire: analysisWire,

@@ -265,16 +265,22 @@ describe("analysis wire format (strict mode)", () => {
     expect(text).toContain('"6 REST endpoints", never "six RESTful endpoints"');
     expect(text).toContain("at most 8 `suggestions` (never more");
     expect(text).toContain("<editable_targets>"); // covered by the untrusted-data rule
-    expect(resumeAnalysisTask.version).toBe(10);
+    expect(resumeAnalysisTask.version).toBe(11);
   });
 
-  it("prompt v10 (analysis) and v3 (tailoring): no same-text skills rewrite; every tech term of `before` kept", () => {
+  it("prompt v10+ (analysis) and v3+ (tailoring): no same-text skills rewrite; every tech term of `before` kept", () => {
     for (const text of [RESUME_ANALYSIS_INSTRUCTIONS, RESUME_TAILORING_INSTRUCTIONS]) {
       expect(text).toContain("never propose a rewrite of a skills item that keeps the same text");
       expect(text).toContain("each technology, tool, framework or library named in `before` appears in `after`");
     }
-    expect(resumeTailoringTask.version).toBe(3);
+    expect(resumeTailoringTask.version).toBe(4);
     expect(PROMPT_VERSIONS[9]!.instructions).not.toContain("KEEP EVERY TECH TERM");
+  });
+
+  it("prompt v11 (analysis) and v4 (tailoring): \"using\", never \"leveraging\"; v10 archived as shipped", () => {
+    for (const text of [RESUME_ANALYSIS_INSTRUCTIONS, RESUME_TAILORING_INSTRUCTIONS]) expect(text).toContain('write "using", never "leveraging"');
+    expect(PROMPT_VERSIONS[10]!.instructions).toContain("KEEP EVERY TECH TERM");
+    expect(PROMPT_VERSIONS[10]!.instructions).not.toContain("leveraging");
   });
 
   it("the prompt carries the editable targets generated from THIS resume (ids, fields, index ranges; no text)", () => {

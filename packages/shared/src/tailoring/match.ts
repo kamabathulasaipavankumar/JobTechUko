@@ -49,8 +49,9 @@ import {
 // 2: "React JS" / "Node JS" spellings match; 3: generic words unscored, degree alternatives one term;
 // 4: alternatives ("CSS3/SCSS") met by any part, longest match first ("React" not inside "React Testing
 // Library"), word forms of concept words, ways of working unscored, experience requirements apart;
-// 5: business words unscored ("content planning", "asset management", "AI-driven workflows", "scalable services").
-export const SCORE_VERSION = 5;
+// 5: business words unscored ("content planning", "asset management", "AI-driven workflows", "scalable services");
+// 6: people, places and products unscored ("US stakeholders", "distributed delivery teams", "Customer self-service portals").
+export const SCORE_VERSION = 6;
 export const MIN_SCORABLE_TERMS = 3;
 export const TERM_WEIGHTS = Object.freeze({ mustHave: 3, keyword: 2, niceToHave: 1 });
 export const PLACE_CREDIT = Object.freeze({ prominent: 1, other: 0.6 });
