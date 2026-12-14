@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { resetWait } from "@/lib/recovery-cooldown";
 import { RequestResetForm } from "@/components/auth/recovery-form";
@@ -22,5 +23,7 @@ export default function Page() {
 }
 
 async function RecoveryRequest() {
+  // The cooldown reads the current time, which must not run during route prefetch.
+  await connection();
   return <RequestResetForm initialWait={await resetWait()} />;
 }

@@ -34,7 +34,7 @@ export function RequestResetForm({ initialWait }: { initialWait: number }) {
   const wait = state.wait ?? 0;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
-      <Field name="email" label="Email" type="email" autoComplete="email" required
+      <Field id="recovery-email" name="email" label="Email" type="email" autoComplete="email" required
         defaultValue={state.email} errors={state.fieldErrors} />
       {wait > 0 && (
         <p role="status" className="text-sm">
