@@ -37,10 +37,14 @@ for (const [intent, label] of [["optimize", "Optimize for a job"], ["edit", "Edi
     await expect(page.getByRole("link", { name: /Already have an account/ })).toHaveAttribute("href", `/login?intent=${intent}&next=${encodeURIComponent(next)}`);
     await page.getByRole("link", { name: "Sign up to continue" }).click();
     await expectUrl(page, "/signup", { intent });
-    await expect(page.locator('input[name=intent]')).toHaveValue(intent);
-    await page.getByRole("link", { name: "Log in", exact: true }).click();
+    // Next keeps previous routes mounted. Check the active form's submitted field.
+    const main = page.getByRole("main");
+    await expect(main.locator('form input[type=hidden][name=intent]')).toHaveValue(intent);
+    const loginLink = main.getByRole("link", { name: "Log in", exact: true });
+    await expect(loginLink).toHaveAttribute("href", `/login?next=${encodeURIComponent(next)}`);
+    await loginLink.click();
     await expectUrl(page, "/login", { next });
-    await expect(page.locator('input[name=next]')).toHaveValue(next);
+    await expect(main.locator('form input[type=hidden][name=next]')).toHaveValue(next);
   });
 }
 
