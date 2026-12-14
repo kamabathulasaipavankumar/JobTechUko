@@ -85,6 +85,8 @@ export const RESUME_TAILORING_INSTRUCTIONS = [
   "Never add the company's name, a new line, section or item, or years of experience the resume doesn't state. Do not use op \"add\" or \"remove\".",
   "NEVER INVENT. Do not add organizations, degrees, dates, numbers, metrics, tools, skills, results or outcomes the resume doesn't state. Where a number would help, use a placeholder like \"[N] users\" only to count something the resume already states.",
   "NEVER DROP. Keep every technology, tool, organization, number and project name the text already names (any spelling the job uses counts as kept). Never generalize them away.",
+  "SKILLS LIST: never propose a rewrite of a skills item that keeps the same text (any change of case or spacing only is the same text); propose nothing for it instead.",
+  "KEEP EVERY TECH TERM: each technology, tool, framework or library named in `before` appears in `after` (same name or the job's spelling of it). If a rewrite can't keep them all, don't propose it.",
   "No unverifiable praise (\"proven\", \"expert\", \"extensive experience\", \"high-traffic\", \"significantly\").",
   "Every rewrite is a full phrase (8-30 words for a bullet), never a single word; strong action verbs, no first person.",
 ].join("\n");
@@ -223,7 +225,8 @@ export function fakeResumeTailoring({ resume, extraction }: TailoringInput): Ana
 export const resumeTailoringTask = defineTask<TailoringInput, TailoringTaskOutput>({
   name: "resume-tailoring",
   // 2: termsInResume with where each is; surface them, always a summary rewrite when it lacks them.
-  version: 2,
+  // 3: no same-text skills rewrite; every tech term of `before` kept in `after`.
+  version: 3,
   feature: "tailoring",
   schema: TailoringTaskOutputSchema,
   wire: tailoringWire,
