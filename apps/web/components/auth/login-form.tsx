@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { login, type AuthFormState } from "@/app/(auth)/actions";
 import { Field } from "@/components/forms/field";
 import { PasswordField } from "@/components/auth/password-field";
@@ -35,6 +36,9 @@ export function LoginForm({ next, initialError }: { next?: string; initialError?
         required
         errors={state.fieldErrors?.password}
       />
+      <Link href="/forgot-password" className="inline-flex min-h-11 items-center self-end text-sm font-medium text-primary underline underline-offset-4">
+        Forgot password?
+      </Link>
       {state.error ? (
         <p role="alert" className="text-sm text-destructive">
           {state.error}
