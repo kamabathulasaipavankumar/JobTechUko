@@ -20,6 +20,7 @@ import {
   USER_SKILL_LEVEL_LABEL,
   userSkillEdits,
   userSkillPlace,
+  userSkillText,
 } from "@jobtechuko/shared";
 import { ChevronDownIcon, CircleAlertIcon, SearchXIcon, TargetIcon, UserCheckIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -143,7 +144,7 @@ export function BaseTailoring({
   };
   const skipped = new Set(t.skippedUserSkills);
   const addedByYou = useMemo(
-    () => new Set(session.userSkills.filter((u) => !t.skippedUserSkills.includes(u.id)).map((u) => termKey(u.term))),
+    () => new Set(session.userSkills.filter((u) => !t.skippedUserSkills.includes(u.id)).flatMap((u) => [termKey(u.term), ...(u.jobTerm ? [termKey(u.jobTerm)] : [])])),
     [session.userSkills, t.skippedUserSkills],
   );
 
@@ -314,7 +315,7 @@ export function BaseTailoring({
                         <UserCheckIcon className="size-3.5" aria-hidden />
                         Added by you
                       </span>
-                      <span className="font-medium">{u.term}</span>
+                      <span className="font-medium">{userSkillText(u)}</span>
                       <span className="text-sm text-muted-foreground">
                         {USER_SKILL_LEVEL_LABEL[u.level]} · {userSkillPlace(doc, u)}
                       </span>

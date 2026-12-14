@@ -227,11 +227,12 @@ test.describe("tailoring", () => {
       await expect(page.getByRole("heading", { level: 2, name: "Added by you" })).toBeHidden();
     });
 
-    await test.step("Familiar, Skills only: Added by you, the match goes up, the base is unchanged", async () => {
+    await test.step("Familiar, Skills only: in its group as \"(basic)\", Added by you, the match goes up, the base is unchanged", async () => {
       await missing.getByRole("button", { name: "I know this: TypeScript" }).click();
       const dialog = page.getByRole("dialog", { name: "I know TypeScript" });
       await expect(dialog.getByText("Only add skills you can answer interview questions about.")).toBeVisible();
       await expect(dialog.getByRole("radio", { name: /^Familiar/ })).toBeChecked();
+      await expect(dialog.getByRole("checkbox", { name: /Mark as basic knowledge/ })).toBeChecked();
       await expect(dialog.getByLabel("Where did you use it?")).toHaveValue("");
       await expect(dialog.getByRole("checkbox", { name: "Also add to my base resume" })).not.toBeChecked();
       await dialog.getByRole("button", { name: "Add TypeScript" }).click();
@@ -241,7 +242,9 @@ test.describe("tailoring", () => {
       await expect(have.getByText("Added by you")).toBeVisible();
       await expect(page.getByRole("heading", { level: 2, name: "Added by you" })).toBeVisible();
       await expect(status).toContainText(/\d+ to \d+, up \d+/);
-      await expect(preview).toContainText("Familiar");
+      // Into the group that fits it (never a "Familiar" group), marked basic.
+      await expect(preview).toContainText("TypeScript (basic)");
+      await expect(preview).not.toContainText("Familiar");
       await expect(page.getByRole("button", { name: "Save as new resume" })).toBeEnabled();
 
       // The base: Edit shows it without the skill.
@@ -254,6 +257,7 @@ test.describe("tailoring", () => {
       await missing.getByRole("button", { name: "I know this: Redux" }).click();
       const dialog = page.getByRole("dialog", { name: "I know Redux" });
       await dialog.getByRole("radio", { name: /^Working knowledge/ }).check();
+      await expect(dialog.getByRole("checkbox", { name: /Mark as basic knowledge/ })).not.toBeChecked();
       await dialog.getByRole("checkbox", { name: "Also add to my base resume" }).check();
       await dialog.getByRole("button", { name: "Add Redux" }).click();
       await expect(page.getByText("Added to your base resume")).toBeVisible();

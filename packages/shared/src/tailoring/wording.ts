@@ -1,5 +1,6 @@
 import type { StoredSuggestion } from "../ai/analysis";
-import { isSameSkillSpelling } from "../edits/rename";
+import { corpusSupportsTerm, resumeCorpus } from "../edits/never-invent";
+import { isAlternativesList, isSameSkillSpelling } from "../edits/rename";
 import { sameText } from "../edits/same-text";
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "./job";
@@ -14,7 +15,9 @@ import { termAlternatives } from "./terms";
  * looks for the job's exact words may not. Never a different skill (Java is
  * not JavaScript, SQL is not MySQL) or a bigger claim ("Excel" never becomes
  * "Advanced Excel"): isSameSkillSpelling. Skills list entries only, and only
- * a whole entry ("HTML/CSS" is left alone).
+ * a whole entry ("HTML/CSS" is left alone). A JD term with alternatives
+ * ("React / Angular") gives only the one alternative that is the same skill:
+ * the new name is never a list, and never-invent must pass on it.
  */
 
 const list = (names: readonly string[]) =>
@@ -25,10 +28,14 @@ const worseCase = (from: string, to: string) => to === to.toLowerCase() && from 
 
 export function tailoringWording(resume: Resume, extraction: JobExtraction): StoredSuggestion[] {
   const skills = resume.skills.flatMap((g) => g.skills);
+  const corpus = resumeCorpus(resume);
   const before: string[] = [];
   const after: string[] = [];
   for (const term of jobTerms(extraction).scorable) {
+    // Each alternative on its own: "React / Angular" renames "ReactJS" to "React", never to the whole list.
     for (const alt of termAlternatives(term.term)) {
+      // Never-invent, as for every proposal: the new name must be a skill the resume already states (in any spelling).
+      if (isAlternativesList(alt) || !corpusSupportsTerm(corpus, alt)) continue;
       if (skills.some((s) => sameText(s, alt)) || after.some((a) => sameText(a, alt))) continue;
       const from = skills.find((s) => !before.includes(s) && isSameSkillSpelling(s, alt) && !worseCase(s, alt));
       if (!from) continue;

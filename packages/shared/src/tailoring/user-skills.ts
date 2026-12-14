@@ -3,6 +3,7 @@ import { applyResumeEdits } from "../edits/apply";
 import { sameText } from "../edits/same-text";
 import type { ResumeEdit } from "../edits/schema";
 import type { Resume } from "../schemas/resume";
+import { isAlternativesList } from "../edits/rename";
 import { termKey } from "./terms";
 
 /**
@@ -12,11 +13,15 @@ import { termKey } from "./terms";
  * tailored copy, and to the base only when they tick "Also add to my base
  * resume" (through the editor's applyEdits: one undo step, autosave).
  *
- * - level "familiar": the skill goes to a "Familiar" skills group (an existing
- *   group whose name says familiar, else a new one at the end)
- * - level "working": the best-fitting existing group by a small category map
- *   (languages, frameworks, databases, cloud, tools), else "Other" (existing
- *   or new). Never one group per skill.
+ * - the skill goes to the best-fitting existing skills group by a category
+ *   map (testing, tools, cloud, data, databases, APIs & backend, frameworks,
+ *   languages: `skillCategory`), never a group named for a level ("AI / GenAI
+ *   (Familiar)"); else a new group named for its category ("Cloud & DevOps");
+ *   else "Other". Never one group per skill.
+ * - `basic` ("Mark as basic knowledge", on by default for Familiar): written
+ *   "Docker (basic)" inside that group, instead of a separate Familiar group.
+ * - a JD term with alternatives ("React / Angular"): the student picks the one
+ *   they know; only that one is added (`jobTerm` keeps the JD's term).
  * - `entry`: also a bullet in that internship / job / project with what they
  *   did with it (required then).
  *
@@ -50,11 +55,15 @@ export const UserSkillSchema = z
     id: z.string().min(1).max(20),
     term: z.string().trim().min(1).max(USER_SKILL_MAX_CHARS),
     level: z.enum(USER_SKILL_LEVELS),
+    /** "Mark as basic knowledge": " (basic)" after the skill in its group. Missing (older sessions) = false. */
+    basic: z.boolean().optional(),
+    /** The JD term it answers when that differs ("React / Angular" for "React"): shows "Added by you" on it. */
+    jobTerm: z.string().trim().min(1).max(USER_SKILL_MAX_CHARS).optional(),
     /** null: Skills only. */
     entry: UserSkillEntrySchema.nullable(),
   })
   // A term longer than a Skills list item (40) can only go into an entry's line.
-  .refine((s) => s.entry !== null || s.term.length <= 40, { message: "This name is too long for the Skills list. Pick where you used it.", path: ["entry"] });
+  .refine((s) => s.entry !== null || fitsSkillsList(s.term, s.basic), { message: "This name is too long for the Skills list. Pick where you used it.", path: ["entry"] });
 export type UserSkill = z.infer<typeof UserSkillSchema>;
 
 export const UserSkillsSchema = z.array(UserSkillSchema).max(USER_SKILLS_MAX);
@@ -67,46 +76,66 @@ export function cleanUserLine(line: string): string {
   return /[.!?]$/.test(capital) ? capital : `${capital}.`;
 }
 
-export const FAMILIAR_GROUP = "Familiar";
+/** The Skills text for a "basic knowledge" skill: "Docker (basic)". */
+export const BASIC_SUFFIX = " (basic)";
+
+/** What goes into the Skills list for this skill: the term, plus " (basic)" when marked. */
+export function userSkillText(skill: { term: string; basic?: boolean }): string {
+  return `${skill.term.trim()}${skill.basic ? BASIC_SUFFIX : ""}`;
+}
+
 export const OTHER_GROUP = "Other";
 
-type SkillKind = "language" | "framework" | "database" | "cloud" | "tool";
-
-/** A small map from a skill (its termKey) to the kind of group it belongs in. */
-const KIND_OF: Readonly<Record<string, SkillKind>> = Object.freeze({
-  ...Object.fromEntries(
-    ["javascript", "typescript", "python", "java", "c", "c++", "c#", "golang", "go", "kotlin", "swift", "ruby", "php", "rust", "scala", "r", "dart", "sql", "html", "css", "bash", "matlab"].map(
-      (k) => [k, "language" as const],
-    ),
-  ),
-  ...Object.fromEntries(
-    ["react", "angular", "vue", "next.js", "express", "django", "flask", "spring", "spring boot", "node.js", "react native", "flutter", "tailwind", "bootstrap", "redux", "jquery", ".net", "laravel", "fastapi", "pandas", "numpy", "tensorflow", "pytorch", "scikit-learn", "jest", "material ui", "react testing library"].map(
-      (k) => [k, "framework" as const],
-    ),
-  ),
-  ...Object.fromEntries(
-    ["mysql", "postgresql", "mongodb", "redis", "sqlite", "oracle", "firebase", "dynamodb", "cassandra", "elasticsearch"].map((k) => [k, "database" as const]),
-  ),
-  ...Object.fromEntries(
-    ["aws", "azure", "gcp", "docker", "kubernetes", "jenkins", "ci/cd", "terraform", "linux", "nginx", "github actions", "vercel", "netlify", "heroku"].map(
-      (k) => [k, "cloud" as const],
-    ),
-  ),
-  ...Object.fromEntries(
-    ["git", "github", "gitlab", "jira", "postman", "figma", "vs code", "webpack", "vite", "npm", "yarn", "microsoft excel", "power bi", "tableau", "autocad", "solidworks", "ansys", "canva"].map(
-      (k) => [k, "tool" as const],
-    ),
-  ),
+/** The kind of skills group a skill belongs in, with the name a new group of that kind gets. */
+export const SKILL_CATEGORIES = Object.freeze({
+  testing: "Testing & Quality",
+  cloud: "Cloud & DevOps",
+  tools: "Tools & Practices",
+  data: "Data & ML",
+  database: "Databases",
+  backend: "APIs & Backend",
+  frontend: "Frameworks & Libraries",
+  language: "Languages",
 });
+export type SkillCategory = keyof typeof SKILL_CATEGORIES;
 
-/** Group names that fit a kind, in order of preference. */
-const GROUP_FIT: Readonly<Record<SkillKind, readonly RegExp[]>> = Object.freeze({
+const LANGUAGES: ReadonlySet<string> = new Set(
+  ["javascript", "typescript", "python", "java", "c", "c++", "c#", "golang", "go", "kotlin", "swift", "ruby", "php", "rust", "scala", "r", "dart", "sql", "html", "css", "bash", "matlab", "perl"],
+);
+
+/** Checked in this order: "React Testing Library" is testing, "Azure DevOps" is tools, "Node.js" is backend. */
+const CATEGORY_PATTERNS: ReadonlyArray<readonly [SkillCategory, RegExp]> = Object.freeze([
+  ["testing", /\btest|\bqa\b|quality assurance|selenium|cypress|playwright|junit|pytest|\bjest\b|mocha|\btdd\b/],
+  ["tools", /ci\/cd|\bci\b|pipelines?\b|docker|\bgit|jenkins|github actions|azure devops|jira|postman|agile|scrum|version control|linux|\bshell\b|webpack|\bvite\b|\bnpm\b|figma|excel|\bvs code|autocad|solidworks|ansys|canva/],
+  ["cloud", /\baws\b|amazon web|azure|\bgcp\b|google cloud|kubernetes|\bk8s\b|terraform|cloud|serverless|lambda|\bec2\b|\bs3\b|vercel|netlify|heroku|nginx|devops/],
+  ["data", /pandas|numpy|tensorflow|pytorch|scikit|keras|machine learning|deep learning|\bml\b|\bnlp\b|power bi|tableau|data analy|\bllms?\b|genai|opencv/],
+  ["database", /sql|database|mongo|postgres|redis|nosql|dynamo|firebase|oracle|sqlite|cassandra|elasticsearch/],
+  ["backend", /\brest|\bapis?\b|graphql|back.?end|microservice|\bnode|express|spring|django|flask|fastapi|\.net\b|laravel|server/],
+  ["frontend", /react|angular|vue|svelte|next\.?js|tailwind|bootstrap|redux|html|css|front.?end|jquery|material ui|flutter/],
+]);
+
+/** The category of a skill, or null when the map doesn't know it (it goes to "Other"). */
+export function skillCategory(term: string): SkillCategory | null {
+  const key = termKey(term);
+  if (LANGUAGES.has(key)) return "language";
+  const text = ` ${term.toLowerCase()} `;
+  return CATEGORY_PATTERNS.find(([, re]) => re.test(text))?.[0] ?? null;
+}
+
+/** Existing group names that fit a category, in order of preference. */
+const GROUP_FIT: Readonly<Record<SkillCategory, readonly RegExp[]>> = Object.freeze({
+  testing: [/test|\bqa\b|quality/i],
+  cloud: [/cloud|devops|deploy|infra/i],
+  tools: [/tool|practice|devops|platform/i],
+  data: [/\bdata\b|machine|\bml\b|\bai\b|analytic/i],
+  database: [/database|\bdbs?\b|data ?stor/i, /back.?end/i],
+  backend: [/\bapis?\b|back.?end|server/i, /framework|librar/i],
+  frontend: [/framework|librar/i, /front.?end|\bweb\b|\bui\b/i],
   language: [/languag/i],
-  framework: [/framework|librar/i, /front.?end|back.?end|web/i],
-  database: [/database|\bdb/i, /back.?end/i],
-  cloud: [/cloud|devops|deploy/i, /tool/i],
-  tool: [/tool|software/i],
 });
+
+/** A group the student marked as a level ("AI / GenAI (Familiar)", "Basic knowledge"): never chosen for a new skill. */
+const LEVEL_GROUP = /familiar|basic|exposure|beginner|learning/i;
 
 type Groups = Resume["skills"];
 
@@ -114,8 +143,9 @@ type Groups = Resume["skills"];
 export const SKILL_ITEM_MAX_CHARS = 40;
 const GROUP_MAX_SKILLS = 25;
 
-/** Can this term be a Skills list item? */
-export const fitsSkillsList = (term: string) => term.trim().length <= SKILL_ITEM_MAX_CHARS;
+/** Can this term (with " (basic)" when marked) be a Skills list item? Never a JD list of alternatives ("React / Angular"). */
+export const fitsSkillsList = (term: string, basic = false): boolean =>
+  !isAlternativesList(term) && userSkillText({ term, basic }).length <= SKILL_ITEM_MAX_CHARS;
 
 function uniqueId(groups: Groups, base: string): string {
   let id = base;
@@ -123,19 +153,24 @@ function uniqueId(groups: Groups, base: string): string {
   return id;
 }
 
-/** Where the skill goes: an existing group's id, or a new group's id and name. */
-export function skillGroupFor(groups: Groups, term: string, level: UserSkill["level"]): { id: string; category: string; isNew: boolean } {
-  const existing = (test: RegExp) => groups.find((g) => test.test(g.category) && g.skills.length < GROUP_MAX_SKILLS);
-  if (level === "familiar") {
-    const g = existing(/familiar/i);
-    return g ? { id: g.id, category: g.category, isNew: false } : { id: uniqueId(groups, "skills-familiar"), category: FAMILIAR_GROUP, isNew: true };
+/**
+ * Where the skill goes: the best-fitting existing group for its category
+ * ("Testing & Quality", "Tools & Practices", …; never a group named for a
+ * level like "(Familiar)"), else a new group named for the category ("Cloud &
+ * DevOps"), else "Other" for a skill the map doesn't know. Never one group per skill.
+ */
+export function skillGroupFor(groups: Groups, term: string): { id: string; category: string; isNew: boolean } {
+  const usable = groups.filter((g) => !LEVEL_GROUP.test(g.category) && g.skills.length < GROUP_MAX_SKILLS);
+  const category = skillCategory(term);
+  for (const test of category ? GROUP_FIT[category] : []) {
+    const g = usable.find((x) => test.test(x.category));
+    if (g) return { id: g.id, category: g.category, isNew: false };
   }
-  const kind = KIND_OF[termKey(term)];
-  for (const test of kind ? GROUP_FIT[kind] : []) {
-    const g = existing(test);
-    if (g && !/familiar/i.test(g.category)) return { id: g.id, category: g.category, isNew: false };
+  if (category) {
+    const name = SKILL_CATEGORIES[category];
+    return { id: uniqueId(groups, `skills-${category}`), category: name, isNew: true };
   }
-  const other = existing(/^other/i);
+  const other = usable.find((g) => /^other/i.test(g.category));
   return other ? { id: other.id, category: other.category, isNew: false } : { id: uniqueId(groups, "skills-other"), category: OTHER_GROUP, isNew: true };
 }
 
@@ -149,13 +184,14 @@ export function skillGroupFor(groups: Groups, term: string, level: UserSkill["le
 export function userSkillEdits(resume: Resume, skill: UserSkill): ResumeEdit[] {
   const edits: ResumeEdit[] = [];
   const reason = "Added by you";
-  const listed = resume.skills.some((g) => g.skills.some((s) => sameText(s, skill.term) || termKey(s) === termKey(skill.term)));
-  if (!listed && fitsSkillsList(skill.term)) {
-    const group = skillGroupFor(resume.skills, skill.term, skill.level);
+  const bare = (s: string) => s.replace(/\s*\(basic\)\s*$/i, "");
+  const listed = resume.skills.some((g) => g.skills.some((s) => sameText(bare(s), skill.term) || termKey(bare(s)) === termKey(skill.term)));
+  if (!listed && fitsSkillsList(skill.term, skill.basic)) {
+    const group = skillGroupFor(resume.skills, skill.term);
     if (group.isNew) {
       edits.push({ id: `${skill.id}-g`, op: "add", target: { section: "skills", itemId: group.id, field: "items" }, after: group.category, reason });
     }
-    edits.push({ id: `${skill.id}-s`, op: "add", target: { section: "skills", itemId: group.id, field: "skills" }, after: skill.term.trim(), reason });
+    edits.push({ id: `${skill.id}-s`, op: "add", target: { section: "skills", itemId: group.id, field: "skills" }, after: userSkillText(skill), reason });
   }
   if (skill.entry) {
     edits.push({

@@ -51,7 +51,8 @@ import {
 // Library"), word forms of concept words, ways of working unscored, experience requirements apart;
 // 5: business words unscored ("content planning", "asset management", "AI-driven workflows", "scalable services");
 // 6: people, places and products unscored ("US stakeholders", "distributed delivery teams", "Customer self-service portals").
-export const SCORE_VERSION = 6;
+// 7: job duties unscored ("L3 support", "24x7 on-call", "P1/P2 incidents", "backend REST services").
+export const SCORE_VERSION = 7;
 export const MIN_SCORABLE_TERMS = 3;
 export const TERM_WEIGHTS = Object.freeze({ mustHave: 3, keyword: 2, niceToHave: 1 });
 export const PLACE_CREDIT = Object.freeze({ prominent: 1, other: 0.6 });

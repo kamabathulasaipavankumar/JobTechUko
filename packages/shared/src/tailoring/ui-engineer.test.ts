@@ -16,7 +16,7 @@ const match = () => matchJob(resume, UI_ENGINEER_EXTRACTION, UI_ENGINEER_NOW);
 const termOf = (label: string) => match().terms.find((t) => t.term === label);
 
 describe("scoring v4 on the UI Engineer case", () => {
-  it("is version 6", () => expect(SCORE_VERSION).toBe(6));
+  it("is version 7", () => expect(SCORE_VERSION).toBe(7));
 
   it("A1: alternatives in one term are one requirement, met by any part", () => {
     expect(termAlternatives("CSS3/SCSS")).toEqual(["CSS3", "SCSS"]);

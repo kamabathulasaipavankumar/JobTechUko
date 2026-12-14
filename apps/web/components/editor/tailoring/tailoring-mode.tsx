@@ -10,6 +10,7 @@ import {
   termKey,
   USER_SKILL_LEVEL_LABEL,
   userSkillPlace,
+  userSkillText,
 } from "@jobtechuko/shared";
 import { InfoIcon, RefreshCwIcon, UserCheckIcon } from "lucide-react";
 import Link from "next/link";
@@ -116,7 +117,7 @@ function CopyTailoring({
           <ul className="flex flex-col gap-1.5 text-sm">
             {context.tailoring.userAdded.map((u) => (
               <li key={u.id} className="break-words">
-                <span className="font-medium">{u.term}</span>
+                <span className="font-medium">{userSkillText(u)}</span>
                 <span className="text-muted-foreground">
                   {" "}
                   · {USER_SKILL_LEVEL_LABEL[u.level]} · {userSkillPlace(doc, u)}

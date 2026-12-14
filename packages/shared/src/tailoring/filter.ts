@@ -4,11 +4,12 @@ import type { TextResumeEdit } from "../edits/schema";
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "./job";
 import { jobTerms, textHasJobTerm } from "./match";
-import { corpusOf, resumeCorpus } from "../edits/never-invent";
+import { corpusOf, corpusSupportsTerm, resumeCorpus } from "../edits/never-invent";
+import { sameText } from "../edits/same-text";
 import { entryOf } from "../edits/never-drop";
 import { responsibilityLeaks } from "./responsibilities";
 import { unstatedYears as unstatedYearsIn } from "../edits/years-claims";
-import { resumeHasTerm, termVariants, textHasTerm } from "./terms";
+import { resumeHasTerm, termAlternatives, termVariants, textHasTerm } from "./terms";
 
 /**
  * The tailoring post-filter: every check the analysis uses (never-invent,
@@ -88,9 +89,16 @@ export function tailoringDropReasons(resume: Resume, edit: TextResumeEdit, extra
   const out: ExtraDrop[] = [];
   const years = unstatedYears(resume, edit.after);
   if (years.length > 0) out.push({ reason: "neverInventNumber", terms: years });
-  const missing = jdSkillsNotInResume(resume, edit.after, extraction);
-  if (missing.length > 0) out.push({ reason: "jdSkillNotInResume", terms: missing });
   const { section, field } = edit.target;
+  const missing = jdSkillsNotInResume(resume, edit.after, extraction);
+  // A skills or tech-stack entry written as a list ("React" -> "React / Angular"): every alternative must be the resume's own.
+  if (field === "skills" || field === "techStack") {
+    const corpus = resumeCorpus(resume);
+    for (const alt of termAlternatives(edit.after)) {
+      if (!corpusSupportsTerm(corpus, alt) && !missing.some((m) => sameText(m, alt))) missing.push(alt.trim());
+    }
+  }
+  if (missing.length > 0) out.push({ reason: "jdSkillNotInResume", terms: missing });
   if (field !== "skills" && field !== "techStack") {
     const source = section === "summary" || section === "personal" ? resumeCorpus(resume) : corpusOf(entryOf(resume, edit));
     const leaks = responsibilityLeaks(edit.after, edit.op === "replace" ? edit.before : "", source, extraction.responsibilities);

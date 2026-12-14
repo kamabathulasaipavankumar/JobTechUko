@@ -23,13 +23,13 @@ const extraction: JobExtraction = {
   role: "Backend Developer",
   company: "Example Tech",
   seniority: "fresher",
-  mustHave: ["Docker", "React", "JavaScript"],
-  keywords: ["Git", "US stakeholders"],
+  mustHave: ["Docker", "React", "JavaScript", "Svelte / Angular"],
+  keywords: ["Git", "US stakeholders", "L3 support", "24x7 on-call", "P1/P2 incidents", "backend REST services"],
   niceToHave: ["Kubernetes"],
   responsibilities: [],
 };
 /** "I know this: Docker" (the term is in a visually hidden span). */
-const knowButton = (term: string) => ({ name: new RegExp(`^I know this\\s*:\\s*${term}$`) });
+const knowButton = (term: string) => ({ name: new RegExp(`^I know this\\s*:\\s*${term.replace(/[/]/g, "\\/")}$`) });
 
 const context: Extract<TailoringContext, { kind: "base" }> = { kind: "base", copies: [], initialJob: null, usage: null };
 
@@ -88,7 +88,9 @@ describe("I know this", () => {
 
   it("adding one shows it as Added by you; non-skills get no button", async () => {
     renderTailoring();
-    expect(screen.queryByRole("button", knowButton("US stakeholders"))).toBeNull();
+    for (const duty of ["US stakeholders", "L3 support", "24x7 on-call", "P1/P2 incidents", "backend REST services"]) {
+      expect(screen.queryByRole("button", knowButton(duty)), duty).toBeNull();
+    }
     await act(async () => {
       fireEvent.click(screen.getByRole("button", knowButton("Docker")));
     });
@@ -98,5 +100,32 @@ describe("I know this", () => {
     });
     expect(await screen.findByRole("heading", { name: "Added by you" })).toBeTruthy();
     expect(screen.queryByRole("button", knowButton("Docker"))).toBeNull();
+    // Familiar: "Mark as basic knowledge" is on by default.
+    expect(screen.getByText("Docker (basic)")).toBeTruthy();
+  });
+
+  it("a term with alternatives asks which one; only that one is added", async () => {
+    renderTailoring();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", knowButton("Svelte / Angular")));
+    });
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("group", { name: "Which one do you know?" })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Add it" }));
+    });
+    expect(within(dialog).getByRole("alert").textContent).toContain("Pick the one you know");
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("radio", { name: "Angular" }));
+      fireEvent.click(within(dialog).getByRole("checkbox", { name: /Mark as basic knowledge/ }));
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Add Angular" }));
+    });
+    expect(await screen.findByRole("heading", { name: "Added by you" })).toBeTruthy();
+    expect(screen.getAllByText("Angular").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Svelte \/ Angular \(basic\)|^Svelte$/)).toBeNull();
+    // The JD term is met now, by Angular alone: no button left on it.
+    expect(screen.queryByRole("button", knowButton("Svelte / Angular"))).toBeNull();
   });
 });

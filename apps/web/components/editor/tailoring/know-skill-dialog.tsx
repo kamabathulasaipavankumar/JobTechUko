@@ -4,6 +4,7 @@ import {
   cleanUserLine,
   fitsSkillsList,
   type Resume,
+  termAlternatives,
   USER_LINE_MAX_CHARS,
   USER_SKILL_LEVEL_LABEL,
   USER_SKILL_LEVELS,
@@ -19,8 +20,8 @@ import { Textarea } from "@/components/ui/textarea";
 
 const SKILLS_ONLY = "";
 const LEVEL_HINT = Object.freeze({
-  familiar: "You've used it a little. It goes in a “Familiar” group in Skills.",
-  working: "You've used it for real work. It goes with your other skills.",
+  familiar: "You've used it a little, in a course or a small project.",
+  working: "You've used it for real work, in an internship, job or project.",
 });
 
 /** Where the student used it: Skills only, or one of their internships, jobs or projects. */
@@ -33,7 +34,11 @@ function entryOptions(resume: Resume): Array<{ value: string; label: string }> {
 
 /**
  * "I know this" on a Missing skill (tailoring only). The student says how
- * well they know it and where they used it; with an entry, a short line in
+ * well they know it and where they used it. A JD term with alternatives
+ * ("React / Angular") asks which one: only that one is added, never the list.
+ * The skill goes in the Skills group that fits it (`skillGroupFor`); "Mark as
+ * basic knowledge" (on by default for Familiar) adds " (basic)" after it.
+ * With an entry, a short line in
  * their own words is required. Their text is used as written (spacing, first
  * capital and final full stop only: cleanUserLine), never rewritten by the AI.
  * "Also add to my base resume" (off by default) writes it to the base too,
@@ -73,18 +78,31 @@ function KnowSkillForm({
 }) {
   const ids = useId();
   const entries = entryOptions(resume);
-  const longTerm = !fitsSkillsList(term);
+  const alternatives = termAlternatives(term).map((a) => a.trim());
+  const choose = alternatives.length > 1;
+  const [pick, setPick] = useState<string | null>(choose ? null : term.trim());
+  const [pickError, setPickError] = useState(false);
   const [level, setLevel] = useState<UserSkill["level"]>("familiar");
-  const [where, setWhere] = useState(longTerm && entries[0] ? entries[0].value : SKILLS_ONLY);
+  const [basic, setBasic] = useState(true);
+  const [whereChoice, setWhere] = useState(SKILLS_ONLY);
   const [line, setLine] = useState("");
   const [alsoBase, setAlsoBase] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Too long for a Skills item (with " (basic)"): it can only go where they used it.
+  const longTerm = pick !== null && !fitsSkillsList(pick, basic);
+  const where = longTerm && whereChoice === SKILLS_ONLY ? (entries[0]?.value ?? SKILLS_ONLY) : whereChoice;
   const needsLine = where !== SKILLS_ONLY;
   const lineId = `${ids}-line`;
   const errorId = `${ids}-line-error`;
+  const pickName = `${ids}-pick`;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
+    if (pick === null) {
+      setPickError(true);
+      document.querySelector<HTMLInputElement>(`input[name="${CSS.escape(pickName)}"]`)?.focus();
+      return;
+    }
     if (needsLine) {
       const clean = cleanUserLine(line);
       if (clean.length < 4) {
@@ -102,8 +120,10 @@ function KnowSkillForm({
     onAdd(
       {
         id: `u${Date.now().toString(36)}`.slice(0, 20),
-        term: term.trim(),
+        term: pick,
         level,
+        basic,
+        ...(choose ? { jobTerm: term.trim() } : {}),
         entry: needsLine ? { section, itemId, line: line.trim() } : null,
       },
       alsoBase,
@@ -117,6 +137,37 @@ function KnowSkillForm({
         <DialogDescription>Only add skills you can answer interview questions about.</DialogDescription>
       </DialogHeader>
 
+      {choose ? (
+        <fieldset className="flex flex-col gap-2" aria-describedby={pickError ? `${ids}-pick-error` : undefined}>
+          <legend className="mb-1 text-sm font-medium">Which one do you know?</legend>
+          <div className="flex flex-wrap gap-2">
+            {alternatives.map((alt) => (
+              <label key={alt} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm has-checked:border-primary">
+                <input
+                  type="radio"
+                  name={pickName}
+                  value={alt}
+                  checked={pick === alt}
+                  onChange={() => {
+                    setPick(alt);
+                    setPickError(false);
+                  }}
+                  className="size-4 accent-primary"
+                />
+                {alt}
+              </label>
+            ))}
+          </div>
+          {pickError ? (
+            <p id={`${ids}-pick-error`} className="text-sm text-destructive" role="alert">
+              Pick the one you know. Only that one is added.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">Only the one you pick is added. Add another one separately if you know it too.</p>
+          )}
+        </fieldset>
+      ) : null}
+
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">How well do you know it?</legend>
         {USER_SKILL_LEVELS.map((value) => (
@@ -126,7 +177,10 @@ function KnowSkillForm({
               name={`${ids}-level`}
               value={value}
               checked={level === value}
-              onChange={() => setLevel(value)}
+              onChange={() => {
+                setLevel(value);
+                setBasic(value === "familiar");
+              }}
               className="mt-1 size-4 accent-primary"
             />
             <span className="flex flex-col">
@@ -136,6 +190,16 @@ function KnowSkillForm({
           </label>
         ))}
       </fieldset>
+
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+        <input type="checkbox" checked={basic} onChange={(e) => setBasic(e.target.checked)} className="mt-1 size-4 accent-primary" />
+        <span className="flex flex-col">
+          Mark as basic knowledge
+          <span className="text-xs text-muted-foreground">
+            Shows “{pick ?? "it"} (basic)” in your Skills, in the group that fits it.
+          </span>
+        </span>
+      </label>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${ids}-where`}>Where did you use it?</Label>
@@ -198,7 +262,9 @@ function KnowSkillForm({
         <Button type="button" variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit">Add {term}</Button>
+        <Button type="submit" disabled={longTerm && entries.length === 0}>
+          Add {pick ?? "it"}
+        </Button>
       </DialogFooter>
     </form>
   );

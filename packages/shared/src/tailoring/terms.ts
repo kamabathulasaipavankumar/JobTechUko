@@ -95,10 +95,28 @@ export const GENERIC_WORDS: ReadonlySet<string> = new Set([
   "customers", "client", "clients", "self-service", "self", "portal", "portals", "partners", "vendors",
 ]);
 
-/** Is this JD term a generic process word, not a skill a resume can show? */
+/**
+ * Job duties, not skills: "L3 support", "24x7 on-call", "P1/P2 incidents",
+ * "backend REST services" (the skill is "REST APIs"). Whole phrases only:
+ * "REST" or "REST APIs" alone stay scored.
+ */
+const DUTY_WORDS: ReadonlySet<string> = new Set([
+  "l1", "l2", "l3", "l4", "tier", "tier-1", "tier-2", "tier-3", "24x7", "24×7", "24", "7", "on-call", "oncall", "on", "call",
+  "p0", "p1", "p2", "p3", "p4", "incident", "incidents", "escalation", "escalations", "ticket", "tickets", "sla", "slas",
+  "shift", "shifts", "rotation", "rotations", "rota", "triage", "outage", "outages", "issue", "issues", "resolution",
+]);
+/** "backend REST services", "back-end web services": a duty phrase, unlike "REST APIs" or "Web Services (AWS)". */
+const SERVICE_DUTY = /^(?:back|front)[- ]?end(?: (?:rest|restful|web|api|micro))* services?$/;
+
+/** Is this JD term a generic process word or a job duty, not a skill a resume can show? */
 export function isGenericTerm(term: string): boolean {
-  const words = normalizeTerm(term).split(/[\s/]+/).filter(Boolean);
-  return words.length > 0 && words.every((w) => GENERIC_WORDS.has(w));
+  const t = normalizeTerm(term);
+  if (SERVICE_DUTY.test(t)) return true;
+  const words = t.split(/[\s/]+/).filter(Boolean);
+  if (words.length === 0) return false;
+  if (words.every((w) => GENERIC_WORDS.has(w))) return true;
+  // A duty phrase: duty and generic words only, with at least one duty word ("24x7 on-call", "P1/P2 incidents").
+  return words.some((w) => DUTY_WORDS.has(w)) && words.every((w) => DUTY_WORDS.has(w) || GENERIC_WORDS.has(w));
 }
 
 /** Degrees a JD may list as alternatives ("B.Tech / BCA / M.Tech"): they count as ONE education requirement. */

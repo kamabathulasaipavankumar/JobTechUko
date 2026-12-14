@@ -92,6 +92,18 @@ describe("scoring v5: business words unscored; low match", () => {
     expect(scorable.map((t) => t.term)).toEqual(["React"]);
   });
 
+  it("job duties aren't scored and get no I know this: L3 support, 24x7 on-call, P1/P2 incidents, backend REST services", () => {
+    const duties = ["L3 support", "24x7 on-call", "P1/P2 incidents", "backend REST services", "24/7 on-call support", "L2/L3 production support"];
+    for (const term of duties) expect(isGenericTerm(term), term).toBe(true);
+    // The skills next to them stay scored.
+    for (const term of ["REST APIs", "REST", "RESTful services", "Java 7", "incident.io", "backend development", "Node.js"]) {
+      expect(isGenericTerm(term), term).toBe(false);
+    }
+    const { generic, scorable } = jobTerms(job(["REST APIs", "L3 support", "P1/P2 incidents"], ["24x7 on-call", "backend REST services"]));
+    expect(generic).toEqual(["L3 support", "P1/P2 incidents", "24x7 on-call", "backend REST services"]);
+    expect(scorable.map((t) => t.term)).toEqual(["REST APIs"]);
+  });
+
   it("says Low match when under 40% of the must-haves are in the resume, naming the first three missing", () => {
     const resume = frontendResume();
     const low = lowMatch(matchJob(resume, job(["Figma", "React", "Adobe XD", "Photoshop", "Illustrator"])));

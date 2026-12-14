@@ -11,12 +11,14 @@ import { ResumeTailoringSchema } from "./tailored";
 import {
   applyUserSkills,
   cleanUserLine,
-  FAMILIAR_GROUP,
+  fitsSkillsList,
   OTHER_GROUP,
+  skillCategory,
   skillGroupFor,
   type UserSkill,
   userSkillEdits,
   UserSkillsSchema,
+  userSkillText,
 } from "./user-skills";
 
 const resume = (groups?: Array<{ category: string; skills: string[] }>): Resume => {
@@ -51,31 +53,94 @@ describe("the student's line: cleanup only", () => {
 });
 
 describe("which group", () => {
-  it("Familiar goes to a Familiar group (reused if there is one)", () => {
-    expect(skillGroupFor(plain().skills, "Docker", "familiar")).toEqual({ id: "skills-familiar", category: FAMILIAR_GROUP, isNew: true });
-    const has = resume([{ category: "Tools (familiar)", skills: ["Jira"] }]);
-    expect(skillGroupFor(has.skills, "Docker", "familiar")).toEqual({ id: "sk0", category: "Tools (familiar)", isNew: false });
+  // The student's own groups, as reported: a level-named group must never collect new skills.
+  const mine = () =>
+    resume([
+      { category: "Languages", skills: ["JavaScript", "Python"] },
+      { category: "Testing & Quality", skills: ["Jest"] },
+      { category: "Tools & Practices", skills: ["Git"] },
+      { category: "APIs & Backend", skills: ["Express"] },
+      { category: "AI / GenAI (Familiar)", skills: ["LangChain"] },
+    ]);
+
+  it("by a category map into the best-fitting EXISTING group", () => {
+    const g = mine().skills;
+    expect(skillGroupFor(g, "automated testing")).toMatchObject({ category: "Testing & Quality", isNew: false });
+    expect(skillGroupFor(g, "integration tests")).toMatchObject({ category: "Testing & Quality", isNew: false });
+    expect(skillGroupFor(g, "Cypress")).toMatchObject({ category: "Testing & Quality", isNew: false });
+    expect(skillGroupFor(g, "CI/CD")).toMatchObject({ category: "Tools & Practices", isNew: false });
+    expect(skillGroupFor(g, "Docker")).toMatchObject({ category: "Tools & Practices", isNew: false });
+    expect(skillGroupFor(g, "GitHub Actions")).toMatchObject({ category: "Tools & Practices", isNew: false });
+    expect(skillGroupFor(g, "REST APIs")).toMatchObject({ category: "APIs & Backend", isNew: false });
+    expect(skillGroupFor(g, "Node.js")).toMatchObject({ category: "APIs & Backend", isNew: false });
+    expect(skillGroupFor(g, "backend development")).toMatchObject({ category: "APIs & Backend", isNew: false });
+    expect(skillGroupFor(g, "TypeScript")).toMatchObject({ category: "Languages", isNew: false });
   });
 
-  it("Working knowledge goes to the best-fitting group, else Other; never one group per skill", () => {
-    expect(skillGroupFor(plain().skills, "TypeScript", "working")).toMatchObject({ id: "sk0", isNew: false });
-    expect(skillGroupFor(plain().skills, "Next.js", "working")).toMatchObject({ id: "sk1", isNew: false });
-    expect(skillGroupFor(plain().skills, "Docker", "working")).toMatchObject({ id: "sk2", isNew: false }); // cloud → Tools
-    expect(skillGroupFor(plain().skills, "MongoDB", "working")).toEqual({ id: "skills-other", category: OTHER_GROUP, isNew: true });
-    const withOther = resume([{ category: "Other", skills: ["Canva"] }]);
-    expect(skillGroupFor(withOther.skills, "MongoDB", "working")).toMatchObject({ id: "sk0", isNew: false });
-    // Two working-knowledge skills with no fitting group share one Other group.
-    const two = applyUserSkills(plain(), [skill({ id: "a", term: "MongoDB", level: "working" }), skill({ id: "b", term: "Redis", level: "working" })]);
-    expect(two.resume.skills.filter((g) => g.category === OTHER_GROUP)).toEqual([{ id: "skills-other", category: OTHER_GROUP, skills: ["MongoDB", "Redis"] }]);
+  it("never a group named for a level (\"(Familiar)\"), whatever its topic", () => {
+    const g = mine().skills;
+    for (const term of ["automated testing", "CI/CD", "integration tests", "PyTorch", "Kubernetes", "Figma Make"]) {
+      expect(skillGroupFor(g, term).category, term).not.toMatch(/familiar/i);
+    }
+  });
+
+  it("a new group named for the category only when none fits; Other for a skill the map doesn't know", () => {
+    const g = mine().skills;
+    expect(skillGroupFor(g, "AWS")).toEqual({ id: "skills-cloud", category: "Cloud & DevOps", isNew: true });
+    expect(skillGroupFor(g, "Azure")).toMatchObject({ category: "Cloud & DevOps", isNew: true });
+    expect(skillGroupFor(g, "GCP")).toMatchObject({ category: "Cloud & DevOps", isNew: true });
+    expect(skillGroupFor(g, "MongoDB")).toMatchObject({ category: "APIs & Backend", isNew: false }); // a backend group fits a database
+    expect(skillGroupFor(plain().skills, "MongoDB")).toEqual({ id: "skills-database", category: "Databases", isNew: true });
+    expect(skillGroupFor(g, "Salesforce")).toEqual({ id: "skills-other", category: OTHER_GROUP, isNew: true });
+    // An existing fit wins over a new group: plain names like "Frameworks" and "Tools" fit too.
+    const p = plain().skills;
+    expect(skillGroupFor(p, "Next.js")).toMatchObject({ id: "sk1", isNew: false });
+    expect(skillGroupFor(p, "Docker")).toMatchObject({ id: "sk2", isNew: false });
+    expect(skillCategory("Jenkins")).toBe("tools");
+    expect(skillCategory("React Testing Library")).toBe("testing");
+  });
+
+  it("two skills of one category share one new group; never one group per skill", () => {
+    const two = applyUserSkills(plain(), [skill({ id: "a", term: "AWS" }), skill({ id: "b", term: "Azure" })]);
+    expect(two.resume.skills.filter((g) => g.category === "Cloud & DevOps")).toEqual([{ id: "skills-cloud", category: "Cloud & DevOps", skills: ["AWS", "Azure"] }]);
+  });
+});
+
+describe("Mark as basic knowledge", () => {
+  it("writes \" (basic)\" after the skill inside its group, not a Familiar group", () => {
+    const { resume: tailored } = applyUserSkills(plain(), [skill({ term: "Docker", basic: true })]);
+    expect(tailored.skills.find((g) => g.id === "sk2")!.skills).toEqual(["Git", "Docker (basic)"]);
+    expect(tailored.skills.some((g) => /familiar/i.test(g.category))).toBe(false);
+    expect(userSkillText({ term: "Docker", basic: false })).toBe("Docker");
+  });
+
+  it("the matcher still finds it; it isn't added twice; it counts toward the 40-character limit", () => {
+    const base = plain();
+    const { resume: tailored } = applyUserSkills(base, [skill({ basic: true })]);
+    expect(matchJob(tailored, jd).score!).toBeGreaterThan(matchJob(base, jd).score!);
+    expect(userSkillEdits(tailored, skill({ basic: true }))).toEqual([]);
+    expect(fitsSkillsList("x".repeat(35))).toBe(true);
+    expect(fitsSkillsList("x".repeat(35), true)).toBe(false);
+  });
+});
+
+describe("a JD term with alternatives", () => {
+  it("never goes into Skills as the whole list", () => {
+    expect(fitsSkillsList("React / Angular")).toBe(false);
+    expect(fitsSkillsList("Python / Java")).toBe(false);
+    expect(userSkillEdits(plain(), skill({ term: "React / Angular" }))).toEqual([]);
+    // The student picks the one they know; only that one is added, and the JD term is kept for the badge.
+    const { resume: tailored } = applyUserSkills(resume([{ category: "Languages", skills: ["Python"] }]), [skill({ term: "Java", jobTerm: "Python / Java" })]);
+    expect(tailored.skills[0]!.skills).toEqual(["Python", "Java"]);
   });
 });
 
 describe("adding to the tailored copy", () => {
-  it("Familiar, Skills only: a Familiar group with the skill, and the match goes up", () => {
+  it("Skills only: into its group, and the match goes up", () => {
     const base = plain();
     const { resume: tailored, skipped } = applyUserSkills(base, [skill()]);
     expect(skipped).toEqual([]);
-    expect(tailored.skills.at(-1)).toEqual({ id: "skills-familiar", category: "Familiar", skills: ["Docker"] });
+    expect(tailored.skills.find((g) => g.id === "sk2")!.skills).toEqual(["Git", "Docker"]);
     expect(matchJob(tailored, jd).score!).toBeGreaterThan(matchJob(base, jd).score!);
     expect(base.skills).toHaveLength(3); // the base object is never changed
   });
@@ -98,7 +163,7 @@ describe("adding to the tailored copy", () => {
 
   it("the base write is plain edits: one applyResumeEdits call, undone in reverse order", () => {
     const base = plain();
-    const edits = userSkillEdits(base, skill());
+    const edits = userSkillEdits(base, skill({ term: "AWS" }));
     expect(edits.map((e) => [e.op, e.target.field])).toEqual([
       ["add", "items"],
       ["add", "skills"],

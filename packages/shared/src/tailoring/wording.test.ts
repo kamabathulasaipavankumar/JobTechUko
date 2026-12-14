@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyResumeEdits, editStatus, invertEdit } from "../edits/apply";
-import { diagnoseEdit } from "../edits/diagnose";
+import { diagnoseEdit, emptyInvalidTargetCounts } from "../edits/diagnose";
 import { isSameSkillSpelling } from "../edits/rename";
 import { ResumeEditSchema, type ResumeEdit } from "../edits/schema";
 import { sampleResume } from "../fixtures/sample-resume";
@@ -108,6 +108,69 @@ describe("Use the job's wording", () => {
     const built = buildTailored(base, all, [{ id: rename.id }, { id: reorder!.id }]);
     expect(built.skipped).toEqual([]);
     expect(built.resume.skills.flatMap((g) => g.skills)).toEqual(expect.arrayContaining(["HTML5", "React", "Node.js"]));
+  });
+});
+
+describe("a JD term with alternatives: \"React / Angular\", \"Python / Java\"", () => {
+  const mine = () =>
+    withSkills([
+      { category: "Languages", skills: ["Python3", "JavaScript"] },
+      { category: "Frameworks", skills: ["ReactJS", "Node"] },
+    ]);
+  const job = jd(["React / Angular", "Python / Java"]);
+  const skillsOf = (r: Resume) => r.skills.flatMap((g) => g.skills);
+  const has = (r: Resume, key: string) => matchJob(r, job).terms.some((t) => t.key === key && t.credit > 0);
+
+  it("renames to ONLY the one equivalent alternative, never the whole term", () => {
+    const cards = tailoringWording(mine(), job);
+    for (const c of cards) {
+      if (c.op !== "rename") throw new Error("rename");
+      for (const a of c.after) expect(a).not.toMatch(/Angular|Java\b|\//);
+    }
+    const r = cards[0];
+    expect(r?.op === "rename" && r.before.map((b, i) => [b, r.after[i]])).toEqual([["ReactJS", "React"]]);
+  });
+
+  it("accepting it adds no skill: the matcher never counts Angular or Java", () => {
+    const base = mine();
+    const { resume: tailored } = buildTailored(base, tailoringWording(base, job), [{ id: "w1" }]);
+    expect(skillsOf(tailored)).toEqual(["Python3", "JavaScript", "React", "Node"]);
+    expect(skillsOf(tailored).join(" ")).not.toMatch(/Angular|Java\b/);
+    const terms = matchJob(tailored, job).terms.map((t) => t.term);
+    expect(terms).toEqual(["React / Angular", "Python / Java"]);
+    expect(tailored.skills.flatMap((g) => g.skills).some((s) => /angular/i.test(s))).toBe(false);
+    expect(has(tailored, matchJob(tailored, job).terms[0]!.key)).toBe(true); // met by React alone
+  });
+
+  it("a rename to a list is refused when built, applied or checked (never-invent on rename cards)", () => {
+    expect(isSameSkillSpelling("React", "React / Angular")).toBe(false);
+    expect(isSameSkillSpelling("ReactJS", "React / Angular")).toBe(false);
+    expect(isSameSkillSpelling("Python", "Python / Java")).toBe(false);
+    expect(isSameSkillSpelling("Python3", "Python | Java")).toBe(false);
+    const forged: ResumeEdit = { id: "w9", op: "rename", target: { section: "skills", field: "skills" }, before: ["ReactJS", "Python3"], after: ["React / Angular", "Python / Java"], reason: "x" };
+    expect(applyResumeEdits(mine(), [forged]).ok).toBe(false);
+    expect(diagnoseEdit(mine(), forged)).not.toBeNull();
+    // A JD alternative the resume doesn't have is never a rename target, even when the alias table would allow it.
+    expect(tailoringWording(withSkills([{ category: "Languages", skills: ["Python"] }]), jd(["Python / Java"]))).toEqual([]);
+  });
+
+  it("a model's skills edit that writes the list is dropped: every alternative must be the resume's own", async () => {
+    const { postFilterTailoring } = await import("./filter");
+    const base = withSkills([
+      { category: "Languages", skills: ["Python", "JavaScript"] },
+      { category: "Frameworks", skills: ["React", "Node.js"] },
+    ]);
+    const out = postFilterTailoring(
+      { ...base, certifications: [] },
+      [
+        { op: "replace", target: { section: "skills", itemId: "sk1", field: "skills", index: 0 }, before: "React", after: "React / Angular", reason: "x", priority: "low" },
+        { op: "replace", target: { section: "skills", itemId: "sk0", field: "skills", index: 0 }, before: "Python", after: "Python / Java", reason: "x", priority: "low" },
+      ],
+      { discarded: emptyInvalidTargetCounts(), addedItems: 0, overLimit: 0 },
+      job,
+    );
+    expect(out.suggestions).toEqual([]);
+    expect(out.dropReasons.jdSkillNotInResume).toBe(2);
   });
 });
 

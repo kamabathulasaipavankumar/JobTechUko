@@ -1,4 +1,4 @@
-import { normalizeTerm, termKey } from "../tailoring/terms";
+import { normalizeTerm, termAlternatives, termKey } from "../tailoring/terms";
 import { sameText } from "./same-text";
 import type { EditTarget } from "./schema";
 
@@ -33,8 +33,17 @@ const NOT_A_SPELLING: ReadonlySet<string> = new Set([
 ]);
 
 /** Is `to` another spelling of the same skill as `from` (not the same text, nor only another case)? */
+/**
+ * "React / Angular", "Python | Java", "React or Angular": a JD's list of
+ * alternatives, never ONE skill. A rename to (or from) one would claim the
+ * others ("React" becoming "React / Angular" adds Angular).
+ */
+export function isAlternativesList(term: string): boolean {
+  return termAlternatives(term).length > 1 || /[|,;&]|\s(?:or|and)\s/i.test(term.replace(/\s+/g, " "));
+}
+
 export function isSameSkillSpelling(from: string, to: string): boolean {
-  if (sameText(from, to)) return false;
+  if (sameText(from, to) || isAlternativesList(from) || isAlternativesList(to)) return false;
   const a = normalizeTerm(from);
   const b = normalizeTerm(to);
   if (!a || !b || a === b || NOT_A_SPELLING.has(a) || NOT_A_SPELLING.has(b)) return false;
