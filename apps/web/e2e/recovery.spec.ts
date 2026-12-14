@@ -38,3 +38,31 @@ test("generic recovery confirmation and resend cooldown survive reload on the CI
   await expect(resend).toBeDisabled();
   await expect(page.getByRole("button", { name: "Resend reset link" })).toBeEnabled({ timeout: 70_000 });
 });
+
+test("a newer email fragment replaces the previous reset link in the same tab", async ({ page }) => {
+  await page.goto("/reset-password#token_hash=older");
+  const password = page.getByLabel("New password", { exact: true });
+  await password.fill("previous-input");
+  await expect(page).toHaveURL(/\/reset-password$/);
+  await page.evaluate(() => { window.location.hash = "token_hash=newest"; });
+  await expect(page.locator('form input[name="token_hash"]')).toHaveValue("newest");
+  await expect(password).toHaveValue("");
+  await expect(page).toHaveURL(/\/reset-password$/);
+});
+
+test("a recovery fragment reaching the request page opens the reset form without a type parameter", async ({ page }) => {
+  await page.goto("/forgot-password#token_hash=synthetic");
+  await expect(page.getByLabel("New password", { exact: true })).toBeVisible();
+  await expect(page.locator('form input[name="token_hash"]')).toHaveValue("synthetic");
+  await expect(page).toHaveURL(/\/reset-password$/);
+});
+
+test("an expired link stays on reset until the student requests another", async ({ page }) => {
+  await page.goto("/reset-password#error=access_denied&error_code=otp_expired");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("alert")).toHaveText("This link has expired, request a new one.");
+  await expect(page).toHaveURL(/\/reset-password$/);
+  await expect(main.getByRole("button", { name: "Update password" })).toHaveCount(0);
+  await main.getByRole("link", { name: "Request a new link" }).click();
+  await expect(page).toHaveURL(/\/forgot-password$/);
+});

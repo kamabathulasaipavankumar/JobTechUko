@@ -20,3 +20,11 @@ The recovery action uses a separate short-lived client and signs out the tempora
 Every valid email address gets the same conditional confirmation. The server schedules delivery after sending the response, so the page does not expose the provider response or wait for mail delivery. A 60-second browser cooldown uses an HTTP-only cookie containing only a timestamp. Reloads keep the remaining delay. Supabase enforces its own limits across browsers.
 
 The browser reads the fragment and removes it from the address bar. On submission, a Next.js Server Action checks the passwords and calls Supabase verifyOtp with the recovery token. It updates the password in an isolated session, then signs out that temporary session. No recovery session is persisted in the browser.
+
+## Checking a reset link
+
+The expected destination before the fragment is the configured app origin followed by `/reset-password`. No query or `type=recovery` parameter is needed. The proxy permits this path with or without a signed-in session. The browser strips the fragment after reading it. Opening a newer link in the same tab replaces the old form and clears its inputs. If the request page receives a recovery token in a fragment, it forwards the token to the reset page without putting it in a query string.
+
+An explicit expiry error shows immediately. A token hash alone contains no readable expiry information. Supabase checks it on password submission so opening the email does not spend the single-use token. An expired or reused token leaves the student on the reset page with a link to request another.
+
+If the browser ends up elsewhere, compare the original email host and path with the final host and path. Check the redirect allowlist, Site URL and email link tracking. Record only whether a fragment was present. Never copy the token into a bug report.

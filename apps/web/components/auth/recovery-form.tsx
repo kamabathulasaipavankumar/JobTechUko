@@ -32,6 +32,22 @@ function ResendButton({ wait, pending }: { wait: number; pending: boolean }) {
 export function RequestResetForm({ initialWait }: { initialWait: number }) {
   const [state, action, pending] = useActionState<RecoveryState, FormData>(requestReset, { wait: initialWait });
   const wait = state.wait ?? 0;
+  useEffect(() => {
+    // Some email redirects return to the request page. Keep the token in
+    // the fragment and forward only recovery data to a fixed local path.
+    function resumeRecovery() {
+      const hash = new URLSearchParams(window.location.hash.slice(1));
+      if (hash.get("error_code") === "otp_expired") {
+        window.location.replace("/reset-password#error_code=otp_expired");
+      } else if (hash.has("token_hash")) {
+        const fragment = new URLSearchParams({ token_hash: hash.get("token_hash") ?? "" });
+        window.location.replace(`/reset-password#${fragment}`);
+      }
+    }
+    resumeRecovery();
+    window.addEventListener("hashchange", resumeRecovery);
+    return () => window.removeEventListener("hashchange", resumeRecovery);
+  }, []);
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <Field id="recovery-email" name="email" label="Email" type="email" autoComplete="email" required
@@ -51,17 +67,45 @@ export function RequestResetForm({ initialWait }: { initialWait: number }) {
 
 export function ResetForm() {
   const hydrated = useHydrated();
-  return hydrated ? <ResetWithToken /> : <p role="status">Opening your reset link…</p>;
+  return hydrated ? <RecoveryLink /> : <p role="status">Opening your reset link…</p>;
 }
 
-function ResetWithToken() {
-  // The email fragment stays out of request URLs. Consume the token only on submit.
-  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("token_hash"));
-  const [state, action, pending] = useActionState<RecoveryState, FormData>(resetPassword, {});
-  useEffect(() => {
-    if (token) window.history.replaceState(null, "", window.location.pathname);
-  }, [token]);
+function readRecoveryLink() {
+  const fragment = new URLSearchParams(window.location.hash.slice(1));
+  const token = fragment.get("token_hash");
+  if (fragment.has("error") || fragment.has("error_code") || !token || token.length > 512) return null;
+  return token;
+}
 
+function RecoveryLink() {
+  // A second email opened in the same tab may only change the hash. Remount
+  // the form so stale inputs and action results cannot follow the newer link.
+  const [token, setToken] = useState(readRecoveryLink);
+  useEffect(() => {
+    function capture() {
+      const fragment = new URLSearchParams(window.location.hash.slice(1));
+      if (!fragment.has("token_hash") && !fragment.has("error_code") && !fragment.has("error")) return;
+      setToken(readRecoveryLink());
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    }
+    capture();
+    window.addEventListener("hashchange", capture);
+    return () => window.removeEventListener("hashchange", capture);
+  }, []);
+  return token ? <ResetWithToken key={token} token={token} /> : <ExpiredLink />;
+}
+
+function ExpiredLink() {
+  return (
+    <div>
+      <p role="alert">This link has expired, request a new one.</p>
+      <Link className={linkClass} href="/forgot-password">Request a new link</Link>
+    </div>
+  );
+}
+
+function ResetWithToken({ token }: { token: string }) {
+  const [state, action, pending] = useActionState<RecoveryState, FormData>(resetPassword, {});
   if (state.done) {
     return (
       <div role="status">
@@ -70,14 +114,7 @@ function ResetWithToken() {
       </div>
     );
   }
-  if (!token || state.expired) {
-    return (
-      <div>
-        <p role="alert">This link is missing, expired or already used.</p>
-        <Link className={linkClass} href="/forgot-password">Request a new link</Link>
-      </div>
-    );
-  }
+  if (state.expired) return <ExpiredLink />;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <input type="hidden" name="token_hash" value={token} />
