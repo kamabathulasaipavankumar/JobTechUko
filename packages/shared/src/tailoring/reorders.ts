@@ -2,7 +2,7 @@ import type { StoredSuggestion } from "../ai/analysis";
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "./job";
 import { TERM_WEIGHTS, jobTerms, textHasJobTerm, type JobTerm } from "./match";
-import { wordStem } from "./terms";
+import { normalizeTerm, termVariants, wordStem } from "./terms";
 
 /**
  * Reorder proposals for a job, computed in code (never by a model): they
@@ -76,11 +76,51 @@ function topic(text: string, term: string): string {
 
 const SHORT_NAME = 30;
 
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The term as `text` writes it ("ReactJS" for the JD's "React"), or null when
+ * the text has it only in another word form ("tested" for "testing"). A
+ * reorder's reason names only words that are really in the moved text.
+ */
+export function termAsWritten(text: string, term: Pick<JobTerm, "spellings">): string | null {
+  const variants = [...new Set(term.spellings.flatMap((s) => termVariants(s)))].sort((a, b) => b.length - a.length);
+  for (const v of variants) {
+    const short = v.replace(/[^a-z0-9]/g, "").length <= 2;
+    const re = new RegExp(`(?:^|[^A-Za-z0-9+#&.])(${escapeRe(short ? v.toUpperCase() : v)})(?=$|[^A-Za-z0-9+#&])`, short ? "" : "i");
+    const m = re.exec(text);
+    if (m) return m[1]!;
+  }
+  return null;
+}
+
+/**
+ * People and process bullets ("Mentored 3 juniors", "Coordinated the team's
+ * sprint reviews", "Organised a hackathon", "Ran weekly code reviews"): good
+ * to have, but they never move above a bullet that shows more of the job's
+ * must-haves.
+ */
+const PEOPLE_VERBS = /^(mentor|coach|coordinat|organi[sz]|facilitat|onboard|supervis|liais|teach|taught|tutor|led)/;
+/** "Ran", "Conducted", "Held", "Reviewed": people/process only with a people/process word ("Ran load tests" is technical). */
+const PROCESS_VERBS = /^(ran|conduct|held|hold|review)/;
+const PROCESS_WORDS = /\b(reviews?|meetings?|stand-?ups?|sessions?|workshops?|team|teams|juniors?|interns?|peers?|members?|students?|retrospectives?|demos?|sprints?)\b/i;
+
+export function isPeopleBullet(text: string): boolean {
+  const first = normalizeTerm(text).match(/[a-z]+/)?.[0] ?? "";
+  return PEOPLE_VERBS.test(first) || (PROCESS_VERBS.test(first) && PROCESS_WORDS.test(text));
+}
+
 export function tailoringReorders(resume: Resume, extraction: JobExtraction): StoredSuggestion[] {
   const terms: Weighted[] = jobTerms(extraction).scorable.map((t) => ({ ...t, weight: TERM_WEIGHTS[t.group] }));
   if (terms.length === 0) return [];
-  /** The job's terms in `text`, heaviest first. */
-  const named = (text: string) => terms.filter((t) => textHasJobTerm(text, t)).sort((a, b) => b.weight - a.weight).map((t) => t.term);
+  /** The job's terms in `text`, heaviest first, as `text` writes them (never a term it doesn't contain). */
+  const named = (text: string) =>
+    terms
+      .filter((t) => textHasJobTerm(text, t))
+      .sort((a, b) => b.weight - a.weight)
+      .map((t) => termAsWritten(text, t))
+      .filter((t, i, all): t is string => t !== null && all.findIndex((x) => x?.toLowerCase() === t.toLowerCase()) === i);
+  const mustHaves = (text: string) => terms.filter((t) => t.group === "mustHave" && textHasJobTerm(text, t)).length;
   const cards: Array<{ s: Omit<StoredSuggestion, "id">; gain: number }> = [];
 
   // Projects: the most relevant first, when it clearly beats the current first.
@@ -106,11 +146,19 @@ export function tailoringReorders(resume: Resume, extraction: JobExtraction): St
   for (const section of ["experience", "projects"] as const) {
     for (const item of resume[section]) {
       if (item.bullets.some((b) => !b.trim())) continue; // a blank line isn't a valid reorder element
-      const moved = bestFirst(item.bullets, (b) => relevance(b, terms));
+      // A people/process bullet never goes above one with more must-haves (it scores 0 then).
+      const score = (b: string) => {
+        const i = item.bullets.indexOf(b);
+        const blocked = isPeopleBullet(b) && item.bullets.slice(0, i).some((o) => mustHaves(o) > mustHaves(b));
+        return blocked ? 0 : relevance(b, terms);
+      };
+      const moved = bestFirst(item.bullets, score);
       if (!moved) continue;
       const lead = moved.order[0]!;
-      const fresh = named(lead).filter((t) => !named(item.bullets[0]!).includes(t));
+      const lower = (list: string[]) => list.map((t) => t.toLowerCase());
+      const fresh = named(lead).filter((t) => !lower(named(item.bullets[0]!)).includes(t.toLowerCase()));
       const asked = fresh.length > 0 ? fresh : named(lead);
+      if (asked.length === 0) continue; // nothing to name that the bullet really says
       cards.push({
         gain: moved.gain,
         s: {
