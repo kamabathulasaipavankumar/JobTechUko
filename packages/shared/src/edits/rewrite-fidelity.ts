@@ -5,6 +5,7 @@ import { TECH_SHAPE, corpusHas, corpusOf, resumeCorpus } from "./never-invent";
 import { entryOf } from "./never-drop";
 import { PLACEHOLDER } from "./placeholders";
 import type { TextEditCore } from "./schema";
+import { withoutStatedOutcomes } from "./unverified-outcomes";
 import { IRREGULAR, contentKeys, words } from "./word-keys";
 
 /**
@@ -66,7 +67,8 @@ export function checkRewriteFidelity(resume: Resume, edit: TextEditCore): Fideli
   if (!before) return { ok: true };
   const tense = tenseChange(before, edit.after, isCurrent(entry));
   if (tense) return fail("tenseChanged", [tense]);
-  const activity = activityChanges(before, edit.after, entryText);
+  // A restated result (", reducing execution time from 4 s to 300 ms") isn't new wording.
+  const activity = activityChanges(before, withoutStatedOutcomes(edit.after, before), entryText);
   return activity.length ? fail("activityChanged", activity) : { ok: true };
 }
 
@@ -103,12 +105,12 @@ export function toolsNotInEntry(resume: Resume, text: string, entryText: string)
 
 // --- activityChanged ------------------------------------------------------
 
-/** Generic action verbs (as keys): rewording them is fine, they don't name the activity. */
+/** Generic action and outcome verbs (as keys): rewording them is fine, they don't name the activity ("Cut" -> "Optimized"). */
 const FILLER = new Set(
   [
     "make", "do", "work", "help", "use", "utilize", "utilise", "create", "develop", "build", "write", "perform",
     "implement", "design", "feature", "involve", "part", "take", "assist", "contribute", "support", "participate",
-    "collaborate", "handle", "add", "successfully", "various", "several", "basic", "detailed", "key", "including",
+    "collaborate", "handle", "add", "cut", "reduce", "lower", "optimize", "optimise", "improve", "enhance", "increase", "boost", "successfully", "various", "several", "basic", "detailed", "key", "including",
   ].flatMap((w) => contentKeys(`${w} ${w}s ${w}ed ${w}d ${w}ing ${w.replace(/e$/, "")}ing`)),
 );
 

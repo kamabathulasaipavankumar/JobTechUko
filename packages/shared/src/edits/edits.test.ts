@@ -10,7 +10,7 @@ import { diagnoseEdit, resolveEditItem } from "./diagnose";
 import { checkNeverDrop, protectedTerms } from "./never-drop";
 import { checkNeverInvent, inventedFindings, inventedTerms, resumeCorpus } from "./never-invent";
 import { checkUnverifiedClaims } from "./unverified-claims";
-import { cutUnverifiedOutcomes, trimUnverifiedOutcome } from "./unverified-outcomes";
+import { cutUnverifiedOutcomes, joinNumberUnits, trimUnverifiedOutcome } from "./unverified-outcomes";
 import { isAddedItem, isBadRewrite } from "./rewrite-rules";
 import { ResumeEditSchema, type TextResumeEdit as ResumeEdit } from "./schema";
 import { targetFallbacks, targetKey } from "./target-key";
@@ -488,9 +488,18 @@ describe("no unverified outcomes (trailing outcome clauses)", () => {
     // "and improving" without an earlier comma is part of the student's own action.
     expect(cutUnverifiedOutcomes("Designed and improving the order service.", "the order service").cut).toBe(0);
     const QUERY = "Cut a slow report query from 4s to 300ms by adding PostgreSQL indexes.";
-    // Numbers alone don't state an outcome: the clause's words must be in the bullet too (cut; never-drop then rejects the rest).
+    // A measured change the bullet states ("Cut … from 4s to 300ms"), restated with a verb of the same family: kept,
+    // with or without a space between number and unit.
     const numeric = replaceIn("exp-1", "experience", QUERY, "Optimized report query performance by adding PostgreSQL indexes, reducing execution time from 4s to 300ms.");
-    expect(trim(numeric)).toMatchObject({ status: "cut", edit: { after: "Optimized report query performance by adding PostgreSQL indexes." } });
+    expect(trim(numeric)).toEqual({ status: "unchanged", edit: numeric });
+    const spaced = replaceIn("exp-1", "experience", QUERY, "Optimized PostgreSQL query performance by adding indexes, reducing execution time from 4 s to 300 ms.");
+    expect(trim(spaced)).toEqual({ status: "unchanged", edit: spaced });
+    expect(filterSuggestions(resume, [spaced]).kept).toHaveLength(1);
+    // Other numbers, another order, or a verb of another family: cut.
+    expect(cutUnverifiedOutcomes("Added indexes, reducing execution time from 5s to 300ms.", QUERY.toLowerCase()).cut).toBe(1);
+    expect(cutUnverifiedOutcomes("Added indexes, reducing execution time from 300ms to 4s.", QUERY.toLowerCase()).cut).toBe(1);
+    expect(cutUnverifiedOutcomes("Added indexes, enabling reports from 4s to 300ms.", QUERY.toLowerCase()).cut).toBe(1);
+    expect(joinNumberUnits("from 4 s to 300 ms, 40 %")).toBe("from 4s to 300ms, 40%");
     // A summary sums up the resume: an activity stated elsewhere in it is kept.
     const summary: ResumeEdit = {
       id: "sum", op: "replace", target: { section: "summary", field: "summary" }, before: resume.summary!,

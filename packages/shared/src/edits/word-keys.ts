@@ -72,9 +72,9 @@ export function wordKey(word: string): string {
   return wordStem(IRREGULAR[w] ?? w).replace(/e$/, "");
 }
 
-/** The lowercase words of `text` (placeholders and dash look-alikes removed), "Chart.js" kept whole. */
+/** The lowercase words of `text` (placeholders and dash look-alikes removed), "Chart.js" kept whole; a unit after a number ("4s", "300ms") isn't a word. */
 export function words(text: string): string[] {
-  return normalizeDashes(text.replace(PLACEHOLDER, " ")).toLowerCase().match(/[a-z][a-z0-9+#]*(?:\.[a-z0-9]+)*/g) ?? [];
+  return normalizeDashes(text.replace(PLACEHOLDER, " ")).toLowerCase().match(/(?<![a-z0-9])[a-z][a-z0-9+#]*(?:\.[a-z0-9]+)*/g) ?? [];
 }
 
 /** The content words of `text`, as keys, in order. */
