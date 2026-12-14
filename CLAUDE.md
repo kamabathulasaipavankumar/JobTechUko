@@ -7,6 +7,7 @@ An AI resume builder for final-year students and freshers in India. Users enter 
 
 - **Web first.** `apps/web` is the product today.
 - **Mobile later.** An Expo (React Native) app will be added as `apps/mobile` and will reuse `packages/shared`. Don't put web-only code (React DOM, Next.js, Tailwind) in `packages/shared`.
+- **Business analysis:** Read [the end-to-end review](docs/ba-review.md) before planning product or UI changes. Distinguish confirmed issues from pending product decisions.
 - **Requirements and roadmap:** `docs/requirements.md` covers:
   - the feature list with status
   - plans and quotas

@@ -5,7 +5,7 @@ import { parseIdList } from "@/lib/ai/messages";
 /**
  * Server-only settings (never NEXT_PUBLIC_). Read lazily at call time, so
  * `next build` (CI uses no secrets) works without any of them:
- * - SUPABASE_SECRET_KEY: service-role key for the usage functions (lib/supabase/admin.ts)
+ * - SUPABASE_SECRET_KEY: service-role key for account deletion and usage functions (lib/supabase/admin.ts)
  * - AI_* / GROQ_* / GEMINI_*: see @jobtechuko/ai parseAiConfig
  * - AI_HEALTHCHECK_USER_IDS: comma-separated user ids allowed on /account/ai-health
  */
