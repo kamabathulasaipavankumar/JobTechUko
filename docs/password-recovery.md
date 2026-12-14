@@ -14,3 +14,9 @@ Owner checklist for the Supabase dashboard. No hosted values have been verified 
 4. Check the email link expiry setting and the password policy (minimum eight characters). In a test environment with a synthetic account, verify delivery, opening in another browser, mismatched passwords, successful login with the new password, original dashboard contents, expired links, replay and resend. Reloading after the fragment is cleared requires reopening the original unused email link. Never share a real reset URL in logs or screenshots.
 
 The recovery action uses a separate short-lived client and signs out the temporary session. A different existing browser session stays separate. Runtime delivery and hosted recovery are unverified.
+
+## Request and verification behavior
+
+Every valid email address gets the same conditional confirmation. The server schedules delivery after sending the response, so the page does not expose the provider response or wait for mail delivery. A 60-second browser cooldown uses an HTTP-only cookie containing only a timestamp. Reloads keep the remaining delay. Supabase enforces its own limits across browsers.
+
+The browser reads the fragment and removes it from the address bar. On submission, a Next.js Server Action checks the passwords and calls Supabase verifyOtp with the recovery token. It updates the password in an isolated session, then signs out that temporary session. No recovery session is persisted in the browser.

@@ -20,3 +20,16 @@ test("reset validates passwords before attempting verification", async ({ page }
   await expect(page.getByRole("alert")).toContainText("Passwords do not match");
   expect(new URL(page.url()).hash).toBe("");
 });
+
+test("generic recovery confirmation and resend cooldown survive reload on the CI stack", async ({ page }) => {
+  test.skip(!process.env.CI, "The CI stack handles synthetic recovery requests.");
+  await page.goto("/forgot-password");
+  await page.getByLabel("Email").fill("unknown-student@example.test");
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByText(/If an account uses this email/)).toBeVisible();
+  const resend = page.getByRole("button", { name: /Resend in \d+s/ });
+  await expect(resend).toBeDisabled();
+  await page.reload();
+  await expect(resend).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Resend reset link" })).toBeEnabled({ timeout: 70_000 });
+});

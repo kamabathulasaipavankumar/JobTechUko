@@ -1,5 +1,13 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+const queue: Array<() => Promise<void>> = [];
+let deadline: string | undefined;
+vi.mock("server-only", () => ({}));
+vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => queue.push(task) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({
+  get: () => ({ value: deadline }),
+  set: (_key: string, value: string) => { deadline = value; },
+}) }));
 const auth = {
   resetPasswordForEmail: vi.fn(),
   verifyOtp: vi.fn(),
@@ -21,6 +29,8 @@ function form(fields: Record<string, string> = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  queue.length = 0;
+  deadline = undefined;
   auth.verifyOtp.mockResolvedValue({ data: { session: {} }, error: null });
   auth.signOut.mockResolvedValue({ error: null });
 });
@@ -30,21 +40,36 @@ it("validates email before requesting recovery", async () => {
   expect(auth.resetPasswordForEmail).not.toHaveBeenCalled();
 });
 
-it("uses the configured reset URL and keeps account existence private on resend", async () => {
-  auth.resetPasswordForEmail.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { status: 400 } });
-  const first = await requestReset({}, form());
-  expect(first.sent).toBe(true);
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+it.each(["sent", "unknown", "limited", "outage", "offline"])("returns the same response before delivery for %s", async (scenario) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  if (scenario === "offline") auth.resetPasswordForEmail.mockRejectedValue(new Error("internal"));
+  else auth.resetPasswordForEmail.mockResolvedValue({
+    error: scenario === "sent" ? null : { status: scenario === "unknown" ? 400 : scenario === "limited" ? 429 : 500 },
+  });
+  const response = await requestReset({}, form());
+  expect(response).toEqual({ wait: 60, email: "student@example.test" });
+  expect(auth.resetPasswordForEmail).not.toHaveBeenCalled();
+  expect(queue).toHaveLength(1);
+  await queue[0]();
   expect(auth.resetPasswordForEmail).toHaveBeenCalledWith("student@example.test", {
     redirectTo: "https://example.test/reset-password",
   });
-  expect(await requestReset(first, form())).toEqual(first);
 });
 
-it("handles mail outages without exposing internal errors", async () => {
-  auth.resetPasswordForEmail.mockRejectedValue(new Error("internal"));
-  const state = await requestReset({}, form());
-  expect(state.error).toBeTruthy();
-  expect(state.error).not.toContain("internal");
+it("blocks resend for a full minute even with fresh form state", async () => {
+  vi.useFakeTimers();
+  await requestReset({}, form());
+  vi.advanceTimersByTime(59_999);
+  expect((await requestReset({}, form())).wait).toBe(1);
+  expect(queue).toHaveLength(1);
+  vi.advanceTimersByTime(1);
+  expect((await requestReset({}, form())).wait).toBe(60);
+  expect(queue).toHaveLength(2);
 });
 
 it.each<Record<string, string>>([{ password: "short" }, { confirm: "other" }, { token_hash: "" }])("rejects invalid fields before spending the token %o", async (fields) => {

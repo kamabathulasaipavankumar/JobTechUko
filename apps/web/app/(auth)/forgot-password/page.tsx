@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { resetWait } from "@/lib/recovery-cooldown";
 import { RequestResetForm } from "@/components/auth/recovery-form";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 
@@ -10,7 +12,15 @@ export default function Page() {
         <CardTitle className="text-xl"><h1>Forgot password?</h1></CardTitle>
         <CardDescription>Enter the email address you use to log in.</CardDescription>
       </CardHeader>
-      <CardContent><RequestResetForm /></CardContent>
+      <CardContent>
+        <Suspense fallback={<p role="status">Loading form…</p>}>
+          <RecoveryRequest />
+        </Suspense>
+      </CardContent>
     </Card>
   );
+}
+
+async function RecoveryRequest() {
+  return <RequestResetForm initialWait={await resetWait()} />;
 }

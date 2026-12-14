@@ -10,22 +10,40 @@ import { useHydrated } from "@/lib/use-hydrated";
 
 const linkClass = "inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4";
 
-export function RequestResetForm() {
-  const [state, action, pending] = useActionState<RecoveryState, FormData>(requestReset, {});
+function ResendButton({ wait, pending }: { wait: number; pending: boolean }) {
+  const [seconds, setSeconds] = useState(wait);
+  useEffect(() => {
+    if (!wait) return;
+    const until = Date.now() + wait * 1000;
+    const timer = window.setInterval(() => {
+      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      setSeconds(left);
+      if (!left) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [wait]);
+  return (
+    <Button type="submit" size="lg" disabled={pending || seconds > 0}>
+      {pending ? "Sending…" : seconds ? `Resend in ${seconds}s` : wait ? "Resend reset link" : "Send reset link"}
+    </Button>
+  );
+}
+
+export function RequestResetForm({ initialWait }: { initialWait: number }) {
+  const [state, action, pending] = useActionState<RecoveryState, FormData>(requestReset, { wait: initialWait });
+  const wait = state.wait ?? 0;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <Field name="email" label="Email" type="email" autoComplete="email" required
         defaultValue={state.email} errors={state.fieldErrors} />
-      {state.sent && (
+      {wait > 0 && (
         <p role="status" className="text-sm">
           If an account uses this email, check your inbox and spam folder for a reset link.
-          Wait a minute before requesting another.
+          If nothing arrives, request a new link when the timer ends.
         </p>
       )}
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-      <Button type="submit" disabled={pending} size="lg">
-        {pending ? "Sending…" : state.sent ? "Resend reset link" : "Send reset link"}
-      </Button>
+      <ResendButton key={pending ? "pending" : wait} pending={pending} wait={wait} />
       <Link href="/login" className={linkClass}>Back to login</Link>
     </form>
   );

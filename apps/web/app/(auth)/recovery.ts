@@ -2,10 +2,12 @@
 
 import { LoginSchema, SignUpSchema } from "@jobtechuko/shared";
 import { createClient } from "@supabase/supabase-js";
+import { after } from "next/server";
+import { resetWait, resetWaitSeconds } from "@/lib/recovery-cooldown";
 import { env } from "@/lib/env";
 
 export type RecoveryState = {
-  sent?: boolean;
+  wait?: number;
   done?: boolean;
   expired?: boolean;
   error?: string;
@@ -25,17 +27,22 @@ export async function requestReset(_state: RecoveryState, form: FormData): Promi
   const email = LoginSchema.shape.email.safeParse(form.get("email"));
   if (!email.success) return { fieldErrors: ["Enter a valid email address"] };
 
-  const unavailable = { error: "We couldn't send a link right now. Please try again later.", email: email.data };
-  try {
-    const { error } = await recoveryAuth().resetPasswordForEmail(email.data, {
-      redirectTo: new URL("/reset-password", env.NEXT_PUBLIC_SITE_URL).href,
+  const remaining = await resetWait(true);
+  if (!remaining) {
+    // The HTTP response is independent of account existence, provider latency,
+    // delivery errors and rate limits. Do not record the address or token.
+    after(async () => {
+      try {
+        const { error } = await recoveryAuth().resetPasswordForEmail(email.data, {
+          redirectTo: new URL("/reset-password", env.NEXT_PUBLIC_SITE_URL).href,
+        });
+        if (error && error.status && error.status >= 500) console.error("Recovery provider unavailable");
+      } catch {
+        console.error("Recovery request failed");
+      }
     });
-    // Account-specific errors get the same response as a successful request.
-    if (error && (!error.status || error.status >= 500)) return unavailable;
-  } catch {
-    return unavailable;
   }
-  return { sent: true, email: email.data };
+  return { wait: remaining || resetWaitSeconds, email: email.data };
 }
 
 export async function resetPassword(_state: RecoveryState, form: FormData): Promise<RecoveryState> {
