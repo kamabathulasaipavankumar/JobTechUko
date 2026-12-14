@@ -87,6 +87,9 @@ export const GENERIC_WORDS: ReadonlySet<string> = new Set([
   "pair", "programming", "mindset", "growth", "continuous", "improvement", "improvements", "feedback", "orientation",
   "oriented", "culture", "mentoring", "mentorship", "learning", "knowledge", "sharing", "collaboration", "collaborative",
   "ceremonies", "sprint", "sprints", "retrospectives", "stand-ups", "standups", "ways", "working", "work", "mindful",
+  // Business words: "content planning", "asset management", "AI-driven workflows", "scalable services".
+  "content", "planning", "asset", "assets", "workflow", "workflows", "ai-driven", "data-driven", "driven", "scalable",
+  "service", "services", "strategy", "strategies", "operations", "business", "robust", "efficient", "high-quality",
 ]);
 
 /** Is this JD term a generic process word, not a skill a resume can show? */

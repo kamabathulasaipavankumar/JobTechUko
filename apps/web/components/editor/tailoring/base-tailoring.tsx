@@ -5,6 +5,8 @@ import {
   acceptedEdit,
   applyResumeEdits,
   jobLine,
+  lowMatch,
+  lowMatchMessage,
   MATCH_BAND_LABEL,
   matchBand,
   type Resume,
@@ -12,7 +14,7 @@ import {
   targetFallbacks,
   type TargetLike,
 } from "@jobtechuko/shared";
-import { ChevronDownIcon, SearchXIcon, TargetIcon } from "lucide-react";
+import { ChevronDownIcon, CircleAlertIcon, SearchXIcon, TargetIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScoreRing } from "@/components/editor/analysis/score-ring";
@@ -181,6 +183,7 @@ export function BaseTailoring({
   const shown = tailoredMatch ?? baseMatch;
   const missing = shown ? shown.terms.filter((x) => x.group !== "niceToHave" && x.credit === 0).length : 0;
   const have = shown ? shown.terms.filter((x) => x.group !== "niceToHave" && x.credit > 0).length : 0;
+  const low = shown ? lowMatch(shown) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -265,6 +268,13 @@ export function BaseTailoring({
               className="border-0 p-0 shadow-none sm:p-0"
             />
           </Fold>
+
+          {low ? (
+            <p className="flex items-start gap-3 rounded-xl bg-highlight p-4 text-sm text-highlight-foreground">
+              <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>{lowMatchMessage(low.missing)}</span>
+            </p>
+          ) : null}
 
           {ownProposals && built ? (
             <section aria-labelledby={`${ids}-changes`} className="flex flex-col gap-4">

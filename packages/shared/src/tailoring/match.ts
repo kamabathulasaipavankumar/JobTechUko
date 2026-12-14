@@ -48,8 +48,9 @@ import {
  */
 // 2: "React JS" / "Node JS" spellings match; 3: generic words unscored, degree alternatives one term;
 // 4: alternatives ("CSS3/SCSS") met by any part, longest match first ("React" not inside "React Testing
-// Library"), word forms of concept words, ways of working unscored, experience requirements apart.
-export const SCORE_VERSION = 4;
+// Library"), word forms of concept words, ways of working unscored, experience requirements apart;
+// 5: business words unscored ("content planning", "asset management", "AI-driven workflows", "scalable services").
+export const SCORE_VERSION = 5;
 export const MIN_SCORABLE_TERMS = 3;
 export const TERM_WEIGHTS = Object.freeze({ mustHave: 3, keyword: 2, niceToHave: 1 });
 export const PLACE_CREDIT = Object.freeze({ prominent: 1, other: 0.6 });
@@ -183,6 +184,27 @@ export function matchJob(resume: Resume, extraction: JobExtraction, now: Date = 
     generic: listed(generic),
     experience: years ? experience.map((r) => checkExperience(r, years)) : [],
   };
+}
+
+/** Below this share of must-haves found, tailoring can't do much: the page says so (lowMatch). */
+export const LOW_MATCH_COVERAGE = 0.4;
+
+/**
+ * "Low match": fewer than 40% of the job's must-haves are in the resume.
+ * Returns the first three missing ones (the JD's order), or null.
+ */
+export function lowMatch(match: Pick<JobMatch, "terms">): { missing: string[]; coverage: number } | null {
+  const must = match.terms.filter((t) => t.group === "mustHave");
+  if (must.length === 0) return null;
+  const coverage = must.filter((t) => t.credit > 0).length / must.length;
+  if (coverage >= LOW_MATCH_COVERAGE) return null;
+  return { missing: must.filter((t) => t.credit === 0).slice(0, 3).map((t) => t.term), coverage };
+}
+
+/** "Low match: this job's must-haves (A, B and C) aren't in your resume. …" */
+export function lowMatchMessage(missing: readonly string[]): string {
+  const names = missing.length <= 1 ? (missing[0] ?? "") : `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}`;
+  return `Low match: this job's must-haves (${names}) aren't in your resume. Tailoring can only reword what you have.`;
 }
 
 /** Match bands for the ring (the same three colours as the ATS score; the label is always shown as text). */
