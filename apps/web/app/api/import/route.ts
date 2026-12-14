@@ -86,12 +86,13 @@ export async function POST(request: Request) {
   const { count, error: countError } = await supabase
     .from("resumes")
     .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id);
-  if (countError) {
-    console.error("import: resume count failed", countError.code);
+    .eq("user_id", user.id)
+    .is("job_id", null);
+  if (countError || count === null) {
+    console.error("import: resume count failed", countError?.code);
     return fail("ai");
   }
-  if ((count ?? 0) >= MAX_RESUMES_PER_USER) return fail("resume_limit");
+  if (count >= MAX_RESUMES_PER_USER) return fail("resume_limit");
 
   // Text, checked before any quota is reserved.
   let sourceText: string;

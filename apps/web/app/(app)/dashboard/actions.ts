@@ -173,6 +173,6 @@ export async function dismissGettingStarted(): Promise<ResumeActionResult> {
 /** The 50-resume cap (a database trigger) gets its own message. */
 function limitOr(message: string | undefined, fallback: string) {
   return message?.includes("Resume limit")
-    ? "You've reached 50 resumes. Delete one you don't need, then try again."
+    ? "You've reached 50 base resumes. Delete one you don't need, then try again."
     : fallback;
 }

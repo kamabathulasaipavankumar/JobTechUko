@@ -86,7 +86,7 @@ describe("duplicateResume", () => {
       { error: { code: "P0001", message: "Resume limit reached (50 per account)" } },
     );
     const result = await duplicateResume(ID);
-    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("50 resumes") });
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("50 base resumes") });
   });
 });
 
