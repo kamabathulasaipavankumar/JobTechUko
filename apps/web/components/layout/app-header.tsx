@@ -47,7 +47,7 @@ async function HeaderAccount() {
   return (
     <div className="flex items-center gap-2 sm:gap-3">
       <UsageMenu usage={usage} />
-      <UserMenu name={name} email={user.email} />
+      <UserMenu userId={user.id} name={name} email={user.email} />
     </div>
   );
 }

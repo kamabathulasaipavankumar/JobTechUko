@@ -39,6 +39,15 @@ if (error || !data.user) throw error ?? new Error("createUser failed");
 const { error: planError } = await admin.from("profiles").update({ plan_id: "internal" }).eq("id", data.user.id);
 if (planError) throw planError;
 
+// A dedicated disposable account. Never delete the shared E2E account.
+const disposableEmail = `delete-${randomUUID()}@example.test`;
+const disposablePassword = `pw-${randomUUID()}`;
+const disposable = await admin.auth.admin.createUser({
+  email: disposableEmail, password: disposablePassword, email_confirm: true,
+  user_metadata: { full_name: "Disposable Student" },
+});
+if (disposable.error || !disposable.data.user) throw new Error("Disposable account setup failed");
+
 writeFileSync(
   path.join(web, ".env.local"),
   [
@@ -51,5 +60,5 @@ writeFileSync(
     "",
   ].join("\n"),
 );
-writeFileSync(path.join(web, ".env.test.local"), `E2E_EMAIL=${email}\nE2E_PASSWORD=${password}\n`);
+writeFileSync(path.join(web, ".env.test.local"), `E2E_EMAIL=${email}\nE2E_PASSWORD=${password}\nE2E_DELETE_EMAIL=${disposableEmail}\nE2E_DELETE_PASSWORD=${disposablePassword}\n`);
 console.log("e2e user created on the local stack (internal plan); wrote apps/web/.env.local and .env.test.local");

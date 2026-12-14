@@ -58,7 +58,7 @@ What this means for the product:
 | F15 | Job tracker: Saved → Applied → Interview → Offer / Rejected | Planned (2.8) | Free, no AI. |
 | F16 | Plans and quotas: Free plan with monthly per-feature quotas, daily chat limit, usage display | Done (2.2); paid plans later (F17) | `plans`, `ai_usage`, server-only `reserve_usage`/`complete_usage`/`refund_usage`, header usage menu. |
 | F17 | Paid plans and credit top-ups | Later | Needs real legal pages and a payment provider first. |
-| F18 | DPDP consent, privacy notice, account deletion, data export | Partial: consent at sign-up + one-time prompt and interim notice done (2.2); deletion/export planned (2.10) | Full reviewed legal text before launch. |
+| F18 | DPDP consent, privacy notice, account deletion, data export | Partial: consent at sign-up + one-time prompt and interim notice done (2.2); self-service deletion implemented on fix-ba-review, export planned (2.10) | Account menu requires the exact phrase `delete my account`. Hard deletion cascades to owned records. CI flow unverified. Full reviewed legal text before launch. |
 | F19 | Editor workspace: mode rail (Analysis, Tailoring, Edit, Chat), always-visible preview, inline rename, document undo/redo, preview zoom, phone bottom tabs, "Report a bug" | Done (2.4b) | Tailoring is built (2.5); Chat shows "Coming soon" until 2.6. Feedback goes to the `feedback` table (insert-only for users, 20 per India day). |
 
 ### 2.1 Rules for every AI feature

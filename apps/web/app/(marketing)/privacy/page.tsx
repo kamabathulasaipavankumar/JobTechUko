@@ -62,7 +62,7 @@ export default function Page() {
           heading: "Your rights",
           body: (
             <>
-              <p>You can delete any resume or tailored copy at any time. Deleting your whole account isn&apos;t self-service yet.</p>
+              <p>You can delete any resume or tailored copy at any time. To delete your whole account, open the account menu, select Delete account and type “delete my account” to confirm. This permanently deletes your login, profile, resumes, tailored copies, saved jobs, analyses, usage records and feedback.</p>
               <p>
                 You can ask to see, correct or delete your data, or withdraw your consent, at any time.
                 Withdrawing consent means you can no longer use the service.
