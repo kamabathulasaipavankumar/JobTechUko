@@ -1,6 +1,7 @@
 import { CURRENT_CONSENT_VERSION, PRODUCT_NAME } from "@jobtechuko/shared";
 import type { Metadata } from "next";
 import { InterimLegalPage } from "@/components/layout/interim-legal-page";
+import { SupportEmail } from "../support-email";
 
 // Interim text: not indexed until the full, reviewed policy is published.
 export const metadata: Metadata = { title: "Privacy policy", robots: { index: false, follow: true } };
@@ -66,8 +67,8 @@ export default function Page() {
               <p>
                 You can ask to see, correct or delete your data, or withdraw your consent, at any time.
                 Withdrawing consent means you can no longer use the service.
-                Contact for privacy requests is not available yet.
               </p>
+              <p>For privacy requests, email <SupportEmail /></p>
             </>
           ),
         },

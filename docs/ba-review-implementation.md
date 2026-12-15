@@ -46,7 +46,7 @@ Final uncached results were 792 unit tests passed and nine lint/typecheck tasks 
 
 ## Follow-up approval and verification
 
-Privacy wording was approved with provider names and deletion details. Commit 6bc41cc updated the notice and consent version. Commit 141112f added self-service deletion and revised the notice again to explain the account menu and exact confirmation. Contact remains pending. Commit 91b939f added generic recovery responses and a 60-second cooldown.
+Privacy wording was approved with provider names and deletion details. Commit 6bc41cc updated the notice and consent version. Commit 141112f added self-service deletion and revised the notice again to explain the account menu and exact confirmation. Commit 91b939f added generic recovery responses and a 60-second cooldown.
 
 All 803 unit tests ran without cache and passed. Lint, build, CSS, contrast and bundle checks passed. The browser asset scan checked 44 assets for secret markers. CI-only browser tests, live cascades, delivery and hosted settings are unverified.
 
@@ -57,6 +57,10 @@ Delete account requires one private setting, `SUPABASE_SECRET_KEY`. Use the Supa
 The 2026-12-14 notice replaces 2026-12-03. On the next signed-in page load, a missing or older version opens “Your privacy, in short” before onboarding. The choices are **I agree** and **Log out**. Logging out leaves consent pending. Acceptance writes the current version and timestamp to the signed-in profile via `record_consent`, then refreshes the page data. An equal or newer version suppresses the prompt across sessions and devices. A save failure displays an error and allows a manual retry. There is no automatic resubmission. New signups record the version during registration.
 
 CI checks that an account seeded with the old version prompts once and has the current consent marker after reload. Browser and database execution still require CI.
+
+## Contact and recovery follow-up · 15 December 2026
+
+Finding #1 is implemented. Contact, Privacy and Terms now link to jobtechuko.support@gmail.com. The owner confirmed the password recovery flow works with the [Gmail SMTP and reset template setup](password-recovery.md). Support inbox delivery was not tested.
 
 ## Historical review notes
 

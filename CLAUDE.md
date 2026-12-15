@@ -384,7 +384,7 @@ The design system lives in `docs/design-system/`: `MASTER.md` covers style and r
   - The dashboard `OnboardingTour` targets `data-tour="new-resume" | "usage" | "resume-menu" | "account-menu"` (the New resume menu or the empty state's button, the usage pill, each card's ⋯, the account menu); the workspace tour targets `ats-score`, `suggestion-card`, `fix-with-ai`, `draft-toolbar`, `preview-tools`, `download`. Keep those attributes when refactoring.
   - a step whose target is missing or not visible is skipped
   - "seen" is stored per user in `localStorage` (`resumora:tour:v2:<userId>`, `resumora:tour:analysis:v1:<userId>`); bump the version to show a changed tour again
-- **Legal pages** (`/privacy`, `/terms`, `/refund-policy`, `/contact`) are `noindex` placeholders and must be replaced before launch or taking payments.
+- **Legal pages** use interim notices on `/privacy` and `/terms` and a placeholder on `/refund-policy`. Replace these before launch or taking payments. Contact, Privacy and Terms share the `SupportEmail` component in `app/(marketing)/support-email.tsx`.
 - **Shared component changes:** shadcn components in `components/ui/` are ours to edit, but keep them on tokens. After adding a new one with `shadcn add`, check it for hard-coded colors, 50%-alpha focus rings and sub-44px mobile sizes.
 - **Before finishing UI work:** run `pnpm design:contrast` and grep `apps/web/app` and `apps/web/components` for hex or palette color classes. Also check at 375px width (no horizontal scroll), with the keyboard only, and with reduced motion on.
 

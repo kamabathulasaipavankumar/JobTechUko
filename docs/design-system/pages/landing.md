@@ -4,7 +4,7 @@ Overrides `MASTER.md` for the public landing page (`app/(marketing)/page.tsx`; s
 
 ## Rendering
 - **Fully static (○).** No session read anywhere under `(marketing)`; `MarketingHeader` shows **Log in** (ghost) and **Get started** (primary).
-- **Footer:** `SiteFooter` links to Privacy, Terms, Refund policy and Contact. These are placeholder pages (`PlaceholderPage`, `noindex`) and must be replaced with real content before launch or taking payments.
+- **Footer:** `SiteFooter` links to Privacy, Terms, Refund policy and Contact. Contact, Privacy and Terms use the same `SupportEmail` link. Privacy and Terms are interim notices. Refund policy remains a placeholder.
 
 ## Section order
 1. **Hero:**
