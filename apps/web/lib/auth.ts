@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -38,18 +39,24 @@ export type Profile = {
 };
 
 /** Plan usage and top-up credits come from getMyUsage() (lib/usage.ts). */
-export async function getProfile(): Promise<Profile> {
+export const getProfile = cache(async (): Promise<Profile> => {
   const user = await getCurrentUser();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
     .select("full_name, consent_version, getting_started_dismissed_at")
     .eq("id", user.id)
-    .single();
-  if (error) throw new Error(`Could not load profile: ${error.message}`);
+    .maybeSingle();
+  // The profile has a unique id. A signed JWT can outlive the account it refers to.
+  // Redirect outside the signed-in layout so its header cannot repeat this lookup.
+  if (error) {
+    console.warn("Profile lookup failed", error.code);
+    redirect("/profile-unavailable");
+  }
+  if (!data) redirect("/profile-unavailable");
   return {
     fullName: data.full_name,
     consentVersion: data.consent_version,
     gettingStartedDismissedAt: data.getting_started_dismissed_at,
   };
-}
+});

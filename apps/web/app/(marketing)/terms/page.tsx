@@ -1,7 +1,7 @@
 import { CURRENT_CONSENT_VERSION, PRODUCT_NAME } from "@jobtechuko/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { InterimLegalPage } from "@/components/layout/interim-legal-page";
+import { SupportEmail } from "../support-email";
 
 // Interim text: not indexed until the full, reviewed terms are published.
 export const metadata: Metadata = { title: "Terms of service", robots: { index: false, follow: true } };
@@ -45,13 +45,7 @@ export default function Page() {
         {
           heading: "Contact",
           body: (
-            <p>
-              Questions about these terms? Use our{" "}
-              <Link href="/contact" className="font-medium text-primary underline underline-offset-4">
-                contact page
-              </Link>
-              .
-            </p>
+            <p>Questions about these terms? Email <SupportEmail /></p>
           ),
         },
       ]}

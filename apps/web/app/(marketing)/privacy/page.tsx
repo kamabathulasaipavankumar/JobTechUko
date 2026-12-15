@@ -1,7 +1,7 @@
 import { CURRENT_CONSENT_VERSION, PRODUCT_NAME } from "@jobtechuko/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { InterimLegalPage } from "@/components/layout/interim-legal-page";
+import { SupportEmail } from "../support-email";
 
 // Interim text: not indexed until the full, reviewed policy is published.
 export const metadata: Metadata = { title: "Privacy policy", robots: { index: false, follow: true } };
@@ -36,28 +36,40 @@ export default function Page() {
         {
           heading: "AI features",
           body: (
-            <p>
-              When you use an AI feature, the text needed for that task (for example parts of your resume or a job
-              description you paste) is sent to our AI provider, Groq, to produce the result. We store the result in
-              your account only when you save it. We keep usage counts, not the text you sent.
-            </p>
+            <>
+              <p>
+                When you use AI features, we send the text needed for that task to our AI provider (Groq).
+                We process uploaded resumes in memory and do not keep the original file. A draft may stay in
+                this browser tab while you review it. We add the imported resume to your account when you save it.
+              </p>
+              <p>
+                We automatically save your latest AI feedback with your resume. When you check a job match,
+                we save the job description and the requirements we identify in your account. These records can
+                remain even if you decline every suggestion. Accepting edits changes your resume. Saving a
+                tailored version creates a separate copy.
+              </p>
+              <p>
+                We record AI usage to manage limits and diagnose errors. The usage log does not contain
+                prompt or response text.
+              </p>
+            </>
           ),
         },
         {
           heading: "Where your data is stored",
-          body: <p>Your account and resumes are stored with our database provider, Supabase, in India (Mumbai).</p>,
+          body: <p>We store your account and resumes with our database provider (Supabase, Mumbai region).</p>,
         },
         {
           heading: "Your rights",
           body: (
-            <p>
-              You can ask to see, correct or delete your data, or withdraw your consent, at any time. Withdrawing
-              consent means you can no longer use the service. To make a request, use our{" "}
-              <Link href="/contact" className="font-medium text-primary underline underline-offset-4">
-                contact page
-              </Link>
-              .
-            </p>
+            <>
+              <p>You can delete any resume or tailored copy at any time. To delete your whole account, open the account menu, select Delete account and type “delete my account” to confirm. This permanently deletes your login, profile, resumes, tailored copies, saved jobs, analyses, usage records and feedback.</p>
+              <p>
+                You can ask to see, correct or delete your data, or withdraw your consent, at any time.
+                Withdrawing consent means you can no longer use the service.
+              </p>
+              <p>For privacy requests, email <SupportEmail /></p>
+            </>
           ),
         },
       ]}

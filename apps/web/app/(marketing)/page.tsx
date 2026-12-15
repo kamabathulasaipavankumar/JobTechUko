@@ -1,3 +1,4 @@
+import { DeletionNotice } from "@/components/landing/deletion-notice";
 import { PRODUCT_NAME, ResumeSchema, sampleResume, weakSampleResume } from "@jobtechuko/shared";
 import type { Metadata } from "next";
 import { BeforeAfter } from "@/components/landing/before-after";
@@ -21,6 +22,7 @@ export default function LandingPage() {
 
   return (
     <>
+      <DeletionNotice />
       <Hero />
 
       <section aria-labelledby="compare-heading" className="py-16 sm:py-24">

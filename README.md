@@ -53,11 +53,11 @@ You need Node.js and pnpm (the version is pinned in `package.json`), and a Supab
 
 2. Copy [`apps/web/.env.example`](apps/web/.env.example) to `apps/web/.env.local` and fill in:
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`
-   - `SUPABASE_SECRET_KEY` (server only; needed for AI metering)
+   - `SUPABASE_SECRET_KEY` (server only, required for Delete account and AI metering)
    - `AI_ENABLED`, `AI_PROVIDER` (`groq` or `fake`), `GROQ_API_KEY`, `GROQ_MODEL_MAIN`, `GROQ_MODEL_FALLBACK`
    - optional: `GEMINI_ENABLED`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_GLOBAL_DAILY_CAP`, `AI_HEALTHCHECK_USER_IDS`, `NEXT_PUBLIC_SHOW_SOCIAL_PROOF`
 
-   With `AI_PROVIDER=fake` the AI features work without any API key.
+   With `AI_PROVIDER=fake` the AI features need no model provider key. The Supabase admin client still requires `SUPABASE_SECRET_KEY`. Supply the Supabase secret key for the same project as `NEXT_PUBLIC_SUPABASE_URL` through the server environment. Mark it Sensitive on Vercel. Never prefix it with `NEXT_PUBLIC_`, commit its value or import the admin client into browser code. See [account deletion and consent](docs/ba-review-implementation.md#account-deletion-and-consent).
 
 3. Start the dev server and open http://localhost:3000:
 

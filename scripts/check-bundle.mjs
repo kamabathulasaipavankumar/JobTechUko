@@ -52,6 +52,17 @@ if (chunks.length === 0) {
   process.exit(1);
 }
 
+// Inspect browser assets separately. Never print key values or source excerpts on a match.
+const assets = walk(path.join(root, "apps/web/.next/static"), (file) => /\.(js|map|css)$/.test(file));
+if (!assets.length) throw new Error("No browser assets found");
+for (const asset of assets) {
+  const source = readFileSync(asset, "utf8");
+  if (/SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|sb_secret_[a-zA-Z0-9_-]+/.test(source)) {
+    throw new Error(`Server credential marker in browser asset ${path.relative(root, asset)}`);
+  }
+}
+console.log(`Checked ${assets.length} browser assets for Supabase secret markers.`);
+
 const problems = [];
 for (const chunk of chunks) {
   const code = readFileSync(chunk, "utf8");

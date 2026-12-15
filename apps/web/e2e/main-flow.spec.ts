@@ -70,6 +70,7 @@ test.describe("signed-in main flow", () => {
     await test.step("consent is stored: no prompt after a reload", async () => {
       await page.reload();
       await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome");
+      await expect(page.locator('[data-consent="given"]')).toBeAttached();
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
     });
 

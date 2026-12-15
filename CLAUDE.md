@@ -7,6 +7,7 @@ An AI resume builder for final-year students and freshers in India. Users enter 
 
 - **Web first.** `apps/web` is the product today.
 - **Mobile later.** An Expo (React Native) app will be added as `apps/mobile` and will reuse `packages/shared`. Don't put web-only code (React DOM, Next.js, Tailwind) in `packages/shared`.
+- **Business analysis:** Read [the end-to-end review](docs/ba-review.md) before planning product or UI changes. Distinguish confirmed issues from pending product decisions.
 - **Requirements and roadmap:** `docs/requirements.md` covers:
   - the feature list with status
   - plans and quotas
@@ -28,7 +29,7 @@ Indian final-year students and freshers. Design for their reality:
 
 - **Monorepo:** Turborepo + pnpm workspaces (`apps/*`, `packages/*`).
 - **Web:** Next.js (App Router, TypeScript, Tailwind CSS v4, ESLint) in `apps/web`, with shadcn/ui components in `apps/web/components/ui`.
-- **Backend:** Supabase (Postgres, Auth, Storage). Schema is in `supabase/migrations`. The app isn't connected to Supabase yet.
+- **Backend:** Supabase (Postgres, Auth, Storage). Schema is in `supabase/migrations`. The app uses Supabase Auth and Postgres through request-scoped server clients. Uploaded resumes are processed in memory.
 - **Validation and types:** zod (v4), in `packages/shared`.
 
 ## Resume data: the core rule
@@ -95,6 +96,7 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 - **Sign-up** requires the unticked consent checkbox (`SignUpSchema.consent`) and sends `options.data.full_name` and `options.data.consent_version` (`CURRENT_CONSENT_VERSION` in shared). The `handle_new_user` trigger copies them into `profiles.full_name`, `consent_version` and `consented_at`. New users start on the Free plan with 0 top-up credits.
 - **Consent (DPDP):** `ConsentGate` in `app/(app)/layout.tsx` shows a one-time, non-dismissable `ConsentDialog` ("I agree" or "Log out") when `needsConsent(profile.consentVersion)`. `acceptConsent()` calls `record_consent()`, which only updates the caller's own row. Bump `CURRENT_CONSENT_VERSION` when the Privacy Policy or Terms change materially: everyone is asked again. The dashboard tour waits until consent is recorded. `/privacy` and `/terms` hold a short interim text until the reviewed versions exist.
 - **Validation:** auth form schemas (`SignUpSchema`, `LoginSchema`) live in `@jobtechuko/shared`, so the mobile app can reuse them.
+- **Password recovery** uses `/forgot-password` and `/reset-password`. The Reset Password email needs the fragment template in [the setup guide](docs/password-recovery.md). The recovery action verifies the token through an isolated client before updating the password.
 - **Hosted Supabase settings** are managed in the dashboard, not in `supabase/config.jsonc`:
   - Site URL: `http://localhost:3000`
   - Confirm email: on
@@ -217,7 +219,7 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 
 - **The route** (`app/api/import/route.ts`) is a Route Handler, not a Server Action, so the mobile app can call it (multipart `file`, or `text` as multipart or JSON). It answers JSON (`ImportResponse` from shared) with `no-store`, never redirects (`getApiUser()` → 401), and refuses cross-site browser posts (Origin / `Sec-Fetch-Site`).
 - **Order: no quota is reserved until the text is known to be usable.**
-  1. size (4 MB, `RESUME_UPLOAD_MAX_BYTES`, B6) and the 50-resume cap
+  1. size (4 MB, `RESUME_UPLOAD_MAX_BYTES`, B6) and the 50-base-resume cap before AI metering
   2. magic bytes (`lib/import/sniff.ts`; old `.doc` and images get their own message)
   3. PDF ≤ 5 pages; DOCX through `checkDocxZip` (`lib/import/zip-guard.ts`), which inflates every entry with a hard output cap before mammoth sees it (zip bombs); a 10 s extraction timeout
   4. `looksScanned` (shared) → "This looks like a scanned resume…", no quota
@@ -347,7 +349,7 @@ Both bugs below passed typecheck, lint, unit tests and the build, and broke only
 
 - **Open redirects:** every user-supplied `next` goes through `safeNextPath()`. It rejects control characters and backslashes (browsers strip tab/CR/LF, which turns "/	/evil.com" into "//evil.com") and requires the path to stay on the same origin.
 - **Security headers** are set in `next.config.ts`: no framing (`X-Frame-Options: DENY` + `frame-ancestors 'none'`), `nosniff`, a referrer policy and a permissions policy. A full script CSP with nonces is still to do.
-- **Database limits** (migration `*_limits_and_hardening.sql`): `resumes.data` is capped at 256 KB of JSON, there are at most 50 resumes per user (trigger), and `profiles.full_name`/`college` are capped at 100/150 characters. RLS limits users to their own rows, but those rows can also be written directly with the public key, so the database must bound what's stored.
+- **Database limits** (migrations `*_limits_and_hardening.sql` and `*_jobs_and_tailored_resumes.sql`): `resumes.data` is capped at 256 KB of JSON, the trigger enforces separate insert limits of 50 base resumes and 200 tailored copies per user (deleting a job can detach copies beyond the base cap), and `profiles.full_name`/`college` are capped at 100/150 characters. RLS limits users to their own rows, but those rows can also be written directly with the public key, so the database must bound what's stored.
 - **Auth errors:** sign-up errors are mapped to generic messages (`signUpErrorMessage`), so the form doesn't reveal whether an email has an account. Never return raw Supabase error text to users.
 - **Passwords:** the app requires 8+ characters, and so must the Supabase project (Authentication → Passwords). Keep `supabase/config.jsonc` in step for local development.
 - **Known limit:** `getCurrentUser()` uses `getClaims()`, which checks the token's signature but not whether the session was revoked, so a session logged out elsewhere stays valid until its token expires (≤ 1h). Use `getUser()` where that matters (e.g. future payments).
@@ -375,14 +377,14 @@ The design system lives in `docs/design-system/`: `MASTER.md` covers style and r
   - Never hide the landing hero headline behind an animation.
   - Dialogs and menus keep their CSS `data-open`/`data-closed` transitions.
 - **Landing page** (`app/(marketing)/`, `components/landing/`): see `docs/design-system/pages/landing.md`.
-  - The hero tool card never uploads or stores what users type. Only `intent`/`source` travel in URLs, validated with `parseLandingChoice` from `@jobtechuko/shared`.
+  - The hero collects only a goal. Resume and job inputs appear after authentication. Only `intent` and an optional legacy `source` travel as landing choices, validated with `parseLandingChoice` from `@jobtechuko/shared`.
   - `proxy.ts` and the sign-up action carry that choice to `/dashboard`, where `IntentBanner` picks it up.
 - **Social proof** is behind `NEXT_PUBLIC_SHOW_SOCIAL_PROOF` (default `false`) and the data in `lib/marketing/social-proof.ts` (zod-validated, empty). **Never add placeholder or invented stats or testimonials.** Only real, verifiable numbers, and quotes given with consent.
 - **Tours** (`components/onboarding/`): `guided-tour.tsx` holds the shared `Spotlight` (popover below, above or beside the target; a bottom sheet on phones) and the "seen" helpers.
   - The dashboard `OnboardingTour` targets `data-tour="new-resume" | "usage" | "resume-menu" | "account-menu"` (the New resume menu or the empty state's button, the usage pill, each card's ⋯, the account menu); the workspace tour targets `ats-score`, `suggestion-card`, `fix-with-ai`, `draft-toolbar`, `preview-tools`, `download`. Keep those attributes when refactoring.
   - a step whose target is missing or not visible is skipped
   - "seen" is stored per user in `localStorage` (`resumora:tour:v2:<userId>`, `resumora:tour:analysis:v1:<userId>`); bump the version to show a changed tour again
-- **Legal pages** (`/privacy`, `/terms`, `/refund-policy`, `/contact`) are `noindex` placeholders and must be replaced before launch or taking payments.
+- **Legal pages** use interim notices on `/privacy` and `/terms` and a placeholder on `/refund-policy`. Replace these before launch or taking payments. Contact, Privacy and Terms share the `SupportEmail` component in `app/(marketing)/support-email.tsx`.
 - **Shared component changes:** shadcn components in `components/ui/` are ours to edit, but keep them on tokens. After adding a new one with `shadcn add`, check it for hard-coded colors, 50%-alpha focus rings and sub-44px mobile sizes.
 - **Before finishing UI work:** run `pnpm design:contrast` and grep `apps/web/app` and `apps/web/components` for hex or palette color classes. Also check at 375px width (no horizontal scroll), with the keyboard only, and with reduced motion on.
 

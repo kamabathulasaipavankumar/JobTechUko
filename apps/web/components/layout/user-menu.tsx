@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronDownIcon, LayoutDashboardIcon, LogOutIcon } from "lucide-react";
+import { ChevronDownIcon, LayoutDashboardIcon, LogOutIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
-import { useTransition } from "react";
+import { DeleteAccountDialog } from "./delete-account-dialog";
+import { useState, useTransition } from "react";
 import { logout } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,49 +26,58 @@ export function initial(name: string) {
   return (name.trim()[0] ?? "?").toUpperCase();
 }
 
-export function UserMenu({ name, email }: { name: string; email: string | null }) {
+export function UserMenu({ userId, name, email }: { userId: string; name: string; email: string | null }) {
+  const [deleting, setDeleting] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            className="min-w-11 gap-2 rounded-full px-1 sm:pr-2"
-            aria-label={`Account menu for ${name}`}
-            data-tour="account-menu"
-          />
-        }
-      >
-        <span className="inline-flex size-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
-          {initial(name)}
-        </span>
-        <span aria-hidden className="hidden max-w-32 truncate text-sm font-medium sm:inline">
-          {firstName(name)}
-        </span>
-        <ChevronDownIcon className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="flex flex-col gap-0.5 py-2">
-            <span className="truncate text-sm font-semibold text-foreground">{name}</span>
-            {email ? (
-              <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>
-            ) : null}
-          </DropdownMenuLabel>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link href="/dashboard" />}>
-          <LayoutDashboardIcon aria-hidden />
-          Dashboard
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={isPending} onClick={() => startTransition(() => logout())}>
-          <LogOutIcon aria-hidden />
-          {isPending ? "Logging out…" : "Log out"}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              className="min-w-11 gap-2 rounded-full px-1 sm:pr-2"
+              aria-label={`Account menu for ${name}`}
+              data-tour="account-menu"
+            />
+          }
+        >
+          <span className="inline-flex size-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+            {initial(name)}
+          </span>
+          <span aria-hidden className="hidden max-w-32 truncate text-sm font-medium sm:inline">
+            {firstName(name)}
+          </span>
+          <ChevronDownIcon className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="flex flex-col gap-0.5 py-2">
+              <span className="truncate text-sm font-semibold text-foreground">{name}</span>
+              {email ? (
+                <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>
+              ) : null}
+            </DropdownMenuLabel>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem render={<Link href="/dashboard" />}>
+            <LayoutDashboardIcon aria-hidden />
+            Dashboard
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem disabled={isPending} onClick={() => startTransition(() => logout())}>
+            <LogOutIcon aria-hidden />
+            {isPending ? "Logging out…" : "Log out"}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" disabled={isPending} onClick={() => setDeleting(true)}>
+            <Trash2Icon aria-hidden />
+            Delete account
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {deleting && <DeleteAccountDialog userId={userId} email={email} close={() => setDeleting(false)} />}
+    </>
   );
 }

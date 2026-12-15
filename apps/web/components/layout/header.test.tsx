@@ -2,6 +2,7 @@ import type { UsageSummary } from "@jobtechuko/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("@/app/(app)/delete-account", () => ({ deleteAccount: vi.fn() }));
 vi.mock("@/app/(auth)/actions", () => ({ logout: async () => undefined }));
 
 const { UsageMenu, aiUsesLeft } = await import("./usage-menu");
@@ -45,7 +46,7 @@ describe("account menu", () => {
   it("shows the first name and its initial", () => {
     expect(firstName("  Priya Sharma ")).toBe("Priya");
     expect(initial("priya")).toBe("P");
-    const html = renderToStaticMarkup(<UserMenu name="Priya Sharma" email={null} />);
+    const html = renderToStaticMarkup(<UserMenu userId="test" name="Priya Sharma" email={null} />);
     expect(html).toContain('aria-label="Account menu for Priya Sharma"');
     expect(html).toContain('data-tour="account-menu"');
     expect(html).toContain(">Priya<");

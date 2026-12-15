@@ -24,7 +24,7 @@ export const IMPORT_ERROR_MESSAGE: Record<ImportErrorCode, string> = {
   no_text: "We couldn't find text in this document (it may be in text boxes or images). Paste the text instead.",
   text_too_short: "That's too short to be a resume. Paste your whole resume.",
   text_too_long: "That's longer than a resume. Paste your resume only.",
-  resume_limit: "You've reached 50 resumes. Delete one you don't need, then import again.",
+  resume_limit: "You've reached 50 base resumes. Delete one you don't need, then import again.",
   ai: "Something went wrong. Please try again.",
 };
 

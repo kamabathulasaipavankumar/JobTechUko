@@ -46,7 +46,7 @@ export async function createImportedResume(input: unknown): Promise<CreateImport
     return {
       ok: false,
       error: error.message?.includes("Resume limit")
-        ? "You've reached 50 resumes. Delete one you don't need, then try again."
+        ? "You've reached 50 base resumes. Delete one you don't need, then try again."
         : "Couldn't create the resume. Check your connection and try again.",
     };
   }
