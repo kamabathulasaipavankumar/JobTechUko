@@ -51,7 +51,7 @@ export function AppDialog({
     if (next || !locked) onOpenChange(next);
   };
   const className = cn(
-    "flex max-h-[85dvh] w-[calc(100%-2rem)] min-w-0 flex-col overflow-hidden text-sm [overflow-wrap:anywhere] data-open:animate-none data-closed:animate-none",
+    "transition-none flex max-h-[85dvh] w-[calc(100%-2rem)] min-w-0 flex-col overflow-hidden text-sm [overflow-wrap:anywhere] data-open:animate-none data-closed:animate-none",
     sizes[size],
   );
   const content = (
