@@ -12,3 +12,4 @@ export * from "./responsibilities";
 export * from "./repair";
 export * from "./wording";
 export * from "./user-skills";
+export * from "./know-suggestions";
