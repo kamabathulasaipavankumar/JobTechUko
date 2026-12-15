@@ -92,6 +92,17 @@ test.describe("resume import", () => {
       await expect(page.getByRole("button", { name: "Create resume" })).toBeDisabled();
     });
 
+    await test.step("keep reviewing preserves the import after a discard prompt", async () => {
+      const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+      await cancel.click();
+      const discard = page.getByRole("alertdialog", { name: "Discard this import?", exact: true });
+      await expect(discard.getByRole("button", { name: "Discard", exact: true })).toBeVisible();
+      await discard.getByRole("button", { name: "Keep reviewing" }).click();
+      await expect(discard).toBeHidden();
+      await expect(cancel).toBeFocused();
+      await expect(field(page, "Full name")).toHaveValue("Ananya Iyer");
+    });
+
     await test.step("the review screen fits a 375px phone", async () => {
       const size = page.viewportSize();
       await page.setViewportSize({ width: 375, height: 800 });
