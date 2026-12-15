@@ -14,7 +14,7 @@ export { AlertDialogAction, AlertDialogCancel, AlertDialogDescription, AlertDial
 const sizes = {
   sm: "h-80 sm:h-64 sm:max-w-sm",
   md: "h-[29rem] sm:h-[26rem] sm:max-w-md",
-  lg: "h-[42rem] sm:max-w-xl",
+  lg: "h-[35rem] sm:h-[33rem] sm:max-w-xl",
 };
 
 type Props = {
