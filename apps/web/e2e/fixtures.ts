@@ -298,6 +298,11 @@ export async function runAnalysis(page: Page, { tour = "skip" }: { tour?: "skip"
   await expect(dialog).toBeHidden({ timeout: 60_000 });
   await expect(page.getByText("AI overview")).toBeVisible();
   if (tour === "keep") return;
+  await skipWorkspaceTourIfShown(page);
+}
+
+/** The first analysis can open a modal tour after the overview renders. */
+export async function skipWorkspaceTourIfShown(page: Page) {
   const step = page.getByText(/^Step 1 of \d+$/);
   if (await step.waitFor({ timeout: 3_000 }).then(() => true, () => false)) {
     await page.keyboard.press("Escape");
