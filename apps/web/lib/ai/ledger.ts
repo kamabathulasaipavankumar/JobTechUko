@@ -42,3 +42,32 @@ export const supabaseLedger: UsageLedger = Object.freeze({
     return data === true;
   },
 });
+
+/** Only the server observes the insert outcome. Legacy drafts and manual edits have no receipt. */
+export async function saveReviewed<T extends { data: unknown; error: unknown }>(
+  userId: string,
+  feature: "import" | "tailoring",
+  usageId: string | undefined,
+  insert: () => PromiseLike<T>,
+): Promise<T> {
+  if (!usageId) return insert();
+  let saved = false;
+  try {
+    const result = await insert();
+    saved = !result.error && !!result.data;
+    return result;
+  } finally {
+    // Safe to retry even if the first response was lost. Never repeat the insert.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const { error } = await createAdminClient().rpc("settle_review_save", {
+          p_user: userId, p_feature: feature, p_id: usageId, p_saved: saved,
+        });
+        if (!error) break;
+      } catch {
+        // Transport failure. Preserve the original save outcome.
+      }
+      if (attempt === 1) console.error("Review usage settlement failed", feature, usageId);
+    }
+  }
+}

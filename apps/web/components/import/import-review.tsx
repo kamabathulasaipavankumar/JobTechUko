@@ -115,7 +115,7 @@ export function ImportReview({
     setError(null);
     onDone();
     startTransition(async () => {
-      const outcome = await createImportedResume({ title: title.trim(), templateId, data });
+      const outcome = await createImportedResume({ usageId: result.usageId, title: title.trim(), templateId, data });
       // Success redirects to the editor; we only get here on failure.
       if (outcome && !outcome.ok) {
         onRestore();

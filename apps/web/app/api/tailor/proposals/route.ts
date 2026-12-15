@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     });
     await send(
       result.ok
-        ? { type: "done", suggestions: result.suggestions, dropped: result.dropped, dropReasons: result.dropReasons, debug: result.debug }
+        ? { type: "done", usageId: result.usageId, suggestions: result.suggestions, dropped: result.dropped, dropReasons: result.dropReasons, debug: result.debug }
         : { type: "error", error: result.error, code: result.code },
     );
   });

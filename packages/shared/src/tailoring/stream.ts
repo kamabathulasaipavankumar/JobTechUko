@@ -92,6 +92,7 @@ export const ProposalsStreamEventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("done"),
     suggestions: z.array(StoredSuggestionSchema).max(TAILOR_MAX_PROPOSALS),
+    usageId: z.uuid().optional(),
     /** Proposals the post-filter removed (counts only), for "N suggestions were left out". */
     dropped: z.number().int().min(0),
     dropReasons: DropReasonsSchema,

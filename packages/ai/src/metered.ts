@@ -64,6 +64,7 @@ export async function runMeteredTask<I, O, P = O>({
   task,
   input,
   postProcess,
+  persist,
   modelOptions,
   models,
   timeoutMs,
@@ -77,6 +78,8 @@ export async function runMeteredTask<I, O, P = O>({
   task: AiTask<I, O>;
   input: I;
   postProcess?: PostProcess<O, P>;
+  /** Required writes run while the reservation is still refundable. */
+  persist?: (result: MeteredResult<P>) => Promise<void>;
   modelOptions?: ModelOptions;
   /** Tests only: use these models instead of the configured ones. */
   models?: ModelRef[];
@@ -128,6 +131,20 @@ export async function runMeteredTask<I, O, P = O>({
       ? await postProcess(result.data, tools)
       : { data: result.data as unknown as P, droppedSuggestions: undefined };
     onProgress?.("checked");
+    const output = {
+      ...result,
+      data: processed.data,
+      usageId: reservation.id,
+      source: reservation.source,
+      droppedSuggestions: processed.droppedSuggestions,
+    };
+    if (persist) {
+      try {
+        await persist(output);
+      } catch (cause) {
+        throw new AiError("save_failed", "AI result save failed", { cause });
+      }
+    }
     await ledger.complete(reservation.id, {
       provider: result.provider,
       model: result.model,
@@ -137,13 +154,7 @@ export async function runMeteredTask<I, O, P = O>({
       droppedSuggestions: processed.droppedSuggestions,
     });
     completed = true;
-    return {
-      ...result,
-      data: processed.data,
-      usageId: reservation.id,
-      source: reservation.source,
-      droppedSuggestions: processed.droppedSuggestions,
-    };
+    return output;
   } catch (error) {
     if (!completed) {
       const code = error instanceof AiError ? error.code : "provider_unavailable";

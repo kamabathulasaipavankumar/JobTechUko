@@ -169,7 +169,7 @@ export function useTailorSession({
     setDebug(done.debug ?? null);
     update((prev) => ({
       ...prev,
-      proposals: { jobId: match.job.id, suggestions: done.suggestions, dropped: done.dropped },
+      proposals: { usageId: done.usageId, jobId: match.job.id, suggestions: done.suggestions, dropped: done.dropped },
       accepted: [],
       declined: [],
     }));
@@ -222,7 +222,7 @@ export function useTailorSession({
       return;
     }
     const userAdded = session.userSkills.filter((u) => withUser.applied.includes(u.id));
-    const result = await createTailoredResume({ baseId: resumeId, jobId: match.job.id, data: built.resume, userAdded });
+    const result = await createTailoredResume({ usageId: ownProposals?.usageId, baseId: resumeId, jobId: match.job.id, data: built.resume, userAdded });
     if (!result.ok) {
       setSaveError(result.error);
       setSaving(false);
@@ -232,7 +232,7 @@ export function useTailorSession({
     clearSession(key);
     toast.success("Tailored resume saved. Your base resume is unchanged.");
     router.push(`/resume/${result.id}`);
-  }, [built, flushAndWait, key, match, resumeId, router, session.userSkills, withUser.applied]);
+  }, [built, flushAndWait, key, match, ownProposals, resumeId, router, session.userSkills, withUser.applied]);
 
   return {
     session,

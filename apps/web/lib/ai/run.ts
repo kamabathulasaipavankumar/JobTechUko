@@ -16,6 +16,7 @@ export async function runAi<I, O, P = O>(
   options: {
     modelOptions?: ModelOptions;
     postProcess?: PostProcess<O, P>;
+    persist?: (result: MeteredResult<P>) => Promise<void>;
     /** The request's signal: Cancel refunds with code "cancelled" (see runMeteredTask). */
     signal?: AbortSignal;
     onProgress?: (step: AiProgress) => void;
@@ -30,6 +31,7 @@ export async function runAi<I, O, P = O>(
     input,
     modelOptions: options.modelOptions,
     postProcess: options.postProcess,
+    persist: options.persist,
     signal: options.signal,
     onProgress: options.onProgress,
   });

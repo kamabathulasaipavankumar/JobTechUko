@@ -121,7 +121,7 @@ export async function POST(request: Request) {
         return { data: done, droppedSuggestions: done.dropped };
       },
     });
-    return reply({ ok: true, ...result.data });
+    return reply({ ok: true, usageId: result.usageId, ...result.data });
   } catch (error) {
     console.error("import: AI failed", aiErrorCode(error), aiErrorAttempts(error));
     const status = (error as { name?: string })?.name === "QuotaError" ? 429 : 503;

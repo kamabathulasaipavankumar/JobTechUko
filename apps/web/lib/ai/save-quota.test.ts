@@ -1,0 +1,67 @@
+import { parseAiConfig } from "@jobtechuko/ai";
+import { ResumeSchema, sampleResume } from "@jobtechuko/shared";
+import { beforeEach, expect, it, vi } from "vitest";
+import { createFakeSupabase } from "@/test/fake-supabase";
+
+const fake = createFakeSupabase();
+const usageId = "0b9c6a1e-5d4f-4e3a-8b2c-1d0e9f8a7b6c";
+const rpc = vi.fn(async (name: string, args: unknown) => ({
+  data: name === "reserve_usage" ? { ok: true, id: usageId, source: "plan" } : !!args,
+  error: null,
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
+vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: "user" }) }));
+vi.mock("@/lib/env.server", () => ({ getAiConfig: () => parseAiConfig({ AI_ENABLED: "true", AI_PROVIDER: "fake" }) }));
+
+const { runResumeAnalysis } = await import("./analysis-run");
+const { runJobMatch } = await import("../tailoring/run");
+const { saveReviewed } = await import("./ledger");
+const analyze = () => runResumeAnalysis({ userId: "user", id: "resume", resume: ResumeSchema.parse(sampleResume) });
+const calls = () => rpc.mock.calls.map(([name]) => name);
+
+beforeEach(() => {
+  fake.reset();
+  rpc.mockClear();
+});
+
+it.each([{ error: { code: "write_failed" } }, { data: null }])("refunds a generated analysis on a failed or empty update %j", async (write) => {
+  fake.respond(write);
+  expect(await analyze()).toMatchObject({ ok: false });
+  expect(fake.op(fake.queries[0], "update")).toBeDefined();
+  expect(calls()).toEqual(["reserve_usage", "refund_usage"]);
+  expect(rpc.mock.calls[1]?.[1]).toMatchObject({ p_id: usageId, p_error: "save_failed" });
+});
+
+it("completes a saved analysis", async () => {
+  fake.respond({ data: { id: "resume" } });
+  expect(await analyze()).toMatchObject({ ok: true });
+  expect(calls()).toEqual(["reserve_usage", "complete_usage"]);
+});
+
+it("refunds a generated job match when the insert fails", async () => {
+  fake.respond({}, { error: { code: "write_failed" } });
+  const description = "Software Engineer. Responsibilities: Build REST APIs. Requirements: Node.js, PostgreSQL, Git and Docker.";
+  expect(await runJobMatch({ userId: "user", input: { description } })).toMatchObject({ code: "store_failed" });
+  expect(calls()).toEqual(["reserve_usage", "refund_usage"]);
+});
+
+it.each(["import", "tailoring"] as const)("settles the %s receipt from the actual insert outcome", async (feature) => {
+  for (const saved of [true, false]) {
+    await saveReviewed("user", feature, usageId, async () => ({ data: saved ? { id: "resume" } : null, error: saved ? null : {} }));
+    expect(rpc).toHaveBeenLastCalledWith("settle_review_save", {
+      p_id: usageId, p_feature: feature, p_user: "user", p_saved: saved,
+    });
+  }
+});
+
+it("refunds the import receipt on a failed reviewed insert", async () => {
+  const { createImportedResume } = await import("@/app/(app)/resume/import/actions");
+  fake.respond({ error: { code: "08006" } });
+  const data = ResumeSchema.parse(sampleResume);
+  expect((await createImportedResume({ title: "Test", templateId: "classic", data, usageId })).ok).toBe(false);
+  expect(rpc).toHaveBeenCalledWith("settle_review_save", {
+    p_user: "user", p_feature: "import", p_id: usageId, p_saved: false,
+  });
+});

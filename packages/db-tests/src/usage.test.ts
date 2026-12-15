@@ -367,3 +367,46 @@ describe("sign-up trigger", () => {
     expect(data!.consented_at).not.toBeNull();
   });
 });
+
+describe("settle_review_save", () => {
+  it("restores a plan slot on failure and closes a successful receipt against replay", async () => {
+    const user = await createUser();
+    const at = "2032-03-10T09:00:00Z";
+    await seedUsage(user.id, "import", 2, at);
+    for (const saved of [false, true]) {
+      const r = await reserve(user.id, "import", at);
+      if (!r.ok) throw new Error(r.reason);
+      expect((await admin.rpc("complete_usage", {
+        p_id: r.id, p_provider: "fake", p_model: "fake", p_input_tokens: 1, p_output_tokens: 1, p_latency_ms: 1,
+      })).data).toBe(true);
+      const args = { p_user: user.id, p_feature: "import" as const, p_id: r.id, p_saved: saved };
+      expect((await admin.rpc("settle_review_save", args)).data).toBe(true);
+      expect((await admin.rpc("settle_review_save", { ...args, p_saved: false })).data).toBe(false);
+    }
+    expect(await reserve(user.id, "import", at)).toMatchObject({ reason: "quota_exhausted" });
+  });
+
+  it.each(["import", "tailoring"] as const)("restores a %s top-up only once and only for its owner and feature", async (feature) => {
+    const user = await createUser();
+    const other = await createUser();
+    const at = "2032-03-09T09:00:00Z";
+    await seedUsage(user.id, feature, feature === "import" ? 3 : 5, at);
+    await setCredits(user.id, 1);
+    const r = await reserve(user.id, feature, at);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.source).toBe("topup");
+    const args = { p_user: user.id, p_feature: feature, p_id: r.id, p_saved: false };
+    expect((await user.client.rpc("settle_review_save", args)).error).not.toBeNull();
+    expect((await admin.rpc("settle_review_save", args)).data).toBe(false);
+    expect((await admin.rpc("complete_usage", {
+      p_id: r.id, p_provider: "fake", p_model: "fake", p_input_tokens: 1, p_output_tokens: 1, p_latency_ms: 1,
+    })).data).toBe(true);
+    expect((await admin.rpc("settle_review_save", { ...args, p_user: other.id })).data).toBe(false);
+    expect((await admin.rpc("settle_review_save", { ...args, p_feature: feature === "import" ? "tailoring" : "import" })).data).toBe(false);
+    expect(await credits(user.id)).toBe(0);
+    const settle = () => admin.rpc("settle_review_save", args);
+    const results = await Promise.all([settle(), settle()]);
+    expect(results.map((r) => r.data).sort()).toEqual([false, true]);
+    expect(await credits(user.id)).toBe(1);
+  });
+});

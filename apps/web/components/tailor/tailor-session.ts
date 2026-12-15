@@ -32,6 +32,7 @@ export const TailorSessionSchema = z.object({
       /** The job they were made for: a new match drops them. */
       jobId: z.uuid(),
       suggestions: z.array(StoredSuggestionSchema).max(TAILOR_MAX_PROPOSALS),
+      usageId: z.uuid().optional(),
       dropped: z.number().int().min(0),
     })
     .nullable(),

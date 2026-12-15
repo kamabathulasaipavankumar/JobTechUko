@@ -3,11 +3,13 @@
 import { ResumeSchema, ResumeTitleSchema, TemplateIdSchema } from "@jobtechuko/shared";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { saveReviewed } from "@/lib/ai/ledger";
 import { getCurrentUser } from "@/lib/auth";
 import { resumeMetadata } from "@/lib/resume-card";
 import { createClient } from "@/lib/supabase/server";
 
 const CreateImportedSchema = z.object({
+  usageId: z.uuid().optional(),
   title: ResumeTitleSchema,
   templateId: TemplateIdSchema,
   data: ResumeSchema,
@@ -31,16 +33,18 @@ export async function createImportedResume(input: unknown): Promise<CreateImport
   const resume = { ...data, meta: { ...data.meta, templateId } };
 
   const supabase = await createClient();
-  const { data: row, error } = await supabase
-    .from("resumes")
-    .insert({
-      user_id: user.id,
-      title,
-      data: resume,
-      ...resumeMetadata(resume),
-    })
-    .select("id")
-    .single();
+  const { data: row, error } = await saveReviewed(user.id, "import", parsed.data.usageId, () =>
+    supabase
+      .from("resumes")
+      .insert({
+        user_id: user.id,
+        title,
+        data: resume,
+        ...resumeMetadata(resume),
+      })
+      .select("id")
+      .single(),
+  );
   if (error) {
     console.error("createImportedResume failed", error.code);
     return {

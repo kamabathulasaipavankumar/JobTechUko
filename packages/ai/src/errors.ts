@@ -19,6 +19,7 @@ export type AiErrorCode =
   | "rate_limited"
   | "timeout"
   | "invalid_output"
+  | "save_failed"
   | "cancelled";
 
 export class AiError extends Error {

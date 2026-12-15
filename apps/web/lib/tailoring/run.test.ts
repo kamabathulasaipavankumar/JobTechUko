@@ -9,11 +9,12 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client }));
 
 /** runAi on the task's own fake output, through the caller's real post-process (no ledger, no network). */
-const runAi = vi.fn(async (task: AiTask<unknown, unknown>, input: unknown, options: { postProcess?: PostProcess<unknown, unknown> } = {}) => {
+const runAi = vi.fn(async (task: AiTask<unknown, unknown>, input: unknown, options: { persist?: (result: { data: unknown }) => Promise<void>; postProcess?: PostProcess<unknown, unknown> } = {}) => {
   const out = task.fake(input);
   // The follow-up (repair round) answers with the repair task's own fake output.
   const followUp = async <I2, O2>(t: AiTask<I2, O2>, i: I2) => t.fake(i);
   const processed = options.postProcess ? await options.postProcess(out, { followUp }) : { data: out };
+  await options.persist?.(processed);
   return { data: processed.data, droppedSuggestions: processed.droppedSuggestions, model: "fake" };
 });
 vi.mock("@/lib/ai/run", () => ({ runAi: (...args: Parameters<typeof runAi>) => runAi(...args) }));

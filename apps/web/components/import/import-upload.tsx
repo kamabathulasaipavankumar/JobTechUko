@@ -69,7 +69,7 @@ export function ImportUpload({
     else body.append("text", text);
     const result = await requestImport(body);
     setPending(false);
-    if (result.ok) onParsed({ resume: result.resume, warnings: result.warnings, dropped: result.dropped });
+    if (result.ok) onParsed({ usageId: result.usageId, resume: result.resume, warnings: result.warnings, dropped: result.dropped });
     else setError(result.error);
   }
 

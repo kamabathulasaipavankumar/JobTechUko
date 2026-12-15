@@ -27,7 +27,7 @@ export function finishImport(
 }
 
 /** The parsed resume may be incomplete (invalid) until the student fixes it on the review screen. */
-export type ImportResult = { resume: Resume; warnings: ImportWarning[]; dropped: number };
+export type ImportResult = { usageId?: string; resume: Resume; warnings: ImportWarning[]; dropped: number };
 
 /** Error codes of POST /api/import (the web page and the mobile app map them to UI). */
 export type ImportErrorCode =

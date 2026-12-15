@@ -110,51 +110,60 @@ export async function runJobMatch({
     return { ok: true, job: { id: existing.id, title, company }, extraction: groundExtraction(stored.data.extraction, input.description).extraction, reused: true };
   }
 
-  let extraction: JobExtraction;
+  let outcome!: MatchRunResult;
+  async function saveMatch(extraction: JobExtraction): Promise<MatchRunResult> {
+    // Counted (the model answered), but nothing to store or score.
+    if (!extraction.isJobDescription) return { ok: false, code: "not_a_jd", error: NOT_A_JD };
+
+    const analysis: StoredJobAnalysis = { v: 1, extraction, promptVersion: jobMatchTask.version, createdAt: new Date().toISOString() };
+    const company = clip(input.company, 150) ?? clip(extraction.company, 150);
+    // Never "Untitled job": the typed title, the JD's role, else a stand-in that jobRole() reads as no role.
+    const title = storedJobTitle(clip(input.title, 200), clip(extraction.role, 200), company);
+    const row = { title, company, description: input.description, description_hash: hash, analysis };
+
+    const saved = existing
+      ? await supabase.from("jobs").update(row).eq("id", existing.id).eq("user_id", userId).select("id").single()
+      : await supabase.from("jobs").insert({ user_id: userId, ...row }).select("id").single();
+    if (saved.error || !saved.data) {
+      if (saved.error) console.error("job store failed", dbErrorSummary(saved.error));
+      const full = saved.error?.message?.includes("Job limit");
+      return {
+        ok: false,
+        code: full ? "job_limit" : "store_failed",
+        error: full
+          ? "You've saved 200 jobs. Delete tailored resumes you don't need, then try again."
+          : "Couldn't save the job. Check your connection and try again.",
+      };
+    }
+    onStep?.("stored");
+    return { ok: true, job: { id: saved.data.id, title, company }, extraction, reused: false };
+  }
+
   try {
-    const result = await runAi(jobMatchTask, { description: input.description, title: input.title, company: input.company }, {
+    await runAi(jobMatchTask, { description: input.description, title: input.title, company: input.company }, {
       signal,
       onProgress: (step) => onStep?.(step === "reserved" ? "started" : step === "answered" ? "answered" : "checked"),
+      persist: async (result) => {
+        // Only terms the JD really contains: the model must copy, never add ("feedback orientation").
+        const grounded = groundExtraction(result.data, input.description);
+        if (grounded.dropped > 0) console.info("job match dropped terms not in the JD", grounded.dropped);
+        outcome = await saveMatch(grounded.extraction);
+        if (!outcome.ok && outcome.code !== "not_a_jd") throw new Error("Job save failed");
+      },
     });
-    // Only terms the JD really contains: the model must copy, never add ("feedback orientation").
-    const grounded = groundExtraction(result.data, input.description);
-    if (grounded.dropped > 0) console.info("job match dropped terms not in the JD", grounded.dropped);
-    extraction = grounded.extraction;
+    return outcome;
   } catch (error) {
+    if (outcome && !outcome.ok && outcome.code !== "not_a_jd") return outcome;
     const code = aiErrorCode(error);
     if (code === "ai:cancelled") console.info("job match cancelled");
     else console.error("job match failed", code, aiErrorAttempts(error));
     return { ok: false, code, error: aiErrorMessage(error, nextMonthlyReset(new Date())) };
   }
-  // Counted (the model answered), but nothing to store or score.
-  if (!extraction.isJobDescription) return { ok: false, code: "not_a_jd", error: NOT_A_JD };
 
-  const analysis: StoredJobAnalysis = { v: 1, extraction, promptVersion: jobMatchTask.version, createdAt: new Date().toISOString() };
-  const company = clip(input.company, 150) ?? clip(extraction.company, 150);
-  // Never "Untitled job": the typed title, the JD's role, else a stand-in that jobRole() reads as no role.
-  const title = storedJobTitle(clip(input.title, 200), clip(extraction.role, 200), company);
-  const row = { title, company, description: input.description, description_hash: hash, analysis };
-
-  const saved = existing
-    ? await supabase.from("jobs").update(row).eq("id", existing.id).eq("user_id", userId).select("id").single()
-    : await supabase.from("jobs").insert({ user_id: userId, ...row }).select("id").single();
-  if (saved.error) {
-    console.error("job store failed", dbErrorSummary(saved.error));
-    const full = saved.error.message?.includes("Job limit");
-    return {
-      ok: false,
-      code: full ? "job_limit" : "store_failed",
-      error: full
-        ? "You've saved 200 jobs. Delete tailored resumes you don't need, then try again."
-        : "Couldn't save the job. Check your connection and try again.",
-    };
-  }
-  onStep?.("stored");
-  return { ok: true, job: { id: saved.data.id, title, company }, extraction, reused: false };
 }
 
 export type ProposalsRunResult =
-  | { ok: true; suggestions: StoredSuggestion[]; dropped: number; dropReasons: DropReasons; debug?: ProposalsDebug }
+  | { ok: true; usageId: string; suggestions: StoredSuggestion[]; dropped: number; dropReasons: DropReasons; debug?: ProposalsDebug }
   | { ok: false; error: string; code: string };
 
 /**
@@ -195,6 +204,7 @@ export async function runTailoringProposals({
     }
     return {
       ok: true,
+      usageId: result.usageId,
       suggestions: [...suggestions, ...tailoringReorders(resume, extraction), ...tailoringWording(resume, extraction)],
       dropped: droppedSuggestions,
       dropReasons,

@@ -13,12 +13,14 @@ import {
 } from "@jobtechuko/shared";
 import { z } from "zod";
 import { loadResumeForAnalysis } from "@/lib/ai/analysis-run";
+import { saveReviewed } from "@/lib/ai/ledger";
 import { getCurrentUser } from "@/lib/auth";
 import { resumeMetadata } from "@/lib/resume-card";
 import { createClient } from "@/lib/supabase/server";
 import { loadJob } from "@/lib/tailoring/run";
 
 const CreateTailoredSchema = z.object({
+  usageId: z.uuid().optional(),
   baseId: ResumeIdSchema,
   jobId: z.uuid(),
   /** The tailored document: the base with the changes the student accepted (and anything they typed). */
@@ -66,19 +68,21 @@ export async function createTailoredResume(input: unknown): Promise<CreateTailor
   }
 
   const supabase = await createClient();
-  const { data: row, error } = await supabase
-    .from("resumes")
-    .insert({
-      user_id: user.id,
-      title: tailoredTitle(data, { role: jobRole(job.job), company: job.job.company }),
-      data,
-      ...resumeMetadata(data),
-      job_id: job.job.id,
-      base_resume_id: base.id,
-      tailoring,
-    })
-    .select("id")
-    .single();
+  const { data: row, error } = await saveReviewed(user.id, "tailoring", parsed.data.usageId, () =>
+    supabase
+      .from("resumes")
+      .insert({
+        user_id: user.id,
+        title: tailoredTitle(data, { role: jobRole(job.job), company: job.job.company }),
+        data,
+        ...resumeMetadata(data),
+        job_id: job.job.id,
+        base_resume_id: base.id,
+        tailoring,
+      })
+      .select("id")
+      .single(),
+  );
   if (error) {
     console.error("createTailoredResume failed", error.code);
     return {
