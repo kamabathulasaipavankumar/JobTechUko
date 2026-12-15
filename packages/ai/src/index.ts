@@ -1,4 +1,5 @@
 import "server-only";
+export { isServerSaveFailure } from "./save-failure";
 
 /**
  * @jobtechuko/ai: server-only AI layer (Vercel AI SDK, Groq main + fallback,

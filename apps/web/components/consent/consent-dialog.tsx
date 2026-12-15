@@ -2,7 +2,8 @@
 
 import { ShieldCheckIcon } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { listenForConsent } from "./request-consent";
 import { acceptConsent } from "@/app/(app)/consent-actions";
 import { logout } from "@/app/(auth)/actions";
 import {
@@ -21,8 +22,9 @@ import { Button } from "@/components/ui/button";
  * the notice changes). It can't be dismissed: agree, or log out. AI features
  * also refuse server-side without consent (reserve_usage -> consent_required).
  */
-export function ConsentDialog() {
-  const [open, setOpen] = useState(true);
+export function ConsentDialog({ needed }: { needed: boolean }) {
+  const [open, setOpen] = useState(needed);
+  useEffect(() => listenForConsent(() => setOpen(true)), []);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 

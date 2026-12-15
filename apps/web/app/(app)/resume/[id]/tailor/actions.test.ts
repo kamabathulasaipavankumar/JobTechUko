@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeSupabase } from "@/test/fake-supabase";
 
 const fake = createFakeSupabase();
+const rpc = vi.fn(async () => ({ data: true, error: null }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: "user-1", email: "asha@example.com" }) }));
@@ -121,6 +123,15 @@ describe("createTailoredResume", () => {
     const result = await createTailoredResume({ baseId: BASE, jobId: JOB, data: base });
     expect(result).toEqual({ ok: false, error: "Resume not found. It may have been deleted." });
     expect(fake.queries).toHaveLength(0);
+  });
+
+  it("refunds the tailoring receipt if saving the reviewed copy fails", async () => {
+    fake.respond({ error: { code: "08006" } });
+    const usageId = "882c4fb0-7df4-40ee-bfa1-15bea1ae0b86";
+    expect((await createTailoredResume({ usageId, baseId: BASE, jobId: JOB, data: base })).ok).toBe(false);
+    expect(rpc).toHaveBeenCalledWith("settle_review_save", {
+      p_user: "user-1", p_feature: "tailoring", p_id: usageId, p_saved: false,
+    });
   });
 
   it("the 200-copy cap gets its own message; other errors stay generic", async () => {

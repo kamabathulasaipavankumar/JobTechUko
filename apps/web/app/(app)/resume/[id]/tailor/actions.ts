@@ -13,12 +13,14 @@ import {
 } from "@jobtechuko/shared";
 import { z } from "zod";
 import { loadResumeForAnalysis } from "@/lib/ai/analysis-run";
+import { rejectReview, saveReviewed } from "@/lib/ai/ledger";
 import { getCurrentUser } from "@/lib/auth";
 import { resumeMetadata } from "@/lib/resume-card";
 import { createClient } from "@/lib/supabase/server";
 import { loadJob } from "@/lib/tailoring/run";
 
 const CreateTailoredSchema = z.object({
+  usageId: z.uuid().optional(),
   baseId: ResumeIdSchema,
   jobId: z.uuid(),
   /** The tailored document: the base with the changes the student accepted (and anything they typed). */
@@ -42,12 +44,21 @@ export type CreateTailoredResult = { ok: true; id: string } | { ok: false; error
 export async function createTailoredResume(input: unknown): Promise<CreateTailoredResult> {
   const user = await getCurrentUser();
   const parsed = CreateTailoredSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Some details still need fixing. Check the highlighted fields." };
+  if (!parsed.success) {
+    await rejectReview(user.id, "tailoring", input);
+    return { ok: false, error: "Some details still need fixing. Check the highlighted fields." };
+  }
   const { baseId, jobId, data, userAdded } = parsed.data;
 
   const [base, job] = await Promise.all([loadResumeForAnalysis(user.id, baseId), loadJob(user.id, jobId)]);
-  if (!base.ok) return { ok: false, error: base.error };
-  if (!job.ok) return { ok: false, error: job.error };
+  if (!base.ok) {
+    if (base.status < 500) await rejectReview(user.id, "tailoring", input);
+    return { ok: false, error: base.error };
+  }
+  if (!job.ok) {
+    if (job.status < 500) await rejectReview(user.id, "tailoring", input);
+    return { ok: false, error: job.error };
+  }
 
   const baseHash = hashResumeContent(base.resume);
   const tailoring = ResumeTailoringSchema.parse({
@@ -66,19 +77,21 @@ export async function createTailoredResume(input: unknown): Promise<CreateTailor
   }
 
   const supabase = await createClient();
-  const { data: row, error } = await supabase
-    .from("resumes")
-    .insert({
-      user_id: user.id,
-      title: tailoredTitle(data, { role: jobRole(job.job), company: job.job.company }),
-      data,
-      ...resumeMetadata(data),
-      job_id: job.job.id,
-      base_resume_id: base.id,
-      tailoring,
-    })
-    .select("id")
-    .single();
+  const { data: row, error } = await saveReviewed(user.id, "tailoring", parsed.data.usageId, () =>
+    supabase
+      .from("resumes")
+      .insert({
+        user_id: user.id,
+        title: tailoredTitle(data, { role: jobRole(job.job), company: job.job.company }),
+        data,
+        ...resumeMetadata(data),
+        job_id: job.job.id,
+        base_resume_id: base.id,
+        tailoring,
+      })
+      .select("id")
+      .single(),
+  );
   if (error) {
     console.error("createTailoredResume failed", error.code);
     return {

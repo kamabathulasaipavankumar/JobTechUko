@@ -121,9 +121,12 @@ export async function POST(request: Request) {
         return { data: done, droppedSuggestions: done.dropped };
       },
     });
-    return reply({ ok: true, ...result.data });
+    return reply({ ok: true, usageId: result.usageId, ...result.data });
   } catch (error) {
     console.error("import: AI failed", aiErrorCode(error), aiErrorAttempts(error));
+    if (aiErrorCode(error) === "quota:consent_required") {
+      return reply({ ok: false, code: "consent_required", error: aiErrorMessage(error) }, 403);
+    }
     const status = (error as { name?: string })?.name === "QuotaError" ? 429 : 503;
     return fail("ai", aiErrorMessage(error, nextMonthlyReset(new Date())), status);
   }

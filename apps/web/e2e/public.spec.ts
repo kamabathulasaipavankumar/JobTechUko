@@ -17,9 +17,9 @@ test("mobile policy links are separate from signup consent", async ({ page }) =>
   for (const name of ["Privacy Policy", "Terms"]) {
     const link = page.getByRole("main").getByRole("link", { name, exact: true });
     await expect(link).toBeVisible();
-    const box = await link.boundingBox();
-    expect(box?.width).toBeGreaterThanOrEqual(44);
-    expect(box?.height).toBeGreaterThanOrEqual(44);
+    await link.scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await link.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => (await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     const popup = page.waitForEvent("popup");
     await link.click();
     await (await popup).close();

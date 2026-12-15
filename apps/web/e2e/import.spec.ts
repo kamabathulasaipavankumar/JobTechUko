@@ -23,6 +23,26 @@ test.describe("resume import", () => {
   test.skip(!hasCredentials, "Set E2E_EMAIL and E2E_PASSWORD in apps/web/.env.test.local (see .env.test.example).");
   test.afterAll(async ({ browser }) => deleteAllResumes(browser));
 
+  test("a consent refusal during import opens the privacy prompt instead of an error", async ({ page }) => {
+    await login(page);
+    await skipTourIfShown(page);
+    await page.getByRole("link", { name: /^Import resume$|import a PDF or DOCX/ }).first().click();
+    await expect(page.locator('[data-consent="given"]')).toBeAttached();
+    await page.route("**/api/import", (route) => route.fulfill({
+      status: 403, json: { ok: false, code: "consent_required", error: "Unexpected generic error" },
+    }));
+    expectClientError(403, "/api/import");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from(oneColumnPdf()),
+    });
+    await page.getByRole("button", { name: "Read my resume" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "Your privacy, in short" });
+    await expect(dialog).toBeVisible();
+    await expect(page.getByText("Unexpected generic error")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "I agree" }).click();
+    await expect(dialog).toBeHidden();
+  });
+
   test("scanned or image files cost nothing; a PDF imports, is reviewed, fixed and created", async ({ page }) => {
     const fileInput = () => page.locator('input[type="file"]');
     const read = page.getByRole("button", { name: "Read my resume" });

@@ -1,3 +1,4 @@
+import { isServerSaveFailure } from "./save-failure";
 import type { AiConfig } from "./config";
 import { AiError, QuotaError } from "./errors";
 import { generateStructured, type GenerateResult } from "./generate";
@@ -64,6 +65,7 @@ export async function runMeteredTask<I, O, P = O>({
   task,
   input,
   postProcess,
+  persist,
   modelOptions,
   models,
   timeoutMs,
@@ -77,6 +79,8 @@ export async function runMeteredTask<I, O, P = O>({
   task: AiTask<I, O>;
   input: I;
   postProcess?: PostProcess<O, P>;
+  /** Required writes run while the reservation is still refundable. */
+  persist?: (result: MeteredResult<P>) => Promise<void>;
   modelOptions?: ModelOptions;
   /** Tests only: use these models instead of the configured ones. */
   models?: ModelRef[];
@@ -95,7 +99,7 @@ export async function runMeteredTask<I, O, P = O>({
   });
   if (!reservation.ok) throw new QuotaError(reservation.reason);
 
-  let completed = false;
+  let refundable = true;
   try {
     onProgress?.("reserved");
     const result = await generateStructured({
@@ -128,6 +132,24 @@ export async function runMeteredTask<I, O, P = O>({
       ? await postProcess(result.data, tools)
       : { data: result.data as unknown as P, droppedSuggestions: undefined };
     onProgress?.("checked");
+    const output = {
+      ...result,
+      data: processed.data,
+      usageId: reservation.id,
+      source: reservation.source,
+      droppedSuggestions: processed.droppedSuggestions,
+    };
+    let rejected: AiError | undefined;
+    if (persist) {
+      try {
+        await persist(output);
+      } catch (cause) {
+        if (isServerSaveFailure(cause)) throw new AiError("save_failed", "AI result save failed", { cause });
+        // A client rejection consumes the call. Report it only after completing the charge.
+        rejected = new AiError("save_rejected", "AI result save rejected");
+        refundable = false; // Never turn a rejected save into a refund if completion also throws.
+      }
+    }
     await ledger.complete(reservation.id, {
       provider: result.provider,
       model: result.model,
@@ -136,16 +158,11 @@ export async function runMeteredTask<I, O, P = O>({
       latencyMs: result.latencyMs,
       droppedSuggestions: processed.droppedSuggestions,
     });
-    completed = true;
-    return {
-      ...result,
-      data: processed.data,
-      usageId: reservation.id,
-      source: reservation.source,
-      droppedSuggestions: processed.droppedSuggestions,
-    };
+    refundable = false;
+    if (rejected) throw rejected;
+    return output;
   } catch (error) {
-    if (!completed) {
+    if (refundable) {
       const code = error instanceof AiError ? error.code : "provider_unavailable";
       try {
         await ledger.refund(reservation.id, code);

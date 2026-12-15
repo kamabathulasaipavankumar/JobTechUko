@@ -1,5 +1,7 @@
 "use client";
 
+import { requestConsent } from "@/components/consent/request-consent";
+
 import type { AnalysisStep } from "@jobtechuko/shared";
 import { useCallback, useRef, useState } from "react";
 import { readNdjson } from "@/lib/read-ndjson";
@@ -39,7 +41,8 @@ export function useTailorRequest<E extends Event>(parse: (line: string) => E | n
         setRun((current) => ({ phase: "running", reached: step, cancelling: current.phase === "running" && current.cancelling }));
       };
       const fail = (error: string, code?: string) => {
-        setRun({ phase: "error", error, code });
+        if (requestConsent(code)) setRun({ phase: "idle" });
+        else setRun({ phase: "error", error, code });
         return null;
       };
       // The request is on its way: a real client-side step, so the progress moves even if a proxy holds the events.

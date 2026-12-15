@@ -51,7 +51,7 @@ export async function loadResumeForAnalysis(userId: string, id: string): Promise
 
 /**
  * "Get AI feedback", using the analysis quota:
- * reserve -> model -> validate -> post-filter -> complete, or refund (runAi).
+ * reserve -> model -> validate -> post-filter -> save -> complete, or refund (runAi).
  * - `signal` (the request's): Cancel before the model answers refunds with
  *   code "cancelled" (no monthly quota; counts toward the daily cap).
  * - `onStep` reports REAL progress: started, answered, checked, stored.
@@ -76,7 +76,7 @@ export async function runResumeAnalysis({
   signal?: AbortSignal;
   onStep?: (step: AnalysisStep) => void;
 }): Promise<AnalysisRunResult> {
-  let analysis: StoredAnalysis;
+  let analysis!: StoredAnalysis;
   try {
     const result = await runAi(resumeAnalysisTask, { resume }, {
       signal,
@@ -99,6 +99,33 @@ export async function runResumeAnalysis({
           droppedSuggestions: filtered.droppedSuggestions,
         };
       },
+      persist: async (result) => {
+        analysis = StoredAnalysisSchema.parse({
+          version: 1,
+          summary: result.data.summary,
+          strengths: result.data.strengths,
+          gaps: result.data.gaps,
+          sections: result.data.sections,
+          suggestions: result.data.suggestions,
+          dropped: result.droppedSuggestions ?? 0,
+          dropReasons: result.data.dropReasons,
+          invalidTargets: result.data.invalidTargets,
+          neverInventChecks: result.data.neverInventChecks,
+          hash: hashResumeContent(resume),
+          model: result.model,
+          createdAt: new Date().toISOString(),
+        });
+        const supabase = await createClient();
+        const write = await supabase
+          .from("resumes")
+          .update({ analysis, analysis_hash: analysis.hash, analyzed_at: analysis.createdAt })
+          .eq("id", id)
+          .eq("user_id", userId)
+          .select("id")
+          .single();
+        if (write.error || !write.data) throw write;
+        onStep?.("stored");
+      },
     });
     // Counts only, never content: what the post-filter removed and why.
     if (result.droppedSuggestions || result.data.dropReasons.unverifiedOutcome) {
@@ -111,21 +138,6 @@ export async function runResumeAnalysis({
         result.data.neverInventChecks,
       );
     }
-    analysis = StoredAnalysisSchema.parse({
-      version: 1,
-      summary: result.data.summary,
-      strengths: result.data.strengths,
-      gaps: result.data.gaps,
-      sections: result.data.sections,
-      suggestions: result.data.suggestions,
-      dropped: result.droppedSuggestions ?? 0,
-      dropReasons: result.data.dropReasons,
-      invalidTargets: result.data.invalidTargets,
-      neverInventChecks: result.data.neverInventChecks,
-      hash: hashResumeContent(resume),
-      model: result.model,
-      createdAt: new Date().toISOString(),
-    });
   } catch (error) {
     const code = aiErrorCode(error);
     if (code === "ai:cancelled") console.info("analysis cancelled");
@@ -133,14 +145,5 @@ export async function runResumeAnalysis({
     return { ok: false, code, error: aiErrorMessage(error, nextMonthlyReset(new Date())) };
   }
 
-  const supabase = await createClient();
-  const { error: writeError } = await supabase
-    .from("resumes")
-    .update({ analysis, analysis_hash: analysis.hash, analyzed_at: analysis.createdAt })
-    .eq("id", id)
-    .eq("user_id", userId);
-  // The feedback was produced (and counted); show it even if storing it failed.
-  if (writeError) console.error("analysis store failed", writeError.code);
-  else onStep?.("stored");
   return { ok: true, analysis };
 }

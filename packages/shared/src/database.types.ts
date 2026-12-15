@@ -29,6 +29,7 @@ export type Database = {
           period_day: string
           period_month: string
           provider: string | null
+          review_closed: boolean
           settled_at: string | null
           source: string
           status: Database["public"]["Enums"]["ai_usage_status"]
@@ -49,6 +50,7 @@ export type Database = {
           period_day: string
           period_month: string
           provider?: string | null
+          review_closed?: boolean
           settled_at?: string | null
           source: string
           status?: Database["public"]["Enums"]["ai_usage_status"]
@@ -68,6 +70,7 @@ export type Database = {
           period_day?: string
           period_month?: string
           provider?: string | null
+          review_closed?: boolean
           settled_at?: string | null
           source?: string
           status?: Database["public"]["Enums"]["ai_usage_status"]
@@ -347,6 +350,15 @@ export type Database = {
           p_user: string
         }
         Returns: Json
+      }
+      settle_review_save: {
+        Args: {
+          p_feature: Database["public"]["Enums"]["ai_feature"]
+          p_id: string
+          p_saved: boolean
+          p_user: string
+        }
+        Returns: boolean
       }
     }
     Enums: {
