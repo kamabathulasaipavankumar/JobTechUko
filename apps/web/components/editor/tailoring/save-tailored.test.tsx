@@ -55,7 +55,10 @@ describe("changeLines", () => {
   it("groups new skills without repeating them as score gains", () => {
     const tailored = structuredClone(sampleResume);
     tailored.skills[0]!.skills.push("Claude (basic)", "GitHub Copilot");
-    const result = changeLines(sampleResume, tailored, [{ key: "claude", term: "Claude", from: 0, to: 1, via: "skills" }]);
+    const result = changeLines(sampleResume, tailored, [
+      { key: "claude", term: "Claude", from: 0, to: 1, via: "skills" },
+      { key: "github copilot / gemini", term: "GitHub Copilot / Gemini", from: 0, to: 1, via: "skills" },
+    ]);
     expect(result.lines).toContain("Skills added (2)");
     expect(result.details).toEqual(["Claude (basic)", "GitHub Copilot"]);
   });

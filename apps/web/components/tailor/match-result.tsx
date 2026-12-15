@@ -199,10 +199,28 @@ export function MatchResult({
         </TermList>
       ) : null}
 
-      {(match.experience?.length ?? 0) > 0 ? (
+      {match.duties?.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <Sub className="text-sm font-semibold">Experience the job asks for</Sub>
+          <p className="text-sm text-muted-foreground">If you’ve done this work, describe it in a bullet. These hints don’t affect your score.</p>
+          <ul className="list-disc space-y-1 pl-5 text-sm break-words">
+            {match.duties.map((duty) => <li key={duty}>{duty}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {match.education && (
+        <div className="text-sm">
+          <Sub className="font-semibold">Education (not scored)</Sub>
+          <p>{match.education.term} · {match.education.met ? "Met" : "Not found in Education"}</p>
+        </div>
+      )}
+
+      {match.experience?.length > 0 || match.experienceHints?.length > 0 ? (
         <div className="flex flex-col gap-2">
           <Sub className="text-sm font-semibold">Experience (not scored)</Sub>
           <ul className="flex flex-col gap-1.5">
+            {match.experienceHints?.map((term) => <li key={term}>{term} · No minimum stated</li>)}
             {match.experience.map((e) => (
               <li key={`${e.minYears}-${e.area ?? ""}`} className="flex items-start gap-2 text-sm">
                 {e.met ? (
@@ -224,7 +242,7 @@ export function MatchResult({
             Also mentioned (not scored)
           </Sub>
           <p className="text-sm text-muted-foreground">
-            Soft skills and ways of working. Recruiters look for these in what you did, not in a list.
+            Other job terms and ways of working. These don’t affect your skill match.
           </p>
           <ul aria-labelledby={alsoId} className="flex flex-col gap-1.5">
             {[...match.soft, ...(match.generic ?? [])].map((s) => {

@@ -25,7 +25,7 @@ const extraction: JobExtraction = {
   seniority: "fresher",
   mustHave: ["Docker", "React", "JavaScript", "Svelte / Angular"],
   keywords: ["Git", "US stakeholders", "L3 support", "24x7 on-call", "P1/P2 incidents", "backend REST services"],
-  niceToHave: ["Kubernetes"],
+  niceToHave: ["Kubernetes", "Founding Engineer", "mentor junior engineers", "connected vehicles", "software development experience"],
   responsibilities: [],
 };
 /** "I know this: Docker": the exact name, as the e2e asks for it (an aria-label, never a hidden span's spacing). */
@@ -94,7 +94,10 @@ describe("I know this", () => {
 
   it("adding one shows it as Added by you; non-skills get no button", async () => {
     renderTailoring();
-    for (const duty of ["US stakeholders", "L3 support", "24x7 on-call", "P1/P2 incidents", "backend REST services"]) {
+    expect(screen.getByRole("heading", { name: "Experience the job asks for" })).toBeTruthy();
+    expect(screen.getByText("mentor junior engineers")).toBeTruthy();
+    expect(screen.getByText(/software development experience/)).toBeTruthy();
+    for (const duty of ["Founding Engineer", "mentor junior engineers", "connected vehicles", "software development experience", "US stakeholders", "L3 support", "24x7 on-call", "P1/P2 incidents", "backend REST services"]) {
       expect(screen.queryByRole("button", knowButton(duty)), duty).toBeNull();
     }
     await act(async () => {

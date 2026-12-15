@@ -3,6 +3,8 @@
 import {
   hashResumeContent,
   jobRole,
+  isJobSkill,
+  tailoringChanges,
   matchJob,
   ResumeIdSchema,
   ResumeSchema,
@@ -58,6 +60,13 @@ export async function createTailoredResume(input: unknown): Promise<CreateTailor
   if (!job.ok) {
     if (job.status < 500) await rejectReview(user.id, "tailoring", input);
     return { ok: false, error: job.error };
+  }
+
+  const additions = tailoringChanges(base.resume, data).skillsAdded;
+  if (userAdded?.some((skill) => !isJobSkill(job.extraction, skill)) ||
+      additions.some((name) => !isJobSkill(job.extraction, { term: name.replace(/ \(basic\)$/i, "") }))) {
+    await rejectReview(user.id, "tailoring", input);
+    return { ok: false, error: "Only skills listed for this job can be added." };
   }
 
   const baseHash = hashResumeContent(base.resume);

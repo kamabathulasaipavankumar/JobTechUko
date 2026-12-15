@@ -6,6 +6,7 @@ import {
   type Resume,
   tailoredTitle,
   tailoringChanges,
+  termAlternatives,
   termKey,
   type TailorJob,
   type TermGain,
@@ -43,7 +44,9 @@ export function changeLines(base: Resume, tailored: Resume, gains: readonly Term
   const details = [
     ...c.skillsAdded,
     ...c.skillsRenamed.map((r) => `${r.from} → ${r.to}`),
-    ...gains.filter((g) => !covered.has(g.key)).map((g) => `“${g.term}” now in your ${VIA[g.via]}`),
+    ...gains
+      .filter((g) => !termAlternatives(g.term).some((part) => covered.has(termKey(part))))
+      .map((g) => `“${g.term}” now in your ${VIA[g.via]}`),
   ];
   return { lines, details: [...new Set(details)] };
 }

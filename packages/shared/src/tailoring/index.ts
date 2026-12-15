@@ -1,3 +1,4 @@
+export * from "./classify";
 export * from "./job";
 export * from "./terms";
 export * from "./experience";

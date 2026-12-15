@@ -33,30 +33,31 @@ function frontendResume(): Resume {
 describe("scoring v3: generic words unscored, degree alternatives one term", () => {
   it("the Vodafone extraction: React JS / Node JS matched, generic words apart, degrees one term", () => {
     expect(SCORE_VERSION).toBeGreaterThanOrEqual(3);
-    const { scorable, generic } = jobTerms(VODAFONE);
-    expect(generic).toEqual(["full stack", "Agile Delivery Team", "security", "debugging", "profiling", "performance tuning", "governance", "standards", "best practices"]);
+    const { scorable, alsoMentioned, duties } = jobTerms(VODAFONE);
+    expect(alsoMentioned).toEqual(["full stack", "Agile Delivery Team", "security", "debugging", "profiling", "performance tuning", "governance", "standards", "best practices", "DevSecOps COE"]);
+    expect(duties).toEqual(["CI/CD migrations"]);
     expect(scorable.map((t) => t.term)).toEqual([
       "JavaScript", "React JS", "Node JS", "TypeScript", "Azure DevOps", "CI/CD", "microservices",
-      "CI/CD migrations", "B.Tech / BCA / M.Tech", "GitHub Enterprise", "DevSecOps COE",
+      "GitHub Enterprise",
     ]);
 
     const m = matchJob(frontendResume(), VODAFONE);
     const credit = Object.fromEntries(m.terms.map((t) => [t.term, t.credit]));
-    expect(credit).toMatchObject({ "React JS": 1, "Node JS": 1, JavaScript: 1, TypeScript: 1, "B.Tech / BCA / M.Tech": 1, "Azure DevOps": 0, "CI/CD": 0 });
+    expect(credit).toMatchObject({ "React JS": 1, "Node JS": 1, JavaScript: 1, TypeScript: 1, "Azure DevOps": 0, "CI/CD": 0 });
     expect(m.generic.map((g) => g.term)).toContain("security");
-    // must-have 3 x 7 = 21 (4 met), keyword 2 x 1 (missing), nice-to-have 1 x 3 (degree met):
-    // (12 + 1) / (21 + 2 + 3) = 50.
-    expect(m.score).toBe(50);
+    expect(m.education).toEqual({ term: "B.Tech / BCA / M.Tech", met: true });
+    // Four of seven required skills and no optional skills: 12 / 22.
+    expect(m.score).toBe(55);
   });
 
   it("a degree requirement is met by any alternative; \"a bachelor's degree\" by any UG/PG degree", () => {
     const resume = frontendResume();
     const ex = (niceToHave: string[]): JobExtraction => ({ ...VODAFONE, keywords: [], niceToHave });
-    const degreeOf = (list: string[]) => matchJob(resume, ex(list)).terms.find((t) => t.key === "degree");
-    expect(degreeOf(["MCA", "B.Tech"])).toMatchObject({ term: "MCA / B.Tech", credit: 1 });
-    expect(degreeOf(["MCA", "BCA"])).toMatchObject({ credit: 0 });
-    expect(degreeOf(["Bachelor's degree in Computer Science"])).toMatchObject({ credit: 1 });
-    expect(matchJob(resume, ex(["Bachelor of Technology"])).terms.find((t) => t.key === "degree")?.credit).toBe(1);
+    const degreeOf = (list: string[]) => matchJob(resume, ex(list)).education;
+    expect(degreeOf(["MCA", "B.Tech"])).toMatchObject({ term: "MCA / B.Tech", met: true });
+    expect(degreeOf(["MCA", "BCA"])).toMatchObject({ met: false });
+    expect(degreeOf(["Bachelor's degree in Computer Science"])).toMatchObject({ met: true });
+    expect(matchJob(resume, ex(["Bachelor of Technology"])).education?.met).toBe(true);
   });
 
   it("generic: only when every word is a process word; concrete skills stay scored", () => {
@@ -87,8 +88,9 @@ describe("scoring v5: business words unscored; low match", () => {
     for (const term of ["RESTful services", "web services", "content writing", "AWS", "digital marketing", "customer support tools", "Remote Config"]) {
       expect(isGenericTerm(term), term).toBe(false);
     }
-    const { generic, scorable } = jobTerms(job(["React", "content planning", "AI-driven workflows"], ["asset management", "scalable services"]));
-    expect(generic).toEqual(["content planning", "AI-driven workflows", "asset management", "scalable services"]);
+    const { alsoMentioned, scorable, duties } = jobTerms(job(["React", "content planning", "AI-driven workflows"], ["asset management", "scalable services"]));
+    expect(alsoMentioned).toEqual(["content planning", "AI-driven workflows", "asset management"]);
+    expect(duties).toEqual(["scalable services"]);
     expect(scorable.map((t) => t.term)).toEqual(["React"]);
   });
 
@@ -99,8 +101,8 @@ describe("scoring v5: business words unscored; low match", () => {
     for (const term of ["REST APIs", "REST", "RESTful services", "Java 7", "incident.io", "backend development", "Node.js"]) {
       expect(isGenericTerm(term), term).toBe(false);
     }
-    const { generic, scorable } = jobTerms(job(["REST APIs", "L3 support", "P1/P2 incidents"], ["24x7 on-call", "backend REST services"]));
-    expect(generic).toEqual(["L3 support", "P1/P2 incidents", "24x7 on-call", "backend REST services"]);
+    const { duties: hints, scorable } = jobTerms(job(["REST APIs", "L3 support", "P1/P2 incidents"], ["24x7 on-call", "backend REST services"]));
+    expect(hints).toEqual(["L3 support", "P1/P2 incidents", "24x7 on-call", "backend REST services"]);
     expect(scorable.map((t) => t.term)).toEqual(["REST APIs"]);
   });
 

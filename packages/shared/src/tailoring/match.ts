@@ -1,12 +1,13 @@
 import type { Resume } from "../schemas/resume";
 import { checkExperience, parseExperienceTerm, resumeExperience, type ExperienceCheck, type ExperienceRequirement } from "./experience";
+import { classifyJobTerm } from "./classify";
 import type { JobExtraction } from "./job";
 import {
   degreeToken,
   findTerm,
   isAnyDegreeTerm,
   isDegreeTerm,
-  isGenericTerm,
+  normalizeTerm,
   isSoftSkill,
   resumePlaces,
   termAlternatives,
@@ -31,8 +32,7 @@ import {
  *   process words (GENERIC_WORDS: "security", "best practices", "Agile
  *   Delivery Team") are never scored; they're listed apart ("Also mentioned").
  * - degrees the JD lists as alternatives ("B.Tech", "BCA", "M.Tech") are ONE
- *   education requirement ("B.Tech / BCA / M.Tech"), in the highest group
- *   any of them had, met (credit 1) when Education has any of them; "a
+ *   unscored education requirement ("B.Tech / BCA / M.Tech"), met when Education has any of them; "a
  *   bachelor's degree" is met by any undergraduate or postgraduate degree.
  * - alternatives in one term ("CSS3/SCSS", "Jenkins / GitHub Actions / Azure
  *   DevOps", "data visualization libraries (AmCharts, D3.js)"; termAlternatives)
@@ -52,7 +52,8 @@ import {
 // 5: business words unscored ("content planning", "asset management", "AI-driven workflows", "scalable services");
 // 6: people, places and products unscored ("US stakeholders", "distributed delivery teams", "Customer self-service portals").
 // 7: job duties unscored ("L3 support", "24x7 on-call", "P1/P2 incidents", "backend REST services").
-export const SCORE_VERSION = 7;
+// 8: only deterministic skill matches score. Duties, education and experience are separate.
+export const SCORE_VERSION = 8;
 export const MIN_SCORABLE_TERMS = 3;
 export const TERM_WEIGHTS = Object.freeze({ mustHave: 3, keyword: 2, niceToHave: 1 });
 export const PLACE_CREDIT = Object.freeze({ prominent: 1, other: 0.6 });
@@ -62,7 +63,7 @@ export type TermGroup = keyof typeof TERM_WEIGHTS;
 export type MatchedTerm = {
   term: string;
   key: string;
-  /** Every spelling that meets it: the term, or each degree alternative. */
+  /** Individual skill alternatives that satisfy this term. */
   spellings: string[];
   group: TermGroup;
   weight: number;
@@ -77,9 +78,12 @@ export type JobMatch = {
   score: number | null;
   /** Scorable terms, must-haves first. */
   terms: MatchedTerm[];
+  duties: string[];
+  experienceHints: string[];
+  education: { term: string; met: boolean } | null;
   /** Soft skills from the JD (never scored), with where the resume mentions them. */
   soft: Array<{ term: string; places: ResumePlace[] }>;
-  /** Generic process words from the JD (never scored). */
+  /** Other terms, including titles, domains and unknown phrases (never scored). */
   generic: Array<{ term: string; places: ResumePlace[] }>;
   /** Years-of-experience requirements against the resume's dates (never scored). */
   experience: ExperienceCheck[];
@@ -104,7 +108,7 @@ export function textHasJobTerm(text: string, term: Pick<JobTerm, "spellings">): 
  * experience requirements ("2+ years frontend development", in a term list or
  * in `extraction.experience`) apart; degrees as one term.
  */
-export function jobTerms(extraction: JobExtraction): { scorable: JobTerm[]; soft: string[]; generic: string[]; experience: ExperienceRequirement[] } {
+export function jobTerms(extraction: JobExtraction) {
   const seen = new Set<string>();
   const experience: ExperienceRequirement[] = [];
   const addExperience = (r: ExperienceRequirement) => {
@@ -115,6 +119,8 @@ export function jobTerms(extraction: JobExtraction): { scorable: JobTerm[]; soft
   const scorable: JobTerm[] = [];
   const soft: string[] = [];
   const generic: string[] = [];
+  const duties: string[] = [];
+  const experienceHints: string[] = [];
   let degree: JobTerm | null = null;
   const lists: Array<[TermGroup, readonly string[]]> = [
     ["mustHave", extraction.mustHave],
@@ -126,13 +132,15 @@ export function jobTerms(extraction: JobExtraction): { scorable: JobTerm[]; soft
       const key = termKey(term);
       const parts = termAlternatives(term);
       // A term already listed, or one of whose alternatives is ("accessible" after "Accessibility (WCAG)").
-      const keys = [key, ...parts.map(termKey)];
+      const kind = classifyJobTerm(term);
+      const keys = kind === "skill" ? [key, ...parts.map(termKey)] : [key];
       if (!key || keys.some((k) => seen.has(k))) continue;
       for (const k of keys) seen.add(k);
       const years = parseExperienceTerm(term);
       if (years) addExperience(years);
       else if (isSoftSkill(term)) soft.push(term);
-      else if (isGenericTerm(term)) generic.push(term);
+      else if (kind === "duty") duties.push(term);
+      else if (kind === "years") experienceHints.push(term);
       else if (parts.every(isDegreeTerm)) {
         // "B.E. in Computer Science" is met by a B.E.: the degree is what's checked.
         const spellings = parts.map((p) => (isAnyDegreeTerm(p) ? p : (degreeToken(p) ?? p)));
@@ -141,12 +149,32 @@ export function jobTerms(extraction: JobExtraction): { scorable: JobTerm[]; soft
           degree.term = `${degree.term} / ${term}`;
         } else {
           degree = { term, key: "degree", group, spellings };
-          scorable.push(degree);
         }
-      } else scorable.push({ term, key, group, spellings: parts });
+      } else if (kind === "skill") scorable.push({ term, key, group, spellings: parts });
+      else generic.push(term);
     }
   }
-  return { scorable, soft, generic, experience };
+  // Extracted responsibilities are hints only, never evidence of a skill.
+  const hints = new Map(duties.map((d) => [normalizeTerm(d), d]));
+  for (const line of extraction.responsibilities) {
+    if (!seen.has(termKey(line))) hints.set(normalizeTerm(line), line);
+  }
+  // Keep unscored JD phrases visible to the existing honesty checks. The UI
+  // shows duties, education and experience separately, never a second time.
+  return {
+    scorable, soft, experience, degree, duties: [...hints.values()], experienceHints,
+    alsoMentioned: generic,
+    generic: [...generic, ...duties, ...experienceHints, ...(degree?.spellings ?? [])],
+  };
+}
+
+/** Validate the chosen spelling against this stored job, including an individual alternative. */
+export function isJobSkill(extraction: JobExtraction, skill: { term: string; jobTerm?: string }): boolean {
+  if (classifyJobTerm(skill.term) !== "skill") return false;
+  return jobTerms(extraction).scorable.some((t) =>
+    (!skill.jobTerm || normalizeTerm(skill.jobTerm) === normalizeTerm(t.term)) &&
+    t.spellings.some((s) => normalizeTerm(s) === normalizeTerm(skill.term)),
+  );
 }
 
 /** Where Education meets a degree requirement (any alternative; "a bachelor's degree" = any UG/PG entry). */
@@ -161,13 +189,8 @@ function degreePlaces(resume: Resume, places: readonly ResumePlace[], spellings:
 /** `now`: the date a current job is counted up to (experience requirements). */
 export function matchJob(resume: Resume, extraction: JobExtraction, now: Date = new Date()): JobMatch {
   const places = resumePlaces(resume);
-  const { scorable, soft, generic, experience } = jobTerms(extraction);
+  const { scorable, soft, alsoMentioned, experience, degree, duties, experienceHints } = jobTerms(extraction);
   const terms = scorable.map(({ term, key, group, spellings }) => {
-    if (key === "degree") {
-      // Education is where a degree belongs: full credit there.
-      const found = degreePlaces(resume, places, spellings);
-      return { term, key, group, spellings, weight: TERM_WEIGHTS[group], credit: found.length > 0 ? 1 : 0, places: found };
-    }
     // Any alternative meets it: the places of every part that's found.
     const found = places.filter((p) => spellings.some((s) => textHasTerm(p.text, s)));
     const credit = found.length === 0 ? 0 : found.some((p) => p.prominent) ? PLACE_CREDIT.prominent : PLACE_CREDIT.other;
@@ -182,8 +205,11 @@ export function matchJob(resume: Resume, extraction: JobExtraction, now: Date = 
     version: SCORE_VERSION,
     score,
     terms,
+    duties,
+    experienceHints,
+    education: degree ? { term: degree.term, met: degreePlaces(resume, places, degree.spellings).length > 0 } : null,
     soft: listed(soft),
-    generic: listed(generic),
+    generic: listed(alsoMentioned),
     experience: years ? experience.map((r) => checkExperience(r, years)) : [],
   };
 }
