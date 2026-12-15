@@ -72,10 +72,11 @@ describe("reserve_usage: quotas", () => {
   });
 
   it.each(["import", "analysis", "tailoring", "job_match"] as const)(
-    "%s requires the exact current consent version before reserving",
+    "%s rejects missing, old and future consent and accepts the current version",
     async (feature) => {
       const user = await createUser({ consent: false });
       const at = "2031-02-15T06:00:00Z";
+      expect(await reserve(user.id, feature, at)).toEqual({ ok: false, reason: "consent_required" });
       for (const version of ["2026-12-03", "2099-01-01"]) {
         const { error } = await user.client.rpc("record_consent", { p_version: version });
         expect(error).toBeNull();
@@ -162,6 +163,22 @@ describe("India-time periods", () => {
 });
 
 describe("complete_usage and refund_usage", () => {
+  it.each(["analysis", "job_match"] as const)("%s restores the last slot exactly once after a failed save", async (feature) => {
+    const user = await createUser();
+    const at = "2032-03-11T09:00:00Z";
+    const analysis = feature === "analysis";
+    await seedUsage(user.id, feature, analysis ? 4 : 9, at, "succeeded", analysis ? "plan" : "unmetered");
+    const r = await reserve(user.id, feature, at);
+    if (!r.ok) throw new Error(r.reason);
+    const full = { ok: false, reason: analysis ? "quota_exhausted" : "hourly_limit" };
+    expect(await reserve(user.id, feature, at)).toEqual(full);
+    const refund = () => admin.rpc("refund_usage", { p_id: r.id, p_error: "save_failed" });
+    expect((await refund()).data).toBe(true);
+    expect((await refund()).data).toBe(false);
+    expect(await reserve(user.id, feature, at)).toMatchObject({ ok: true });
+    expect(await reserve(user.id, feature, at)).toEqual(full);
+  });
+
   it("a refund works only once and gives a top-up credit back once", async () => {
     const user = await createUser();
     const at = "2031-06-10T06:00:00Z";
@@ -369,21 +386,27 @@ describe("sign-up trigger", () => {
 });
 
 describe("settle_review_save", () => {
-  it("restores a plan slot on failure and closes a successful receipt against replay", async () => {
+  it.each(["import", "tailoring"] as const)("restores a %s plan slot on failure and closes a successful receipt against replay", async (feature) => {
     const user = await createUser();
     const at = "2032-03-10T09:00:00Z";
-    await seedUsage(user.id, "import", 2, at);
+    await seedUsage(user.id, feature, feature === "import" ? 2 : 4, at);
     for (const saved of [false, true]) {
-      const r = await reserve(user.id, "import", at);
+      const r = await reserve(user.id, feature, at);
       if (!r.ok) throw new Error(r.reason);
       expect((await admin.rpc("complete_usage", {
         p_id: r.id, p_provider: "fake", p_model: "fake", p_input_tokens: 1, p_output_tokens: 1, p_latency_ms: 1,
       })).data).toBe(true);
-      const args = { p_user: user.id, p_feature: "import" as const, p_id: r.id, p_saved: saved };
+      const args = { p_user: user.id, p_feature: feature, p_id: r.id, p_saved: saved };
       expect((await admin.rpc("settle_review_save", args)).data).toBe(true);
       expect((await admin.rpc("settle_review_save", { ...args, p_saved: false })).data).toBe(false);
+      const row = await admin.from("ai_usage").select("status, error, review_closed").eq("id", r.id).single();
+      expect(row.data).toEqual({
+        status: saved ? "succeeded" : "refunded",
+        error: saved ? null : "save_failed",
+        review_closed: true,
+      });
     }
-    expect(await reserve(user.id, "import", at)).toMatchObject({ reason: "quota_exhausted" });
+    expect(await reserve(user.id, feature, at)).toMatchObject({ reason: "quota_exhausted" });
   });
 
   it.each(["import", "tailoring"] as const)("restores a %s top-up only once and only for its owner and feature", async (feature) => {
