@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { applyResumeEdits } from "../edits/apply";
+import { hasPlaceholder } from "../edits/placeholders";
 import { sameText } from "../edits/same-text";
 import type { ResumeEdit } from "../edits/schema";
 import type { Resume } from "../schemas/resume";
@@ -47,7 +48,9 @@ export const UserSkillEntrySchema = z.object({
     .string()
     .trim()
     .min(3, "Say in a few words what you did with it.")
-    .max(USER_LINE_MAX_CHARS, `Keep it under ${USER_LINE_MAX_CHARS} characters.`),
+    .max(USER_LINE_MAX_CHARS, `Keep it under ${USER_LINE_MAX_CHARS} characters.`)
+    // A suggested draft's "[which feature]" must be replaced with what they did before it can be saved.
+    .refine((line) => !hasPlaceholder(line), "Replace the part in [brackets] with what you did."),
 });
 
 export const UserSkillSchema = z
