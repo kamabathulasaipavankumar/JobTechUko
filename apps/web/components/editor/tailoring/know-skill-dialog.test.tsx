@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { type JobExtraction, ResumeSchema, sampleResume, type UserSkill } from "@jobtechuko/shared";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnowSkillDialog } from "./know-skill-dialog";
 
@@ -78,7 +78,7 @@ describe("KnowSkillDialog drafts", () => {
     expect(skill.entry?.line).not.toMatch(/\[/);
   });
 
-  it("asks before replacing the student's own words: Keep mine leaves them, Replace fills the draft", () => {
+  it("asks before replacing the student's own words: Keep mine leaves them, Replace fills the draft", async () => {
     open();
     fireEvent.change(where(), { target: { value: `projects:${project.id}` } });
     const line = screen.getByLabelText("What did you do with it?") as HTMLTextAreaElement;
@@ -86,20 +86,34 @@ describe("KnowSkillDialog drafts", () => {
     const draft = drafts()[0]!;
 
     fireEvent.click(draft);
-    expect(screen.getByRole("group", { name: "Replace what you wrote?" })).toBeTruthy();
+    expect(screen.getByRole("alertdialog", { name: "Replace what you wrote?" })).toBeTruthy();
     expect(line.value).toBe("Wrote tests for the login form");
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep mine" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep mine" })));
 
     fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
-    expect(screen.queryByRole("group", { name: "Replace what you wrote?" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Replace what you wrote?" })).toBeNull();
     expect(line.value).toBe("Wrote tests for the login form");
-    expect(document.activeElement).toBe(line);
+    await waitFor(() => expect(document.activeElement).toBe(line));
 
     fireEvent.click(draft);
     fireEvent.click(screen.getByRole("button", { name: "Replace" }));
-    expect(screen.queryByRole("group", { name: "Replace what you wrote?" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Replace what you wrote?" })).toBeNull();
     expect(line.value).toBe(draft.textContent);
     expect(line.value.slice(line.selectionStart, line.selectionEnd)).toMatch(/^\[.+\]$/);
+  });
+
+  it("Escape keeps the original text and closes only the replacement prompt", async () => {
+    open();
+    fireEvent.change(where(), { target: { value: `projects:${project.id}` } });
+    const line = screen.getByLabelText("What did you do with it?") as HTMLTextAreaElement;
+    fireEvent.change(line, { target: { value: "My own words" } });
+    fireEvent.click(drafts()[0]!);
+    const prompt = await screen.findByRole("alertdialog", { name: "Replace what you wrote?" });
+    fireEvent.keyDown(prompt, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByRole("dialog", { name: "I know Jest" })).toBeTruthy();
+    expect(line.value).toBe("My own words");
+    await waitFor(() => expect(document.activeElement).toBe(line));
   });
 
   it("fills an empty box at once, and swaps one untouched draft for another without asking", () => {
@@ -110,7 +124,7 @@ describe("KnowSkillDialog drafts", () => {
     fireEvent.click(first!);
     expect(line.value).toBe(first!.textContent);
     fireEvent.click(second!);
-    expect(screen.queryByRole("group", { name: "Replace what you wrote?" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Replace what you wrote?" })).toBeNull();
     expect(line.value).toBe(second!.textContent);
   });
 });

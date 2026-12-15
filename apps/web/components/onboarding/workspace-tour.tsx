@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AppDialog, AppDialogBody, DialogDescription, AppDialogFooter, AppDialogHeader, DialogTitle } from "@/components/ui/app-dialog";
 import { Spotlight, availableSteps, readSeen, writeSeen, type TourStep } from "./guided-tour";
 
 /**
@@ -85,23 +85,23 @@ export function WorkspaceTour({
   return (
     <>
       {steps ? <Spotlight steps={steps} onFinish={onEndSpotlight} onSkip={onSkip} finishLabel="Finish" /> : null}
-      <Dialog open={finished} onOpenChange={(open) => !open && onKeepEditing()}>
-        <DialogContent showCloseButton={false} className="sm:max-w-md">
-          <DialogHeader className="items-center text-center">
-            <BrandLogo variant="mark" size="xl" className="mb-2" />
-            <DialogTitle className="font-heading text-xl">You&apos;re all set</DialogTitle>
-            <DialogDescription>
-              Work through the suggestions at your own pace. When you have a job in mind, tailor your resume to it.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-center">
-            <Button variant="outline" onClick={onKeepEditing} autoFocus>
-              Keep editing
-            </Button>
-            <Button onClick={onTailor}>Tailor to a job</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <AppDialog open={finished} onOpenChange={(open) => !open && onKeepEditing()}>
+        <AppDialogHeader className="items-center text-center">
+          <BrandLogo variant="mark" size="xl" className="mb-2" />
+          <DialogTitle className="font-heading text-xl">You&apos;re all set</DialogTitle>
+        </AppDialogHeader>
+        <AppDialogBody>
+          <DialogDescription>
+            Work through the suggestions at your own pace. When you have a job in mind, tailor your resume to it.
+          </DialogDescription>
+        </AppDialogBody>
+        <AppDialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+          <Button variant="outline" onClick={onKeepEditing} autoFocus>
+            Keep editing
+          </Button>
+          <Button onClick={onTailor}>Tailor to a job</Button>
+        </AppDialogFooter>
+      </AppDialog>
     </>
   );
 }

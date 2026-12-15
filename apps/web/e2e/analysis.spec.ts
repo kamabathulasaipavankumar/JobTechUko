@@ -10,6 +10,7 @@ import {
   previewPage,
   runAnalysis,
   skipTourIfShown,
+  skipWorkspaceTourIfShown,
   test,
   waitForSaved,
   newResume,
@@ -298,6 +299,7 @@ test.describe("analysis mode", () => {
       release();
       await expect(dialog).toBeHidden({ timeout: 30_000 });
       await expect(page.getByText("AI overview")).toBeVisible();
+      await skipWorkspaceTourIfShown(page);
       await expect(bulletCard(page)).toBeVisible();
       await page.unrouteAll({ behavior: "ignoreErrors" });
     });

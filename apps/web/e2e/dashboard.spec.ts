@@ -90,15 +90,17 @@ test.describe("dashboard", () => {
       await page.goto("/dashboard");
     });
 
+    const warning = page.getByRole("alertdialog", { name: "Your resume still contains [N]. Fill it in first?", exact: true });
     await test.step("download warns about the placeholder first", async () => {
       await cardMenu(page, title).click();
       await page.getByRole("menuitem", { name: "Download PDF" }).click();
-      const dialog = page.getByRole("alertdialog", { name: "Your resume still contains [N]. Fill it in first?" });
-      await expect(dialog).toBeVisible();
+      await expect(warning).toBeVisible();
       const [download] = await Promise.all([
         page.waitForEvent("download"),
-        dialog.getByRole("button", { name: "Download anyway" }).click(),
+        warning.getByRole("button", { name: "Download anyway", exact: true }).click(),
       ]);
+      await expect(warning).toBeHidden();
+      await expect(cardMenu(page, title)).toBeFocused();
       const { text, totalPages } = await downloadedPdfText(download, test.info().outputPath("dashboard.pdf"));
       expect(text).toContain("Priya Sharma");
       expect(totalPages).toBe(1);
@@ -107,7 +109,8 @@ test.describe("dashboard", () => {
     await test.step("'Open to fill' opens the editor at the blank", async () => {
       await cardMenu(page, title).click();
       await page.getByRole("menuitem", { name: "Download PDF" }).click();
-      await page.getByRole("alertdialog").getByRole("button", { name: "Open to fill" }).click();
+      await warning.getByRole("button", { name: "Open to fill", exact: true }).click();
+      await expect(warning).toBeHidden();
       await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
       await expect(field(page, "Professional summary")).toBeFocused();
       await expect.poll(urlParam(page, "fill")).toBeNull();
@@ -121,8 +124,9 @@ test.describe("dashboard", () => {
     await test.step("delete asks first, offers Undo, then really deletes", async () => {
       await cardMenu(page, `Copy of ${title}`).click();
       await page.getByRole("menuitem", { name: "Delete" }).click();
-      const confirm = page.getByRole("alertdialog", { name: `Delete “Copy of ${title}”?` });
-      await confirm.getByRole("button", { name: "Delete" }).click();
+      const confirm = page.getByRole("alertdialog", { name: `Delete “Copy of ${title}”?`, exact: true });
+      await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+      await expect(confirm).toBeHidden();
       const copy = page.getByRole("link", { name: `Copy of ${title}`, exact: true });
       await expect(copy).toBeHidden();
 
@@ -133,7 +137,8 @@ test.describe("dashboard", () => {
       // Delete again and let the Undo window run out: gone after a reload.
       await cardMenu(page, `Copy of ${title}`).click();
       await page.getByRole("menuitem", { name: "Delete" }).click();
-      await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+      await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+      await expect(confirm).toBeHidden();
       await expect(copy).toBeHidden();
       await page.waitForTimeout(UNDO_WINDOW_MS + 1_500);
       await page.reload();

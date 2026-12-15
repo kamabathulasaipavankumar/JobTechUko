@@ -1,8 +1,9 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import { duration, easeOut } from "@/components/motion/tokens";
+import { AppDialog, AppDialogBody, AppDialogFooter, AppDialogHeader, DialogTitle, DialogDescription } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -57,8 +58,8 @@ export function availableSteps(steps: readonly TourStep[]): TourStep[] {
 
 /**
  * The spotlight: dims the page, rings the current step's target and shows a
- * popover (a bottom sheet on phones) with Back / Next / Skip. Focus moves
- * into the popover on every step and is trapped there; Esc ends the tour.
+ * centered dialog with Back / Next / Skip. Focus moves
+ * into the dialog on every step and is trapped there; Esc ends the tour.
  */
 export function Spotlight({
   steps,
@@ -77,10 +78,7 @@ export function Spotlight({
   const reduce = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
-  const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const popoverRef = useRef<HTMLDivElement>(null);
-  const titleId = useId();
-  const bodyId = useId();
   const step = steps[index]!;
   const isLast = index === steps.length - 1;
 
@@ -88,7 +86,7 @@ export function Spotlight({
   useEffect(() => {
     const target = findTarget(step);
     if (!target) return;
-    target.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    target.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
 
     let frame = 0;
     const measure = () => {
@@ -96,7 +94,6 @@ export function Spotlight({
       frame = requestAnimationFrame(() => {
         const r = target.getBoundingClientRect();
         setRect({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 });
-        setViewport({ width: window.innerWidth, height: window.innerHeight });
       });
     };
     measure();
@@ -109,41 +106,15 @@ export function Spotlight({
     };
   }, [step, reduce]);
 
-  // Move focus into the popover on every step (screen readers announce the new title).
+  // Move focus into the dialog on every step (screen readers announce the new title).
   useEffect(() => {
     popoverRef.current?.focus();
   }, [index]);
 
-  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onSkip();
-      return;
-    }
-    if (e.key !== "Tab") return;
-    // Focus trap inside the popover.
-    const focusables = popoverRef.current?.querySelectorAll<HTMLElement>("button:not([disabled])");
-    if (!focusables || focusables.length === 0) return;
-    const first = focusables[0]!;
-    const last = focusables[focusables.length - 1]!;
-    if (e.shiftKey && (document.activeElement === first || document.activeElement === popoverRef.current)) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  }
-
-  const isMobile = viewport.width > 0 && viewport.width < 640;
-  const popoverWidth = 320;
-  const desktopStyle = rect && !isMobile ? placePopover(rect, viewport, popoverWidth) : undefined;
-
   const transition = { duration: reduce ? 0 : duration.base, ease: easeOut };
-  const sheet = isMobile || !rect || !desktopStyle;
 
   return (
-    <div className="fixed inset-0 z-50" onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-50">
       {/* Click-blocking layer; the spotlight's huge shadow does the dimming. */}
       <div className="absolute inset-0" aria-hidden onClick={(e) => e.stopPropagation()} />
 
@@ -158,70 +129,30 @@ export function Spotlight({
         />
       ) : null}
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={step.title}
-          ref={popoverRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          aria-describedby={bodyId}
-          tabIndex={-1}
-          className={
-            sheet
-              ? "fixed inset-x-3 bottom-3 flex flex-col gap-3 rounded-2xl border bg-popover p-5 text-popover-foreground shadow-lg outline-none"
-              : "fixed flex flex-col gap-3 rounded-2xl border bg-popover p-5 text-popover-foreground shadow-lg outline-none"
-          }
-          style={desktopStyle}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0, transition }}
-          exit={{ opacity: 0, y: 4, transition: { duration: reduce ? 0 : duration.fast } }}
-        >
+      <AppDialog spotlight size="sm" open disablePointerDismissal onOpenChange={(open) => !open && onSkip()}>
+        <AppDialogHeader ref={popoverRef} tabIndex={-1}>
           <p className="text-xs font-semibold tracking-wide text-primary uppercase">
             Step {index + 1} of {steps.length}
           </p>
-          <h2 id={titleId} className="font-heading text-lg font-semibold">
-            {step.title}
-          </h2>
-          <p id={bodyId} className="text-sm text-muted-foreground">
-            {step.body}
-          </p>
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <Button variant="ghost" onClick={onSkip}>
-              Skip
-            </Button>
-            <div className="flex gap-2">
-              {index > 0 ? (
-                <Button variant="outline" onClick={() => setIndex((i) => i - 1)}>
-                  Back
-                </Button>
-              ) : null}
-              <Button onClick={() => (isLast ? onFinish() : setIndex((i) => i + 1))}>
-                {isLast ? finishLabel : "Next"}
+          <DialogTitle>{step.title}</DialogTitle>
+        </AppDialogHeader>
+        <AppDialogBody>
+          <DialogDescription>{step.body}</DialogDescription>
+        </AppDialogBody>
+        <AppDialogFooter className="flex-row items-center justify-between sm:justify-between">
+          <Button variant="ghost" onClick={onSkip}>
+            Skip
+          </Button>
+          <div className="flex gap-2">
+            {index > 0 ? (
+              <Button variant="outline" onClick={() => setIndex((i) => i - 1)}>
+                Back
               </Button>
-            </div>
+            ) : null}
+            <Button onClick={() => (isLast ? onFinish() : setIndex((i) => i + 1))}>{isLast ? finishLabel : "Next"}</Button>
           </div>
-        </motion.div>
-      </AnimatePresence>
+        </AppDialogFooter>
+      </AppDialog>
     </div>
   );
-}
-
-/** The room a popover needs above or below its target. */
-const POPOVER_ROOM = 220;
-
-/**
- * Where the popover goes: below the target, else above, else beside it (a
- * tall target such as the preview), else undefined (shown as a bottom sheet).
- * Always inside the viewport.
- */
-function placePopover(rect: Rect, viewport: { width: number; height: number }, width: number): React.CSSProperties | undefined {
-  const clampLeft = (left: number) => Math.min(Math.max(12, left), viewport.width - width - 12);
-  const clampTop = (top: number) => Math.min(Math.max(12, top), viewport.height - POPOVER_ROOM);
-  const centered = clampLeft(rect.left + rect.width / 2 - width / 2);
-  if (rect.top + rect.height + 12 + POPOVER_ROOM < viewport.height) return { left: centered, top: rect.top + rect.height + 12, width };
-  if (rect.top - 12 - POPOVER_ROOM > 0) return { left: centered, bottom: viewport.height - rect.top + 12, width };
-  if (rect.left - 12 - width >= 12) return { left: rect.left - 12 - width, top: clampTop(rect.top + 12), width };
-  if (rect.left + rect.width + 12 + width <= viewport.width - 12) return { left: rect.left + rect.width + 12, top: clampTop(rect.top + 12), width };
-  return undefined;
 }

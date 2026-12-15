@@ -14,18 +14,18 @@ import {
   USER_SKILL_LEVELS,
   type UserSkill,
 } from "@jobtechuko/shared";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { SELECT_CLASS } from "@/components/editor/fields/field-utils";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialogTitle, AlertDialogDescription, AppDialog, AppDialogBody, DialogDescription, AppDialogFooter, AppDialogHeader, DialogTitle } from "@/components/ui/app-dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 const SKILLS_ONLY = "";
 const LEVEL_HINT = Object.freeze({
-  familiar: "You've used it a little, in a course or a small project.",
-  working: "You've used it for real work, in an internship, job or project.",
+  familiar: "You’ve tried it in a course or small project.",
+  working: "You’ve used it in a job, internship or project.",
 });
 
 /** Where the student used it: Skills only, or one of their internships, jobs or projects. */
@@ -71,11 +71,18 @@ export function KnowSkillDialog({
   onAdd: (skill: UserSkill, alsoBase: boolean) => void;
 }) {
   return (
-    <Dialog open={term !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-md">
-        {term !== null ? <KnowSkillForm key={term} term={term} resume={resume} extraction={extraction ?? null} onClose={onClose} onAdd={onAdd} /> : null}
-      </DialogContent>
-    </Dialog>
+    <AppDialog size="lg" open={term !== null} onOpenChange={(open) => !open && onClose()}>
+      {term !== null ? (
+        <KnowSkillForm
+          key={term}
+          term={term}
+          resume={resume}
+          extraction={extraction ?? null}
+          onClose={onClose}
+          onAdd={onAdd}
+        />
+      ) : null}
+    </AppDialog>
   );
 }
 
@@ -145,9 +152,6 @@ function KnowSkillForm({
   const [askReplace, setAskReplace] = useState<string | null>(null);
   const confirming = askReplace !== null && drafts.some((d) => d.text === askReplace) ? askReplace : null;
   const keepMineRef = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    if (confirming) keepMineRef.current?.focus();
-  }, [confirming]);
   const chooseDraft = (text: string) => {
     if (line.trim() === "" || drafts.some((d) => d.text === line)) applyDraft(text);
     else setAskReplace(text);
@@ -198,15 +202,14 @@ function KnowSkillForm({
 
   return (
     <form onSubmit={submit} noValidate className="contents">
-      <DialogHeader className="pr-8">
-        <DialogTitle>I know {term}</DialogTitle>
+      <AppDialogHeader className="gap-1 border-b pb-3 sm:px-2 sm:pt-1 sm:pb-4">
+        <DialogTitle className="text-xl leading-7 font-bold tracking-tight">I know {term}</DialogTitle>
         <DialogDescription>Only add skills you can answer interview questions about.</DialogDescription>
-      </DialogHeader>
-
-      <div className="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-1 py-1 [&>*]:shrink-0">
+      </AppDialogHeader>
+      <AppDialogBody className="-mx-1 gap-3 px-1 py-1 [scrollbar-gutter:auto] sm:mx-0 sm:gap-4 sm:px-2">
         {choose ? (
           <fieldset className="flex flex-col gap-2" aria-describedby={pickError ? `${ids}-pick-error` : undefined}>
-            <legend className="mb-1 text-sm font-medium">Which one do you know?</legend>
+            <legend className="mb-2 text-sm font-semibold">Which one do you know?</legend>
             <div className="flex flex-wrap gap-2">
               {alternatives.map((alt) => (
                 <label key={alt} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm has-checked:border-primary">
@@ -236,9 +239,9 @@ function KnowSkillForm({
         ) : null}
 
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-medium">How well do you know it?</legend>
+          <legend className="mb-2 text-sm font-semibold">How well do you know it?</legend>
           {USER_SKILL_LEVELS.map((value) => (
-            <label key={value} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 has-checked:border-primary">
+            <label key={value} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 transition-colors hover:bg-muted/50 has-checked:border-primary has-checked:bg-primary/5">
               <input
                 type="radio"
                 name={`${ids}-level`}
@@ -248,32 +251,32 @@ function KnowSkillForm({
                   setLevel(value);
                   setBasic(value === "familiar");
                 }}
-                className="mt-1 size-4 accent-primary"
+                className="mt-0.5 size-4 shrink-0 accent-primary"
               />
-              <span className="flex flex-col">
-                <span className="text-sm font-medium">{USER_SKILL_LEVEL_LABEL[value]}</span>
-                <span className="text-xs text-muted-foreground">{LEVEL_HINT[value]}</span>
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-semibold">{USER_SKILL_LEVEL_LABEL[value]}</span>
+                <span className="text-xs leading-[1.125rem] text-muted-foreground">{LEVEL_HINT[value]}</span>
               </span>
             </label>
           ))}
         </fieldset>
 
-        <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
-          <input type="checkbox" checked={basic} onChange={(e) => setBasic(e.target.checked)} className="mt-1 size-4 accent-primary" />
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 px-3 text-sm">
+          <input type="checkbox" checked={basic} onChange={(e) => setBasic(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-primary" />
           <span className="flex flex-col">
             Mark as basic knowledge
             <span className="text-xs text-muted-foreground">
-              Shows “{pick ?? "it"} (basic)” in your Skills, in the group that fits it.
+              {basic ? "Appears" : "Would appear"} as “{pick ?? "it"} (basic)” in Skills.
             </span>
           </span>
         </label>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${ids}-where`}>Where did you use it?</Label>
+          <Label className="font-semibold" htmlFor={`${ids}-where`}>Where did you use it?</Label>
           <div className="relative">
             <select
               id={`${ids}-where`}
-              className={SELECT_CLASS}
+              className={`${SELECT_CLASS} min-h-11`}
               value={where}
               onChange={(e) => {
                 setWhere(e.target.value);
@@ -311,19 +314,6 @@ function KnowSkillForm({
                     {d.text}
                   </Button>
                 ))}
-                {confirming ? (
-                  <div role="group" aria-labelledby={`${ids}-replace`} className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted p-3">
-                    <p id={`${ids}-replace`} className="mr-auto text-sm font-medium">
-                      Replace what you wrote?
-                    </p>
-                    <Button type="button" variant="outline" size="sm" onClick={() => applyDraft(confirming)}>
-                      Replace
-                    </Button>
-                    <Button ref={keepMineRef} type="button" variant="ghost" size="sm" onClick={keepMine}>
-                      Keep mine
-                    </Button>
-                  </div>
-                ) : null}
               </div>
             ) : null}
             <Textarea
@@ -355,21 +345,39 @@ function KnowSkillForm({
             )}
           </div>
         ) : null}
-
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-          <input type="checkbox" checked={alsoBase} onChange={(e) => setAlsoBase(e.target.checked)} className="size-4 accent-primary" />
+      </AppDialogBody>
+      <AppDialogFooter className="flex-row flex-wrap items-center pt-2 sm:flex-nowrap sm:px-6 sm:pt-4 [&_button]:flex-1 sm:[&_button]:flex-none sm:[&_button]:px-4">
+        <label className="flex min-h-11 w-full cursor-pointer items-center gap-2 text-sm sm:mr-auto sm:w-auto">
+          <input type="checkbox" checked={alsoBase} onChange={(e) => setAlsoBase(e.target.checked)} className="size-4 shrink-0 accent-primary" />
           Also add to my base resume
         </label>
-      </div>
-
-      <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>
           Cancel
         </Button>
         <Button type="submit" disabled={(longTerm && entries.length === 0) || blank !== undefined}>
+          <PlusIcon aria-hidden />
           Add {pick ?? "it"}
         </Button>
-      </DialogFooter>
+      </AppDialogFooter>
+      {confirming && (
+        <AppDialog alert size="sm" open onOpenChange={(open) => !open && keepMine()} initialFocus={keepMineRef} finalFocus={textareaRef}>
+          <AppDialogHeader>
+            <AlertDialogTitle>Replace what you wrote?</AlertDialogTitle>
+          </AppDialogHeader>
+          <AppDialogBody>
+            <AlertDialogDescription>This draft will replace your current text.</AlertDialogDescription>
+            <p>{confirming}</p>
+          </AppDialogBody>
+          <AppDialogFooter>
+            <Button ref={keepMineRef} type="button" variant="outline" onClick={keepMine}>
+              Keep mine
+            </Button>
+            <Button type="button" onClick={() => applyDraft(confirming)}>
+              Replace
+            </Button>
+          </AppDialogFooter>
+        </AppDialog>
+      )}
     </form>
   );
 }

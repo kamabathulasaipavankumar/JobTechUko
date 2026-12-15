@@ -22,14 +22,13 @@ import { EDITOR_SECTIONS, SECTION_INTRO, getEditorSection, type EditorSectionKey
 import { TemplatePicker } from "@/components/editor/template-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import {
-  AlertDialog,
+  AppDialog, AppDialogBody,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
+  AppDialogFooter,
+  AppDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -198,7 +197,10 @@ export function ImportReview({
         </ValidateOnMountProvider>
       </SectionRegistryProvider>
 
-      <section aria-labelledby="review-details-heading" className="flex flex-col gap-5 rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+      <section
+        aria-labelledby="review-details-heading"
+        className="flex flex-col gap-5 rounded-xl border bg-card p-4 shadow-xs sm:p-6"
+      >
         <h2 id="review-details-heading" className="font-heading text-lg font-semibold">
           Title and template
         </h2>
@@ -247,28 +249,28 @@ export function ImportReview({
         </div>
       </div>
 
-      <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard this import?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Nothing will be saved. This import still counts toward this month&apos;s imports.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep reviewing</AlertDialogCancel>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                onDone();
-                router.push("/dashboard");
-              }}
-            >
-              Discard
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <AppDialog alert size="sm" open={confirmCancel} onOpenChange={setConfirmCancel}>
+        <AppDialogHeader>
+          <AlertDialogTitle>Discard this import?</AlertDialogTitle>
+        </AppDialogHeader>
+        <AppDialogBody>
+          <AlertDialogDescription>
+            Nothing will be saved. This import still counts toward this month&apos;s imports.
+          </AlertDialogDescription>
+        </AppDialogBody>
+        <AppDialogFooter>
+          <AlertDialogCancel>Keep reviewing</AlertDialogCancel>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              onDone();
+              router.push("/dashboard");
+            }}
+          >
+            Discard
+          </Button>
+        </AppDialogFooter>
+      </AppDialog>
     </div>
   );
 }

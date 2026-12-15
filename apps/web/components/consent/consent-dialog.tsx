@@ -7,13 +7,12 @@ import { listenForConsent } from "./request-consent";
 import { acceptConsent } from "@/app/(app)/consent-actions";
 import { logout } from "@/app/(auth)/actions";
 import {
-  AlertDialog,
-  AlertDialogContent,
+  AppDialog, AppDialogBody,
   AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
+  AppDialogFooter,
+  AppDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -39,39 +38,39 @@ export function ConsentDialog({ needed }: { needed: boolean }) {
 
   return (
     // onOpenChange ignored on purpose: Escape or a click outside must not skip consent.
-    <AlertDialog open={open} onOpenChange={() => {}}>
-      <AlertDialogContent className="data-[size=default]:max-w-[calc(100%-2rem)] data-[size=default]:sm:max-w-md">
-        <AlertDialogHeader>
-          <ShieldCheckIcon className="size-8 text-primary" aria-hidden />
-          <AlertDialogTitle>Your privacy, in short</AlertDialogTitle>
-          <AlertDialogDescription className="text-left">
-            We store your resume details to build and export your resumes. When you use an AI feature, the text
-            you choose is sent to our AI provider to produce suggestions. We never sell your data. Please read and
-            accept our{" "}
-            <Link href="/privacy" target="_blank" className="font-medium text-primary underline underline-offset-4">
-              Privacy Policy
-            </Link>{" "}
-            and{" "}
-            <Link href="/terms" target="_blank" className="font-medium text-primary underline underline-offset-4">
-              Terms
-            </Link>{" "}
-            to continue.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
+    <AppDialog alert required open={open} onOpenChange={() => {}}>
+      <AppDialogHeader>
+        <ShieldCheckIcon className="size-8 text-primary" aria-hidden />
+        <AlertDialogTitle>Your privacy, in short</AlertDialogTitle>
+      </AppDialogHeader>
+      <AppDialogBody>
+        <AlertDialogDescription className="text-left">
+          We store your resume details to build and export your resumes. When you use an AI feature, the text you choose is
+          sent to our AI provider to produce suggestions. We never sell your data. Please read and accept our{" "}
+          <Link href="/privacy" target="_blank" className="font-medium text-primary underline underline-offset-4">
+            Privacy Policy
+          </Link>{" "}
+          and{" "}
+          <Link href="/terms" target="_blank" className="font-medium text-primary underline underline-offset-4">
+            Terms
+          </Link>{" "}
+          to continue.
+        </AlertDialogDescription>
+
         {error ? (
           <p role="alert" className="text-sm font-medium text-destructive">
             {error}
           </p>
         ) : null}
-        <AlertDialogFooter>
-          <Button variant="outline" disabled={isPending} onClick={() => startTransition(() => logout())}>
-            Log out
-          </Button>
-          <Button disabled={isPending} onClick={agree}>
-            {isPending ? "Saving…" : "I agree"}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      </AppDialogBody>
+      <AppDialogFooter>
+        <Button variant="outline" disabled={isPending} onClick={() => startTransition(() => logout())}>
+          Log out
+        </Button>
+        <Button disabled={isPending} onClick={agree}>
+          {isPending ? "Saving…" : "I agree"}
+        </Button>
+      </AppDialogFooter>
+    </AppDialog>
   );
 }

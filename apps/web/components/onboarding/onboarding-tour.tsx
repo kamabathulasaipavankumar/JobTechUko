@@ -6,13 +6,12 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/lib/use-hydrated";
 import {
-  Dialog,
-  DialogContent,
+  AppDialog, AppDialogBody,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
+  AppDialogFooter,
+  AppDialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/ui/app-dialog";
 import { Spotlight, availableSteps, noopSubscribe, readSeen, writeSeen, type TourStep } from "./guided-tour";
 
 /**
@@ -77,25 +76,25 @@ export function OnboardingTour({ userId }: { userId: string }) {
   return (
     <>
       {marker}
-      <Dialog open={phase === "welcome"} onOpenChange={(open) => !open && finish()}>
-        <DialogContent showCloseButton={false} className="sm:max-w-md">
-          <DialogHeader className="items-center text-center">
-            <BrandLogo variant="mark" size="xl" className="mb-2" />
-            <DialogTitle className="font-heading text-xl">Welcome to {PRODUCT_NAME}</DialogTitle>
-            <DialogDescription>
-              Let&apos;s take a 30-second tour of your dashboard so you know where everything is.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-center">
-            <Button variant="ghost" onClick={finish}>
-              Skip tour
-            </Button>
-            <Button onClick={start} autoFocus>
-              Start tour
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <AppDialog open={phase === "welcome"} onOpenChange={(open) => !open && finish()}>
+        <AppDialogHeader className="items-center text-center">
+          <BrandLogo variant="mark" size="xl" className="mb-2" />
+          <DialogTitle className="font-heading text-xl">Welcome to {PRODUCT_NAME}</DialogTitle>
+        </AppDialogHeader>
+        <AppDialogBody>
+          <DialogDescription>
+            Let&apos;s take a 30-second tour of your dashboard so you know where everything is.
+          </DialogDescription>
+        </AppDialogBody>
+        <AppDialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+          <Button variant="ghost" onClick={finish}>
+            Skip tour
+          </Button>
+          <Button onClick={start} autoFocus>
+            Start tour
+          </Button>
+        </AppDialogFooter>
+      </AppDialog>
 
       {phase === "touring" ? <Spotlight steps={steps} onFinish={finish} /> : null}
     </>

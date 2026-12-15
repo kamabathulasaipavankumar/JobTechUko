@@ -1,3 +1,4 @@
+import { classifyJobTerm } from "./classify";
 import { describe, expect, it } from "vitest";
 import { findPlaceholders } from "../edits/placeholders";
 import { ResumeSchema, type Resume } from "../schemas/resume";
@@ -141,3 +142,19 @@ describe("UserSkillSchema line", () => {
     expect(UserSkillSchema.safeParse({ ...base, entry: { section: "projects", itemId: "proj-web", line: "Wrote Jest tests for the loans endpoint." } }).success).toBe(true);
   });
 });
+
+it.each(["SDK design", "API design", "system architecture", "backend development", "data modeling"])(
+  "uses practice drafts for %s at both levels", (skill) => {
+    expect(classifyJobTerm(skill)).toBe("skill");
+    for (const level of ["working", "familiar"] as const) {
+      const lines = texts(skill, "projects", "proj-web", level);
+      expect(lines.length).toBeGreaterThanOrEqual(2);
+      for (const line of lines) {
+        expect(line).toContain(skill);
+        expect(line).not.toMatch(/integrated|built|using|implemented/i);
+        expect(findPlaceholders(line)).toHaveLength(1);
+      }
+      if (level === "working") expect(lines).toContain(`Worked on ${skill} for [which feature].`);
+    }
+  },
+);

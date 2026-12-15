@@ -1,3 +1,4 @@
+import { isPractice } from "./classify";
 import { inventedTerms, corpusOf, corpusHas } from "../edits/never-invent";
 import { findPlaceholders, PLACEHOLDER } from "../edits/placeholders";
 import { isAlternativesList } from "../edits/rename";
@@ -49,12 +50,13 @@ export type KnowSuggestion = { text: string; placeholder: string };
 export const KNOW_SUGGESTIONS_MAX = 3;
 
 /** Template kinds: the tech categories of `skillCategory`, plus non-IT ones (CAD and design, office and accounts, an activity like "GST filing") and a generic fallback. */
-type Kind = SkillCategory | "design" | "office" | "activity" | "general";
+type Kind = SkillCategory | "practice" | "design" | "office" | "activity" | "general";
 
 const DESIGN = /autocad|solidworks|catia|\bcreo\b|fusion 360|revit|staad|ansys|\bnx\b|sketchup|canva|photoshop|illustrator|coreldraw|indesign|\bfigma\b|premiere|after effects|blender/i;
 const OFFICE = /\btally\b|\bgst\b|\bexcel\b|\bms office\b|\bword\b|powerpoint|\bsap\b|quickbooks|zoho|\bbusy\b|google sheets|\baccounting\b|bookkeeping|\btds\b/i;
 
 function kindOf(skill: string): Kind {
+  if (isPractice(skill)) return "practice";
   const words = skill.trim().split(/\s+/);
   // "GST filing", "Bookkeeping", "Payroll processing": something one does, not a tool one uses.
   if (words.length > 1 && /ing$/i.test(words[words.length - 1]!) && !/\bengineering$/i.test(skill)) return "activity";
@@ -71,6 +73,10 @@ function kindOf(skill: string): Kind {
 type Template = string;
 
 export const KNOW_TEMPLATES: Readonly<Record<Kind, Readonly<Record<KnowSuggestionLevel, readonly Template[]>>>> = Object.freeze({
+  practice: {
+    familiar: ["Explored {s} for [which feature].", "Practised {s} while working on [which part].", "Learned about {s} through [which task]."],
+    working: ["Worked on {s} for [which feature].", "Applied {s} to [which part].", "Contributed to {s} for [which feature]."],
+  },
   testing: {
     familiar: ["Explored {s} by writing tests for [which feature].", "Used {s} to test [which feature].", "Learned {s} while testing [which part]."],
     working: ["Wrote {s} tests for [which feature].", "Tested [which feature] with {s}.", "Set up {s} tests for the {t} code of [which part]."],

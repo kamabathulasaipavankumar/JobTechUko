@@ -7,14 +7,13 @@ import { toast } from "sonner";
 import { submitFeedback } from "@/app/(app)/feedback-actions";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  AppDialog, AppDialogBody,
   DialogClose,
-  DialogContent,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
+  AppDialogFooter,
+  AppDialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/ui/app-dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -64,13 +63,14 @@ export function ReportBugDialog({ open, onOpenChange }: { open: boolean; onOpenC
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={send} className="grid gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle className="text-lg font-bold">Report a bug</DialogTitle>
-            <DialogDescription>Tell us what went wrong. We read every report.</DialogDescription>
-          </DialogHeader>
+    <AppDialog busy={pending} open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
+      <form onSubmit={send} className="contents" noValidate>
+        <AppDialogHeader>
+          <DialogTitle className="text-lg font-bold">Report a bug</DialogTitle>
+        </AppDialogHeader>
+        <AppDialogBody>
+          <DialogDescription>Tell us what went wrong. We read every report.</DialogDescription>
+
           <div className="flex flex-col gap-2">
             <Label htmlFor={fieldId}>What happened?</Label>
             <Textarea
@@ -97,15 +97,15 @@ export function ReportBugDialog({ open, onOpenChange }: { open: boolean; onOpenC
               </p>
             )}
           </div>
-          <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>Cancel</DialogClose>
-            <Button type="submit" disabled={pending}>
-              {pending ? "Sending…" : "Send report"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </AppDialogBody>
+        <AppDialogFooter>
+          <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>Cancel</DialogClose>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Sending…" : "Send report"}
+          </Button>
+        </AppDialogFooter>
+      </form>
+    </AppDialog>
   );
 }
 

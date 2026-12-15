@@ -1,4 +1,4 @@
-import { checkSaveDialog } from "./save-dialog";
+import { checkTailoringDialog } from "./save-dialog";
 import {
   expectUrl,
   TAILOR_JD,
@@ -146,7 +146,7 @@ test.describe("tailoring", () => {
       await save.click();
       const dialog = page.getByRole("dialog", { name: "Save as a new resume?" });
       await expect(dialog.getByText("Summary rewritten for this job")).toBeVisible();
-      await checkSaveDialog(page, info);
+      await checkTailoringDialog(page, info);
       await dialog.getByText("Show all", { exact: true }).click();
       await expect(dialog.getByText("“REST APIs” now in your summary")).toBeVisible();
       await expect(dialog.getByText("1 bullet reworded")).toBeVisible();
@@ -200,7 +200,7 @@ test.describe("tailoring", () => {
       await expect(field(page, "Bullet 2")).toHaveValue(TAILOR_RESUME.bullets[1]!);
     });
   });
-  test("I know this: a Missing skill added by the student; the base changes only when asked", async ({ page }) => {
+  test("I know this: a Missing skill added by the student; the base changes only when asked", async ({ page }, info) => {
     test.setTimeout(120_000);
     let baseId = "";
     page.on("dialog", (dialog) => void (dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss()));
@@ -227,6 +227,7 @@ test.describe("tailoring", () => {
       await expect(dialog.getByText("Only add skills you can answer interview questions about.")).toBeVisible();
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).toBeHidden();
+      await expect(nice.getByRole("button", { name: "I know this: Jest" })).toBeFocused();
       await expect(page.getByRole("heading", { level: 2, name: "Added by you" })).toBeHidden();
     });
 
@@ -242,6 +243,7 @@ test.describe("tailoring", () => {
       await dialog.getByLabel("Where did you use it?").selectOption({ label: `Project: ${TAILOR_RESUME.project}` });
       const chips = drafts.getByRole("button");
       await expect(chips.first()).toBeVisible();
+      await checkTailoringDialog(page, info, "drafts");
       expect(await chips.count()).toBeGreaterThanOrEqual(2);
       for (const chip of await chips.all()) {
         expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
