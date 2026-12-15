@@ -386,7 +386,7 @@ export function BaseTailoring({
 
       <TailoredCopies copies={context.copies} />
 
-      <KnowSkillDialog term={knowTerm} resume={doc} onClose={() => setKnowTerm(null)} onAdd={addKnown} />
+      <KnowSkillDialog term={knowTerm} resume={doc} extraction={match?.extraction ?? null} onClose={() => setKnowTerm(null)} onAdd={addKnown} />
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}
       </p>

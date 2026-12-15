@@ -2,7 +2,11 @@
 
 import {
   cleanUserLine,
+  findPlaceholders,
   fitsSkillsList,
+  hasPlaceholder,
+  type JobExtraction,
+  knowSuggestions,
   type Resume,
   termAlternatives,
   USER_LINE_MAX_CHARS,
@@ -11,7 +15,7 @@ import {
   type UserSkill,
 } from "@jobtechuko/shared";
 import { ChevronDownIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { SELECT_CLASS } from "@/components/editor/fields/field-utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -43,23 +47,31 @@ function entryOptions(resume: Resume): Array<{ value: string; label: string }> {
  * capital and final full stop only: cleanUserLine), never rewritten by the AI.
  * "Also add to my base resume" (off by default) writes it to the base too,
  * through the editor's normal edit pipeline (one undo step).
+ *
+ * With an entry, "Start from a draft" offers 2-3 lines made from templates
+ * (`knowSuggestions`: the skill, that entry and the level; recomputed when
+ * either changes). A draft only fills the textarea, with its one
+ * "[which feature]" selected; Add stays disabled until no [ … ] is left.
  */
 export function KnowSkillDialog({
   term,
   resume,
+  extraction,
   onClose,
   onAdd,
 }: {
   /** The JD term, or null when closed. */
   term: string | null;
   resume: Resume;
+  /** The matched job: its other terms and duties never appear in a draft. */
+  extraction?: JobExtraction | null;
   onClose: () => void;
   onAdd: (skill: UserSkill, alsoBase: boolean) => void;
 }) {
   return (
     <Dialog open={term !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
-        {term !== null ? <KnowSkillForm key={term} term={term} resume={resume} onClose={onClose} onAdd={onAdd} /> : null}
+        {term !== null ? <KnowSkillForm key={term} term={term} resume={resume} extraction={extraction ?? null} onClose={onClose} onAdd={onAdd} /> : null}
       </DialogContent>
     </Dialog>
   );
@@ -68,11 +80,13 @@ export function KnowSkillDialog({
 function KnowSkillForm({
   term,
   resume,
+  extraction,
   onClose,
   onAdd,
 }: {
   term: string;
   resume: Resume;
+  extraction: JobExtraction | null;
   onClose: () => void;
   onAdd: (skill: UserSkill, alsoBase: boolean) => void;
 }) {
@@ -95,6 +109,33 @@ function KnowSkillForm({
   const lineId = `${ids}-line`;
   const errorId = `${ids}-line-error`;
   const pickName = `${ids}-pick`;
+  const blankId = `${lineId}-blank`;
+  const blank = needsLine ? findPlaceholders(line)[0] : undefined;
+
+  // Cached per (entry, skill, level) inside knowSuggestions.
+  const [draftSection, draftItem] = where.split(":") as ["experience" | "projects", string];
+  const drafts =
+    needsLine && pick !== null
+      ? knowSuggestions({ resume, entry: { section: draftSection, itemId: draftItem }, skill: pick, jobTerm: choose ? term.trim() : undefined, level, extraction })
+      : [];
+
+  // After a draft fills the textarea: focus it with the placeholder selected, so typing replaces it.
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [selectAfterFill, setSelectAfterFill] = useState(0);
+  useLayoutEffect(() => {
+    if (!selectAfterFill) return;
+    const el = textareaRef.current;
+    const slot = el ? findPlaceholders(el.value)[0] : undefined;
+    if (!el) return;
+    el.focus();
+    if (slot) el.setSelectionRange(slot.start, slot.end);
+  }, [selectAfterFill]);
+
+  const applyDraft = (text: string) => {
+    setLine(text);
+    setError(null);
+    setSelectAfterFill((n) => n + 1);
+  };
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -104,6 +145,11 @@ function KnowSkillForm({
       return;
     }
     if (needsLine) {
+      if (hasPlaceholder(line)) {
+        setError(`Replace ${findPlaceholders(line)[0]!.token} with what you did.`);
+        document.getElementById(lineId)?.focus();
+        return;
+      }
       const clean = cleanUserLine(line);
       if (clean.length < 4) {
         setError("Say in a few words what you did with it.");
@@ -228,14 +274,33 @@ function KnowSkillForm({
       {needsLine ? (
         <div className="flex flex-col gap-2">
           <Label htmlFor={lineId}>What did you do with it?</Label>
+          {drafts.length > 0 ? (
+            <div role="group" aria-labelledby={`${ids}-drafts`} className="flex flex-col gap-2">
+              <p id={`${ids}-drafts`} className="text-xs text-muted-foreground">
+                Start from a draft, then replace the part in [brackets] with what you did:
+              </p>
+              {drafts.map((d) => (
+                <Button
+                  key={d.text}
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-11 justify-start py-2 text-left text-sm font-normal whitespace-normal"
+                  onClick={() => applyDraft(d.text)}
+                >
+                  {d.text}
+                </Button>
+              ))}
+            </div>
+          ) : null}
           <Textarea
+            ref={textareaRef}
             id={lineId}
             value={line}
             maxLength={USER_LINE_MAX_CHARS}
             rows={2}
             className="min-h-16"
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : `${lineId}-hint`}
+            aria-describedby={error ? errorId : blank ? blankId : `${lineId}-hint`}
             onChange={(e) => {
               setLine(e.target.value);
               if (error) setError(null);
@@ -244,6 +309,10 @@ function KnowSkillForm({
           {error ? (
             <p id={errorId} className="text-sm text-destructive" role="alert">
               {error}
+            </p>
+          ) : blank ? (
+            <p id={blankId} className="text-xs text-muted-foreground">
+              Replace {blank.token} with what you did to add it.
             </p>
           ) : (
             <p id={`${lineId}-hint`} className="text-xs text-muted-foreground">
@@ -262,7 +331,7 @@ function KnowSkillForm({
         <Button type="button" variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" disabled={longTerm && entries.length === 0}>
+        <Button type="submit" disabled={(longTerm && entries.length === 0) || blank !== undefined}>
           Add {pick ?? "it"}
         </Button>
       </DialogFooter>
