@@ -9,6 +9,7 @@ import {
   jobRole,
   matchGains,
   matchJob,
+  isJobSkill,
   parseMatchEvent,
   parseProposalsEvent,
   type Resume,
@@ -65,10 +66,13 @@ export function useTailorSession({
       return {
         ...emptySession({ description: initialJob.description, title: jobRole(initialJob.job) ?? "", company: initialJob.job.company ?? "" }),
         match: { job: initialJob.job, extraction: initialJob.extraction, reused: true },
-        userSkills: initialJob.userAdded ?? [],
+        userSkills: initialJob.userAdded?.filter((s) => isJobSkill(initialJob.extraction, s)) ?? [],
       };
     }
-    return restored ?? emptySession();
+    const extraction = restored?.match?.extraction;
+    return restored && extraction
+      ? { ...restored, userSkills: restored.userSkills.filter((s) => isJobSkill(extraction, s)) }
+      : restored ?? emptySession();
   }, [initialJob, restored]);
   // undefined: nothing changed in this visit yet, so the restored (or seeded) session is the state.
   const [current, setCurrent] = useState<TailorSession | undefined>(undefined);
@@ -147,6 +151,7 @@ export function useTailorSession({
       return {
         ...prev,
         match: { job: done.job, extraction: done.extraction, reused: done.reused },
+        userSkills: prev.userSkills.filter((s) => isJobSkill(done.extraction, s)),
         proposals: same ? prev.proposals : null,
         accepted: same ? prev.accepted : [],
         declined: same ? prev.declined : [],

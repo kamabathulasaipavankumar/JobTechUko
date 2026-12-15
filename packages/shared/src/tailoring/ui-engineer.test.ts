@@ -16,7 +16,7 @@ const match = () => matchJob(resume, UI_ENGINEER_EXTRACTION, UI_ENGINEER_NOW);
 const termOf = (label: string) => match().terms.find((t) => t.term === label);
 
 describe("scoring v4 on the UI Engineer case", () => {
-  it("is version 7", () => expect(SCORE_VERSION).toBe(7));
+  it("is version 9", () => expect(SCORE_VERSION).toBe(9));
 
   it("A1: alternatives in one term are one requirement, met by any part", () => {
     expect(termAlternatives("CSS3/SCSS")).toEqual(["CSS3", "SCSS"]);
@@ -35,9 +35,9 @@ describe("scoring v4 on the UI Engineer case", () => {
   });
 
   it("A1: a degree with a field (\"B.Tech / B.E. in Computer Science\") is the one education requirement", () => {
-    const degree = match().terms.find((t) => t.key === "degree");
-    expect(degree).toMatchObject({ term: "B.Tech / B.E. in Computer Science", credit: 1 });
-    expect(jobTerms(UI_ENGINEER_EXTRACTION).scorable.filter((t) => t.key === "degree")).toHaveLength(1);
+    const degree = match().education;
+    expect(degree).toMatchObject({ term: "B.Tech / B.E. in Computer Science", met: true });
+    expect(jobTerms(UI_ENGINEER_EXTRACTION).scorable.filter((t) => t.key === "degree")).toHaveLength(0);
   });
 
   it("A6: \"React\" is not found inside \"React Testing Library\"", () => {

@@ -1,4 +1,4 @@
-import { applyUserSkills, TailorProposalsRequestSchema, type ProposalsStreamEvent } from "@jobtechuko/shared";
+import { applyUserSkills, isJobSkill, TailorProposalsRequestSchema, type ProposalsStreamEvent } from "@jobtechuko/shared";
 import { jsonError, ndjsonResponse } from "@/lib/ndjson";
 import { readTailorRequest } from "@/lib/tailoring/request";
 import { loadJob, runTailoringProposals } from "@/lib/tailoring/run";
@@ -23,6 +23,9 @@ export async function POST(request: Request) {
   if (!req.ok) return req.response;
   const job = await loadJob(req.userId, req.body.jobId);
   if (!job.ok) return jsonError(job.status, job.error);
+  if (req.body.userSkills?.some((skill) => !isJobSkill(job.extraction, skill))) {
+    return jsonError(422, "Only skills listed for this job can be added.");
+  }
   return ndjsonResponse<ProposalsStreamEvent>(async (send) => {
     const result = await runTailoringProposals({
       resume: applyUserSkills(req.resume, req.body.userSkills ?? []).resume,

@@ -46,9 +46,20 @@ describe("changeLines", () => {
   it("names each kind of change and each term gained", () => {
     const tailored = structuredClone(sampleResume);
     tailored.summary = `${sampleResume.summary ?? ""} Builds React interfaces.`;
-    expect(changeLines(sampleResume, tailored, [{ key: "react", term: "React", from: 0.6, to: 1, via: "summary" }])).toEqual([
-      "Summary rewritten for this job",
-      "“React” now in your summary",
+    expect(changeLines(sampleResume, tailored, [{ key: "react", term: "React", from: 0.6, to: 1, via: "summary" }])).toEqual({
+      lines: ["Summary rewritten for this job"],
+      details: ["“React” now in your summary"],
+    });
+  });
+
+  it("groups new skills without repeating them as score gains", () => {
+    const tailored = structuredClone(sampleResume);
+    tailored.skills[0]!.skills.push("Claude (basic)", "GitHub Copilot");
+    const result = changeLines(sampleResume, tailored, [
+      { key: "claude", term: "Claude", from: 0, to: 1, via: "skills" },
+      { key: "github copilot / gemini", term: "GitHub Copilot / Gemini", from: 0, to: 1, via: "skills" },
     ]);
+    expect(result.lines).toContain("Skills added (2)");
+    expect(result.details).toEqual(["Claude (basic)", "GitHub Copilot"]);
   });
 });

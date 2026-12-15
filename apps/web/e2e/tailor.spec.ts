@@ -1,3 +1,4 @@
+import { checkSaveDialog } from "./save-dialog";
 import {
   expectUrl,
   TAILOR_JD,
@@ -27,7 +28,7 @@ test.describe("tailoring", () => {
   test.skip(!hasCredentials, "Set E2E_EMAIL and E2E_PASSWORD in apps/web/.env.test.local (see .env.test.example).");
   test.afterAll(async ({ browser }) => deleteAllResumes(browser));
 
-  test("paste a JD → match → accept 2 → save a new resume; the base is unchanged", async ({ page }) => {
+  test("paste a JD → match → accept 2 → save a new resume; the base is unchanged", async ({ page }, info) => {
     test.setTimeout(180_000);
     let baseId = "";
     // A reload with accepted, unsaved changes asks the browser first: accept it.
@@ -145,6 +146,8 @@ test.describe("tailoring", () => {
       await save.click();
       const dialog = page.getByRole("dialog", { name: "Save as a new resume?" });
       await expect(dialog.getByText("Summary rewritten for this job")).toBeVisible();
+      await checkSaveDialog(page, info);
+      await dialog.getByText("Show all", { exact: true }).click();
       await expect(dialog.getByText("“REST APIs” now in your summary")).toBeVisible();
       await expect(dialog.getByText("1 bullet reworded")).toBeVisible();
       await expect(dialog.getByText("Asha's resume — Frontend Developer @ Example Tech")).toBeVisible();

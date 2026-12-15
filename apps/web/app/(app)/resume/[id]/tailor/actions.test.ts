@@ -97,8 +97,9 @@ describe("createTailoredResume", () => {
     fake.reset();
     fake.respond({ data: { id: "copy-id" } }, {});
     const long = Array.from({ length: 20 }, (_, i) => ({
-      id: `u${i}`,
-      term: `Skill number ${i} ${"x".repeat(40)}`,
+      id: `user-skill-number-${i}`,
+      term: "Docker",
+      jobTerm: "Docker",
       level: "working" as const,
       entry: { section: "projects" as const, itemId: "p".repeat(100), line: "y".repeat(200) },
     }));
@@ -109,6 +110,20 @@ describe("createTailoredResume", () => {
 
     // More than 20, or a too-long skill: refused like any invalid input.
     expect((await createTailoredResume({ baseId: BASE, jobId: JOB, data: base, userAdded: [...long, docker] })).ok).toBe(false);
+  });
+
+  it("rejects a non-skill even when the extractor labelled it required or the client omitted userAdded", async () => {
+    const term = "Founding Engineer";
+    const job = await loadJob();
+    const forged = { ...job, extraction: { ...extraction, mustHave: [term] } };
+    loadJob.mockResolvedValueOnce(forged).mockResolvedValueOnce(forged);
+    const data = structuredClone(base);
+    data.skills[0]!.skills.push(term);
+    for (const userAdded of [[{ id: "u1", term, level: "working", entry: null }], undefined]) {
+      const result = await createTailoredResume({ baseId: BASE, jobId: JOB, data, userAdded });
+      expect(result).toEqual({ ok: false, error: "Only skills listed for this job can be added." });
+    }
+    expect(fake.queries).toHaveLength(0);
   });
 
   it("refuses an invalid document before any query", async () => {
