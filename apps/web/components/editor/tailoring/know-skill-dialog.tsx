@@ -72,7 +72,7 @@ export function KnowSkillDialog({
 }) {
   return (
     <Dialog open={term !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-md">
         {term !== null ? <KnowSkillForm key={term} term={term} resume={resume} extraction={extraction ?? null} onClose={onClose} onAdd={onAdd} /> : null}
       </DialogContent>
     </Dialog>
@@ -197,168 +197,170 @@ function KnowSkillForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <DialogHeader>
+    <form onSubmit={submit} noValidate className="contents">
+      <DialogHeader className="pr-8">
         <DialogTitle>I know {term}</DialogTitle>
         <DialogDescription>Only add skills you can answer interview questions about.</DialogDescription>
       </DialogHeader>
 
-      {choose ? (
-        <fieldset className="flex flex-col gap-2" aria-describedby={pickError ? `${ids}-pick-error` : undefined}>
-          <legend className="mb-1 text-sm font-medium">Which one do you know?</legend>
-          <div className="flex flex-wrap gap-2">
-            {alternatives.map((alt) => (
-              <label key={alt} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm has-checked:border-primary">
-                <input
-                  type="radio"
-                  name={pickName}
-                  value={alt}
-                  checked={pick === alt}
-                  onChange={() => {
-                    setPick(alt);
-                    setPickError(false);
-                  }}
-                  className="size-4 accent-primary"
-                />
-                {alt}
-              </label>
-            ))}
-          </div>
-          {pickError ? (
-            <p id={`${ids}-pick-error`} className="text-sm text-destructive" role="alert">
-              Pick the one you know. Only that one is added.
-            </p>
-          ) : (
-            <p className="text-xs text-muted-foreground">Only the one you pick is added. Add another one separately if you know it too.</p>
-          )}
-        </fieldset>
-      ) : null}
-
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">How well do you know it?</legend>
-        {USER_SKILL_LEVELS.map((value) => (
-          <label key={value} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 has-checked:border-primary">
-            <input
-              type="radio"
-              name={`${ids}-level`}
-              value={value}
-              checked={level === value}
-              onChange={() => {
-                setLevel(value);
-                setBasic(value === "familiar");
-              }}
-              className="mt-1 size-4 accent-primary"
-            />
-            <span className="flex flex-col">
-              <span className="text-sm font-medium">{USER_SKILL_LEVEL_LABEL[value]}</span>
-              <span className="text-xs text-muted-foreground">{LEVEL_HINT[value]}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-
-      <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
-        <input type="checkbox" checked={basic} onChange={(e) => setBasic(e.target.checked)} className="mt-1 size-4 accent-primary" />
-        <span className="flex flex-col">
-          Mark as basic knowledge
-          <span className="text-xs text-muted-foreground">
-            Shows “{pick ?? "it"} (basic)” in your Skills, in the group that fits it.
-          </span>
-        </span>
-      </label>
-
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${ids}-where`}>Where did you use it?</Label>
-        <div className="relative">
-          <select
-            id={`${ids}-where`}
-            className={SELECT_CLASS}
-            value={where}
-            onChange={(e) => {
-              setWhere(e.target.value);
-              setError(null);
-            }}
-          >
-            {longTerm ? null : <option value={SKILLS_ONLY}>Skills only</option>}
-            {entries.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        </div>
-        {longTerm ? <p className="text-xs text-muted-foreground">This name is too long for the Skills list, so it goes where you used it.</p> : null}
-      </div>
-
-      {needsLine ? (
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={lineId}>What did you do with it?</Label>
-          {drafts.length > 0 ? (
-            <div role="group" aria-labelledby={`${ids}-drafts`} className="flex flex-col gap-2">
-              <p id={`${ids}-drafts`} className="text-xs text-muted-foreground">
-                Start from a draft, then replace the part in [brackets] with what you did:
-              </p>
-              {drafts.map((d) => (
-                <Button
-                  key={d.text}
-                  type="button"
-                  variant="outline"
-                  className="h-auto min-h-11 justify-start py-2 text-left text-sm font-normal whitespace-normal"
-                  onClick={() => chooseDraft(d.text)}
-                >
-                  {d.text}
-                </Button>
+      <div className="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-1 py-1 [&>*]:shrink-0">
+        {choose ? (
+          <fieldset className="flex flex-col gap-2" aria-describedby={pickError ? `${ids}-pick-error` : undefined}>
+            <legend className="mb-1 text-sm font-medium">Which one do you know?</legend>
+            <div className="flex flex-wrap gap-2">
+              {alternatives.map((alt) => (
+                <label key={alt} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm has-checked:border-primary">
+                  <input
+                    type="radio"
+                    name={pickName}
+                    value={alt}
+                    checked={pick === alt}
+                    onChange={() => {
+                      setPick(alt);
+                      setPickError(false);
+                    }}
+                    className="size-4 accent-primary"
+                  />
+                  {alt}
+                </label>
               ))}
-              {confirming ? (
-                <div role="group" aria-labelledby={`${ids}-replace`} className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted p-3">
-                  <p id={`${ids}-replace`} className="mr-auto text-sm font-medium">
-                    Replace what you wrote?
-                  </p>
-                  <Button type="button" variant="outline" size="sm" onClick={() => applyDraft(confirming)}>
-                    Replace
-                  </Button>
-                  <Button ref={keepMineRef} type="button" variant="ghost" size="sm" onClick={keepMine}>
-                    Keep mine
-                  </Button>
-                </div>
-              ) : null}
             </div>
-          ) : null}
-          <Textarea
-            ref={textareaRef}
-            id={lineId}
-            value={line}
-            maxLength={USER_LINE_MAX_CHARS}
-            rows={2}
-            className="min-h-16"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : blank ? blankId : `${lineId}-hint`}
-            onChange={(e) => {
-              setLine(e.target.value);
-              if (error) setError(null);
-            }}
-          />
-          {error ? (
-            <p id={errorId} className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          ) : blank ? (
-            <p id={blankId} className="text-xs text-muted-foreground">
-              Replace {blank.token} with what you did to add it.
-            </p>
-          ) : (
-            <p id={`${lineId}-hint`} className="text-xs text-muted-foreground">
-              Your own words, added as a new line there. We only tidy spacing, the first capital and the full stop.
-            </p>
-          )}
-        </div>
-      ) : null}
+            {pickError ? (
+              <p id={`${ids}-pick-error`} className="text-sm text-destructive" role="alert">
+                Pick the one you know. Only that one is added.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">Only the one you pick is added. Add another one separately if you know it too.</p>
+            )}
+          </fieldset>
+        ) : null}
 
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-        <input type="checkbox" checked={alsoBase} onChange={(e) => setAlsoBase(e.target.checked)} className="size-4 accent-primary" />
-        Also add to my base resume
-      </label>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">How well do you know it?</legend>
+          {USER_SKILL_LEVELS.map((value) => (
+            <label key={value} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 has-checked:border-primary">
+              <input
+                type="radio"
+                name={`${ids}-level`}
+                value={value}
+                checked={level === value}
+                onChange={() => {
+                  setLevel(value);
+                  setBasic(value === "familiar");
+                }}
+                className="mt-1 size-4 accent-primary"
+              />
+              <span className="flex flex-col">
+                <span className="text-sm font-medium">{USER_SKILL_LEVEL_LABEL[value]}</span>
+                <span className="text-xs text-muted-foreground">{LEVEL_HINT[value]}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+          <input type="checkbox" checked={basic} onChange={(e) => setBasic(e.target.checked)} className="mt-1 size-4 accent-primary" />
+          <span className="flex flex-col">
+            Mark as basic knowledge
+            <span className="text-xs text-muted-foreground">
+              Shows “{pick ?? "it"} (basic)” in your Skills, in the group that fits it.
+            </span>
+          </span>
+        </label>
+
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${ids}-where`}>Where did you use it?</Label>
+          <div className="relative">
+            <select
+              id={`${ids}-where`}
+              className={SELECT_CLASS}
+              value={where}
+              onChange={(e) => {
+                setWhere(e.target.value);
+                setError(null);
+              }}
+            >
+              {longTerm ? null : <option value={SKILLS_ONLY}>Skills only</option>}
+              {entries.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          </div>
+          {longTerm ? <p className="text-xs text-muted-foreground">This name is too long for the Skills list, so it goes where you used it.</p> : null}
+        </div>
+
+        {needsLine ? (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={lineId}>What did you do with it?</Label>
+            {drafts.length > 0 ? (
+              <div role="group" aria-labelledby={`${ids}-drafts`} className="flex flex-col gap-2">
+                <p id={`${ids}-drafts`} className="text-xs text-muted-foreground">
+                  Start from a draft, then replace the part in [brackets] with what you did:
+                </p>
+                {drafts.map((d) => (
+                  <Button
+                    key={d.text}
+                    type="button"
+                    variant="outline"
+                    className="h-auto min-h-11 justify-start py-2 text-left text-sm font-normal whitespace-normal"
+                    onClick={() => chooseDraft(d.text)}
+                  >
+                    {d.text}
+                  </Button>
+                ))}
+                {confirming ? (
+                  <div role="group" aria-labelledby={`${ids}-replace`} className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted p-3">
+                    <p id={`${ids}-replace`} className="mr-auto text-sm font-medium">
+                      Replace what you wrote?
+                    </p>
+                    <Button type="button" variant="outline" size="sm" onClick={() => applyDraft(confirming)}>
+                      Replace
+                    </Button>
+                    <Button ref={keepMineRef} type="button" variant="ghost" size="sm" onClick={keepMine}>
+                      Keep mine
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            <Textarea
+              ref={textareaRef}
+              id={lineId}
+              value={line}
+              maxLength={USER_LINE_MAX_CHARS}
+              rows={2}
+              className="min-h-16"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? errorId : blank ? blankId : `${lineId}-hint`}
+              onChange={(e) => {
+                setLine(e.target.value);
+                if (error) setError(null);
+              }}
+            />
+            {error ? (
+              <p id={errorId} className="text-sm text-destructive" role="alert">
+                {error}
+              </p>
+            ) : blank ? (
+              <p id={blankId} className="text-xs text-muted-foreground">
+                Replace {blank.token} with what you did to add it.
+              </p>
+            ) : (
+              <p id={`${lineId}-hint`} className="text-xs text-muted-foreground">
+                Your own words, added as a new line there. We only tidy spacing, the first capital and the full stop.
+              </p>
+            )}
+          </div>
+        ) : null}
+
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+          <input type="checkbox" checked={alsoBase} onChange={(e) => setAlsoBase(e.target.checked)} className="size-4 accent-primary" />
+          Also add to my base resume
+        </label>
+      </div>
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>
