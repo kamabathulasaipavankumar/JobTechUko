@@ -136,7 +136,8 @@ const LOCATION_WORDS = new Set([
   "india", "remote", "hybrid", "on-site", "onsite", "work from home", "wfh", "pan india", "multiple locations",
 ]);
 
-const isLocation = (part: string) => {
+/** Is this only places or work modes ("Bengaluru", "Hyderabad, India", "Remote")? */
+export const isLocation = (part: string) => {
   const pieces = part.split(/\s*(?:,|\/|\band\b|&)\s*/).map((p) => p.toLowerCase().replace(/[.\s]+$/, "").trim()).filter(Boolean);
   return pieces.length > 0 && pieces.every((p) => LOCATION_WORDS.has(p));
 };

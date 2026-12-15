@@ -1,4 +1,5 @@
 import { parseExperienceTerm } from "./experience";
+import { isLocation } from "./job";
 import { isDegreeTerm, isGenericTerm, isSoftSkill, normalizeTerm, TERM_ALIASES, termAlternatives } from "./terms";
 
 export type JobTermKind = "skill" | "duty" | "title" | "years" | "domain" | "education" | "other";
@@ -28,6 +29,36 @@ const SKILLS = new Set([
   "sql server", "microsoft sql server", "oracle database", "aws lambda", "amazon s3", "google analytics", "ms office",
 ].map(normalizeTerm));
 
+/** Words that make a term a phrase ("work in a fast-paced environment"), never a product name. */
+const PHRASE_WORDS = /\b(?:in|with|the|of|for|to|and|a|an|on|across|at|by|from|into|our|your|their|as|or)\b/i;
+/** Teams and units, not tools: "DevSecOps COE", "Platform Team", "Cloud Practice". */
+const ORG_UNIT = /\b(?:coe|coes|team|teams|department|division|office|center|centre|group|unit|practice|guild|chapter)$/i;
+/** Endings product names carry: "Tally ERP", "Strapi CMS", "Power BI", "Next.js". */
+const PRODUCT_SUFFIX = /(?:\.(?:js|ts|io|net|ai)|\s(?:erp|crm|cms|sdk|api|sql|db|bi|cad|studio|cloud|suite))$/i;
+
+/**
+ * A tool the lists don't know yet still looks like one: a single capitalised
+ * name ("Storyblok", "Zustand"), an acronym ("SAP FICO", "GST filing"), mixed
+ * case ("SolidWorks"), letters with digits ("Web3"), a ".js"-style name or a
+ * product ending ("Tally ERP"). At most 3 words and no phrase words, so duties,
+ * titles and sentences ("collaborate with cross-functional teams") never pass,
+ * and never only a place ("Bengaluru").
+ */
+export function looksLikeToolName(term: string): boolean {
+  const raw = term.trim();
+  const words = raw.split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 3 || PHRASE_WORDS.test(raw) || ORG_UNIT.test(raw) || isLocation(raw)) return false;
+  if (PRODUCT_SUFFIX.test(raw)) return true;
+  if (words.length === 1 && /^[A-Z][a-z]{2,}$/.test(raw)) return true;
+  return words.some(
+    (w) =>
+      (/^[A-Z][A-Z0-9&]{1,5}$/.test(w) && /[A-Z].*[A-Z]|[A-Z]\d/.test(w)) || // acronym: SAP, GST, ERP, S3
+      /[a-z][A-Z]/.test(w) || // mixed case: SolidWorks, PowerShell
+      /[A-Za-z]\d|\d[A-Za-z]/.test(w) || // letters with digits: Web3, ES6
+      /\.(?:js|ts|io|net)$/i.test(w),
+  );
+}
+
 function singleKind(term: string): JobTermKind {
   const text = normalizeTerm(term);
   if (isDegreeTerm(term)) return "education";
@@ -42,10 +73,16 @@ function singleKind(term: string): JobTermKind {
       || /^(?:back|front)[- ]?end .*services?$/.test(text)) return "duty";
   if (isGenericTerm(term) || isSoftSkill(term)) return "other";
   const withoutVersion = text.replace(/\s+v?\d+(?:\.\d+)*\+?$/, "");
-  return SKILLS.has(text) || SKILLS.has(withoutVersion) ? "skill" : "other";
+  if (SKILLS.has(text) || SKILLS.has(withoutVersion)) return "skill";
+  // Not in the lists: a real tool must still be scored (with "I know this"); phrases stay unscored.
+  return looksLikeToolName(term) ? "skill" : "other";
 }
 
-/** AI buckets indicate priority only. Unknown terms stay unscored, including mixed alternatives. */
+/**
+ * AI buckets indicate priority only. A term the lists don't know is a skill
+ * when it looks like a product name (looksLikeToolName), else unscored;
+ * mixed alternatives stay unscored.
+ */
 export function classifyJobTerm(term: string): JobTermKind {
   if (parseExperienceTerm(term)) return "years";
   const whole = singleKind(term);
