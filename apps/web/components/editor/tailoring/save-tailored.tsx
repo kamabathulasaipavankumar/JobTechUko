@@ -6,6 +6,7 @@ import {
   type Resume,
   tailoredTitle,
   tailoringChanges,
+  termKey,
   type TailorJob,
   type TermGain,
 } from "@jobtechuko/shared";
@@ -26,7 +27,7 @@ import {
 const VIA = { headline: "headline", summary: "summary", skills: "skills", elsewhere: "resume" } as const;
 
 /** Plain sentences for what changed between the base and the tailored copy. */
-export function changeLines(base: Resume, tailored: Resume, gains: readonly TermGain[]): string[] {
+export function changeLines(base: Resume, tailored: Resume, gains: readonly TermGain[]) {
   const c = tailoringChanges(base, tailored);
   const lines: string[] = [];
   if (c.headline) lines.push("Headline rewritten for this job");
@@ -36,10 +37,15 @@ export function changeLines(base: Resume, tailored: Resume, gains: readonly Term
   if (c.reordered.projects) lines.push("Projects reordered: the most relevant first");
   if (c.reordered.skills) lines.push("Skills reordered: the most relevant first");
   if (c.reordered.bullets > 0) lines.push(c.reordered.bullets === 1 ? "Bullets reordered in 1 entry" : `Bullets reordered in ${c.reordered.bullets} entries`);
-  if (c.skillsAdded.length > 0) lines.push(`Skills you added: ${c.skillsAdded.join(", ")}`);
-  if (c.skillsRenamed.length > 0) lines.push(`Skills in the job's wording: ${c.skillsRenamed.map((r) => `${r.from} → ${r.to}`).join(", ")}`);
-  for (const gain of gains) lines.push(`“${gain.term}” now in your ${VIA[gain.via]}`);
-  return lines;
+  if (c.skillsAdded.length) lines.push(`Skills added (${c.skillsAdded.length})`);
+  if (c.skillsRenamed.length) lines.push(`Skills renamed (${c.skillsRenamed.length})`);
+  const covered = new Set([...c.skillsAdded, ...c.skillsRenamed.map((r) => r.to)].map((t) => termKey(t.replace(/ \(basic\)$/i, ""))));
+  const details = [
+    ...c.skillsAdded,
+    ...c.skillsRenamed.map((r) => `${r.from} → ${r.to}`),
+    ...gains.filter((g) => !covered.has(g.key)).map((g) => `“${g.term}” now in your ${VIA[g.via]}`),
+  ];
+  return { lines, details: [...new Set(details)] };
 }
 
 /**
@@ -74,7 +80,7 @@ export function SaveTailored({
   onSave: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const lines = useMemo(() => (open ? changeLines(base, tailored, gains) : []), [open, base, tailored, gains]);
+  const { lines, details } = useMemo(() => (open ? changeLines(base, tailored, gains) : { lines: [], details: [] }), [open, base, tailored, gains]);
   const title = tailoredTitle(tailored, { role: jobRole(job), company: job.company });
   const delta = matchDeltaText(baseMatch.score, tailoredMatch.score);
   const count = applied === 1 ? "1 change" : `${applied} changes`;
@@ -119,18 +125,18 @@ export function SaveTailored({
       </div>
 
       <Dialog open={open} onOpenChange={(next) => !saving && setOpen(next)}>
-        <DialogContent className="sm:max-w-md" showCloseButton={!saving}>
-          <DialogHeader>
+        <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-md data-open:animate-none data-closed:animate-none" showCloseButton={!saving}>
+          <DialogHeader className="shrink-0 pr-8">
             <DialogTitle>Save as a new resume?</DialogTitle>
             <DialogDescription>Your base resume stays exactly as it is.</DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-1 rounded-xl bg-muted p-3">
-            <span className="text-muted-foreground">New resume name</span>
-            <span className="font-medium break-words">{title}</span>
-            <span className="text-muted-foreground">You can rename it later.</span>
-          </div>
-          <div className="flex flex-col gap-2">
-            <p>
+          <div data-save-body="" className={`min-h-0 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] [scrollbar-gutter:stable] ${details.length ? "h-72" : ""}`}>
+            <div className="mb-4 flex flex-col gap-1 rounded-xl bg-muted p-3">
+              <span className="text-muted-foreground">New resume name</span>
+              <span className="font-medium">{title}</span>
+              <span className="text-muted-foreground">You can rename it later.</span>
+            </div>
+            <p className="mb-2">
               <MatchDelta before={baseMatch.score} after={tailoredMatch.score} />
             </p>
             <ul className="flex flex-col gap-1.5" aria-label="What changes">
@@ -141,9 +147,20 @@ export function SaveTailored({
                 </li>
               ))}
             </ul>
+            {details.length > 0 && (
+              <details className="group">
+                <summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">
+                  <span className="group-open:hidden">Show all</span>
+                  <span className="hidden group-open:inline">Show less</span>
+                </summary>
+                <ul className="list-disc space-y-1 pl-5" aria-label="Change details">
+                  {details.map((detail) => <li key={detail}>{detail}</li>)}
+                </ul>
+              </details>
+            )}
+            {error ? <ErrorNote message={error} /> : null}
           </div>
-          {error ? <ErrorNote message={error} /> : null}
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>
               Keep reviewing
             </Button>
