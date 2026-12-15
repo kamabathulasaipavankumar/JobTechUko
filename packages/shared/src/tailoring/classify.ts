@@ -4,8 +4,18 @@ import { isDegreeTerm, isGenericTerm, isSoftSkill, normalizeTerm, TERM_ALIASES, 
 
 export type JobTermKind = "skill" | "duty" | "title" | "years" | "domain" | "education" | "other";
 
+const PRACTICES = new Set([
+  "sdk design", "api design", "rest api design", "system architecture", "software architecture",
+  "system design", "backend development", "frontend development", "data modeling", "data modelling",
+]);
+
+export function isPractice(term: string): boolean {
+  return PRACTICES.has(normalizeTerm(term));
+}
+
 // Only whole skill names qualify. A tool mentioned inside a duty does not make the duty a skill.
 const SKILLS = new Set([
+  ...PRACTICES,
   ...TERM_ALIASES.flat(),
   ...`python java c kotlin swift ruby php rust scala r dart bash matlab perl go lua elixir groovy haskell solidity
   sql mysql sqlite mariadb redis cassandra dynamodb snowflake bigquery elasticsearch oracle supabase firebase
@@ -20,8 +30,8 @@ const SKILLS = new Set([
   "tcp/ip", "pl/sql", "a/b testing", "ui/ux", "ruby on rails", "asp.net core", "entity framework",
   "github copilot", "claude code", "github actions", "github enterprise", "gitlab ci", "azure devops", "azure pipelines",
   "visual studio code", "vs code", "version control", "remote config", "apache kafka", "apache spark", "apache airflow",
-  "spring boot", "spring security", "web services", "api design", "rest api design", "system design", "backend development",
-  "object oriented design", "data modeling", "data modelling", "data analysis", "data visualization", "data analytics",
+  "spring boot", "spring security", "web services",
+  "object oriented design", "data analysis", "data visualization", "data analytics",
   "deep learning", "computer vision", "generative ai", "prompt engineering", "large language models", "neural networks",
   "integration testing", "automated testing", "manual testing", "end-to-end testing", "test driven development",
   "test-driven development", "quality assurance", "adobe xd", "adobe photoshop", "adobe illustrator", "digital marketing",
