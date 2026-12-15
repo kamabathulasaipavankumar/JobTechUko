@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import {
   deleteAllResumes,
   expect,
+  chooseMenuItem,
   field,
   hasCredentials,
   login,
@@ -209,8 +210,7 @@ test.describe("analysis mode", () => {
       await chip.click();
       await expect(field(page, "Bullet 1")).toBeFocused();
 
-      await page.getByRole("button", { name: /^Download/ }).click();
-      await page.getByRole("menuitem", { name: /PDF/ }).click();
+      await chooseMenuItem(page.getByRole("button", { name: /^Download/ }), /PDF/);
       const warning = page.getByRole("alertdialog", { name: "Your resume still contains [N]. Fill it in first?" });
       await expect(warning).toBeVisible();
       await warning.getByRole("button", { name: "Fill it in" }).click();

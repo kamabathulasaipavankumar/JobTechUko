@@ -1,4 +1,4 @@
-import { credentials, expect, expectUrl, newResume, skipTourIfShown, test } from "./fixtures";
+import { credentials, expect, expectUrl, newResume, chooseMenuItem, skipTourIfShown, test } from "./fixtures";
 
 test("delete only the disposable CI account, then confirm logout and failed re-login", async ({ page }) => {
   test.skip(!process.env.CI, "Only the temporary CI stack creates a disposable account.");
@@ -28,8 +28,7 @@ test("delete only the disposable CI account, then confirm logout and failed re-l
   await page.goto("/dashboard");
   await skipTourIfShown(page);
   const open = async () => {
-    await page.getByRole("button", { name: /Account menu for Disposable Student/ }).click();
-    await page.getByRole("menuitem", { name: "Delete account" }).click();
+    await chooseMenuItem(page.getByRole("button", { name: /Account menu for Disposable Student/ }), "Delete account");
   };
   await open();
   const dialog = page.getByRole("alertdialog", { name: "Delete account?" });
@@ -38,6 +37,7 @@ test("delete only the disposable CI account, then confirm logout and failed re-l
   await dialog.getByRole("textbox").fill("Delete my account");
   await expect(submit).toBeDisabled();
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
   await open();
   await expect(dialog.getByRole("textbox")).toHaveValue("");
   await dialog.getByRole("textbox").fill("delete my account");
