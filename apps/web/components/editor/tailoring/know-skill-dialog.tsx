@@ -18,7 +18,7 @@ import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { SELECT_CLASS } from "@/components/editor/fields/field-utils";
 import { Button } from "@/components/ui/button";
-import { AppDialog, AppDialogBody, DialogDescription, AppDialogFooter, AppDialogHeader, DialogTitle } from "@/components/ui/app-dialog";
+import { AlertDialogTitle, AlertDialogDescription, AppDialog, AppDialogBody, DialogDescription, AppDialogFooter, AppDialogHeader, DialogTitle } from "@/components/ui/app-dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -152,9 +152,6 @@ function KnowSkillForm({
   const [askReplace, setAskReplace] = useState<string | null>(null);
   const confirming = askReplace !== null && drafts.some((d) => d.text === askReplace) ? askReplace : null;
   const keepMineRef = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    if (confirming) keepMineRef.current?.focus();
-  }, [confirming]);
   const chooseDraft = (text: string) => {
     if (line.trim() === "" || drafts.some((d) => d.text === line)) applyDraft(text);
     else setAskReplace(text);
@@ -317,19 +314,6 @@ function KnowSkillForm({
                     {d.text}
                   </Button>
                 ))}
-                {confirming ? (
-                  <div role="group" aria-labelledby={`${ids}-replace`} className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted p-3">
-                    <p id={`${ids}-replace`} className="mr-auto text-sm font-medium">
-                      Replace what you wrote?
-                    </p>
-                    <Button type="button" variant="outline" size="sm" onClick={() => applyDraft(confirming)}>
-                      Replace
-                    </Button>
-                    <Button ref={keepMineRef} type="button" variant="ghost" size="sm" onClick={keepMine}>
-                      Keep mine
-                    </Button>
-                  </div>
-                ) : null}
               </div>
             ) : null}
             <Textarea
@@ -375,6 +359,25 @@ function KnowSkillForm({
           Add {pick ?? "it"}
         </Button>
       </AppDialogFooter>
+      {confirming && (
+        <AppDialog alert size="sm" open onOpenChange={(open) => !open && keepMine()} initialFocus={keepMineRef} finalFocus={textareaRef}>
+          <AppDialogHeader>
+            <AlertDialogTitle>Replace what you wrote?</AlertDialogTitle>
+          </AppDialogHeader>
+          <AppDialogBody>
+            <AlertDialogDescription>This draft will replace your current text.</AlertDialogDescription>
+            <p>{confirming}</p>
+          </AppDialogBody>
+          <AppDialogFooter>
+            <Button ref={keepMineRef} type="button" variant="outline" onClick={keepMine}>
+              Keep mine
+            </Button>
+            <Button type="button" onClick={() => applyDraft(confirming)}>
+              Replace
+            </Button>
+          </AppDialogFooter>
+        </AppDialog>
+      )}
     </form>
   );
 }

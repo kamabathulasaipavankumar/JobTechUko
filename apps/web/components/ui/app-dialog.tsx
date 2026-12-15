@@ -28,6 +28,7 @@ type Props = {
   required?: boolean;
   spotlight?: boolean;
   disablePointerDismissal?: boolean;
+  initialFocus?: ComponentProps<typeof DialogContent>["initialFocus"];
   finalFocus?: ComponentProps<typeof DialogContent>["finalFocus"];
   "data-analyzing-dialog"?: boolean;
 };
@@ -43,6 +44,7 @@ export function AppDialog({
   required,
   spotlight,
   disablePointerDismissal,
+  initialFocus,
   finalFocus,
   ...attributes
 }: Props) {
@@ -71,7 +73,7 @@ export function AppDialog({
       )}
     </>
   );
-  const popup = { ...attributes, className, finalFocus, "data-app-dialog": size };
+  const popup = { ...attributes, className, initialFocus, finalFocus, "data-app-dialog": size };
   if (alert) {
     return (
       <AlertDialog open={open} onOpenChange={change}>
