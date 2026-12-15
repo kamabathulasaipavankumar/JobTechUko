@@ -1,5 +1,7 @@
 "use client";
 
+import { requestConsent } from "@/components/consent/request-consent";
+
 import {
   IMPORT_PASTE_MAX_CHARS,
   formatResetDate,
@@ -70,7 +72,7 @@ export function ImportUpload({
     const result = await requestImport(body);
     setPending(false);
     if (result.ok) onParsed({ usageId: result.usageId, resume: result.resume, warnings: result.warnings, dropped: result.dropped });
-    else setError(result.error);
+    else if (!requestConsent(result.code)) setError(result.error);
   }
 
   return (

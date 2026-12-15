@@ -1,5 +1,7 @@
 "use client";
 
+import { requestConsent } from "@/components/consent/request-consent";
+
 import type { AnalysisStep, StoredAnalysis } from "@jobtechuko/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readAnalysisStream } from "./read-analysis-stream";
@@ -66,7 +68,8 @@ export function useAnalysisRun({
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
-        const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
+        const body = (await response.json().catch(() => null)) as { error?: unknown; code?: unknown } | null;
+        if (requestConsent(body?.code)) return setRun({ phase: "idle" });
         fail(typeof body?.error === "string" ? body.error : "Something went wrong. Please try again.");
         return;
       }
@@ -76,7 +79,7 @@ export function useAnalysisRun({
         setRun({ phase: "idle" });
         onDoneRef.current(result.analysis);
       } else if (result?.type === "error") {
-        if (result.code === "ai:cancelled") setRun({ phase: "idle" });
+        if (requestConsent(result.code) || result.code === "ai:cancelled") setRun({ phase: "idle" });
         else fail(result.error);
       } else {
         fail(NETWORK_ERROR);

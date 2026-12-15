@@ -1,5 +1,7 @@
 "use client";
 
+import { requestConsent } from "@/components/consent/request-consent";
+
 import { ActivityIcon, LoaderCircleIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +15,7 @@ export function HealthCheckPanel() {
   function run(simulateMainFailure: boolean) {
     startTransition(async () => {
       const value = await runHealthCheck(simulateMainFailure);
+      if (!value.ok && requestConsent(value.code)) return setResult(null);
       setResult({ label: simulateMainFailure ? "Fallback test" : "Health check", value });
     });
   }

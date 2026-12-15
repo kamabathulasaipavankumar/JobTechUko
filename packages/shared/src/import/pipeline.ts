@@ -48,4 +48,4 @@ export type ImportErrorCode =
   | "resume_limit"
   | "ai";
 
-export type ImportResponse = ({ ok: true } & ImportResult) | { ok: false; code: ImportErrorCode; error: string };
+export type ImportResponse = ({ ok: true } & ImportResult) | { ok: false; code: ImportErrorCode | "consent_required"; error: string };

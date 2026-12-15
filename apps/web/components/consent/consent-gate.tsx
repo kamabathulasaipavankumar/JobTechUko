@@ -13,7 +13,7 @@ export async function ConsentGate() {
   return (
     <>
       <span hidden data-consent={needed ? "needed" : "given"} />
-      {needed ? <ConsentDialog /> : null}
+      <ConsentDialog key={String(needed)} needed={needed} />
     </>
   );
 }

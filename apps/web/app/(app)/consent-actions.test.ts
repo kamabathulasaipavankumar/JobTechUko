@@ -19,7 +19,7 @@ it("saves the current version once and suppresses the prompt on later reads", as
   expect(rpc).toHaveBeenCalledExactlyOnceWith("record_consent", { p_version: CURRENT_CONSENT_VERSION });
   expect(refresh).toHaveBeenCalledOnce();
   expect(needsConsent(saved)).toBe(false);
-  expect(needsConsent("2099-01-01")).toBe(false);
+  expect(needsConsent("2099-01-01")).toBe(true);
 });
 
 it("leaves a failed save for manual retry without refreshing", async () => {
