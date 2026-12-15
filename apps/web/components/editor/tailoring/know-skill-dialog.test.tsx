@@ -77,4 +77,40 @@ describe("KnowSkillDialog drafts", () => {
     expect(skill.entry?.line).toContain("the event sign-up form");
     expect(skill.entry?.line).not.toMatch(/\[/);
   });
+
+  it("asks before replacing the student's own words: Keep mine leaves them, Replace fills the draft", () => {
+    open();
+    fireEvent.change(where(), { target: { value: `projects:${project.id}` } });
+    const line = screen.getByLabelText("What did you do with it?") as HTMLTextAreaElement;
+    fireEvent.change(line, { target: { value: "Wrote tests for the login form" } });
+    const draft = drafts()[0]!;
+
+    fireEvent.click(draft);
+    expect(screen.getByRole("group", { name: "Replace what you wrote?" })).toBeTruthy();
+    expect(line.value).toBe("Wrote tests for the login form");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep mine" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
+    expect(screen.queryByRole("group", { name: "Replace what you wrote?" })).toBeNull();
+    expect(line.value).toBe("Wrote tests for the login form");
+    expect(document.activeElement).toBe(line);
+
+    fireEvent.click(draft);
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    expect(screen.queryByRole("group", { name: "Replace what you wrote?" })).toBeNull();
+    expect(line.value).toBe(draft.textContent);
+    expect(line.value.slice(line.selectionStart, line.selectionEnd)).toMatch(/^\[.+\]$/);
+  });
+
+  it("fills an empty box at once, and swaps one untouched draft for another without asking", () => {
+    open();
+    fireEvent.change(where(), { target: { value: `projects:${project.id}` } });
+    const line = screen.getByLabelText("What did you do with it?") as HTMLTextAreaElement;
+    const [first, second] = drafts();
+    fireEvent.click(first!);
+    expect(line.value).toBe(first!.textContent);
+    fireEvent.click(second!);
+    expect(screen.queryByRole("group", { name: "Replace what you wrote?" })).toBeNull();
+    expect(line.value).toBe(second!.textContent);
+  });
 });

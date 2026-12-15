@@ -246,7 +246,8 @@ test.describe("tailoring", () => {
       for (const chip of await chips.all()) {
         expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await expect(chip).toContainText("Jest");
-        await expect(chip).toContainText(TAILOR_RESUME.project);
+        // The line goes under that project: never its name again.
+        await expect(chip).not.toContainText(TAILOR_RESUME.project);
       }
       // Nothing wider than the phone.
       expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);

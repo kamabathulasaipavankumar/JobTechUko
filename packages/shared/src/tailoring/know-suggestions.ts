@@ -19,13 +19,12 @@ import { skillCategory, USER_LINE_MAX_CHARS, USER_SKILL_MAX_CHARS, type SkillCat
  * Built only from:
  * - the skill, as the student picked it (the JD's spelling; never a list of
  *   alternatives),
- * - the chosen entry: a short form of its name ("in Library API", "at Example
- *   Tech"; a long or suffixed title becomes "in this project" / "in this
- *   role"), and one tool it already lists (a project's tech stack, or a
- *   resume skill its bullets name),
- * - the level: Familiar gets soft verbs (Explored, Used … in a small feature,
+ * - the chosen entry: one tool it already lists (a project's tech stack, or a
+ *   resume skill its bullets name). Never the entry's name: the line is added
+ *   under that entry, so "at Example Tech" would repeat it.
+ * - the level: Familiar gets soft verbs (Explored, Used, at most one
  *   Learned … while), Working gets doing verbs (Built, Integrated,
- *   Implemented, Wrote).
+ *   Implemented, Wrote; never Learned).
  *
  * Every draft then passes the same honesty checks as AI text, and a failing
  * one is dropped: no number, no term the entry (plus the skill) doesn't
@@ -48,8 +47,6 @@ export type KnowSuggestionInput = {
 export type KnowSuggestion = { text: string; placeholder: string };
 
 export const KNOW_SUGGESTIONS_MAX = 3;
-/** An entry name longer than this is written "this project" / "this role". */
-export const ENTRY_SHORT_MAX = 40;
 
 /** Template kinds: the tech categories of `skillCategory`, plus non-IT ones (CAD and design, office and accounts, an activity like "GST filing") and a generic fallback. */
 type Kind = SkillCategory | "design" | "office" | "activity" | "general";
@@ -68,103 +65,77 @@ function kindOf(skill: string): Kind {
 
 /**
  * One template: `{s}` the skill, `{t}` a tool the entry already lists (the
- * template is skipped without one), `{in}` where ("in Library API", "at
- * Example Tech", "in this role"), and exactly one [placeholder].
+ * template is skipped without one), and exactly one [placeholder]. "Learned"
+ * appears at most once per set, and only for Familiar (a unit test checks).
  */
 type Template = string;
 
-const TEMPLATES: Readonly<Record<Kind, Readonly<Record<KnowSuggestionLevel, readonly Template[]>>>> = Object.freeze({
+export const KNOW_TEMPLATES: Readonly<Record<Kind, Readonly<Record<KnowSuggestionLevel, readonly Template[]>>>> = Object.freeze({
   testing: {
-    familiar: ["Explored {s} by writing tests for [which feature] {in}.", "Used {s} to test a small feature, [which feature], {in}.", "Learned {s} while testing [which part] {in}."],
-    working: ["Wrote {s} tests for [which feature] {in}.", "Tested [which feature] with {s} {in}.", "Set up {s} tests for the {t} code of [which part] {in}."],
+    familiar: ["Explored {s} by writing tests for [which feature].", "Used {s} to test [which feature].", "Learned {s} while testing [which part]."],
+    working: ["Wrote {s} tests for [which feature].", "Tested [which feature] with {s}.", "Set up {s} tests for the {t} code of [which part]."],
   },
   tools: {
-    familiar: ["Used {s} to [what you did] {in}.", "Explored {s} while setting up [which part] {in}.", "Learned {s} by using it for [which task] {in}."],
-    working: ["Set up {s} for [which part] {in}.", "Integrated {s} into [which workflow] {in}.", "Used {s} with {t} to [what you did] {in}."],
+    familiar: ["Used {s} to [what you did].", "Explored {s} while setting up [which part].", "Learned {s} by using it for [which task]."],
+    working: ["Set up {s} for [which part].", "Integrated {s} into [which workflow].", "Used {s} with {t} to [what you did]."],
   },
   cloud: {
-    familiar: ["Explored {s} by deploying [which part] {in}.", "Used {s} for a small feature, [which part], {in}.", "Learned {s} while deploying [which part] {in}."],
-    working: ["Deployed [which part] on {s} {in}.", "Set up {s} for [which service] {in}.", "Integrated {s} with the {t} code for [which part] {in}."],
+    familiar: ["Explored {s} by deploying [which part].", "Used {s} for [which part].", "Learned {s} while deploying [which part]."],
+    working: ["Deployed [which part] on {s}.", "Set up {s} for [which service].", "Integrated {s} with the {t} code for [which part]."],
   },
   data: {
-    familiar: ["Explored {s} to analyse [which data] {in}.", "Used {s} in a small analysis of [which data] {in}.", "Learned {s} while working with [which data] {in}."],
-    working: ["Analysed [which data] with {s} {in}.", "Built [what you built] with {s} {in}.", "Used {s} with {t} to [what you did] {in}."],
+    familiar: ["Used {s} to analyse [which data].", "Explored {s} on [which data].", "Learned {s} while working with [which data]."],
+    working: ["Analysed [which data] with {s}.", "Built [what you built] with {s}.", "Used {s} with {t} to [what you did]."],
   },
   database: {
-    familiar: ["Used {s} to store [which data] {in}.", "Explored {s} by writing queries for [which feature] {in}.", "Learned {s} while working on [which feature] {in}."],
-    working: ["Wrote {s} queries for [which feature] {in}.", "Integrated {s} with {t} for [which feature] {in}.", "Created the {s} tables for [which feature] {in}."],
+    familiar: ["Used {s} to store [which data].", "Explored {s} by writing queries for [which feature].", "Learned {s} while working on [which feature]."],
+    working: ["Wrote {s} queries for [which feature].", "Created {s} tables for [which feature].", "Integrated {s} with {t} for [which feature]."],
   },
   backend: {
-    familiar: ["Explored {s} by building [which endpoint] {in}.", "Used {s} in a small feature, [which feature], {in}.", "Learned {s} while working on [which feature] {in}."],
-    working: ["Built [which endpoints] with {s} {in}.", "Implemented [which feature] with {s} {in}.", "Integrated {s} with {t} for [which feature] {in}."],
+    familiar: ["Explored {s} by building [which endpoint].", "Used {s} in [which feature].", "Learned {s} while working on [which feature]."],
+    working: ["Built [which endpoints] with {s}.", "Implemented [which feature] with {s}.", "Integrated {s} with {t} for [which feature]."],
   },
   frontend: {
-    familiar: ["Used {s} in a small feature, [which screen], {in}.", "Explored {s} by building [which screen] {in}.", "Learned {s} while working on [which screen] {in}."],
-    working: ["Built [which screens] with {s} {in}.", "Implemented [which feature] with {s} {in}.", "Integrated {s} with {t} for [which feature] {in}."],
+    familiar: ["Used {s} in [which screen].", "Explored {s} by building [which screen].", "Learned {s} while working on [which screen]."],
+    working: ["Built [which screens] with {s}.", "Implemented [which feature] with {s}.", "Integrated {s} with {t} for [which feature]."],
   },
   language: {
-    familiar: ["Used {s} for [which task] {in}.", "Explored {s} by writing [which part] {in}.", "Learned {s} while working on [which feature] {in}."],
-    working: ["Wrote [which part] using {s} {in}.", "Implemented [which feature] using {s} {in}.", "Built [what you built] using {s} {in}."],
+    familiar: ["Used {s} for [which task].", "Explored {s} by writing [which part].", "Learned {s} while working on [which feature]."],
+    working: ["Wrote [which part] using {s}.", "Implemented [which feature] using {s}.", "Built [what you built] using {s}."],
   },
   design: {
-    familiar: ["Used {s} to create [what you made] {in}.", "Explored {s} while working on [which part] {in}.", "Learned {s} by using it for [which task] {in}."],
-    working: ["Created [what you made] using {s} {in}.", "Prepared [which drawings] using {s} {in}.", "Used {s} to [what you did] {in}."],
+    familiar: ["Used {s} to create [what you made].", "Explored {s} while working on [which part].", "Learned {s} by using it for [which task]."],
+    working: ["Created [what you made] using {s}.", "Prepared [which drawings] using {s}.", "Used {s} to [what you did]."],
   },
   office: {
-    familiar: ["Used {s} to [what you did] {in}.", "Learned {s} while working on [which task] {in}.", "Explored {s} for [which task] {in}."],
-    working: ["Maintained [which records] using {s} {in}.", "Prepared [which reports] using {s} {in}.", "Used {s} to [what you did] {in}."],
+    familiar: ["Used {s} to [what you did].", "Explored {s} for [which task].", "Learned {s} while working on [which task]."],
+    working: ["Maintained [which records] using {s}.", "Prepared [which reports] using {s}.", "Used {s} to [what you did]."],
   },
   activity: {
-    familiar: ["Assisted with {s} for [which work] {in}.", "Learned {s} while working on [which task] {in}.", "Took part in {s} for [which work] {in}."],
-    working: ["Handled {s} for [which work] {in}.", "Prepared [which records] for {s} {in}.", "Worked on {s} for [which work] {in}."],
+    familiar: ["Assisted with {s} for [which work].", "Took part in {s} for [which work].", "Learned {s} while working on [which task]."],
+    working: ["Handled {s} for [which work].", "Prepared [which records] for {s}.", "Worked on {s} for [which work]."],
   },
   general: {
-    familiar: ["Used {s} to [what you did] {in}.", "Explored {s} for [which task] {in}.", "Learned {s} while working on [which task] {in}."],
-    working: ["Worked with {s} on [which feature] {in}.", "Integrated {s} into [which part] {in}.", "Built [what you built] with {s} {in}."],
+    familiar: ["Used {s} to [what you did].", "Explored {s} for [which task].", "Learned {s} while working on [which task]."],
+    working: ["Worked with {s} on [which feature].", "Integrated {s} into [which part].", "Built [what you built] with {s}."],
   },
 });
 
-/** "Pvt Ltd", "Private Limited", "LLP", … at the end of a company name: left out of a draft ("at Example Traders"). */
-const COMPANY_SUFFIX = /[\s,]+(?:pvt\.?\s*ltd\.?|private\s+limited|ltd\.?|limited|llp|inc\.?|corp\.?)\s*$/i;
-
-/** A name's short form: the part before a " - ", " | ", " – " or ": " suffix, or null when that is still too long (or empty). */
-export function shortEntryName(name: string | undefined): string | null {
-  const text = (name ?? "").replace(/\s+/g, " ").trim();
-  if (!text) return null;
-  const head = text
-    .split(/\s+[-–—|:]\s+|\s*\|\s*|:\s+/)[0]!
-    .replace(COMPANY_SUFFIX, "")
-    .trim();
-  if (head.length < 2 || head.length > ENTRY_SHORT_MAX) return null;
-  // A bracket would read as a placeholder; a name that is only digits or symbols reads badly.
-  if (/[[\]]/.test(head) || !/[A-Za-z]/.test(head)) return null;
-  return head;
-}
-
-type Entry = { where: string; name: string | null; tools: string[]; corpus: string; source: string };
+type Entry = { tools: string[]; corpus: string; source: string };
 
 function entryOf(resume: Resume, entry: KnowSuggestionInput["entry"]): Entry | null {
   const skillsListed = resume.skills.flatMap((g) => g.skills).map((s) => s.replace(/\s*\(basic\)\s*$/i, ""));
+  const namedIn = (text: string) => skillsListed.filter((s) => corpusHas(` ${text.toLowerCase()} `, s.toLowerCase()));
   if (entry.section === "projects") {
     const p = resume.projects.find((x) => x.id === entry.itemId);
     if (!p) return null;
-    const name = shortEntryName(p.name);
     const text = [p.description ?? "", ...p.bullets].join(" ");
-    const named = skillsListed.filter((s) => corpusHas(` ${text.toLowerCase()} `, s.toLowerCase()));
-    return {
-      where: name ? `in ${name}` : "in this project",
-      name,
-      tools: [...p.techStack, ...named],
-      corpus: corpusOf(p),
-      source: [p.name, p.role ?? "", text].join(" "),
-    };
+    return { tools: [...p.techStack, ...namedIn(text)], corpus: corpusOf(p), source: [p.name, p.role ?? "", text].join(" ") };
   }
   const e = resume.experience.find((x) => x.id === entry.itemId);
   if (!e) return null;
-  const org = shortEntryName(e.organization);
   const text = e.bullets.join(" ");
-  const named = skillsListed.filter((s) => corpusHas(` ${text.toLowerCase()} `, s.toLowerCase()));
-  return { where: org ? `at ${org}` : "in this role", name: org, tools: named, corpus: corpusOf(e), source: [e.role, text].join(" ") };
+  return { tools: namedIn(text), corpus: corpusOf(e), source: [e.role, text].join(" ") };
 }
 
 /** The skill as safe draft text: one line, no brackets, not a list of alternatives, within a Skills term's limit. */
@@ -181,7 +152,7 @@ export function knowSuggestionProblem(text: string, ctx: { skill: string; jobTer
   const slots = findPlaceholders(text);
   if (slots.length !== 1) return "placeholders";
   if (text.length > USER_LINE_MAX_CHARS) return "length";
-  // No numbers at all, except inside the skill, the entry's name or a tool it lists ("Fusion 360").
+  // No numbers at all, except inside the skill or a tool the entry lists ("Fusion 360").
   let bare = text.replace(PLACEHOLDER, " ");
   for (const allowed of [...ctx.allowed].sort((a, b) => b.length - a.length)) bare = bare.split(allowed).join(" ");
   if (/\d/.test(bare)) return "number";
@@ -219,17 +190,17 @@ export function knowSuggestions(input: KnowSuggestionInput & { jobTerm?: string 
 
   const tool = entry.tools.find((t) => termKey(t) !== termKey(skill) && !isAlternativesList(t) && cleanSkill(t) !== null && !/\d/.test(t)) ?? null;
   const out: KnowSuggestion[] = [];
-  for (const template of TEMPLATES[kindOf(skill)][input.level]) {
+  for (const template of KNOW_TEMPLATES[kindOf(skill)][input.level]) {
     if (out.length >= KNOW_SUGGESTIONS_MAX) break;
     if (template.includes("{t}") && !tool) continue;
-    const text = template.replace("{s}", skill).replace("{t}", tool ?? "").replace("{in}", entry.where);
+    const text = template.replace("{s}", skill).replace("{t}", tool ?? "");
     const problem = knowSuggestionProblem(text, {
       skill,
       jobTerm: input.jobTerm,
       entryCorpus: entry.corpus,
       source: entry.source,
       extraction: input.extraction,
-      allowed: [skill, ...(entry.name ? [entry.name] : []), ...(tool ? [tool] : [])],
+      allowed: [skill, ...(tool ? [tool] : [])],
     });
     if (problem) continue;
     out.push({ text, placeholder: findPlaceholders(text)[0]!.token });

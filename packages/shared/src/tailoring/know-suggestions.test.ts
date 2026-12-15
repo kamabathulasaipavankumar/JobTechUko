@@ -3,7 +3,7 @@ import { findPlaceholders } from "../edits/placeholders";
 import { ResumeSchema, type Resume } from "../schemas/resume";
 import { sampleResume } from "../fixtures/sample-resume";
 import type { JobExtraction } from "./job";
-import { knowSuggestionProblem, knowSuggestions, shortEntryName } from "./know-suggestions";
+import { KNOW_TEMPLATES, knowSuggestionProblem, knowSuggestions } from "./know-suggestions";
 import { UserSkillSchema } from "./user-skills";
 
 /** Fictional: a web project, a frontend job, a commerce internship and a mechanical college project. */
@@ -23,13 +23,6 @@ const resume: Resume = ResumeSchema.parse({
       role: "Accounts Intern",
       organization: "Example Traders",
       bullets: ["Helped reconcile vendor invoices.", "Entered daily sales vouchers."],
-    },
-    {
-      id: "long-1",
-      type: "internship",
-      role: "Intern",
-      organization: "Example Industrial Automation and Precision Engineering Solutions",
-      bullets: ["Assisted on the shop floor."],
     },
   ],
   projects: [
@@ -101,12 +94,22 @@ describe("knowSuggestions", () => {
     expect(texts("PostgreSQL", "projects", "proj-web", "working").join(" ")).toMatch(/Node\.js/);
   });
 
-  it("shortens long or suffixed entry names, else says this project / this role", () => {
-    expect(shortEntryName("Example Web Studio Pvt Ltd - Bengaluru")).toBe("Example Web Studio");
-    expect(shortEntryName("Solar Dryer Design | Final Year Project - Mechanical Engineering Department")).toBe("Solar Dryer Design");
-    expect(shortEntryName("Example Industrial Automation and Precision Engineering Solutions")).toBeNull();
-    expect(texts("AutoCAD", "projects", "proj-mech", "working").join(" ")).toContain("in Solar Dryer Design.");
-    expect(texts("Tally ERP", "experience", "long-1", "familiar").every((t) => t.endsWith("in this role."))).toBe(true);
+  it("never names the entry: the line is added under it", () => {
+    const all = CASES.flatMap(([s, sec, id]) => [...texts(s, sec, id, "familiar"), ...texts(s, sec, id, "working")]);
+    for (const t of all) expect(t).not.toMatch(/Library API|Example Web Studio|Example Traders|Solar Dryer|this project|this role|\bat\b/);
+  });
+
+  it("has at most one Learned draft, for Familiar only", () => {
+    for (const sets of Object.values(KNOW_TEMPLATES)) {
+      expect(sets.familiar.filter((t) => t.startsWith("Learned")).length).toBeLessThanOrEqual(1);
+      expect(sets.working.some((t) => /\blearn/i.test(t))).toBe(false);
+    }
+  });
+
+  it("uses the agreed wording", () => {
+    expect(texts("Jest", "projects", "proj-web", "familiar")).toContain("Used Jest to test [which feature].");
+    expect(texts("PostgreSQL", "experience", "job-1", "working")).toContain("Created PostgreSQL tables for [which feature].");
+    for (const sets of Object.values(KNOW_TEMPLATES)) for (const t of [...sets.familiar, ...sets.working]) expect(t).not.toMatch(/small feature|Created the /);
   });
 
   it("gives nothing for an unknown entry or a list of alternatives", () => {

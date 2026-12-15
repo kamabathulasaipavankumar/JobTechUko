@@ -51,7 +51,9 @@ function entryOptions(resume: Resume): Array<{ value: string; label: string }> {
  * With an entry, "Start from a draft" offers 2-3 lines made from templates
  * (`knowSuggestions`: the skill, that entry and the level; recomputed when
  * either changes). A draft only fills the textarea, with its one
- * "[which feature]" selected; Add stays disabled until no [ … ] is left.
+ * "[which feature]" selected; over the student's own words it asks first
+ * ("Replace what you wrote?": Replace / Keep mine). Add stays disabled until
+ * no [ … ] is left.
  */
 export function KnowSkillDialog({
   term,
@@ -134,7 +136,25 @@ function KnowSkillForm({
   const applyDraft = (text: string) => {
     setLine(text);
     setError(null);
+    setAskReplace(null);
     setSelectAfterFill((n) => n + 1);
+  };
+
+  // A draft over the student's own words asks first ("Replace what you wrote?"); an empty box,
+  // or one still holding an untouched draft, is filled at once. Dropped when the drafts change.
+  const [askReplace, setAskReplace] = useState<string | null>(null);
+  const confirming = askReplace !== null && drafts.some((d) => d.text === askReplace) ? askReplace : null;
+  const keepMineRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (confirming) keepMineRef.current?.focus();
+  }, [confirming]);
+  const chooseDraft = (text: string) => {
+    if (line.trim() === "" || drafts.some((d) => d.text === line)) applyDraft(text);
+    else setAskReplace(text);
+  };
+  const keepMine = () => {
+    setAskReplace(null);
+    textareaRef.current?.focus();
   };
 
   const submit = (event: React.FormEvent) => {
@@ -285,11 +305,24 @@ function KnowSkillForm({
                   type="button"
                   variant="outline"
                   className="h-auto min-h-11 justify-start py-2 text-left text-sm font-normal whitespace-normal"
-                  onClick={() => applyDraft(d.text)}
+                  onClick={() => chooseDraft(d.text)}
                 >
                   {d.text}
                 </Button>
               ))}
+              {confirming ? (
+                <div role="group" aria-labelledby={`${ids}-replace`} className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted p-3">
+                  <p id={`${ids}-replace`} className="mr-auto text-sm font-medium">
+                    Replace what you wrote?
+                  </p>
+                  <Button type="button" variant="outline" size="sm" onClick={() => applyDraft(confirming)}>
+                    Replace
+                  </Button>
+                  <Button ref={keepMineRef} type="button" variant="ghost" size="sm" onClick={keepMine}>
+                    Keep mine
+                  </Button>
+                </div>
+              ) : null}
             </div>
           ) : null}
           <Textarea
