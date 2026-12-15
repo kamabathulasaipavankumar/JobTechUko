@@ -7,6 +7,7 @@ const jar = {
   getAll: () => [{ name: "sb-localhost-auth-token.0" }, { name: "preferences" }],
   delete: vi.fn(), set: vi.fn(),
 };
+vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ cookies: async () => jar }));
 vi.mock("next/navigation", () => ({ redirect: (path: string) => { throw new Error("redirect:" + path); } }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321" } }));

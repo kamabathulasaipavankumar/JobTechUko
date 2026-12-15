@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { env } from "@/lib/env";
+import { signOutLocally } from "@/lib/supabase/sign-out";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -25,13 +25,7 @@ export async function deleteAccount(expectedId: string, confirmation: string) {
     return { error: "We couldn't confirm deletion. Reload to check your account before trying again." };
   }
 
-  // The deleted user may no longer be able to call the Auth logout endpoint.
-  // Clear any remaining session chunks even if the network request fails.
-  await client.auth.signOut({ scope: "local" }).catch(() => undefined);
-  const key = `sb-${new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
-  for (const { name } of jar.getAll()) {
-    if (name === key || name.startsWith(key + ".")) jar.delete(name);
-  }
+  await signOutLocally(client);
   jar.set("account-deleted", "1", { path: "/", sameSite: "lax", maxAge: 60 });
   redirect("/");
 }
