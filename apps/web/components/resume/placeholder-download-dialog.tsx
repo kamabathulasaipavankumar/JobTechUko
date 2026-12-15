@@ -1,14 +1,13 @@
 "use client";
 
 import {
-  AlertDialog,
+  AppDialog, AppDialogBody,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
+  AppDialogFooter,
+  AppDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/components/ui/app-dialog";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -35,35 +34,39 @@ export function PlaceholderDownloadDialog({ open, onOpenChange, count, token, fi
   // trigger: that ran after the jump and took focus off the field.
   const filling = useRef(false);
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent
-        finalFocus={() => {
-          const back = !filling.current;
-          filling.current = false; // the next close (Esc, Download anyway) returns focus as usual
-          return back;
-        }}
-      >
-        <AlertDialogHeader>
-          <AlertDialogTitle>Your resume still contains {token ?? "[X]"}. Fill it in first?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {count === 1
-              ? "This blank would appear in your PDF exactly like that."
-              : `${count} blanks would appear in your PDF exactly like that.`}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={onDownloadAnyway}>Download anyway</AlertDialogCancel>
-          <Button
-            onClick={() => {
-              filling.current = true;
-              onOpenChange(false);
-              onFill();
-            }}
-          >
-            {fillLabel}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <AppDialog
+      alert
+      size="sm"
+      open={open}
+      onOpenChange={onOpenChange}
+      finalFocus={() => {
+        const back = !filling.current;
+        filling.current = false; // the next close (Esc, Download anyway) returns focus as usual
+        return back;
+      }}
+    >
+      <AppDialogHeader>
+        <AlertDialogTitle>Your resume still contains {token ?? "[X]"}. Fill it in first?</AlertDialogTitle>
+      </AppDialogHeader>
+      <AppDialogBody>
+        <AlertDialogDescription>
+          {count === 1
+            ? "This blank would appear in your PDF exactly like that."
+            : `${count} blanks would appear in your PDF exactly like that.`}
+        </AlertDialogDescription>
+      </AppDialogBody>
+      <AppDialogFooter>
+        <AlertDialogCancel onClick={onDownloadAnyway}>Download anyway</AlertDialogCancel>
+        <Button
+          onClick={() => {
+            filling.current = true;
+            onOpenChange(false);
+            onFill();
+          }}
+        >
+          {fillLabel}
+        </Button>
+      </AppDialogFooter>
+    </AppDialog>
   );
 }

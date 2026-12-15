@@ -1,10 +1,10 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
 
 /** Check the real dialog before and after disclosure, including the smallest mobile layout. */
-export async function checkSaveDialog(page: Page, info: TestInfo) {
+export async function checkTailoringDialog(page: Page, info: TestInfo, kind: "save" | "drafts" = "save") {
   const original = page.viewportSize()!;
-  const dialog = page.getByRole("dialog", { name: "Save as a new resume?" });
-  const body = dialog.locator("[data-save-body]");
+  const dialog = page.getByRole("dialog", { name: kind === "drafts" ? "I know Jest" : "Save as a new resume?" });
+  const body = dialog.locator("[data-dialog-body]");
   const bounds = () => dialog.evaluate((el) => {
     const rect = el.getBoundingClientRect();
     const header = el.querySelector('[data-slot="dialog-header"]')!.getBoundingClientRect();
@@ -23,9 +23,21 @@ export async function checkSaveDialog(page: Page, info: TestInfo) {
     await body.evaluate((el) => { el.scrollTop = 0; });
     await expect.poll(async () => (await bounds()).fits).toBe(true);
     const initial = await bounds();
-    const capture = async (state: string) => info.attach(`save-${width}-${state}`, {
-      body: await page.screenshot({ path: info.outputPath(`save-${width}-${state}.png`), animations: "disabled" }), contentType: "image/png",
+    const capture = async (state: string) => info.attach(`${kind}-${width}-${state}`, {
+      body: await page.screenshot({ path: info.outputPath(`${kind}-${width}-${state}.png`), animations: "disabled" }), contentType: "image/png",
     });
+    await expect(dialog.getByRole("heading")).toBeInViewport({ ratio: 1 });
+    const actions = dialog.locator('[data-slot="dialog-footer"]').getByRole("button");
+    expect(await actions.count()).toBeGreaterThan(0);
+    for (const button of await actions.all()) await expect(button).toBeInViewport({ ratio: 1 });
+    if (kind === "drafts") {
+      await expect(dialog.getByRole("group", { name: /Start from a draft/ })).toBeVisible();
+      expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await body.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      expect(await bounds()).toEqual(initial);
+      await capture("shown");
+      continue;
+    }
     await capture("summary");
     await dialog.getByText("Show all", { exact: true }).click();
     await expect(dialog.getByRole("list", { name: "Change details" })).toBeVisible();

@@ -32,15 +32,14 @@ import { ErrorNote, MATCH_ROWS, TailorAction } from "@/components/tailor/tailor-
 import { TailorProgress } from "@/components/tailor/tailor-progress";
 import { useTailorSession } from "@/components/tailor/use-tailor-session";
 import {
-  AlertDialog,
+  AppDialog, AppDialogBody,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
+  AppDialogFooter,
+  AppDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 import type { TailoringContext } from "@/lib/tailoring/context";
 import { cn } from "@/lib/utils";
@@ -219,7 +218,10 @@ export function BaseTailoring({
   return (
     <div className="flex flex-col gap-6">
       {match && shown ? (
-        <section aria-labelledby={`${ids}-match`} className="flex items-center gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+        <section
+          aria-labelledby={`${ids}-match`}
+          className="flex items-center gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+        >
           {shown.score !== null ? (
             <ScoreRing
               score={shown.score}
@@ -230,15 +232,20 @@ export function BaseTailoring({
             />
           ) : null}
           <div className="flex min-w-0 flex-col gap-1">
-            <h2 id={`${ids}-match`} ref={matchHeadingRef} tabIndex={-1} className="font-heading text-lg font-bold outline-none">
+            <h2
+              id={`${ids}-match`}
+              ref={matchHeadingRef}
+              tabIndex={-1}
+              className="font-heading text-lg font-bold outline-none"
+            >
               Job match
             </h2>
             <p className="text-sm break-words text-muted-foreground">{jobLine(match.job)}</p>
             <p className="text-sm" role="status" aria-live="polite" aria-atomic="true">
               {shown.score === null ? (
                 <>
-                  <span className="font-semibold">Not enough technical terms to score.</span> This job names fewer than 3 skills or
-                  tools. The lists below still help.
+                  <span className="font-semibold">Not enough technical terms to score.</span> This job names fewer than 3
+                  skills or tools. The lists below still help.
                 </>
               ) : tailoredMatch && baseMatch ? (
                 <MatchDelta before={baseMatch.score} after={tailoredMatch.score} />
@@ -258,8 +265,8 @@ export function BaseTailoring({
             Tailor this resume to a job
           </h2>
           <p className="text-sm text-muted-foreground">
-            Paste a job description to see how well you match, then review changes that use only what&apos;s already in your resume.
-            You get a new copy for that job; this resume stays as it is.
+            Paste a job description to see how well you match, then review changes that use only what&apos;s already in your
+            resume. You get a new copy for that job; this resume stays as it is.
           </p>
         </div>
       )}
@@ -275,7 +282,13 @@ export function BaseTailoring({
       </Fold>
 
       {matchReq.run.phase === "running" ? (
-        <TailorProgress run={matchReq.run} rows={MATCH_ROWS} hint="Usually 5–15 seconds." canCancel={matchReq.canCancel} onCancel={matchReq.cancel} />
+        <TailorProgress
+          run={matchReq.run}
+          rows={MATCH_ROWS}
+          hint="Usually 5–15 seconds."
+          canCancel={matchReq.canCancel}
+          onCancel={matchReq.cancel}
+        />
       ) : null}
       {matchReq.run.phase === "error" ? <ErrorNote message={matchReq.run.error} /> : null}
 
@@ -322,7 +335,9 @@ export function BaseTailoring({
                     </div>
                     {u.entry ? <p className="text-sm break-words">{cleanUserLine(u.entry.line)}</p> : null}
                     {skipped.has(u.id) ? (
-                      <p className="text-sm text-muted-foreground">That entry is no longer in your resume, so this isn&apos;t in the copy.</p>
+                      <p className="text-sm text-muted-foreground">
+                        That entry is no longer in your resume, so this isn&apos;t in the copy.
+                      </p>
                     ) : null}
                     <Button variant="ghost" size="sm" className="self-start" onClick={() => t.removeUserSkill(u.id)}>
                       Remove<span className="sr-only"> {u.term}</span>
@@ -343,12 +358,17 @@ export function BaseTailoring({
           {ownProposals && built ? (
             <section aria-labelledby={`${ids}-changes`} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1">
-                <h2 id={`${ids}-changes`} ref={changesHeadingRef} tabIndex={-1} className="font-heading text-lg font-bold outline-none">
+                <h2
+                  id={`${ids}-changes`}
+                  ref={changesHeadingRef}
+                  tabIndex={-1}
+                  className="font-heading text-lg font-bold outline-none"
+                >
                   Suggested changes
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Accept only what&apos;s true for you, or edit it first. They go into a new copy for this job; this resume stays as it
-                  is.
+                  Accept only what&apos;s true for you, or edit it first. They go into a new copy for this job; this resume
+                  stays as it is.
                 </p>
               </div>
               <TailorCards
@@ -386,34 +406,40 @@ export function BaseTailoring({
 
       <TailoredCopies copies={context.copies} />
 
-      <KnowSkillDialog term={knowTerm} resume={doc} extraction={match?.extraction ?? null} onClose={() => setKnowTerm(null)} onAdd={addKnown} />
+      <KnowSkillDialog
+        term={knowTerm}
+        resume={doc}
+        extraction={match?.extraction ?? null}
+        onClose={() => setKnowTerm(null)}
+        onAdd={addKnown}
+      />
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}
       </p>
 
-      <AlertDialog open={leaveTo !== null} onOpenChange={(open) => !open && setLeaveTo(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
-            <AlertDialogDescription>
-              You&apos;ve accepted {session.accepted.length === 1 ? "1 change" : `${session.accepted.length} changes`} but haven&apos;t
-              saved the tailored resume yet. They stay in this tab if you come back, but closing it loses them.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep tailoring</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                const to = leaveTo;
-                setLeaveTo(null);
-                if (to) router.push(to);
-              }}
-            >
-              Leave
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <AppDialog alert size="sm" open={leaveTo !== null} onOpenChange={(open) => !open && setLeaveTo(null)}>
+        <AppDialogHeader>
+          <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+        </AppDialogHeader>
+        <AppDialogBody>
+          <AlertDialogDescription>
+            You&apos;ve accepted {session.accepted.length === 1 ? "1 change" : `${session.accepted.length} changes`} but
+            haven&apos;t saved the tailored resume yet. They stay in this tab if you come back, but closing it loses them.
+          </AlertDialogDescription>
+        </AppDialogBody>
+        <AppDialogFooter>
+          <AlertDialogCancel>Keep tailoring</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              const to = leaveTo;
+              setLeaveTo(null);
+              if (to) router.push(to);
+            }}
+          >
+            Leave
+          </AlertDialogAction>
+        </AppDialogFooter>
+      </AppDialog>
 
       {match && built && baseMatch && tailoredMatch ? (
         <SaveTailored

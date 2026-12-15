@@ -2,7 +2,7 @@
 
 import { CheckIcon, CircleAlertIcon, CircleIcon, LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AppDialog, AppDialogBody, DialogDescription, AppDialogFooter, AppDialogHeader, DialogTitle } from "@/components/ui/app-dialog";
 import { cn } from "@/lib/utils";
 import { RUN_STEPS, type AnalysisRun, type RunStep } from "./use-analysis-run";
 
@@ -48,7 +48,9 @@ export function AnalyzingDialog({
         : (ROWS.find((row) => row.state(reached) === "active")?.label ?? "Finishing up");
 
   return (
-    <Dialog
+    <AppDialog
+      busy={run.phase === "running"}
+      data-analyzing-dialog
       open={open}
       disablePointerDismissal
       onOpenChange={(next) => {
@@ -57,21 +59,26 @@ export function AnalyzingDialog({
         else if (canCancel && !cancelling) onCancel();
       }}
     >
-      <DialogContent showCloseButton={false} className="sm:max-w-md" data-analyzing-dialog>
-        <DialogHeader>
-          <DialogTitle className="text-lg font-bold">Getting AI feedback</DialogTitle>
-          <DialogDescription>This usually takes 20–40 seconds. You can keep this tab open in the background.</DialogDescription>
-        </DialogHeader>
+      <AppDialogHeader>
+        <DialogTitle className="text-lg font-bold">Getting AI feedback</DialogTitle>
+      </AppDialogHeader>
+      <AppDialogBody>
+        <DialogDescription>
+          This usually takes 20–40 seconds. You can keep this tab open in the background.
+        </DialogDescription>
 
         <ol className="flex flex-col gap-3" aria-label="Progress">
           {ROWS.map((row) => {
-            const state: RowState = run.phase === "error" && row.state(reached) === "active" ? "pending" : row.state(reached);
+            const state: RowState =
+              run.phase === "error" && row.state(reached) === "active" ? "pending" : row.state(reached);
             return (
               <li key={row.label} className="flex items-center gap-3 text-sm">
                 <StepIcon state={state} />
                 <span className={cn(state === "pending" && "text-muted-foreground", state === "active" && "font-semibold")}>
                   {row.label}
-                  <span className="sr-only">{state === "done" ? " (done)" : state === "active" ? " (in progress)" : ""}</span>
+                  <span className="sr-only">
+                    {state === "done" ? " (done)" : state === "active" ? " (in progress)" : ""}
+                  </span>
                 </span>
               </li>
             );
@@ -84,7 +91,10 @@ export function AnalyzingDialog({
         </p>
 
         {run.phase === "error" ? (
-          <p role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/40 p-3 text-sm text-destructive">
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-destructive/40 p-3 text-sm text-destructive"
+          >
             <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
             {run.error}
           </p>
@@ -93,9 +103,9 @@ export function AnalyzingDialog({
             The AI already answered, so this analysis counts. We&apos;ll keep the result.
           </p>
         ) : null}
-
-        {run.phase === "error" || canCancel ? (
-        <DialogFooter>
+      </AppDialogBody>
+      {run.phase === "error" || canCancel ? (
+        <AppDialogFooter>
           {run.phase === "error" ? (
             <>
               <Button variant="outline" onClick={onClose}>
@@ -108,10 +118,9 @@ export function AnalyzingDialog({
               {cancelling ? "Cancelling…" : "Cancel"}
             </Button>
           ) : null}
-        </DialogFooter>
-        ) : null}
-      </DialogContent>
-    </Dialog>
+        </AppDialogFooter>
+      ) : null}
+    </AppDialog>
   );
 }
 

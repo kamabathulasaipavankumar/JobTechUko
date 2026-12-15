@@ -17,13 +17,12 @@ import { MatchDelta, matchDeltaText } from "@/components/tailor/match-delta";
 import { ErrorNote } from "@/components/tailor/tailor-action";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
+  AppDialog, AppDialogBody,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
+  AppDialogFooter,
+  AppDialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/components/ui/app-dialog";
 
 const VIA = { headline: "headline", summary: "summary", skills: "skills", elsewhere: "resume" } as const;
 
@@ -120,60 +119,60 @@ export function SaveTailored({
               </>
             )}
           </p>
-          <Button onClick={() => setOpen(true)} disabled={applied === 0 || saving} className="shrink-0" aria-label="Save as new resume">
+          <Button onClick={() => setOpen(true)} disabled={applied === 0 || saving} aria-label="Save as new resume">
             <span className="sm:hidden">Save</span>
             <span className="max-sm:hidden">Save as new resume</span>
           </Button>
         </div>
       </div>
 
-      <Dialog open={open} onOpenChange={(next) => !saving && setOpen(next)}>
-        <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-md data-open:animate-none data-closed:animate-none" showCloseButton={!saving}>
-          <DialogHeader className="shrink-0 pr-8">
-            <DialogTitle>Save as a new resume?</DialogTitle>
-            <DialogDescription>Your base resume stays exactly as it is.</DialogDescription>
-          </DialogHeader>
-          <div data-save-body="" className={`min-h-0 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] [scrollbar-gutter:stable] ${details.length ? "h-72" : ""}`}>
-            <div className="mb-4 flex flex-col gap-1 rounded-xl bg-muted p-3">
-              <span className="text-muted-foreground">New resume name</span>
-              <span className="font-medium">{title}</span>
-              <span className="text-muted-foreground">You can rename it later.</span>
-            </div>
-            <p className="mb-2">
-              <MatchDelta before={baseMatch.score} after={tailoredMatch.score} />
-            </p>
-            <ul className="flex flex-col gap-1.5" aria-label="What changes">
-              {lines.map((line) => (
-                <li key={line} className="flex items-start gap-2">
-                  <CheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-            {details.length > 0 && (
-              <details className="group">
-                <summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">
-                  <span className="group-open:hidden">Show all</span>
-                  <span className="hidden group-open:inline">Show less</span>
-                </summary>
-                <ul className="list-disc space-y-1 pl-5" aria-label="Change details">
-                  {details.map((detail) => <li key={detail}>{detail}</li>)}
-                </ul>
-              </details>
-            )}
-            {error ? <ErrorNote message={error} /> : null}
+      <AppDialog busy={saving} open={open} onOpenChange={(next) => !saving && setOpen(next)}>
+        <AppDialogHeader>
+          <DialogTitle>Save as a new resume?</DialogTitle>
+          <DialogDescription>Your base resume stays exactly as it is.</DialogDescription>
+        </AppDialogHeader>
+        <AppDialogBody data-save-body="" className="gap-2">
+          <div className="mb-4 flex flex-col gap-1 rounded-xl bg-muted p-3">
+            <span className="text-muted-foreground">New resume name</span>
+            <span className="font-medium">{title}</span>
+            <span className="text-muted-foreground">You can rename it later.</span>
           </div>
-          <DialogFooter className="shrink-0">
-            <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>
-              Keep reviewing
-            </Button>
-            <Button onClick={onSave} disabled={saving}>
-              {saving ? <LoaderCircleIcon className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
-              {saving ? "Saving…" : "Save tailored resume"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <p className="mb-2">
+            <MatchDelta before={baseMatch.score} after={tailoredMatch.score} />
+          </p>
+          <ul className="flex flex-col gap-1.5" aria-label="What changes">
+            {lines.map((line) => (
+              <li key={line} className="flex items-start gap-2">
+                <CheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                <span>{line}</span>
+              </li>
+            ))}
+          </ul>
+          {details.length > 0 && (
+            <details className="group">
+              <summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">
+                <span className="group-open:hidden">Show all</span>
+                <span className="hidden group-open:inline">Show less</span>
+              </summary>
+              <ul className="list-disc space-y-1 pl-5" aria-label="Change details">
+                {details.map((detail) => (
+                  <li key={detail}>{detail}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {error ? <ErrorNote message={error} /> : null}
+        </AppDialogBody>
+        <AppDialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)} disabled={saving}>
+            Keep reviewing
+          </Button>
+          <Button onClick={onSave} disabled={saving}>
+            {saving ? <LoaderCircleIcon className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+            {saving ? "Saving…" : "Save tailored resume"}
+          </Button>
+        </AppDialogFooter>
+      </AppDialog>
     </>
   );
 }

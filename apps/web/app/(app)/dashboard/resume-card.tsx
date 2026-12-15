@@ -31,14 +31,13 @@ import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { PlaceholderDownloadDialog } from "@/components/resume/placeholder-download-dialog";
 import { ScaledPage } from "@/components/resume/scaled-page";
 import {
-  AlertDialog,
+  AppDialog, AppDialogBody,
   AlertDialogCancel,
-  AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
+  AppDialogFooter,
+  AppDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/components/ui/app-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -106,28 +105,28 @@ function useCardActions(item: DashboardItem) {
     },
     dialogs: (
       <>
-        <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete “{item.title}”?</AlertDialogTitle>
-              <AlertDialogDescription>
-                The resume and its AI feedback are deleted. You can undo for a few seconds.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  setDeleteOpen(false);
-                  remove(item.id, item.title);
-                }}
-              >
-                Delete
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <AppDialog alert size="sm" open={deleteOpen} onOpenChange={setDeleteOpen}>
+          <AppDialogHeader>
+            <AlertDialogTitle>Delete “{item.title}”?</AlertDialogTitle>
+          </AppDialogHeader>
+          <AppDialogBody>
+            <AlertDialogDescription>
+              The resume and its AI feedback are deleted. You can undo for a few seconds.
+            </AlertDialogDescription>
+          </AppDialogBody>
+          <AppDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                setDeleteOpen(false);
+                remove(item.id, item.title);
+              }}
+            >
+              Delete
+            </Button>
+          </AppDialogFooter>
+        </AppDialog>
         <PlaceholderDownloadDialog
           open={placeholderOpen}
           onOpenChange={setPlaceholderOpen}
