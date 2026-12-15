@@ -230,6 +230,44 @@ test.describe("tailoring", () => {
       await expect(page.getByRole("heading", { level: 2, name: "Added by you" })).toBeHidden();
     });
 
+    await test.step("drafts at 375px: none for Skills only; a draft fills the line and Add waits for its [placeholder]", async () => {
+      const size = page.viewportSize();
+      await page.setViewportSize({ width: 375, height: 800 });
+      const nice = page.getByRole("list", { name: /^Nice to have/ });
+      await nice.getByRole("button", { name: "I know this: Jest" }).click();
+      const dialog = page.getByRole("dialog", { name: "I know Jest" });
+      const drafts = dialog.getByRole("group", { name: /Start from a draft/ });
+      await expect(drafts).toHaveCount(0);
+
+      await dialog.getByLabel("Where did you use it?").selectOption({ label: `Project: ${TAILOR_RESUME.project}` });
+      const chips = drafts.getByRole("button");
+      await expect(chips.first()).toBeVisible();
+      expect(await chips.count()).toBeGreaterThanOrEqual(2);
+      for (const chip of await chips.all()) {
+        expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await expect(chip).toContainText("Jest");
+        await expect(chip).toContainText(TAILOR_RESUME.project);
+      }
+      // Nothing wider than the phone.
+      expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+      const text = (await chips.first().textContent())!;
+      await chips.first().click();
+      const line = dialog.getByLabel("What did you do with it?");
+      await expect(line).toHaveValue(text);
+      await expect(line).toBeFocused();
+      const add = dialog.getByRole("button", { name: "Add Jest" });
+      await expect(add).toBeDisabled();
+      // Typing replaces the selected placeholder.
+      await page.keyboard.type("the event sign-up form");
+      await expect(line).toHaveValue(text.replace(/\[[^\]]+\]/, "the event sign-up form"));
+      await expect(add).toBeEnabled();
+
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+      if (size) await page.setViewportSize(size);
+    });
+
     await test.step("Familiar, Skills only: in its group as \"(basic)\", Added by you, the match goes up, the base is unchanged", async () => {
       await missing.getByRole("button", { name: "I know this: TypeScript" }).click();
       const dialog = page.getByRole("dialog", { name: "I know TypeScript" });
