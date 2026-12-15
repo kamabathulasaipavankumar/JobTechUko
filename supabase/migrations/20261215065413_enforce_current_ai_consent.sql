@@ -1,4 +1,4 @@
--- Keep in sync with CURRENT_CONSENT_VERSION. Only the consent predicate changes.
+-- Keep in sync with CURRENT_CONSENT_VERSION. Save failures still consume safety caps.
 create or replace function public.reserve_usage(
   p_user uuid,
   p_feature public.ai_feature,
@@ -91,7 +91,7 @@ begin
     v_source := 'plan';
   elsif p_feature = 'job_match' then
     -- NEW: no monthly quota; at most hourly_job_matches in the last hour.
-    -- Cancelled calls count (the model may have been called), as in step 3.
+    -- Cancelled calls and failed saves still use the hourly limit.
     select count(*) into v_used
       from public.ai_usage u
      where u.user_id = p_user
@@ -100,7 +100,7 @@ begin
        and u.created_at <= p_now
        and (u.status = 'succeeded'
             or (u.status = 'pending' and u.created_at >= v_fresh)
-            or (u.status = 'refunded' and u.error = 'cancelled'));
+            or (u.status = 'refunded' and u.error in ('cancelled', 'save_failed')));
     if v_used >= v_plan.hourly_job_matches then
       return jsonb_build_object('ok', false, 'reason', 'hourly_limit');
     end if;
@@ -109,16 +109,14 @@ begin
     v_source := 'unmetered'; -- health_check: no feature quota, still capped below
   end if;
 
-  -- 3. Per-user daily safety cap across all features. Calls the user cancelled
-  --    (refunded with error 'cancelled') count here too, so start/cancel loops
-  --    are bounded; they still cost no monthly quota.
+  -- 3. The per-user daily cap includes cancellations and failed saves.
   select count(*) into v_used
     from public.ai_usage u
    where u.user_id = p_user
      and u.period_day = v_day
      and (u.status = 'succeeded'
           or (u.status = 'pending' and u.created_at >= v_fresh)
-          or (u.status = 'refunded' and u.error = 'cancelled'));
+          or (u.status = 'refunded' and u.error in ('cancelled', 'save_failed')));
   if v_used >= v_plan.daily_ai_calls then
     return jsonb_build_object('ok', false, 'reason', 'user_daily_cap');
   end if;
@@ -134,7 +132,9 @@ begin
       from public.ai_usage u
      where u.period_day = v_day
        and u.counts_toward_global
-       and (u.status = 'succeeded' or (u.status = 'pending' and u.created_at >= v_fresh));
+       and (u.status = 'succeeded'
+            or (u.status = 'pending' and u.created_at >= v_fresh)
+            or (u.status = 'refunded' and u.error = 'save_failed'));
     if v_used >= p_global_daily_cap then
       return jsonb_build_object('ok', false, 'reason', 'global_cap');
     end if;

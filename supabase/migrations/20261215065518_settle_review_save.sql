@@ -23,6 +23,7 @@ begin
          settled_at = case when p_saved then settled_at else now() end
    where id = p_id and user_id = p_user and feature = p_feature
      and status = 'succeeded' and not review_closed
+     and created_at > now() - interval '24 hours'
   returning source into v_source;
   if not found then
     return false;

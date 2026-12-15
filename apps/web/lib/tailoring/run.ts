@@ -111,6 +111,7 @@ export async function runJobMatch({
   }
 
   let outcome!: MatchRunResult;
+  let writeFailure: unknown;
   async function saveMatch(extraction: JobExtraction): Promise<MatchRunResult> {
     // Counted (the model answered), but nothing to store or score.
     if (!extraction.isJobDescription) return { ok: false, code: "not_a_jd", error: NOT_A_JD };
@@ -125,6 +126,7 @@ export async function runJobMatch({
       ? await supabase.from("jobs").update(row).eq("id", existing.id).eq("user_id", userId).select("id").single()
       : await supabase.from("jobs").insert({ user_id: userId, ...row }).select("id").single();
     if (saved.error || !saved.data) {
+      writeFailure = saved;
       if (saved.error) console.error("job store failed", dbErrorSummary(saved.error));
       const full = saved.error?.message?.includes("Job limit");
       return {
@@ -148,7 +150,7 @@ export async function runJobMatch({
         const grounded = groundExtraction(result.data, input.description);
         if (grounded.dropped > 0) console.info("job match dropped terms not in the JD", grounded.dropped);
         outcome = await saveMatch(grounded.extraction);
-        if (!outcome.ok && outcome.code !== "not_a_jd") throw new Error("Job save failed");
+        if (!outcome.ok && outcome.code !== "not_a_jd") throw writeFailure;
       },
     });
     return outcome;

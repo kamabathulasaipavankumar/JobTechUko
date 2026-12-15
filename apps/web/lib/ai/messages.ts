@@ -26,6 +26,7 @@ const AI_MESSAGE: Record<string, string> = {
   timeout: "The AI took too long to answer. Nothing was used from your allowance. Please try again.",
   invalid_output: "The AI returned something we couldn't use. Nothing was used from your allowance. Please try again.",
   save_failed: "We couldn’t save the AI result. Nothing was used from your allowance. Please try again.",
+  save_rejected: "We couldn’t save the AI result. Please check the document and try again.",
   cancelled: "Cancelled. Nothing was used from your monthly allowance.",
 };
 

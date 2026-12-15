@@ -116,14 +116,14 @@ export async function runResumeAnalysis({
           createdAt: new Date().toISOString(),
         });
         const supabase = await createClient();
-        const { data, error } = await supabase
+        const write = await supabase
           .from("resumes")
           .update({ analysis, analysis_hash: analysis.hash, analyzed_at: analysis.createdAt })
           .eq("id", id)
           .eq("user_id", userId)
           .select("id")
           .single();
-        if (error || !data) throw new Error("Analysis save failed");
+        if (write.error || !write.data) throw write;
         onStep?.("stored");
       },
     });

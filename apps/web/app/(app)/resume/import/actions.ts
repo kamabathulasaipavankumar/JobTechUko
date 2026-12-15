@@ -3,7 +3,7 @@
 import { ResumeSchema, ResumeTitleSchema, TemplateIdSchema } from "@jobtechuko/shared";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { saveReviewed } from "@/lib/ai/ledger";
+import { rejectReview, saveReviewed } from "@/lib/ai/ledger";
 import { getCurrentUser } from "@/lib/auth";
 import { resumeMetadata } from "@/lib/resume-card";
 import { createClient } from "@/lib/supabase/server";
@@ -27,6 +27,7 @@ export async function createImportedResume(input: unknown): Promise<CreateImport
   const user = await getCurrentUser();
   const parsed = CreateImportedSchema.safeParse(input);
   if (!parsed.success) {
+    await rejectReview(user.id, "import", input);
     return { ok: false, error: "Some details still need fixing. Check the highlighted fields." };
   }
   const { title, templateId, data } = parsed.data;

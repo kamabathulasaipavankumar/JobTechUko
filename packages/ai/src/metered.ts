@@ -1,3 +1,4 @@
+import { isServerSaveFailure } from "./save-failure";
 import type { AiConfig } from "./config";
 import { AiError, QuotaError } from "./errors";
 import { generateStructured, type GenerateResult } from "./generate";
@@ -98,7 +99,7 @@ export async function runMeteredTask<I, O, P = O>({
   });
   if (!reservation.ok) throw new QuotaError(reservation.reason);
 
-  let completed = false;
+  let refundable = true;
   try {
     onProgress?.("reserved");
     const result = await generateStructured({
@@ -138,11 +139,15 @@ export async function runMeteredTask<I, O, P = O>({
       source: reservation.source,
       droppedSuggestions: processed.droppedSuggestions,
     };
+    let rejected: AiError | undefined;
     if (persist) {
       try {
         await persist(output);
       } catch (cause) {
-        throw new AiError("save_failed", "AI result save failed", { cause });
+        if (isServerSaveFailure(cause)) throw new AiError("save_failed", "AI result save failed", { cause });
+        // A client rejection consumes the call. Report it only after completing the charge.
+        rejected = new AiError("save_rejected", "AI result save rejected");
+        refundable = false; // Never turn a rejected save into a refund if completion also throws.
       }
     }
     await ledger.complete(reservation.id, {
@@ -153,10 +158,11 @@ export async function runMeteredTask<I, O, P = O>({
       latencyMs: result.latencyMs,
       droppedSuggestions: processed.droppedSuggestions,
     });
-    completed = true;
+    refundable = false;
+    if (rejected) throw rejected;
     return output;
   } catch (error) {
-    if (!completed) {
+    if (refundable) {
       const code = error instanceof AiError ? error.code : "provider_unavailable";
       try {
         await ledger.refund(reservation.id, code);

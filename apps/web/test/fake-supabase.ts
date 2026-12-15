@@ -5,7 +5,7 @@
  */
 export type Op = [method: string, ...args: unknown[]];
 export type Query = { table: string; ops: Op[] };
-export type Result = { data?: unknown; count?: number; error?: { code: string; message?: string } | null };
+export type Result = { status?: number; data?: unknown; count?: number; error?: { code: string; message?: string } | null };
 
 export function createFakeSupabase() {
   const queries: Query[] = [];
@@ -18,7 +18,7 @@ export function createFakeSupabase() {
         get(_target, prop) {
           if (prop === "then") {
             const next = results.shift() ?? {};
-            const value = { data: next.data ?? null, count: next.count ?? null, error: next.error ?? null };
+            const value = { status: next.status, data: next.data ?? null, count: next.count ?? null, error: next.error ?? null };
             return (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
               Promise.resolve(value).then(resolve, reject);
           }
