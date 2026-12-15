@@ -3,9 +3,6 @@
 import { formatResetDate } from "@jobtechuko/shared";
 import { CircleAlertIcon, InfoIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { TailorProgress } from "./tailor-progress";
-import type { RequestRun } from "./use-tailor-request";
-
 export type TailorUsage = { used: number; limit: number; credits: number; nextReset: string };
 
 export const MATCH_ROWS = [
@@ -19,34 +16,23 @@ export const PROPOSAL_ROWS = [
   { label: "Checking every change against your resume", done: ["checked", "stored"], active: ["answered"] },
 ] as const;
 
-/**
- * "Tailor my resume" (1 tailoring, with what it costs this month), its real
- * progress, or "Review your changes" when proposals for this job already exist.
- */
 export function TailorAction({
+  buttonRef,
   hasProposals,
-  run,
-  canCancel,
   usage,
   disabled,
   onTailor,
-  onCancel,
 }: {
+  buttonRef?: React.Ref<HTMLButtonElement>;
   hasProposals: boolean;
-  run: RequestRun;
-  canCancel: boolean;
   usage: TailorUsage | null;
   disabled: boolean;
   onTailor: () => void;
-  onCancel: () => void;
 }) {
-  if (run.phase === "running") {
-    return <TailorProgress run={run} rows={PROPOSAL_ROWS} hint="Usually 20–40 seconds." canCancel={canCancel} onCancel={onCancel} />;
-  }
   if (hasProposals) {
     return (
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-        <Button onClick={onTailor} disabled={disabled}>
+        <Button ref={buttonRef} onClick={onTailor} disabled={disabled}>
           Review your changes
         </Button>
         <p className="text-sm text-muted-foreground">Already made for this job: no extra cost.</p>
@@ -57,9 +43,8 @@ export function TailorAction({
   const none = usage !== null && left === 0 && usage.credits === 0;
   return (
     <div className="flex flex-col gap-3">
-      {run.phase === "error" ? <ErrorNote message={run.error} /> : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-        <Button onClick={onTailor} disabled={disabled || none} className="sm:self-start">
+        <Button ref={buttonRef} onClick={onTailor} disabled={disabled || none} className="sm:self-start">
           Tailor my resume
         </Button>
         <p className="flex items-start gap-2 text-sm text-muted-foreground">

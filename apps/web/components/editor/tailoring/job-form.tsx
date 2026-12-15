@@ -31,12 +31,14 @@ function validate(input: Input): FieldErrors {
  * swallows the click.
  */
 export function JobForm({
+  buttonRef,
   input,
   checked,
   busy,
   onInput,
   onCheck,
 }: {
+  buttonRef?: React.Ref<HTMLButtonElement>;
   input: Input;
   /** A match exists: the button reads "Check again" and isn't the primary action. */
   checked: boolean;
@@ -119,7 +121,7 @@ export function JobForm({
         />
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-        <Button type="submit" variant={checked ? "outline" : "default"} disabled={busy} className="sm:self-start">
+        <Button ref={buttonRef} type="submit" variant={checked ? "outline" : "default"} disabled={busy} className="sm:self-start">
           {checked ? "Check again" : "Check my match"}
         </Button>
         <p className="text-sm text-muted-foreground">Free: doesn&apos;t use your tailorings.</p>

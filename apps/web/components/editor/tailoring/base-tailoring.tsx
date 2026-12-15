@@ -28,7 +28,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { ScoreRing } from "@/components/editor/analysis/score-ring";
 import { MatchDelta } from "@/components/tailor/match-delta";
 import { MatchResult } from "@/components/tailor/match-result";
-import { ErrorNote, MATCH_ROWS, TailorAction } from "@/components/tailor/tailor-action";
+import { PROPOSAL_ROWS, MATCH_ROWS, TailorAction } from "@/components/tailor/tailor-action";
 import { TailorProgress } from "@/components/tailor/tailor-progress";
 import { useTailorSession } from "@/components/tailor/use-tailor-session";
 import {
@@ -100,6 +100,8 @@ export function BaseTailoring({
   const showJd = jdOpen ?? !match;
   const showLists = listsOpen ?? !ownProposals;
 
+  const checkButton = useRef<HTMLButtonElement>(null);
+  const tailorButton = useRef<HTMLButtonElement>(null);
   const matchHeadingRef = useRef<HTMLHeadingElement>(null);
   const changesHeadingRef = useRef<HTMLHeadingElement>(null);
   // Focus after a request: settled after the commit that renders the heading (see pending-focus.ts),
@@ -278,19 +280,31 @@ export function BaseTailoring({
         open={showJd}
         onToggle={() => setJdOpen(!showJd)}
       >
-        <JobForm input={session.input} checked={Boolean(match)} busy={busy} onInput={t.setInput} onCheck={check} />
+        <JobForm buttonRef={checkButton} input={session.input} checked={Boolean(match)} busy={busy} onInput={t.setInput} onCheck={check} />
       </Fold>
 
-      {matchReq.run.phase === "running" ? (
-        <TailorProgress
-          run={matchReq.run}
-          rows={MATCH_ROWS}
-          hint="Usually 5–15 seconds."
-          canCancel={matchReq.canCancel}
-          onCancel={matchReq.cancel}
-        />
-      ) : null}
-      {matchReq.run.phase === "error" ? <ErrorNote message={matchReq.run.error} /> : null}
+      <TailorProgress
+        title="Checking your match"
+        run={matchReq.run}
+        rows={MATCH_ROWS}
+        hint="Usually 5–15 seconds."
+        canCancel={matchReq.canCancel}
+        onCancel={matchReq.cancel}
+        onClose={matchReq.reset}
+        onRetry={check}
+        opener={checkButton}
+      />
+      <TailorProgress
+        title="Tailoring your resume"
+        run={proposalsReq.run}
+        rows={PROPOSAL_ROWS}
+        hint="Usually 20–40 seconds."
+        canCancel={proposalsReq.canCancel}
+        onCancel={proposalsReq.cancel}
+        onClose={proposalsReq.reset}
+        onRetry={tailor}
+        opener={tailorButton}
+      />
 
       {match && shown && matchReq.run.phase !== "running" ? (
         <>
@@ -393,12 +407,10 @@ export function BaseTailoring({
           ) : (
             <TailorAction
               hasProposals={false}
-              run={proposalsReq.run}
-              canCancel={proposalsReq.canCancel}
+              buttonRef={tailorButton}
               usage={context.usage}
               disabled={busy}
               onTailor={tailor}
-              onCancel={proposalsReq.cancel}
             />
           )}
         </>
