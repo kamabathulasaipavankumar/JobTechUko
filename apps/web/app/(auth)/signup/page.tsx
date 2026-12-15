@@ -2,6 +2,7 @@ import { landingChoiceQuery, parseLandingChoice, type LandingChoice } from "@job
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SignUpForm } from "@/components/auth/signup-form";
 import {
   Card,
@@ -40,7 +41,8 @@ export default function SignUpPage(props: PageProps<"/signup">) {
         </Suspense>
       </CardHeader>
       <CardContent>
-        <Suspense fallback={<SignUpForm />}>
+        {/* Mount the interactive form only once, after the landing choice resolves. */}
+        <Suspense fallback={<Skeleton className="h-96 w-full" aria-hidden />}>
           <SignUpFormWithChoice searchParams={props.searchParams} />
         </Suspense>
       </CardContent>
