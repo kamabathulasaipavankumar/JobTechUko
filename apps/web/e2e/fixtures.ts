@@ -181,10 +181,33 @@ export async function newResume(page: Page) {
   await trigger.click();
   // "New resume" is a menu; the empty state's button creates at once.
   if ((await trigger.getAttribute("aria-haspopup")) === "menu") {
-    await page.getByRole("menuitem", { name: "Create blank" }).click();
+    await (await expandedMenu(trigger)).getByRole("menuitem", { name: "Create blank" }).click();
   }
   // createResume reports a failure (e.g. the resume limit) as an error toast.
   await navigateOrFail(page, /\/resume\/[0-9a-f-]{36}/, errorToast(page), "Create blank");
+}
+
+/** Base UI portals menus outside their triggers. Follow the specific trigger
+ * even if another menu with identical action labels is still exiting. */
+async function expandedMenu(trigger: Locator) {
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(trigger).toHaveAttribute("aria-controls", /\S+/);
+  const id = await trigger.getAttribute("aria-controls");
+  if (!id) throw new Error("Expanded menu lost its aria-controls target");
+  const page = trigger.page();
+  const menu = page.getByRole("menu").and(page.locator(`[id=${JSON.stringify(id)}]`));
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+async function openMenu(trigger: Locator) {
+  await trigger.click();
+  return expandedMenu(trigger);
+}
+
+export async function chooseMenuItem(trigger: Locator, name: string | RegExp) {
+  const menu = await openMenu(trigger);
+  await menu.getByRole("menuitem", { name }).click();
 }
 
 /** The dashboard's ⋯ menu of one resume (exact title: "Resume" never matches "Resume (2)"). */
@@ -236,8 +259,7 @@ export async function openTemplates(page: Page) {
   const button = page.getByRole("button", { name: /^Templates/ }).locator("visible=true");
   if (await button.count()) await button.click();
   else {
-    await page.getByRole("button", { name: "More actions" }).click();
-    await page.getByRole("menuitem", { name: "Templates & settings" }).click();
+    await chooseMenuItem(page.getByRole("button", { name: "More actions" }), "Templates & settings");
   }
   await expect(designPanel(page)).toBeVisible();
 }
@@ -315,8 +337,7 @@ export async function downloadPdfFromEditor(page: Page) {
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     (async () => {
-      await page.getByRole("button", { name: "Download" }).click();
-      await page.getByRole("menuitem", { name: "PDF" }).click();
+      await chooseMenuItem(page.getByRole("button", { name: "Download" }), "PDF");
     })(),
   ]);
   return download;
@@ -352,8 +373,7 @@ export async function deleteAllResumes(browser: Browser) {
       const menu = cardMenu(page, /^More actions for /).first();
       // isVisible() doesn't wait: wait (briefly) for a card to stream in.
       if (!(await menu.waitFor({ timeout: 5_000 }).then(() => true, () => false))) break;
-      await menu.click();
-      await page.getByRole("menuitem", { name: "Delete" }).click();
+      await chooseMenuItem(menu, "Delete");
       await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
       await expect(page.getByRole("alertdialog")).toBeHidden();
       deleted += 1;

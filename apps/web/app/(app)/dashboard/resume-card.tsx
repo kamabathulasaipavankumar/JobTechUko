@@ -161,7 +161,9 @@ function CardMenu({ title, busy, handlers }: { title: string; busy: boolean; han
       >
         <EllipsisIcon aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-56">
+      {/* An exiting portal can survive a dashboard round trip. Remove its actions
+          from the accessibility tree as soon as the menu closes. */}
+      <DropdownMenuContent align="end" className="min-w-56 data-closed:hidden">
         <DropdownMenuItem onClick={handlers.onDuplicate}>
           <CopyIcon aria-hidden />
           Duplicate

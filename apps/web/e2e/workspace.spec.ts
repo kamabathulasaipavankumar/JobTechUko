@@ -2,6 +2,7 @@ import {
   chooseTemplate,
   deleteAllResumes,
   expect,
+  chooseMenuItem,
   field,
   hasCredentials,
   login,
@@ -184,8 +185,7 @@ test.describe("editor workspace", () => {
 
     await test.step("Report a bug is in the More menu (no side tab on phones); Cancel sends nothing", async () => {
       await expect(page.getByRole("button", { name: "Report a bug" })).toBeHidden();
-      await page.getByRole("button", { name: "More actions" }).click();
-      await page.getByRole("menuitem", { name: "Report a bug" }).click();
+      await chooseMenuItem(page.getByRole("button", { name: "More actions" }), "Report a bug");
       const dialog = page.getByRole("dialog", { name: "Report a bug" });
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Cancel" }).click();

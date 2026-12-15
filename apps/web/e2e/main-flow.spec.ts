@@ -3,6 +3,7 @@ import {
   credentials,
   downloadedPdfText,
   expect,
+  chooseMenuItem,
   expectNotFound,
   expectStreamedNotFound,
   field,
@@ -294,8 +295,7 @@ test.describe("signed-in main flow", () => {
 
     await test.step("rename on the dashboard (inline)", async () => {
       await page.goto("/dashboard");
-      await cardMenu(page, "Untitled resume").first().click();
-      await page.getByRole("menuitem", { name: "Rename" }).click();
+      await chooseMenuItem(cardMenu(page, "Untitled resume").first(), "Rename");
       const input = page.getByRole("textbox", { name: "Resume title" });
       await input.fill(title);
       await input.press("Enter");
@@ -304,10 +304,9 @@ test.describe("signed-in main flow", () => {
     });
 
     await test.step("download the PDF from the dashboard menu", async () => {
-      await cardMenu(page, title).click();
       const [download] = await Promise.all([
         page.waitForEvent("download"),
-        page.getByRole("menuitem", { name: "Download PDF" }).click(),
+        chooseMenuItem(cardMenu(page, title), "Download PDF"),
       ]);
       expect(download.suggestedFilename()).toBe("Priya_Sharma_Resume.pdf");
       const { text } = await downloadedPdfText(download, test.info().outputPath("dashboard.pdf"));
@@ -315,16 +314,15 @@ test.describe("signed-in main flow", () => {
     });
 
     await test.step("duplicate", async () => {
-      await cardMenu(page, title).click();
-      await page.getByRole("menuitem", { name: "Duplicate" }).click();
+      await chooseMenuItem(cardMenu(page, title), "Duplicate");
       await expect(page.getByRole("link", { name: `Copy of ${title}`, exact: true })).toBeVisible();
     });
 
     await test.step("delete both", async () => {
       for (const name of [`Copy of ${title}`, title]) {
-        await cardMenu(page, name).click();
-        await page.getByRole("menuitem", { name: "Delete" }).click();
+        await chooseMenuItem(cardMenu(page, name), "Delete");
         await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+        await expect(page.getByRole("alertdialog")).toBeHidden();
         await expect(page.getByRole("link", { name, exact: true })).toBeHidden();
       }
     });
