@@ -71,6 +71,25 @@ describe("reserve_usage: quotas", () => {
     expect(await reserve(user.id, "tailoring", at)).toMatchObject({ ok: false, reason: "user_daily_cap" });
   });
 
+  it.each(["import", "analysis", "tailoring", "job_match"] as const)(
+    "%s requires the exact current consent version before reserving",
+    async (feature) => {
+      const user = await createUser({ consent: false });
+      const at = "2031-02-15T06:00:00Z";
+      for (const version of ["2026-12-03", "2099-01-01"]) {
+        const { error } = await user.client.rpc("record_consent", { p_version: version });
+        expect(error).toBeNull();
+        expect(await reserve(user.id, feature, at)).toEqual({ ok: false, reason: "consent_required" });
+      }
+      const rows = await admin.from("ai_usage").select("id").eq("user_id", user.id);
+      expect(rows.error).toBeNull();
+      expect(rows.data).toEqual([]);
+      const { error } = await user.client.rpc("record_consent", { p_version: CONSENT });
+      expect(error).toBeNull();
+      expect(await reserve(user.id, feature, at)).toMatchObject({ ok: true });
+    },
+  );
+
   it("requires consent", async () => {
     const user = await createUser({ consent: false });
     expect(await reserve(user.id, "health_check", "2031-02-14T06:00:00Z")).toEqual({

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@jobtechuko/shared";
+import { CURRENT_CONSENT_VERSION, type Database } from "@jobtechuko/shared";
 
 /**
  * Connection details for the LOCAL Supabase stack. CI sets them as env vars;
@@ -39,7 +39,7 @@ const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
 /** Service-role client (the secret key): what the app's lib/supabase/admin.ts uses. */
 export const admin: SupabaseClient<Database> = createClient<Database>(stack.url, stack.secretKey, noSession);
 
-export const CONSENT = "2026-12-03";
+export const CONSENT = CURRENT_CONSENT_VERSION;
 
 export type TestUser = { id: string; email: string; client: SupabaseClient<Database> };
 
