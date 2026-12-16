@@ -97,7 +97,7 @@ describe("fake import: a project's organization line", () => {
     const draft = fakeResumeImport(text);
     expect(draft.projects?.[0]).toMatchObject({ name: "AOTM OCR", organization: "Ninestars" });
     expect(draft.projects?.[0]?.description ?? null).toBeNull();
-    expect(resumeImportTask.version).toBe(3);
+    expect(resumeImportTask.version).toBe(4);
     expect(resumeImportTask.instructions).toContain("never in its description");
   });
 });

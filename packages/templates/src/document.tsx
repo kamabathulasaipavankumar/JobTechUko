@@ -426,7 +426,11 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
           target: targetKey({ section: "education", itemId: edu.id }),
           title: titled(educationTitle(edu), edu.institution),
           date: importedDate(resume, edu) ?? formatDateRange(edu.dates, spec.dateFormat),
-          details: join(edu.boardOrUniversity, formatScore(edu.score)) || undefined,
+          details: join(
+            edu.boardOrUniversity?.trim().toLowerCase() === edu.institution.trim().toLowerCase()
+              ? undefined : edu.boardOrUniversity,
+            formatScore(edu.score),
+          ) || undefined,
           bullets: { target: targetKey({ section: "education", itemId: edu.id, field: "highlights" }), items: edu.highlights },
         })),
       );

@@ -5,7 +5,7 @@ import { renderResumePdf } from "@jobtechuko/templates/pdf";
 import { renderToStaticMarkup } from "react-dom/server";
 import { extractText } from "unpdf";
 import { expect, it, vi } from "vitest";
-import { fidelityPdf } from "@/test/fixtures/import/fixtures";
+import { fidelityPdf, oneColumnPdf } from "@/test/fixtures/import/fixtures";
 import { extractResumeText } from "@/lib/import/extract";
 
 vi.mock("server-only", () => ({}));
@@ -30,5 +30,38 @@ it("keeps the synthetic PDF's headline, phone, dates and bullet through fake AI,
     expect(sourceText).toContain(literal);
     expect(html).toContain(literal);
     expect(output.text.replace(/\s+/g, " ")).toContain(literal);
+  }
+});
+
+it("restores complete qualifications and locations and prints each institution once in HTML and PDF", async () => {
+  const fixture = oneColumnPdf(`Sample Student
+Bengaluru, India | sample@example.com
+Education
+Master of Computer Applications (MCA) — Example Institute
+B.Sc. (Mathematics and Computer Science) — Example College
+Example University
+Experience
+Example Labs | Bengaluru, India`);
+  const sourceText = normalizeExtractedText((await extractResumeText(fixture)).text);
+  // Simulate the incomplete fields returned by a provider, including a repeated board.
+  const { resume } = finishImport({
+    personal: { fullName: "Sample Student", city: "Bengaluru" },
+    education: [
+      { degree: "Master of Computer Applications", institution: "Example Institute", boardOrUniversity: "Example Institute" },
+      { degree: "B.Sc.", fieldOfStudy: "Mathematics and Computer Science", institution: "Example College", boardOrUniversity: "Example University" },
+    ],
+    experience: [{ organization: "Example Labs", location: "Bengaluru" }],
+  }, { sourceText, values: {}, truncated: false, newId: () => crypto.randomUUID() });
+  expect(resume.personal.city).toBe("Bengaluru, India");
+  expect(resume.experience[0]!.location).toBe("Bengaluru, India");
+  const html = renderToStaticMarkup(<ResumeTemplate resume={resume} embedded />);
+  const pdf = await renderResumePdf(resume);
+  const output = await extractText(new Uint8Array(pdf), { mergePages: true });
+  for (const text of [html, output.text.replace(/\s+/g, " ")]) {
+    expect(text).toContain("Master of Computer Applications (MCA)");
+    expect(text).toContain("B.Sc. (Mathematics and Computer Science)");
+    expect(text.match(/Example Institute/g)).toHaveLength(1);
+    expect(text.match(/Example University/g)).toHaveLength(1);
+    expect(text.match(/Bengaluru, India/g)).toHaveLength(2);
   }
 });

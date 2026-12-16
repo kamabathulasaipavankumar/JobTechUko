@@ -116,3 +116,30 @@ describe("source fidelity", () => {
     expect(ResumeSchema.safeParse(result.resume).success).toBe(false);
   });
 });
+
+describe("qualification and location boundaries", () => {
+  it("restores parentheses even when the draft joined the degree with a comma", () => {
+    const { resume } = run({ education: [{ degree: "B.Sc., Mathematics and Computer Science", institution: "Demo College" }] },
+      "Demo College | B.Sc. (Mathematics and Computer Science)");
+    expect(resume.education[0]!.degree).toBe("B.Sc. (Mathematics and Computer Science)");
+  });
+
+  it("keeps dates outside the qualification and flags competing subjects", () => {
+    const input = { education: [{ degree: "B.Sc.", institution: "Demo College" }] };
+    expect(run(input, "Demo College | B.Sc. (2020 – 2023)").resume.education[0]!.degree).toBe("B.Sc.");
+    const ambiguous = run(input, "Demo College | B.Sc. (Physics)\nOther College | B.Sc. (Chemistry)");
+    expect(ambiguous.warnings.map(w => w.id)).toContain("wording-education");
+    expect(ambiguous.resume.education[0]!.degree).toBe("B.Sc.");
+  });
+
+  it("keeps the country after the state and never borrows it from a job", () => {
+    const input = { personal: { city: "Bengaluru", state: "Karnataka" } };
+    const result = run(input, "Demo Student | Bengaluru, Karnataka, India student@example.com");
+    expect(result.resume.personal.state).toBe("Karnataka, India");
+    const job = run({ personal: { city: "Bengaluru" } }, "Bengaluru\nExperience\nDemo Labs | Bengaluru, India");
+    expect(job.resume.personal.city).toBe("Bengaluru");
+    const conflict = run({ personal: { city: "Portland" } }, "Portland, Maine | Portland, Oregon");
+    expect(conflict.resume.personal.city).toBe("Portland");
+    expect(conflict.warnings.map(w => w.id)).toContain("wording-personal");
+  });
+});
