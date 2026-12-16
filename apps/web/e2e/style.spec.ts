@@ -17,6 +17,9 @@ import {
   test,
   waitForSaved,
   newResume,
+  openSection,
+  seedTailorResume,
+  TAILOR_RESUME,
 } from "./fixtures";
 
 /**
@@ -182,6 +185,92 @@ test.describe("style settings", () => {
         await panel.getByRole("button", { name: "Fit to one page" }).click();
         await expect(panel.getByRole("status").filter({ hasText: /fits on one page|Too much content/ })).toBeVisible();
       }
+    });
+  });
+
+  test("advanced layout: preview, autosave, reload and PDF", async ({ page }) => {
+    const sheet = designPanel(page);
+    const advanced = () => sheet.getByRole("region", { name: "Advanced layout" });
+    /** A choice in one Advanced layout group (labels like "Right-aligned" repeat across groups). */
+    const choice = (group: string, label: string) =>
+      advanced().getByRole("group", { name: group, exact: true }).locator("label").filter({ hasText: new RegExp(`^${label}$`) });
+    const radio = (group: string, label: string) =>
+      advanced().getByRole("group", { name: group, exact: true }).getByRole("radio", { name: label, exact: true });
+    const openAdvanced = async () => {
+      await openTemplates(page);
+      await sheet.getByRole("tab", { name: "Style" }).click();
+      const toggle = sheet.getByRole("button", { name: "Advanced layout" });
+      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+    };
+
+    await test.step("create a resume with a phone, skills and a project tech stack", async () => {
+      await login(page);
+      await skipTourIfShown(page);
+      await seedTailorResume(page);
+      await openSection(page, "Basics");
+      await field(page, "Phone").fill("9876543210");
+      await field(page, "Phone").blur();
+      await openSection(page, "Projects");
+      await page.getByRole("button", { name: "Add technology" }).click();
+      await field(page, "Technology 1").fill("Supabase");
+      await field(page, "Technology 1").blur();
+      await waitForSaved(page);
+    });
+
+    const preview = () => previewPage(page).first();
+    const skillsTitle = () => preview().locator('[data-target="skills"] h3').first();
+
+    await test.step("defaults: uppercase titles, labelled skills, tech on its own line, bar between contacts", async () => {
+      await expect(skillsTitle()).toHaveText("SKILLS");
+      await expect(preview()).toContainText("Tech: Supabase");
+      await expect(preview()).toContainText("|");
+    });
+
+    await test.step("change the options: the preview follows at once", async () => {
+      await openAdvanced();
+      await choice("Between contact details", "· Dot").click();
+      await choice("Letters", "Title Case").click();
+      await advanced().getByLabel("Title for Skills").fill("Technical Skills");
+      await advanced().getByLabel("Title for Skills").blur();
+      await choice("Project tech stack", "After the name").click();
+      await choice("Skills", "One list").click();
+      await closeTemplates(page);
+
+      await expect(skillsTitle()).toHaveText("Technical Skills");
+      await expect(skillsTitle()).toHaveCSS("text-transform", "none");
+      await expect(preview()).not.toContainText("Tech: Supabase");
+      await expect(preview()).toContainText(`${TAILOR_RESUME.project} | Supabase`);
+      await expect(preview()).not.toContainText("Technical:");
+      await expect(preview()).toContainText(TAILOR_RESUME.skills.join(", "));
+      await expect(preview()).toContainText("·");
+      await waitForSaved(page);
+    });
+
+    await test.step("after a reload the options are still chosen", async () => {
+      await page.reload();
+      await expect(skillsTitle()).toHaveText("Technical Skills");
+      await openAdvanced();
+      await expect(radio("Between contact details", "· Dot")).toBeChecked();
+      await expect(radio("Letters", "Title Case")).toBeChecked();
+      await expect(radio("Project tech stack", "After the name")).toBeChecked();
+      await expect(radio("Skills", "One list")).toBeChecked();
+      await expect(advanced().getByLabel("Title for Skills")).toHaveValue("Technical Skills");
+      await closeTemplates(page);
+    });
+
+    await test.step("the PDF has the same layout, as real text", async () => {
+      const download = await downloadPdfFromEditor(page);
+      const path = test.info().outputPath("layout.pdf");
+      await download.saveAs(path);
+      const { text } = await extractText(new Uint8Array(await readFile(path)), { mergePages: true });
+      const flat = text.replace(/\s+/g, " ");
+      expect(flat).toContain("Technical Skills");
+      expect(flat).not.toContain("SKILLS");
+      expect(flat).toContain(`${TAILOR_RESUME.project} | Supabase`);
+      expect(flat).not.toContain("Tech: Supabase");
+      expect(flat).toContain(TAILOR_RESUME.skills.join(", "));
+      expect(flat).not.toContain("Technical:");
+      expect(flat).toContain("·");
     });
   });
 });

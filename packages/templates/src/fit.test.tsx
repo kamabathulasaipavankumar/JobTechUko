@@ -49,10 +49,11 @@ describe("fitCandidates", () => {
   });
 });
 
+// Each case renders PDFs with react-pdf: slow under a full parallel `pnpm test`, hence 30 s like the other react-pdf tests.
 describe("fitToOnePage", () => {
   it("already one page: nothing to do", async () => {
     expect(await fitToOnePage(getTemplateSpec("classic"), undefined, fitsBy(onePageResume))).toEqual({ kind: "already" });
-  });
+  }, 30_000);
 
   it("fits a resume that just spills onto page 2, changing style only, as little as possible", async () => {
     const r = await justOverOnePage();
@@ -65,9 +66,9 @@ describe("fitToOnePage", () => {
     const list = fitCandidates(getResumeSpec(r), undefined);
     const at = list.findIndex((s) => JSON.stringify(s) === JSON.stringify(result.style));
     if (at > 0) expect(await pages(withStyle(r, list[at - 1]))).toBe(2);
-  });
+  }, 30_000);
 
   it("can't fit: changes nothing and says so", async () => {
     expect(await fitToOnePage(getTemplateSpec("classic"), undefined, fitsBy(threePageResume))).toEqual({ kind: "too-long" });
-  });
+  }, 30_000);
 });
