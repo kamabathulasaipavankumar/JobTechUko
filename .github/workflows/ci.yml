@@ -86,33 +86,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Safety net: make sure no stack (or leftover container) from anything else
-      # holds the local ports (db 54322) before starting ours. Never fails.
-      - name: Stop any running local Supabase
-        run: pnpm exec supabase stop --no-backup || true
-
-      # Throwaway local stack in Docker with every migration applied. Its keys are
-      # the well-known local development keys, so this job needs no secrets.
       - name: Start local Supabase
-        id: supabase_start
-        run: pnpm exec supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta
-
-      # Only when the start failed: what holds the Postgres ports, every container,
-      # and the database container's own log (a migration error shows up there).
-      - name: Diagnose a failed start
-        if: failure() && steps.supabase_start.outcome == 'failure'
-        run: |
-          echo "::group::docker ps -a"
-          docker ps -a
-          echo "::endgroup::"
-          echo "::group::listening on 5432x"
-          sudo ss -ltnp | grep 5432 || echo "nothing listening on 5432x"
-          echo "::endgroup::"
-          for name in $(docker ps -a --format '{{.Names}}' | grep '^supabase_db_' || true); do
-            echo "::group::docker logs $name (last 200 lines)"
-            docker logs --tail 200 "$name" 2>&1
-            echo "::endgroup::"
-          done
+        env:
+          CI_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash scripts/start-ci-supabase.sh
 
       # Quotas, concurrency, refunds, India-time resets and permissions (packages/db-tests).
       - name: Database tests
@@ -144,15 +121,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Stop any running local Supabase
-        run: pnpm exec supabase stop --no-backup || true
-
-      # Throwaway local stack with every migration applied (as in the db job).
-      # Auth (GoTrue), PostgREST and the gateway are what the app needs. Its
-      # auth rate limits are raised in supabase/config.jsonc (local stack only):
-      # every test logs in from the same IP.
       - name: Start local Supabase
-        run: pnpm exec supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta
+        env:
+          CI_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash scripts/start-ci-supabase.sh
 
       # A fresh confirmed user on the internal plan, plus apps/web/.env.local and
       # .env.test.local pointing at the local stack. No secrets: the local stack's
