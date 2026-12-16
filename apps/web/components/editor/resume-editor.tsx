@@ -661,17 +661,17 @@ export function ResumeEditor({
                       <p className="text-sm text-muted-foreground">{SECTION_INTRO[section]}</p>
                     </div>
                     <SectionForms initialData={initialData} handlers={handlers} wrap={formPanel} />
-                    <nav aria-label="Section steps" className="grid grid-cols-2 gap-3 border-t pt-4 max-md:scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))] max-md:[&>button]:scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))]">
+                    <nav aria-label="Section steps" className="grid grid-cols-2 items-center gap-2 border-t pt-3 max-md:scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))] max-md:[&>button]:scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))]">
                       {prevSection && (
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto min-h-14 min-w-0 justify-start gap-2 rounded-xl bg-card px-3 py-2 text-left whitespace-normal shadow-xs sm:h-auto"
+                          className="h-auto min-h-11 min-w-0 justify-self-start gap-1.5 bg-card px-2 py-1.5 text-sm whitespace-normal sm:h-auto sm:min-h-9 sm:px-2"
                           onClick={() => selectSection(prevSection.key)}
                         >
                           <ArrowLeftIcon aria-hidden className="size-4 text-muted-foreground" />
-                          <span className="min-w-0 font-semibold leading-snug [overflow-wrap:anywhere]">
-                            <span className="block text-xs font-medium text-muted-foreground">Previous</span>
+                          <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">
+                            <span className="sr-only">Previous </span>
                             {prevSection.label}
                           </span>
                         </Button>
@@ -679,11 +679,11 @@ export function ResumeEditor({
                       {nextSection && (
                         <Button
                           type="button"
-                          className="col-start-2 h-auto min-h-14 min-w-0 justify-end gap-2 rounded-xl px-3 py-2 text-right whitespace-normal sm:h-auto"
+                          className="col-start-2 h-auto min-h-11 min-w-0 justify-self-end gap-1.5 px-2 py-1.5 text-sm whitespace-normal sm:h-auto sm:min-h-9 sm:px-2"
                           onClick={() => selectSection(nextSection.key)}
                         >
-                          <span className="min-w-0 font-semibold leading-snug [overflow-wrap:anywhere]">
-                            <span className="block text-xs font-medium">Next</span>
+                          <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">
+                            <span className="sr-only">Next </span>
                             {nextSection.label}
                           </span>
                           <ArrowRightIcon aria-hidden className="size-4" />
