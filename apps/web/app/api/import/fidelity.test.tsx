@@ -10,6 +10,7 @@ import { extractResumeText } from "@/lib/import/extract";
 
 vi.mock("server-only", () => ({}));
 
+// Both render PDFs with react-pdf: ~1 s alone, over 5 s under a full parallel `pnpm test`.
 it("keeps the synthetic PDF's headline, phone, dates and bullet through fake AI, review, reload, HTML and PDF", async () => {
   const sourceText = normalizeExtractedText((await extractResumeText(fidelityPdf())).text);
   const { text, values } = redactContacts(sourceText);
@@ -31,7 +32,7 @@ it("keeps the synthetic PDF's headline, phone, dates and bullet through fake AI,
     expect(html).toContain(literal);
     expect(output.text.replace(/\s+/g, " ")).toContain(literal);
   }
-});
+}, 30_000);
 
 it("restores complete qualifications and locations and prints each institution once in HTML and PDF", async () => {
   const fixture = oneColumnPdf(`Sample Student
@@ -64,4 +65,4 @@ Example Labs | Bengaluru, India`);
     expect(text.match(/Example University/g)).toHaveLength(1);
     expect(text.match(/Bengaluru, India/g)).toHaveLength(2);
   }
-});
+}, 30_000);

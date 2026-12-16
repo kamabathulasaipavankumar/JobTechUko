@@ -86,8 +86,9 @@ const THUMB_ITEMS: Readonly<Record<Exclude<SectionKey, "summary">, number>> = Ob
  */
 export function thumbResume(resume: Resume): Resume {
   const bullets = (list: readonly string[]) => list.slice(0, 2).map((b) => clip(b, 160)!);
-  const { font: _font, ...style } = resume.meta.style ?? {};
+  const { font: _font, originalLayout: _original, ...style } = resume.meta.style ?? {};
   void _font;
+  void _original;
   const thumb: Resume = {
     ...resume,
     summary: clip(resume.summary, 300),

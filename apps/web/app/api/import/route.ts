@@ -18,6 +18,7 @@ import { isSameOrigin } from "@/lib/http";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
 import { runAi } from "@/lib/ai/run";
 import { IMPORT_ERROR_MESSAGE, IMPORT_ERROR_STATUS, ImportFileError } from "@/lib/import/errors";
+import type { Detection } from "@/lib/import/layout";
 import { extractResumeText } from "@/lib/import/extract";
 import { createClient } from "@/lib/supabase/server";
 
@@ -96,9 +97,11 @@ export async function POST(request: Request) {
 
   // Text, checked before any quota is reserved.
   let sourceText: string;
+  let layout: Detection | undefined;
   if (input.kind === "file") {
     try {
       const extracted = await extractResumeText(input.bytes);
+      layout = extracted.layout;
       sourceText = normalizeExtractedText(extracted.text);
       if (looksScanned(sourceText, extracted.pages)) return fail(extracted.kind === "pdf" ? "scanned" : "no_text");
     } catch (error) {
@@ -121,7 +124,16 @@ export async function POST(request: Request) {
         return { data: done, droppedSuggestions: done.dropped };
       },
     });
-    return reply({ ok: true, usageId: result.usageId, ...result.data });
+    const { resume } = result.data;
+    const profile = layout && "profile" in layout ? layout.profile : undefined;
+    return reply({
+      ok: true, usageId: result.usageId, ...result.data,
+      resume: profile ? {
+        ...resume,
+        meta: { ...resume.meta, style: { ...resume.meta.style, originalLayout: profile } },
+      } : resume,
+      layoutSkipReason: layout && "reason" in layout ? layout.reason : undefined,
+    });
   } catch (error) {
     console.error("import: AI failed", aiErrorCode(error), aiErrorAttempts(error));
     if (aiErrorCode(error) === "quota:consent_required") {
