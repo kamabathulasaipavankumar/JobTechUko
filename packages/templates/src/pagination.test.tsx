@@ -250,8 +250,17 @@ describe.each(TEMPLATE_IDS)("%s template: multi-page PDF", (id) => {
     // Break before the Projects heading's block.
     const projectsAt = html.indexOf(">Projects</h3>");
     const projectsBlock = htmlBlocks(r).filter((x) => x.at < projectsAt).at(-1)!.index;
-    const pages = await pdfPages(await renderResumePdf(r, { breaks: [projectsBlock] }));
-    expect(pages).toHaveLength(2);
+    const breaks = [projectsBlock];
+    const preview = renderToStaticMarkup(<ResumeTemplate resume={r} embedded breaks={breaks} />);
+    const articles = preview.match(/<article\b[^>]*>.*?<\/article>/gs) ?? [];
+    expect(articles).toHaveLength(2);
+    const pages = await pdfPages(await renderResumePdf(r, { breaks }));
+    expect(pages).toHaveLength(articles.length);
+    articles.forEach((article, index) => {
+      const firstLine = article.match(/<(?:p|h3)\b[^>]*>([^<]+)/)?.[1];
+      expect(firstLine).toBeTruthy();
+      expect(pages[index]![0]!.text.toLowerCase()).toBe(firstLine?.toLowerCase());
+    });
     expect(pages[1]![0]!.text).toBe(spec.heading.case === "upper" ? "PROJECTS" : "Projects");
     expect(pageOf(pages, r.experience.at(-1)!.bullets.at(-1)!.slice(0, 40))).toBe(0);
   });
