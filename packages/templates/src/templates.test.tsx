@@ -1,8 +1,8 @@
-import { ResumeSchema, SECTION_TITLE, orderedSections, sampleResume, type Resume } from "@jobtechuko/shared";
+import { templateSectionOrder, ResumeSchema, SECTION_TITLE, orderedSections, sampleResume, type Resume } from "@jobtechuko/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { extractLinks, extractText, getDocumentProxy } from "unpdf";
 import { beforeAll, describe, expect, it } from "vitest";
-import { ResumeTemplate, TEMPLATES, TEMPLATE_IDS, getTemplatePaper, getTemplateSpec } from "./index";
+import { getResumeFont, ResumeTemplate, TEMPLATES, TEMPLATE_IDS, getTemplatePaper, getTemplateSpec } from "./index";
 import { renderResumePdf } from "./pdf";
 
 const resume = ResumeSchema.parse(sampleResume);
@@ -20,7 +20,7 @@ const htmlText = (html: string) =>
 function expectedSequence(r: Resume): string[] {
   const out = [r.personal.fullName];
   for (const key of orderedSections(r)) {
-    out.push(SECTION_TITLE[key]);
+    out.push(getTemplateSpec(r.meta.templateId).titles?.[key] ?? SECTION_TITLE[key]);
     if (key === "education") out.push(...r.education.map((e) => e.institution));
     if (key === "experience") out.push(...r.experience.map((e) => e.role));
     if (key === "projects") out.push(...r.projects.map((p) => p.name));
@@ -70,7 +70,7 @@ describe.each(TEMPLATE_IDS)("%s template (HTML)", (id) => {
       meta: { ...r.meta, sectionOrder: ["projects", "summary", "education", "projects", "skills", "experience"] },
     };
     const html = renderToStaticMarkup(<ResumeTemplate resume={custom} />);
-    expect(headings(html, "h2")).toEqual(["Projects", "Education", "Skills", "Experience"]);
+    expect(headings(html, "h2")).toEqual(["Projects", "Education", getTemplateSpec(id).titles?.skills ?? "Skills", getTemplateSpec(id).titles?.experience ?? "Experience"]);
     expect(html).toContain(`data-template="${id}"`);
   });
 
@@ -165,6 +165,7 @@ describe.each(TEMPLATE_IDS)("%s template (HTML)", (id) => {
 
 describe.each(TEMPLATE_IDS)("%s template (PDF)", (id) => {
   const r = withTemplate(resume, id);
+  r.meta.sectionOrder = templateSectionOrder(id);
   let pdf: Uint8Array;
   let text: string;
 
@@ -174,7 +175,7 @@ describe.each(TEMPLATE_IDS)("%s template (PDF)", (id) => {
     text = squash((await extractText(pdf.slice(), { mergePages: true })).text);
   }, 30_000);
 
-  it("is a one-page A4 PDF with embedded Plus Jakarta Sans", async () => {
+  it("is a one-page A4 PDF with its own embedded font", async () => {
     expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe("%PDF-");
     const doc = await getDocumentProxy(pdf.slice());
     expect(doc.numPages).toBe(1);
@@ -183,13 +184,13 @@ describe.each(TEMPLATE_IDS)("%s template (PDF)", (id) => {
     expect(height).toBeCloseTo(841.89, 1);
     const raw = new TextDecoder("latin1").decode(pdf);
     expect(raw).toContain("/FontFile2"); // embedded TrueType program
-    expect(raw).toMatch(/PlusJakartaSans/);
+    expect(raw).toContain(getResumeFont(getTemplateSpec(id).font.family).faces[0]!.file.split("-")[0]!);
   });
 
   it("has selectable text an ATS can read: name, email and every section title", () => {
     expect(text).toContain(r.personal.fullName);
     expect(text).toContain(r.personal.email);
-    for (const key of orderedSections(r)) expect(text.toLowerCase()).toContain(SECTION_TITLE[key].toLowerCase());
+    for (const key of orderedSections(r)) expect(text.toLowerCase()).toContain((getTemplateSpec(id).titles?.[key] ?? SECTION_TITLE[key]).toLowerCase());
     expect(text).not.toMatch(/undefined|null|NaN/);
   });
 
@@ -211,6 +212,7 @@ describe.each(TEMPLATE_IDS)("%s template (PDF)", (id) => {
 describe.each(TEMPLATE_IDS)("%s template: a project's organization", (id) => {
   it('shows "Name · Organization" the same way in the HTML preview and the PDF', async () => {
     const base = withTemplate(resume, id);
+    base.meta.style = { layout: { projectOrg: "title" } };
     const r: Resume = { ...base, projects: [{ ...base.projects[0]!, name: "AOTM OCR", organization: "Ninestars", role: undefined }] };
     const html = htmlText(renderToStaticMarkup(<ResumeTemplate resume={r} />));
     const pdf = new Uint8Array(await renderResumePdf(r));
@@ -232,4 +234,14 @@ it("preserves a saved custom order in preview and extracted PDF text", async () 
   expectInOrder(htmlText(renderToStaticMarkup(<ResumeTemplate resume={reordered} />)), titles);
   const bytes = new Uint8Array(await renderResumePdf(reordered));
   expectInOrder(squash((await extractText(bytes, { mergePages: true })).text), titles);
+});
+
+it("keeps student titles across presets while filling in unedited titles", () => {
+  const r = withTemplate(resume, "professional");
+  r.meta.style = { layout: { sectionTitles: { education: "Qualifications" } } };
+  const markup = renderToStaticMarkup(<ResumeTemplate resume={r} />);
+  expect(markup).toContain(">Qualifications</h2>");
+  expect(markup).toContain(">Professional Experience</h2>");
+  r.meta.style.layout!.sectionTitles!.experience = "Career";
+  expect(renderToStaticMarkup(<ResumeTemplate resume={r} />)).toContain(">Career</h2>");
 });

@@ -96,10 +96,10 @@ test.describe("editor workspace", () => {
       await chooseTemplate(page, "Modern");
       await expect(previewPage(page)).toHaveAttribute("data-template", "modern");
       await undo.click();
-      await expect(previewPage(page)).toHaveAttribute("data-template", "classic");
+      await expect(previewPage(page)).toHaveAttribute("data-template", "first-step");
       await waitForSaved(page);
       await page.reload();
-      await expect(previewPage(page)).toHaveAttribute("data-template", "classic");
+      await expect(previewPage(page)).toHaveAttribute("data-template", "first-step");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Campus placements 2027");
       await expect(preview()).toContainText(SUMMARY);
     });
@@ -141,6 +141,8 @@ test.describe("editor workspace", () => {
     await login(page);
     await skipTourIfShown(page);
     await seedTailorResume(page);
+    await chooseTemplate(page, "Classic"); // Exercise the original Summary-first order before moving sections.
+    await waitForSaved(page);
     const nav = page.getByRole("navigation", { name: "Resume sections" });
     const first = nav.getByRole("link").nth(1);
     const shot = async (width: number) => {

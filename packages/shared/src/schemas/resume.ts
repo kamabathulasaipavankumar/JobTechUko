@@ -155,7 +155,7 @@ export const SectionKeySchema = z.enum([
 ]);
 
 /** Resume templates (packages/templates renders each one as HTML and PDF). */
-export const TEMPLATE_IDS = ["classic", "modern", "compact"] as const;
+export const TEMPLATE_IDS = ["classic", "modern", "compact", "plain", "clean", "serif-standard", "stack", "builder", "commerce", "campus-serif", "ledger", "first-step", "graduate", "intern-ready", "professional"] as const;
 export const TemplateIdSchema = z.enum(TEMPLATE_IDS);
 export type TemplateId = z.output<typeof TemplateIdSchema>;
 
@@ -175,6 +175,8 @@ export const ResumeSchema = z.object({
   meta: z
     .object({
       templateId: TemplateIdSchema.default("classic"),
+      /** Opt-in only. Legacy documents always retain their saved order. */
+      useTemplateOrder: z.boolean().optional(),
       /** Render order; sections not listed are hidden. */
       sectionOrder: z.array(SectionKeySchema).default([
         "summary",

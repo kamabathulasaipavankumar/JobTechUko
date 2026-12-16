@@ -1,4 +1,4 @@
-import { TEMPLATE_IDS, type Resume, type ResumeStyle, type TemplateId } from "@jobtechuko/shared";
+import { type Resume, type ResumeStyle, type TemplateId } from "@jobtechuko/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getDocumentProxy } from "unpdf";
 import { describe, expect, it } from "vitest";
@@ -45,7 +45,7 @@ async function pdfLines(pdf: Buffer): Promise<string[][]> {
   return pages;
 }
 
-describe.each(TEMPLATE_IDS)("%s renders exactly as before", (id) => {
+describe.each(["classic", "modern", "compact"] as const)("%s renders exactly as before", (id) => {
   describe.each(Object.keys(STYLES))("style: %s", (styleName) => {
     it.each([
       ["one page", onePageResume],

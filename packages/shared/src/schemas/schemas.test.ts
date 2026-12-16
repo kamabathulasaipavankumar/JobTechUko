@@ -21,7 +21,8 @@ describe("createEmptyResume", () => {
     expect(ResumeSchema.safeParse(r).success).toBe(true);
     expect(ResumeSchema.safeParse(JSON.parse(JSON.stringify(r))).success).toBe(true);
     expect(r.education).toEqual([]);
-    expect(r.meta.templateId).toBe("classic");
+    expect(r.meta.templateId).toBe("first-step");
+    expect(r.meta.sectionOrder[0]).toBe("education");
     expect(r.meta.sectionOrder).toHaveLength(10);
   });
   it("rejects a blank name or bad email", () => {

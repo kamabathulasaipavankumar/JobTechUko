@@ -1,3 +1,4 @@
+import { newResumeMeta } from "../resume-factory";
 import { linkLabelFor, normalizePhone, normalizeUrl } from "../format/contact";
 import {
   PartialDateSchema,
@@ -255,21 +256,7 @@ export function draftToResume(
         .map((l) => ({ id: newId(), name: str(l.name) ?? "", proficiency: l.proficiency ?? undefined })),
       10,
     ),
-    meta: {
-      templateId: "classic",
-      sectionOrder: [
-        "summary",
-        "education",
-        "experience",
-        "projects",
-        "skills",
-        "certifications",
-        "achievements",
-        "positionsOfResponsibility",
-        "extracurriculars",
-        "languages",
-      ],
-    },
+    meta: newResumeMeta(),
   };
   return { resume, stats };
 }

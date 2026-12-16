@@ -6,6 +6,7 @@ import {
   findResumePlaceholders,
   hasPlaceholder,
   scoreResume,
+  selectTemplate,
   targetFallbacks,
   type AtsTarget,
   type Resume,
@@ -456,7 +457,7 @@ export function ResumeEditor({
   const atsScore = useMemo(() => scoreResume(deferredDoc).score, [deferredDoc]);
 
   const setTemplate = useCallback(
-    (templateId: TemplateId) => update({ meta: { ...docRef.current.meta, templateId } }, { label: "template change" }),
+    (templateId: TemplateId) => update({ meta: selectTemplate(docRef.current.meta, templateId) }, { label: "template change" }),
     [docRef, update],
   );
 
@@ -664,7 +665,7 @@ export function ResumeEditor({
                       invalid={invalid}
                       onSelect={selectSection}
                       onReorder={(sectionOrder) =>
-                        update({ meta: { ...docRef.current.meta, sectionOrder } }, { label: "section order" })
+                        update({ meta: { ...docRef.current.meta, sectionOrder, useTemplateOrder: false } }, { label: "section order" })
                       }
                     />
                   </div>

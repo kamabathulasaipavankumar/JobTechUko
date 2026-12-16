@@ -267,11 +267,12 @@ function SectionTitles({
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-1 text-sm font-medium">Rename sections</legend>
-      <p className="-mt-1 text-xs text-muted-foreground">Leave a field empty for the standard title. Standard titles are easiest for ATS to read.</p>
+      <p className="-mt-1 text-xs text-muted-foreground">Leave a field empty for the template title. Standard titles are easiest for ATS to read.</p>
       {sections.map((key) => (
         <SectionTitleField
           key={key}
           section={key}
+          defaultTitle={getTemplateSpec(resume.meta.templateId).titles?.[key] ?? SECTION_TITLE[key]}
           saved={titles[key]}
           onCommit={(value) => {
             const next = { ...titles };
@@ -285,7 +286,7 @@ function SectionTitles({
   );
 }
 
-function SectionTitleField({ section, saved, onCommit }: { section: SectionKey; saved: string | undefined; onCommit: (value: string | undefined) => void }) {
+function SectionTitleField({ section, defaultTitle, saved, onCommit }: { defaultTitle: string; section: SectionKey; saved: string | undefined; onCommit: (value: string | undefined) => void }) {
   const id = useId();
   const [value, setValue] = useState(saved ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -322,7 +323,7 @@ function SectionTitleField({ section, saved, onCommit }: { section: SectionKey; 
       <Input
         id={id}
         value={value}
-        placeholder={SECTION_TITLE[section]}
+        placeholder={defaultTitle}
         aria-label={`Title for ${SECTION_TITLE[section]}`}
         maxLength={60}
         aria-invalid={error ? true : undefined}

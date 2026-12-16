@@ -39,7 +39,7 @@ export function BeforeAfter({ before, after }: { before: Resume; after: Resume }
         <SegmentedControl
           name="template"
           legend="Preview template"
-          options={TEMPLATES.map((t) => ({ value: t.id, label: t.label }))}
+          options={TEMPLATES.slice(0, 3).map((t) => ({ value: t.id, label: t.label }))}
           value={template}
           onChange={setTemplate}
           className="w-full max-w-sm"

@@ -74,8 +74,8 @@ export function DesignPanel({
           Done
         </Button>
       </div>
-      <Tabs value={tab} onValueChange={(value) => onTabChange(value as DesignTab)}>
-        <TabsList aria-label="Settings">
+      <Tabs className={tab === "templates" ? "min-h-0" : undefined} value={tab} onValueChange={(value) => onTabChange(value as DesignTab)}>
+        <TabsList className="shrink-0" aria-label="Settings">
           <TabsTab value="templates">
             <LayoutTemplateIcon aria-hidden />
             Templates
@@ -85,8 +85,8 @@ export function DesignPanel({
             Style
           </TabsTab>
         </TabsList>
-        <TabsPanel value="templates">
-          <TemplatePicker resume={resume} value={resume.meta.templateId} onChange={onTemplateChange} />
+        <TabsPanel value="templates" className="-mx-1 min-h-0 overflow-y-auto overscroll-contain px-1 py-1">
+          <TemplatePicker value={resume.meta.templateId} onChange={onTemplateChange} />
           <section aria-labelledby="design-page-heading" className="flex flex-col gap-1 border-t pt-4">
             <h3 id="design-page-heading" className="font-heading text-sm font-semibold">
               Page
