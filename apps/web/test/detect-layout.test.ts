@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { jakeStylePdf } from "./fixtures/import/fixtures";
 
+// Spawns Node, which compiles the TypeScript extractor (jiti): ~2 s alone, over 5 s under a
+// full parallel `pnpm test`, hence 30 s.
 it("prints only layout observations and section titles for a local PDF", () => {
   const dir = mkdtempSync(join(tmpdir(), "layout-cli-"));
   try {
@@ -12,7 +14,8 @@ it("prints only layout observations and section titles for a local PDF", () => {
     const bytes = jakeStylePdf();
     writeFileSync(path, bytes);
     const result = spawnSync(process.execPath, ["../../scripts/detect-layout.mjs", path], {
-      env: { PATH: process.env.PATH }, encoding: "utf8",
+      // Only PATH (no app env files or keys); NODE_ENV is required by the ProcessEnv type.
+      env: { PATH: process.env.PATH, NODE_ENV: "test" }, encoding: "utf8",
     });
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0);
@@ -25,4 +28,4 @@ it("prints only layout observations and section titles for a local PDF", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 30_000);
