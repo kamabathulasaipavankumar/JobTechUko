@@ -16,6 +16,7 @@ import {
   type TargetLike,
   type TemplateId,
 } from "@jobtechuko/shared";
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -26,6 +27,7 @@ import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-
 import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { PlaceholderDownloadDialog } from "@/components/resume/placeholder-download-dialog";
+import { Button } from "@/components/ui/button";
 import { editorQuery } from "@/lib/editor-href";
 import { tailorHref } from "@/lib/tailor-href";
 import type { TailoringContext } from "@/lib/tailoring/context";
@@ -659,27 +661,34 @@ export function ResumeEditor({
                       <p className="text-sm text-muted-foreground">{SECTION_INTRO[section]}</p>
                     </div>
                     <SectionForms initialData={initialData} handlers={handlers} wrap={formPanel} />
-                    <nav aria-label="Section steps" className="flex items-center justify-between gap-3 border-t pt-4">
-                      {prevSection ? (
-                        <button
+                    <nav aria-label="Section steps" className="grid grid-cols-2 gap-3 border-t pt-4 max-md:scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))] max-md:[&>button]:scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))]">
+                      {prevSection && (
+                        <Button
                           type="button"
-                          className="min-h-11 cursor-pointer rounded-lg px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          variant="outline"
+                          className="h-auto min-h-14 min-w-0 justify-start gap-2 rounded-xl bg-card px-3 py-2 text-left whitespace-normal shadow-xs sm:h-auto"
                           onClick={() => selectSection(prevSection.key)}
                         >
-                          ← {prevSection.label}
-                        </button>
-                      ) : (
-                        <span />
+                          <ArrowLeftIcon aria-hidden className="size-4 text-muted-foreground" />
+                          <span className="min-w-0 font-semibold leading-snug [overflow-wrap:anywhere]">
+                            <span className="block text-xs font-medium text-muted-foreground">Previous</span>
+                            {prevSection.label}
+                          </span>
+                        </Button>
                       )}
-                      {nextSection ? (
-                        <button
+                      {nextSection && (
+                        <Button
                           type="button"
-                          className="min-h-11 cursor-pointer rounded-lg px-2 text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          className="col-start-2 h-auto min-h-14 min-w-0 justify-end gap-2 rounded-xl px-3 py-2 text-right whitespace-normal sm:h-auto"
                           onClick={() => selectSection(nextSection.key)}
                         >
-                          Next: {nextSection.label} →
-                        </button>
-                      ) : null}
+                          <span className="min-w-0 font-semibold leading-snug [overflow-wrap:anywhere]">
+                            <span className="block text-xs font-medium">Next</span>
+                            {nextSection.label}
+                          </span>
+                          <ArrowRightIcon aria-hidden className="size-4" />
+                        </Button>
+                      )}
                     </nav>
                   </div>
                 </div>

@@ -153,6 +153,9 @@ test.describe("editor workspace", () => {
     await expect(first).toContainText("Projects");
     await expect(previewPage(page)).toContainText(/CampusConnect[\s\S]*Final-year student who builds/);
     expect(await nav.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+    const steps = page.getByRole("navigation", { name: "Section steps" });
+    await expect(steps.getByRole("button", { name: "Previous Projects" })).toBeVisible();
+    await expect(steps.getByRole("button", { name: "Next Education" })).toBeVisible();
     await shot(1280);
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(first).toContainText("Summary");
