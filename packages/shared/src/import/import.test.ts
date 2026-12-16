@@ -221,7 +221,7 @@ describe("finishImport", () => {
     ]);
     expect(result.dropped).toBe(1); // the made-up [LINK_9]
     expect(ResumeSchema.safeParse(result.resume).success).toBe(true);
-    expect(result.warnings.map((w) => w.id)).toEqual(["undated", "dropped"]);
+    expect(result.warnings.map((w) => w.id)).toEqual(["undated", "dropped", "unmapped"]);
     expect(result.warnings[0]).toMatchObject({ section: "experience", message: "Couldn't find dates for 1 entry." });
   });
 
@@ -230,7 +230,7 @@ describe("finishImport", () => {
       { experience: [{ organization: "Example Fintech Pvt. Ltd.", dates: { start: "May 2025" } }] },
       { values: {}, sourceText: sampleResumeText, truncated: true, newId: counter() },
     );
-    expect(result.warnings.map((w) => w.id)).toEqual(["no-name", "no-email", "no-education", "incomplete", "truncated"]);
+    expect(result.warnings.map((w) => w.id)).toEqual(["no-name", "no-email", "no-education", "incomplete", "truncated", "date-display", "unmapped"]);
     expect(result.warnings.find((w) => w.id === "incomplete")?.section).toBe("experience");
   });
 });

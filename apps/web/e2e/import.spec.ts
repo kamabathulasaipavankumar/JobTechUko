@@ -1,6 +1,8 @@
-import { oneColumnPdf, pngBytes, scannedPdf } from "../test/fixtures/import/fixtures";
+import { fidelityPdf, pngBytes, scannedPdf } from "../test/fixtures/import/fixtures";
 import {
   deleteAllResumes,
+  downloadPdfFromEditor,
+  downloadedPdfText,
   expect,
   expectClientError,
   field,
@@ -33,7 +35,7 @@ test.describe("resume import", () => {
     }));
     expectClientError(403, "/api/import");
     await page.locator('input[type="file"]').setInputFiles({
-      name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from(oneColumnPdf()),
+      name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from(fidelityPdf()),
     });
     await page.getByRole("button", { name: "Read my resume" }).click();
     const dialog = page.getByRole("alertdialog", { name: "Your privacy, in short" });
@@ -81,12 +83,14 @@ test.describe("resume import", () => {
     });
 
     await test.step("a text PDF is read and shown for review, with the missing role highlighted", async () => {
-      await fileInput().setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from(oneColumnPdf()) });
+      await fileInput().setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from(fidelityPdf()) });
       await read.click();
       await expect(page.getByRole("heading", { level: 1, name: "Check your imported resume" })).toBeVisible({ timeout: 60_000 });
       await expect(page.getByRole("heading", { name: "Please check" })).toBeVisible();
       await expect(field(page, "Full name")).toHaveValue("Ananya Iyer");
       await expect(field(page, "Email")).toHaveValue("ananya.iyer@example.com");
+      await expect(field(page, "Headline")).toHaveValue("Final-year B.Tech CSE student · Aspiring backend developer");
+      await expect(field(page, "Phone")).toHaveValue("+91-9876543210");
       await expect(page.getByRole("region", { name: "Experience" }).getByText("Needs fixing").first()).toBeVisible();
       await expect(field(page, "Role")).toHaveAttribute("aria-invalid", "true");
       await expect(page.getByRole("button", { name: "Create resume" })).toBeDisabled();
@@ -128,6 +132,20 @@ test.describe("resume import", () => {
       for (const text of ["PSG College of Technology", "Backend Developer Intern", "Used by 400+ students across two batches."]) {
         await expect(preview).toContainText(text);
       }
+      await page.reload();
+      const exact = ["Final-year B.Tech CSE student · Aspiring backend developer", "+91-9876543210", "May 2025 to July 2025"];
+      for (const [width, height] of [[1280, 720], [375, 667]] as const) {
+        await page.setViewportSize({ width, height });
+        if (width === 375) await openMode(page, "Preview");
+        for (const text of exact) await expect(previewPage(page)).toContainText(text);
+        await test.info().attach(`import-fidelity-${width}`, {
+          body: await page.screenshot({ animations: "disabled" }), contentType: "image/png",
+        });
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+      const pdf = await downloadPdfFromEditor(page);
+      const { text } = await downloadedPdfText(pdf, test.info().outputPath("imported.pdf"));
+      for (const value of exact) expect(text).toContain(value);
       await page.reload();
       expect(await importsUsed(page)).toBe(before + 1);
     });

@@ -192,6 +192,11 @@ export const ResumeSchema = z.object({
       targetRole: z.string().max(100).optional(),
       /** Font, sizes, spacing, margins, accent, date format; missing = template defaults (schemas/style.ts). */
       style: ResumeStyleSchema.optional(),
+      /** Source spellings only. Keep the canonical fields valid for forms, links and sorting. */
+      importDisplay: z.object({
+        phone: z.string().regex(/^[+\d ().-]{1,60}$/).optional(),
+        dates: z.array(z.object({ id, text: z.string().min(1).max(80) })).max(70),
+      }).optional(),
     })
     .prefault({}),
 });

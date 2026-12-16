@@ -6,6 +6,8 @@ import {
   formatDateRange,
   formatPartialDate,
   formatScore,
+  importedDate,
+  importedPhone,
   orderedSections,
   targetKey,
   type Highlight,
@@ -245,7 +247,7 @@ function Header({ resume, spec, p }: Ctx): ReactNode {
   if (personal.phone) {
     items.push(
       <p.Link key="phone" target={PERSONAL("phone")} href={`tel:${personal.phone}`} style={{ color: muted }}>
-        {formatPhone(personal.phone)}
+        {importedPhone(resume) ?? formatPhone(personal.phone)}
       </p.Link>,
     );
   }
@@ -423,7 +425,7 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
         resume.education.map((edu) => ({
           target: targetKey({ section: "education", itemId: edu.id }),
           title: titled(educationTitle(edu), edu.institution),
-          date: formatDateRange(edu.dates, spec.dateFormat),
+          date: importedDate(resume, edu) ?? formatDateRange(edu.dates, spec.dateFormat),
           details: join(edu.boardOrUniversity, formatScore(edu.score)) || undefined,
           bullets: { target: targetKey({ section: "education", itemId: edu.id, field: "highlights" }), items: edu.highlights },
         })),
@@ -434,7 +436,7 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
         resume.experience.map((exp) => ({
           target: targetKey({ section: "experience", itemId: exp.id }),
           title: titled(exp.role, exp.organization),
-          date: formatDateRange(exp.dates, spec.dateFormat),
+          date: importedDate(resume, exp) ?? formatDateRange(exp.dates, spec.dateFormat),
           details:
             join(exp.type !== "full_time" && EXPERIENCE_TYPE_LABEL[exp.type], exp.location, exp.remote && "Remote") || undefined,
           bullets: { target: targetKey({ section: "experience", itemId: exp.id, field: "bullets" }), items: exp.bullets },
@@ -447,7 +449,7 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
           target: targetKey({ section: "projects", itemId: proj.id }),
           // "Name · Organization — Role": the same string in the HTML preview and the PDF.
           title: titled(proj.organization ? `${proj.name} · ${proj.organization}` : proj.name, proj.role),
-          date: formatDateRange(proj.dates, spec.dateFormat),
+          date: importedDate(resume, proj) ?? formatDateRange(proj.dates, spec.dateFormat),
           details: proj.techStack.length > 0 ? `Tech: ${proj.techStack.join(", ")}` : undefined,
           detailsTarget: targetKey({ section: "projects", itemId: proj.id, field: "techStack" }),
           body: proj.description ? (
@@ -505,7 +507,7 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
         resume.certifications.map((c) => ({
           target: targetKey({ section: "certifications", itemId: c.id }),
           title: titled(c.name, c.issuer),
-          date: formatPartialDate(c.date, spec.dateFormat),
+          date: importedDate(resume, c) ?? formatPartialDate(c.date, spec.dateFormat),
           details: c.credentialUrl ? (
             <p.Link href={c.credentialUrl} style={accent}>
               {displayUrl(c.credentialUrl)}
@@ -521,7 +523,7 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
         (resume[section] as readonly Highlight[]).map((h) => ({
           target: targetKey({ section, itemId: h.id }),
           title: titled(h.title, h.organization),
-          date: formatPartialDate(h.date, spec.dateFormat),
+          date: importedDate(resume, h) ?? formatPartialDate(h.date, spec.dateFormat),
           details: h.description,
           detailsTarget: targetKey({ section, itemId: h.id, field: "description" }),
         })),

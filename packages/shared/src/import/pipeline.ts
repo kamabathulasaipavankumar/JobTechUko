@@ -1,5 +1,7 @@
 import type { Resume } from "../schemas/resume";
 import type { ImportDraft } from "./draft";
+import { captureDisplay } from "./display";
+import { copySourceFields, hasUnmappedText } from "./fidelity";
 import { groundDraft } from "./ground";
 import { draftToResume } from "./map";
 import { restoreContacts, type RedactionMap } from "./redact";
@@ -21,9 +23,21 @@ export function finishImport(
 ): ImportResult {
   const restored = restoreContacts(draft, values);
   const grounded = groundDraft(restored.value, sourceText);
-  const dropped = restored.unknown + grounded.dropped;
+  const fidelity = copySourceFields(grounded.draft, sourceText);
+  const dropped = restored.unknown + grounded.dropped + fidelity.dropped;
   const { resume, stats } = draftToResume(grounded.draft, { newId });
-  return { resume, warnings: importWarnings(resume, { stats, dropped, truncated }), dropped };
+  const uncertainDates = captureDisplay(resume, sourceText, grounded.draft.personal?.phone?.trim());
+  const warnings = importWarnings(resume, { stats, dropped, truncated });
+  warnings.push(...fidelity.warnings);
+  if (uncertainDates) warnings.push({
+    id: "date-display", section: null,
+    message: "We couldn’t verify the original formatting of some dates. Check the dates in the preview.",
+  });
+  if (hasUnmappedText(resume, sourceText)) warnings.push({
+    id: "unmapped", section: null,
+    message: "Some text may be missing. Compare the preview with your original and add any missing details before saving.",
+  });
+  return { resume, warnings, dropped };
 }
 
 /** The parsed resume may be incomplete (invalid) until the student fixes it on the review screen. */
