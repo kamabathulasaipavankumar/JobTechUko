@@ -1,9 +1,9 @@
-import { TEMPLATE_IDS, type Resume, type ResumeLayout, type TemplateId } from "@jobtechuko/shared";
+import { TEMPLATE_IDS, currentPageBreaks, hashResumeLayout, type Resume, type ResumeLayout, type TemplateId } from "@jobtechuko/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getDocumentProxy } from "unpdf";
 import { describe, expect, it } from "vitest";
 import { fitToOnePage } from "./fit";
-import { LAYOUT_VERSION, ResumeTemplate, countResumeBlocks, getResumeSpec, layoutKey } from "./index";
+import { LAYOUT_VERSION, LAYOUT_VERSION_WITH_OPTIONS, ResumeTemplate, countResumeBlocks, getResumeSpec, layoutKey, usesLayoutOptions } from "./index";
 import { renderResumePdfChecked } from "./pdf";
 import { A4_HEIGHT_PT } from "./spec";
 import { MIN_BODY_PT, MIN_LINE_HEIGHT } from "./style";
@@ -81,10 +81,47 @@ describe("layout options: defaults", () => {
     expect(html(withLayout(r0, id, { v: 1 }))).toBe(html({ ...r0, meta: { ...r0.meta, templateId: id, style: undefined } }));
   });
 
-  it("is part of the layout key, and the layout version was bumped for it", () => {
-    expect(LAYOUT_VERSION).toBe(2);
+  it("is part of the layout key", () => {
     expect(layoutKey(withLayout(r0, "classic", { datePosition: "inline" }))).not.toBe(layoutKey(withLayout(r0, "classic", {})));
-    expect(layoutKey(r0).startsWith("2:")).toBe(true);
+  });
+});
+
+describe("layout options: stored page breaks", () => {
+  // Saved before layout options existed: key = hashResumeLayout(resume, 1) (LAYOUT_VERSION was 1).
+  const OLD_STYLE = Object.freeze({ font: "tinos", accent: "teal", dateFormat: "numeric", headerAlign: "center", bodySize: 110 } as const);
+  const old = (r: Resume, style?: object): Resume => ({ ...r, meta: { ...r.meta, style } });
+  const stored = (r: Resume, breaks: number[]) => ({ key: hashResumeLayout(r, 1), breaks });
+
+  it("versions: 1 without options (unchanged), 2 with them", () => {
+    expect(LAYOUT_VERSION).toBe(1);
+    expect(LAYOUT_VERSION_WITH_OPTIONS).toBe(2);
+  });
+
+  it("a resume without layout options keeps the key it was stored under, so its breaks are reused", () => {
+    // Pinned: the key main computed for this fixture. If it changes, every stored break goes stale.
+    expect(layoutKey(twoPageResume)).toBe("1:1b8ec17225331a");
+    for (const r of [twoPageResume, old(twoPageResume, OLD_STYLE), old(onePageResume, { marginX: 0.6 })]) {
+      expect(layoutKey(r)).toBe(hashResumeLayout(r, 1));
+      expect(currentPageBreaks(stored(r, [12]), layoutKey(r))).toEqual([12]);
+    }
+  });
+
+  it.each([{}, { v: 1 }, { sectionTitles: {} }, { v: 1, sectionTitles: { skills: undefined } }] as ResumeLayout[])(
+    "a layout that sets no option (%o) counts as none: version 1",
+    (layout) => {
+      expect(usesLayoutOptions(layout)).toBe(false);
+      expect(layoutKey(withLayout(r0, "classic", layout)).startsWith("1:")).toBe(true);
+    },
+  );
+
+  it("a resume with layout options gets version 2: breaks stored under version 1 are not reused, fresh ones are", () => {
+    for (const layout of [{ datePosition: "inline" }, { sectionTitles: { skills: "Technical Skills" } }, { v: 1, headingRule: false }] as ResumeLayout[]) {
+      const r = withLayout(twoPageResume, "classic", layout, OLD_STYLE);
+      expect(usesLayoutOptions(layout)).toBe(true);
+      expect(layoutKey(r).startsWith("2:")).toBe(true);
+      expect(currentPageBreaks(stored(r, [12]), layoutKey(r))).toBeNull();
+      expect(currentPageBreaks({ key: layoutKey(r), breaks: [11] }, layoutKey(r))).toEqual([11]);
+    }
   });
 });
 

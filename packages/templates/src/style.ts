@@ -2,11 +2,39 @@ import type { AccentId, ResumeLayout, ResumeStyle } from "@jobtechuko/shared";
 import type { TemplateSpec } from "./spec";
 
 /**
- * Bump when a layout change makes blocks a different height (fonts, spacing
- * rules, block model): page breaks measured under an older layout are then
- * never reused (`hashResumeLayout` in @jobtechuko/shared).
+ * Renderer version in the layout key (`hashResumeLayout` in @jobtechuko/shared)
+ * of a resume that uses no Advanced layout option: page breaks measured under
+ * another version are never reused. Still 1: layout options left the default
+ * rendering identical (regression.test.tsx), so stored breaks stay valid.
+ * Bump it, and `LAYOUT_VERSION_WITH_OPTIONS`, when a layout change makes
+ * blocks a different height (fonts, spacing rules, block model).
  */
-export const LAYOUT_VERSION = 2;
+export const LAYOUT_VERSION = 1;
+
+/**
+ * Renderer version for a resume that uses Advanced layout options
+ * (`usesLayoutOptions`). Bump it alone when only an option's rendering changes
+ * block heights; always above `LAYOUT_VERSION`.
+ */
+export const LAYOUT_VERSION_WITH_OPTIONS = 2;
+
+/**
+ * Whether `meta.style.layout` sets any option. An empty layout, `{ v: 1 }` or
+ * no section renames render exactly like no layout (tested), so they don't.
+ */
+export function usesLayoutOptions(layout: ResumeLayout | undefined): boolean {
+  if (!layout) return false;
+  return Object.entries(layout).some(([key, value]) => {
+    if (key === "v" || value === undefined) return false;
+    if (key === "sectionTitles") return Object.values(value as object).some((t) => t !== undefined);
+    return true;
+  });
+}
+
+/** The renderer version that goes into a resume's layout key. */
+export function layoutVersionOf(style: ResumeStyle | undefined): number {
+  return usesLayoutOptions(style?.layout) ? LAYOUT_VERSION_WITH_OPTIONS : LAYOUT_VERSION;
+}
 
 /** Body text never gets smaller than this (pt), whatever the template or the slider says. */
 export const MIN_BODY_PT = 8;
