@@ -220,10 +220,15 @@ test.describe("style settings", () => {
     const preview = () => previewPage(page).first();
     const skillsTitle = () => preview().locator('[data-target="skills"] h3').first();
 
-    await test.step("defaults: uppercase titles, labelled skills, tech on its own line, bar between contacts", async () => {
-      await expect(skillsTitle()).toHaveText("SKILLS");
+    await test.step("defaults: uppercase titles, labelled skills, tech on its own line, space between contacts", async () => {
+      // Titles keep their text as written (what an ATS extracts); upper case is drawn by CSS,
+      // so the DOM text is "Skills" and the transform says how it looks.
+      await expect(skillsTitle()).toHaveText("Skills");
+      await expect(skillsTitle()).toHaveCSS("text-transform", "uppercase");
+      await expect(preview()).toContainText("Technical: Python");
       await expect(preview()).toContainText("Tech: Supabase");
-      await expect(preview()).toContainText("|");
+      // Classic separates contact details with space only (spec header.contact "gap").
+      await expect(preview()).not.toContainText("·");
     });
 
     await test.step("change the options: the preview follows at once", async () => {
