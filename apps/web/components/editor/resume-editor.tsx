@@ -16,6 +16,7 @@ import {
   type TargetLike,
   type TemplateId,
 } from "@jobtechuko/shared";
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -26,6 +27,7 @@ import { ReportBugDialog, ReportBugTab } from "@/components/feedback/report-bug-
 import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspace-tour";
 import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { PlaceholderDownloadDialog } from "@/components/resume/placeholder-download-dialog";
+import { Button } from "@/components/ui/button";
 import { editorQuery } from "@/lib/editor-href";
 import { tailorHref } from "@/lib/tailor-href";
 import type { TailoringContext } from "@/lib/tailoring/context";
@@ -42,7 +44,7 @@ import { SectionNav } from "./section-nav";
 import { SectionRegistryProvider } from "./section-registry";
 import { SectionForms, useSectionHandlers } from "./section-forms/section-forms";
 import {
-  EDITOR_SECTIONS,
+  editorOrder,
   SECTION_INTRO,
   getEditorSection,
   modeOfView,
@@ -569,10 +571,12 @@ export function ResumeEditor({
   }, [docRef, downloadPdf]);
 
   const current = getEditorSection(section);
-  const invalidLabels = EDITOR_SECTIONS.filter((s) => invalid.has(s.key)).map((s) => s.label);
-  const sectionIndex = EDITOR_SECTIONS.findIndex((s) => s.key === section);
-  const prevSection = EDITOR_SECTIONS[sectionIndex - 1];
-  const nextSection = EDITOR_SECTIONS[sectionIndex + 1];
+  const order = editorOrder(doc.meta.sectionOrder);
+  const sections = [getEditorSection("personal"), ...order.map(getEditorSection)];
+  const invalidLabels = sections.filter((s) => invalid.has(s.key)).map((s) => s.label);
+  const sectionIndex = sections.findIndex((s) => s.key === section);
+  const prevSection = sections[sectionIndex - 1];
+  const nextSection = sections[sectionIndex + 1];
   const formPanel = (key: EditorSectionKey, children: React.ReactNode) => (
     <div key={key} hidden={section !== key}>
       {children}
@@ -606,7 +610,9 @@ export function ResumeEditor({
             "grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]",
             design
               ? "md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]"
-              : "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]",
+              : mode === "edit"
+                ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,58%)_minmax(0,1fr)] xl:grid-cols-[minmax(0,44rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,48rem)_minmax(0,1fr)]"
+                : "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]",
           )}
         >
           {design ? (
@@ -624,49 +630,65 @@ export function ResumeEditor({
             />
           ) : null}
           {/* Middle panel: the active mode (hidden, still mounted, in design mode: forms keep their state). */}
-          <div className={cn("min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom)+2.5rem)] md:overflow-y-auto md:border-r md:pb-8", view === "preview" && "max-md:hidden", design && "hidden")}>
+          <div className={cn("min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom)+2.5rem)] md:overflow-y-auto md:border-r", mode === "edit" ? "md:pb-0" : "md:pb-8", view === "preview" && "max-md:hidden", design && "hidden")}>
             <section
               id={panelId("edit")}
               role="tabpanel"
               aria-labelledby={railTabId("edit")}
               hidden={mode !== "edit"}
-              className="p-4 sm:p-6"
+              className="@container/editor p-4"
             >
               {tailorPending > 0 ? <EditingBaseBanner pending={tailorPending} onBack={() => selectView("tailoring")} /> : null}
               <SectionRegistryProvider value={registry}>
-                <div className="grid gap-6 2xl:grid-cols-[12rem_minmax(0,1fr)]">
-                  <div className="2xl:sticky 2xl:top-0 2xl:self-start">
-                    <SectionNav resume={doc} active={section} invalid={invalid} onSelect={selectSection} />
+                <div className="grid min-w-0 gap-5 @min-[38rem]/editor:grid-cols-[14rem_minmax(0,1fr)]">
+                  <div className="min-w-0 [@media(min-height:750px)]:@min-[38rem]/editor:sticky @min-[38rem]/editor:top-3 @min-[38rem]/editor:self-start">
+                    <SectionNav
+                      resume={doc}
+                      order={order}
+                      active={section}
+                      invalid={invalid}
+                      onSelect={selectSection}
+                      onReorder={(sectionOrder) =>
+                        update({ meta: { ...docRef.current.meta, sectionOrder } }, { label: "section order" })
+                      }
+                    />
                   </div>
-                  <div className="flex min-w-0 flex-col gap-6">
+                  <div className="flex min-w-0 flex-col gap-5 @min-[38rem]/editor:pt-2 @min-[38rem]/editor:pr-1">
                     <div className="flex flex-col gap-1">
                       <h2 id="editor-section-heading" tabIndex={-1} className="font-heading text-2xl font-bold tracking-tight outline-none">
                         {current.label}
                       </h2>
-                      <p className="text-muted-foreground">{SECTION_INTRO[section]}</p>
+                      <p className="text-sm text-muted-foreground">{SECTION_INTRO[section]}</p>
                     </div>
                     <SectionForms initialData={initialData} handlers={handlers} wrap={formPanel} />
-                    <nav aria-label="Section steps" className="flex items-center justify-between gap-3 border-t pt-4">
-                      {prevSection ? (
-                        <button
+                    <nav aria-label="Section steps" className="grid grid-cols-2 items-center gap-2 border-t pt-3 max-md:scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))] max-md:[&>button]:scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))]">
+                      {prevSection && (
+                        <Button
                           type="button"
-                          className="min-h-11 cursor-pointer rounded-lg px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          variant="outline"
+                          className="h-auto min-h-11 min-w-0 justify-self-start gap-1.5 bg-card px-2 py-1.5 text-sm whitespace-normal sm:h-auto sm:min-h-9 sm:px-2"
                           onClick={() => selectSection(prevSection.key)}
                         >
-                          ← {prevSection.label}
-                        </button>
-                      ) : (
-                        <span />
+                          <ArrowLeftIcon aria-hidden className="size-4 text-muted-foreground" />
+                          <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">
+                            <span className="sr-only">Previous </span>
+                            {prevSection.label}
+                          </span>
+                        </Button>
                       )}
-                      {nextSection ? (
-                        <button
+                      {nextSection && (
+                        <Button
                           type="button"
-                          className="min-h-11 cursor-pointer rounded-lg px-2 text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          className="col-start-2 h-auto min-h-11 min-w-0 justify-self-end gap-1.5 px-2 py-1.5 text-sm whitespace-normal sm:h-auto sm:min-h-9 sm:px-2"
                           onClick={() => selectSection(nextSection.key)}
                         >
-                          Next: {nextSection.label} →
-                        </button>
-                      ) : null}
+                          <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">
+                            <span className="sr-only">Next </span>
+                            {nextSection.label}
+                          </span>
+                          <ArrowRightIcon aria-hidden className="size-4" />
+                        </Button>
+                      )}
                     </nav>
                   </div>
                 </div>

@@ -1,5 +1,8 @@
 import {
   chooseTemplate,
+  seedTailorResume,
+  downloadPdfFromEditor,
+  downloadedPdfText,
   deleteAllResumes,
   expect,
   chooseMenuItem,
@@ -131,6 +134,56 @@ test.describe("editor workspace", () => {
       await expect(page.getByText("Thanks! Your report was sent.")).toBeVisible();
       await expect(dialog).toBeHidden();
     });
+  });
+
+  test("section order follows drag and keyboard moves through history, reload and PDF", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await login(page);
+    await skipTourIfShown(page);
+    await seedTailorResume(page);
+    const nav = page.getByRole("navigation", { name: "Resume sections" });
+    const first = nav.getByRole("link").nth(1);
+    const shot = async (width: number) => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await test.info().attach(`section-order-${width}`, { body: await page.screenshot({ animations: "disabled" }), contentType: "image/png" });
+    };
+    await openSection(page, "Summary");
+    await expect(first).toContainText("Summary");
+    await nav.getByTitle("Drag Projects to reorder").dragTo(first);
+    await expect(first).toContainText("Projects");
+    await expect(previewPage(page)).toContainText(/CampusConnect[\s\S]*Final-year student who builds/);
+    expect(await nav.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+    const steps = page.getByRole("navigation", { name: "Section steps" });
+    await expect(steps.getByRole("button", { name: "Previous Projects" })).toBeVisible();
+    await expect(steps.getByRole("button", { name: "Next Education" })).toBeVisible();
+    await shot(1280);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(first).toContainText("Summary");
+    await page.getByRole("button", { name: "Redo", exact: true }).click();
+    await expect(first).toContainText("Projects");
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await nav.getByRole("button", { name: "Reorder" }).press("Enter");
+    await nav.getByRole("button", { name: "Move Education up" }).press("Enter");
+    await expect(nav.getByRole("link").nth(2)).toContainText("Education");
+    await shot(1920);
+    await nav.getByRole("button", { name: "Done" }).click();
+    await page.setViewportSize({ width: 375, height: 667 });
+    await expect(field(page, "Section")).toBeVisible();
+    await page.getByRole("button", { name: "Reorder sections" }).click();
+    const dialog = page.getByRole("dialog", { name: "Reorder sections" });
+    await dialog.getByRole("button", { name: "Move Summary up" }).click();
+    await expect(dialog.getByRole("listitem").nth(1)).toContainText("Summary");
+    await shot(375);
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(dialog).toBeHidden();
+    await waitForSaved(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.reload();
+    await expect(first).toContainText("Projects");
+    await expect(nav.getByRole("link").nth(2)).toContainText("Summary");
+    const pdf = await downloadPdfFromEditor(page);
+    const { text } = await downloadedPdfText(pdf, test.info().outputPath("reordered.pdf"));
+    expect(text).toMatch(/CampusConnect.*Final-year student who builds/);
   });
 
   test("phones: bottom tabs switch modes, Preview is a tab, 44px targets, no sideways scroll", async ({ page }) => {

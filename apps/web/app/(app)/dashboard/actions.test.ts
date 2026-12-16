@@ -25,6 +25,7 @@ const { deleteResume, duplicateResume } = await import("./actions");
 
 const ID = "7d3f5a8e-1c2b-4f6a-9e8d-0a1b2c3d4e5f";
 const resume = ResumeSchema.parse(sampleResume);
+resume.meta.sectionOrder.reverse(); // Copies must retain a custom order.
 
 beforeEach(() => {
   fake.reset();

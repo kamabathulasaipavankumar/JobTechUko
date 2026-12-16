@@ -279,7 +279,7 @@ export async function openMode(page: Page, name: "Analysis" | "Tailoring" | "Edi
 
 /**
  * Opens an Edit section (and the Edit mode if needed): the section select
- * below 2xl, the section list at 2xl. `name` is the start of the label.
+ * on narrow panels, the section list on wide panels. `name` is the start of the label.
  */
 export async function openSection(page: Page, name: string) {
   const heading = page.locator("#editor-section-heading");
