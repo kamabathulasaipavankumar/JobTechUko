@@ -153,10 +153,12 @@ export function ListSection<T extends Item>({
     const focus = pendingFocus.current;
     if (!focus || !listRef.current) return;
     pendingFocus.current = null;
-    const card =
-      focus.key === "last"
-        ? listRef.current.querySelector<HTMLElement>("[data-row]:last-child")
-        : listRef.current.querySelector<HTMLElement>(`[data-row="${focus.key}"]`);
+    // RHF generates fresh keys on each mount. Resolve them in memory so
+    // server and browser never expose different keys in the HTML.
+    const index = focus.key === "last"
+      ? fields.fields.length - 1
+      : fields.fields.findIndex(row => row.rowKey === focus.key);
+    const card = listRef.current.children.item(index);
     if (!card) return addRef.current?.focus();
     if (focus.target === "first-field") {
       card.querySelector<HTMLElement>("input:not([type=checkbox]), select, textarea")?.focus();
@@ -237,12 +239,11 @@ export function ListSection<T extends Item>({
                 const hasError = Boolean(get(errors, `items.${index}`));
                 // Rows with errors are always shown, so problems never hide in a collapsed card.
                 const isOpen = hasError || !collapsed.has(field.rowKey);
-                const panelId = `${section}-item-${field.rowKey}`;
+                const panelId = `${headingId}-item-${index}`;
                 const title = label(index);
                 return (
                   <li
                     key={field.rowKey}
-                    data-row={field.rowKey}
                     className={cn(
                       "rounded-xl border bg-card shadow-xs transition-shadow duration-150",
                       hasError && "border-destructive",
