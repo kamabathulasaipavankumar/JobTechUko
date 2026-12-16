@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  pruneImportDisplay,
   RESUME_TITLE_MAX,
   isSectionEmpty,
   type ImportResult,
@@ -72,7 +73,7 @@ export function ImportReview({
   const statusId = useId();
 
   const update = useCallback((patch: Partial<Resume>) => {
-    const next = { ...docRef.current, ...patch };
+    const next = pruneImportDisplay({ ...docRef.current, ...patch });
     docRef.current = next;
     setDoc(next);
   }, []);
@@ -114,7 +115,7 @@ export function ImportReview({
     setError(null);
     onDone();
     startTransition(async () => {
-      const outcome = await createImportedResume({ usageId: result.usageId, title: title.trim(), templateId, data });
+      const outcome = await createImportedResume({ usageId: result.usageId, title: title.trim(), templateId, data: pruneImportDisplay(data) });
       // Success redirects to the editor; we only get here on failure.
       if (outcome && !outcome.ok) {
         onRestore();
@@ -186,7 +187,7 @@ export function ImportReview({
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Check your imported resume"
-        description="We copied what we found in your file, word for word. Fix anything highlighted, then create your resume. Nothing is saved until you do."
+        description="Compare the preview with your original and fix any highlighted fields. Nothing is saved until you create your resume."
       />
 
       {result.warnings.length > 0 ? <Warnings warnings={result.warnings} onGo={goToSection} /> : null}

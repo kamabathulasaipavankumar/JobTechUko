@@ -1,6 +1,6 @@
 "use client";
 
-import type { Resume } from "@jobtechuko/shared";
+import { importedPhone, type Resume } from "@jobtechuko/shared";
 import { useMemo, type ReactNode } from "react";
 import { BasicsForm } from "../basics-form";
 import type { EditorSectionKey } from "../sections";
@@ -62,7 +62,7 @@ export function SectionForms({
   const d = initialData;
   return (
     <>
-      {wrap("personal", <BasicsForm defaultValues={d.personal} {...handlers.personal} />)}
+      {wrap("personal", <BasicsForm originalPhone={importedPhone(d)} defaultValues={d.personal} {...handlers.personal} />)}
       {wrap("summary", <SummaryForm defaultValue={d.summary} {...handlers.summary} />)}
       {wrap("education", <EducationForm defaultItems={d.education} {...handlers.education} />)}
       {wrap("experience", <ExperienceForm defaultItems={d.experience} {...handlers.experience} />)}

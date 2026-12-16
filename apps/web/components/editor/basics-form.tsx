@@ -20,16 +20,26 @@ type FormInput = z.input<typeof PersonalInfoSchema>;
  */
 export function BasicsForm({
   defaultValues,
+  originalPhone,
   onValidChange,
   onValidityChange,
 }: {
   defaultValues: PersonalInfo;
+  originalPhone?: string;
   onValidChange: (personal: PersonalInfo) => void;
   onValidityChange: (valid: boolean) => void;
 }) {
+  // Keep the imported spelling in the input, but only submit canonical phone values.
+  const clean = useCallback((values: FormInput) => {
+    const result = cleanObject(values);
+    if (originalPhone && result.phone === originalPhone) result.phone = normalizePhone(originalPhone);
+    return result;
+  }, [originalPhone]);
+  const forDisplay = (value: PersonalInfo) =>
+    originalPhone && normalizePhone(originalPhone) === value.phone ? { ...value, phone: originalPhone } : value;
   const form = useForm<FormInput>({
-    resolver: cleanedResolver<FormInput>(PersonalInfoSchema, (v) => cleanObject(v)),
-    defaultValues,
+    resolver: cleanedResolver<FormInput>(PersonalInfoSchema, clean),
+    defaultValues: forDisplay(defaultValues),
     mode: "onTouched",
     reValidateMode: "onChange",
   });
@@ -39,20 +49,20 @@ export function BasicsForm({
   // Document -> form path (B1): the editor reads, resets and reveals this form.
   useRegisterSection("personal", {
     read: () => {
-      const result = PersonalInfoSchema.safeParse(cleanObject(form.getValues()));
+      const result = PersonalInfoSchema.safeParse(clean(form.getValues()));
       return result.success ? { valid: true, value: result.data } : { valid: false };
     },
-    reset: (value) => form.reset(value as PersonalInfo),
+    reset: (value) => form.reset(forDisplay(value as PersonalInfo)),
     reveal: ({ field }) => focusWithin(formRef.current, field ? `basics-${field}` : "basics-"),
   });
 
   const report = useCallback(
     (values: FormInput) => {
-      const result = PersonalInfoSchema.safeParse(cleanObject(values));
+      const result = PersonalInfoSchema.safeParse(clean(values));
       onValidityChange(result.success);
       if (result.success) onValidChange(result.data);
     },
-    [onValidChange, onValidityChange],
+    [clean, onValidChange, onValidityChange],
   );
   useEffect(
     () => subscribe({ formState: { values: true }, callback: ({ values }) => report(values as FormInput) }),
@@ -95,7 +105,7 @@ export function BasicsForm({
               inputMode="tel"
               autoComplete="tel"
               optional
-              normalize={normalizePhone}
+              normalize={(value) => value === originalPhone ? value : normalizePhone(value)}
               hint="We'll add +91 for Indian mobile numbers."
             />
             <TextField name="city" label="City" autoComplete="address-level2" optional maxLength={60} />

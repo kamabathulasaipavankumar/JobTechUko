@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  pruneImportDisplay,
   SectionKeySchema,
   applyResumeEdits,
   emptyHistory,
@@ -77,7 +78,7 @@ export function useEditorDocument({
   const update = useCallback(
     (patch: Partial<Resume>, options: UpdateOptions = {}) => {
       const current = docRef.current;
-      const next = { ...current, ...patch };
+      const next = pruneImportDisplay({ ...current, ...patch });
       // Skip no-op updates (re-validation, normalizers that changed nothing).
       if (JSON.stringify(next) === JSON.stringify(current)) return;
       const keys = Object.keys(patch);

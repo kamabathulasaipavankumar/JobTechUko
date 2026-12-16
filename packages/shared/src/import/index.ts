@@ -6,3 +6,4 @@ export * from "./pipeline";
 export * from "./redact";
 export * from "./text";
 export * from "./warnings";
+export * from "./display";

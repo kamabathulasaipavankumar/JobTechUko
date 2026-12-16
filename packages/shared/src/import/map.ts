@@ -138,7 +138,7 @@ export function draftToResume(
         .filter((l) => str(l.url))
         .map((l) => {
           const url = normalizeUrl(l.url);
-          return { id: newId(), label: (str(l.label) ?? linkLabelFor(url)).slice(0, 40), url };
+          return { id: newId(), label: str(l.label) ?? linkLabelFor(url), url };
         }),
       max,
     );

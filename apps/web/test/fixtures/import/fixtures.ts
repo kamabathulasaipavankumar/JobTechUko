@@ -83,12 +83,19 @@ function wrap(line: string, width = 105): string[] {
   return current ? [...out, current] : out;
 }
 
-const resumeLines = () => sampleResumeText.trim().split("\n").flatMap((l) => (l ? wrap(l) : [""]));
+const resumeLines = (text = sampleResumeText) => text.trim().split("\n").flatMap((l) => (l ? wrap(l) : [""]));
 
 /** One column, one line per text line: extracts to (almost) exactly sampleResumeText. */
-export function oneColumnPdf(): Uint8Array {
-  const texts = resumeLines().map((text, i) => ({ x: 40, y: 800 - i * 13, text })).filter((t) => t.text);
+export function oneColumnPdf(source = sampleResumeText): Uint8Array {
+  const texts = resumeLines(source).map((text, i) => ({ x: 40, y: 800 - i * 13, text })).filter((t) => t.text);
   return buildPdf([{ texts }]);
+}
+
+/** Different from the built-in phone and date formats, to catch silent reformatting. */
+export function fidelityPdf(): Uint8Array {
+  return oneColumnPdf(sampleResumeText
+    .replace("+91 98765 43210", "+91-9876543210")
+    .replace("May 2025 – Jul 2025", "May 2025 to July 2025"));
 }
 
 /** Two columns written row by row (left then right at each height), as many design tools do. */

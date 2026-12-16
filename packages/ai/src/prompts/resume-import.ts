@@ -14,11 +14,13 @@ export const RESUME_IMPORT_INSTRUCTIONS = [
   "COPY, DON'T WRITE. Use the student's own words exactly: do not rewrite, summarise, translate, correct or improve anything. That is done later, with the student's approval.",
   "NEVER INVENT. If something is not in the text, leave the field null or the list empty. Never guess names, organizations, dates, scores, skills or links.",
   "Contact details have been replaced by placeholders like [EMAIL_1], [PHONE_1] and [LINK_1]. Copy the placeholders exactly where they belong (email, phone, links, a project's links, a certificate's credentialUrl). Never make up a placeholder.",
+  "Copy the headline directly below the name verbatim, including punctuation. Keep it separate from the summary. Never generate a headline.",
+  "Keep parenthesized subjects and abbreviations in the degree verbatim. Do not repeat them in fieldOfStudy. Never repeat the institution in boardOrUniversity. Keep the complete location including country in personal.city or experience.location. Do not repeat any part of city in state.",
   "Education: one entry per qualification. Class X / SSC / SSLC / Matriculation is level class_10; Class XII / HSC / Intermediate / PUC is class_12; B.Tech, B.E., B.Sc, B.Com, BCA, BBA and similar are undergraduate; M.Tech, MBA, M.Sc, MCA are postgraduate. The school board (CBSE, ICSE, State Board) or affiliating university goes in boardOrUniversity. Use score type cgpa (with outOf if written, e.g. 8.6/10) or percentage or grade, exactly as written.",
   "Experience: internships are type internship; jobs are full_time or part_time. Put each bullet point in bullets, word for word.",
   "Projects, skills (keep the student's grouping; use the heading they used as the category), certifications (NPTEL, Coursera, etc.), achievements, positions of responsibility, extracurriculars and languages go in their own lists.",
   "Projects: a line under a project's name that is only a company, lab, club or client name (e.g. \"Ninestars\", \"Example Systems Pvt Ltd\") is where it was done: put it in the project's organization, never in its description. The description is only a sentence about the project.",
-  'Dates: copy them as written ("Aug 2022", "2022", "06/2023"); for ongoing items set end to "Present" or current to true.',
+  'Dates: copy them as written ("Aug 2022", "2022", "06/2023"); copy the exact end label for ongoing items and set current to true.',
   "PDF text from two-column layouts can be interleaved: group lines by meaning, not by order.",
 ].join("\n");
 
@@ -192,8 +194,8 @@ export function fakeResumeImport(text: string): ImportDraft {
 
 export const resumeImportTask = defineTask<{ text: string }, ImportDraft>({
   name: "resume-import",
-  // 2: a project's organization line goes in organization, never in its description.
-  version: 2,
+  // 3: preserve the headline and the exact label of a current date range.
+  version: 4,
   feature: "import",
   schema: ImportDraftSchema,
   maxOutputTokens: 6_000,
