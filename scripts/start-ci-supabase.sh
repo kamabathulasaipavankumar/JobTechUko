@@ -20,7 +20,6 @@ diagnose_ports() {
 
 # Connections established before the reservation can still be draining.
 # Never terminate unrelated listeners or start a second stack.
-pnpm exec supabase stop --no-backup || true
 deadline=$((SECONDS + 65))
 while [[ -n $(ss -Htan '( sport = :54321 or sport = :54322 )') ]]; do
   diagnose_ports
