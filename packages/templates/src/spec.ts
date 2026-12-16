@@ -1,4 +1,4 @@
-import type { DateFormat, ResumeFontId, TemplateId } from "@jobtechuko/shared";
+import type { ContactItem, DateFormat, ResumeFontId, SectionKey, TemplateId } from "@jobtechuko/shared";
 
 /**
  * Paper colors of a template. Deliberately NOT the app's theme tokens: the page
@@ -53,8 +53,12 @@ export type TemplateSpec = {
     readonly headlineSize: number;
     /** Space below the header (rule/band) before the first section. */
     readonly paddingBottom: number;
-    /** Contact items: "gap" uses spacing, "separator" prints " | " between items. */
+    /** Contact items: "gap" uses spacing, "separator" prints `separator` between items. */
     readonly contact: "gap" | "separator";
+    /** The character between contact items when `contact` is "separator". */
+    readonly separator: "|" | "·";
+    /** Contact items, in this order (each once). */
+    readonly contactOrder: readonly ContactItem[];
     /** Name, headline and contact line: left-aligned or centred (`meta.style.headerAlign` overrides). */
     readonly align: "left" | "center";
   };
@@ -66,9 +70,26 @@ export type TemplateSpec = {
     readonly letterSpacing: number;
     /** "accent" | "ink" | "muted" (paper color key). */
     readonly color: "accent" | "ink" | "muted";
+    /** upper: drawn in capitals (the text stays as written, for ATS); title: as written. */
+    readonly case: "upper" | "title";
+    readonly weight: 600 | 700;
   };
-  /** lines: one group per line; inline: groups run together, separated by " | ". */
-  readonly skills: "lines" | "inline";
+  /** Section titles that replace the standard ones ("Technical Skills"); missing = SECTION_TITLE. */
+  readonly titles?: Readonly<Partial<Record<SectionKey, string>>>;
+  readonly entry: {
+    /** Experience: "Role — Company" (role-first), or Company + location, then italic Role (company-first). */
+    readonly layout: "role-first" | "company-first";
+    /** Dates right-aligned on the title row, or inline after the title. */
+    readonly date: "right" | "inline";
+  };
+  readonly projects: {
+    /** Tech stack: "Tech: …" on its own line, or inline after the name in italics. */
+    readonly tech: "line" | "inline";
+    /** Organization: in the title ("Name · Org"), or right-aligned on the title row. */
+    readonly org: "title" | "right";
+  };
+  /** lines: one group per line; inline: groups run together, separated by " | "; list: every skill in one list, no labels. */
+  readonly skills: "lines" | "inline" | "list";
   readonly bullet: string;
   /** How dates print ("Aug 2024", "08/2024", "2024"). */
   readonly dateFormat: DateFormat;

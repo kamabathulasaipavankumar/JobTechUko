@@ -1,12 +1,40 @@
-import type { AccentId, ResumeStyle } from "@jobtechuko/shared";
+import type { AccentId, ResumeLayout, ResumeStyle } from "@jobtechuko/shared";
 import type { TemplateSpec } from "./spec";
 
 /**
- * Bump when a layout change makes blocks a different height (fonts, spacing
- * rules, block model): page breaks measured under an older layout are then
- * never reused (`hashResumeLayout` in @jobtechuko/shared).
+ * Renderer version in the layout key (`hashResumeLayout` in @jobtechuko/shared)
+ * of a resume that uses no Advanced layout option: page breaks measured under
+ * another version are never reused. Still 1: layout options left the default
+ * rendering identical (regression.test.tsx), so stored breaks stay valid.
+ * Bump it, and `LAYOUT_VERSION_WITH_OPTIONS`, when a layout change makes
+ * blocks a different height (fonts, spacing rules, block model).
  */
 export const LAYOUT_VERSION = 1;
+
+/**
+ * Renderer version for a resume that uses Advanced layout options
+ * (`usesLayoutOptions`). Bump it alone when only an option's rendering changes
+ * block heights; always above `LAYOUT_VERSION`.
+ */
+export const LAYOUT_VERSION_WITH_OPTIONS = 2;
+
+/**
+ * Whether `meta.style.layout` sets any option. An empty layout, `{ v: 1 }` or
+ * no section renames render exactly like no layout (tested), so they don't.
+ */
+export function usesLayoutOptions(layout: ResumeLayout | undefined): boolean {
+  if (!layout) return false;
+  return Object.entries(layout).some(([key, value]) => {
+    if (key === "v" || value === undefined) return false;
+    if (key === "sectionTitles") return Object.values(value as object).some((t) => t !== undefined);
+    return true;
+  });
+}
+
+/** The renderer version that goes into a resume's layout key. */
+export function layoutVersionOf(style: ResumeStyle | undefined): number {
+  return usesLayoutOptions(style?.layout) ? LAYOUT_VERSION_WITH_OPTIONS : LAYOUT_VERSION;
+}
 
 /** Body text never gets smaller than this (pt), whatever the template or the slider says. */
 export const MIN_BODY_PT = 8;
@@ -53,6 +81,10 @@ export function bodySizePt(base: TemplateSpec, style: ResumeStyle | undefined): 
  * - section spacing: % of the space between sections and entries (not inside an entry)
  * - margins: inches (left/right, top/bottom)
  * - accent: headings, rules and links (and Modern's band); body text stays dark
+ * - layout ("Advanced layout", `applyLayout`): contact separator and order,
+ *   heading case / weight / colour / rule, section titles, entry and project
+ *   layout, skills layout, date position. Content and sizes never change, so
+ *   the floors above still hold.
  */
 export function resolveSpec(base: TemplateSpec, style: ResumeStyle | undefined): TemplateSpec {
   if (!style || Object.values(style).every((v) => v === undefined)) return base;
@@ -63,7 +95,7 @@ export function resolveSpec(base: TemplateSpec, style: ResumeStyle | undefined):
   const spacing = (style.sectionSpacing ?? 100) / 100;
   const accent = style.accent ? ACCENT_COLORS[style.accent]?.color : undefined;
 
-  return Object.freeze<TemplateSpec>({
+  const resolved = Object.freeze<TemplateSpec>({
     ...base,
     paper: accent
       ? Object.freeze({
@@ -101,5 +133,37 @@ export function resolveSpec(base: TemplateSpec, style: ResumeStyle | undefined):
       letterSpacing: round(base.heading.letterSpacing * headingFactor),
     },
     dateFormat: style.dateFormat ?? base.dateFormat,
+  });
+  return style.layout ? applyLayout(resolved, style.layout) : resolved;
+}
+
+/**
+ * The layout options on a spec. Each missing option keeps the template's own
+ * choice, so `{}` changes nothing.
+ */
+export function applyLayout(spec: TemplateSpec, layout: ResumeLayout): TemplateSpec {
+  const sep = layout.contactSeparator;
+  const rule = layout.headingRule;
+  const titles = layout.sectionTitles && Object.keys(layout.sectionTitles).length > 0 ? Object.freeze({ ...layout.sectionTitles }) : spec.titles;
+  return Object.freeze<TemplateSpec>({
+    ...spec,
+    header: {
+      ...spec.header,
+      contact: sep === undefined ? spec.header.contact : sep === "none" ? "gap" : "separator",
+      separator: sep === "dot" ? "·" : sep === "pipe" ? "|" : spec.header.separator,
+      contactOrder: layout.contactOrder ? Object.freeze([...layout.contactOrder]) : spec.header.contactOrder,
+    },
+    heading: {
+      ...spec.heading,
+      case: layout.headingCase ?? spec.heading.case,
+      weight: layout.headingWeight === undefined ? spec.heading.weight : layout.headingWeight === "bold" ? 700 : 600,
+      color: layout.headingColor === undefined ? spec.heading.color : layout.headingColor === "black" ? "ink" : "accent",
+      // Rule on: a line under every title. Off: no line (a template's left bar stays).
+      variant: rule === undefined ? spec.heading.variant : rule ? "rule" : spec.heading.variant === "rule" ? "plain" : spec.heading.variant,
+    },
+    titles,
+    entry: { layout: layout.entryLayout ?? spec.entry.layout, date: layout.datePosition ?? spec.entry.date },
+    projects: { tech: layout.projectTech ?? spec.projects.tech, org: layout.projectOrg ?? spec.projects.org },
+    skills: layout.skillsLayout === undefined ? spec.skills : layout.skillsLayout === "list" ? "list" : "lines",
   });
 }

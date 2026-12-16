@@ -59,6 +59,84 @@ export const STYLE_LIMITS = Object.freeze({
   margin: Object.freeze({ min: 0.3, max: 1, step: 0.05 }),
 });
 
+/**
+ * Renderer layout options ("Advanced layout"), `meta.style.layout`. Like the
+ * rest of `style`, every field is optional and a missing one means the
+ * template's own choice, so a resume saved before these options existed
+ * renders exactly as it did (regression snapshots in @jobtechuko/templates).
+ *
+ * `v` versions the MEANING of these fields: a change that would make a stored
+ * value look different bumps it and adds an upgrade step (schemas/upgrade.ts).
+ */
+export const LAYOUT_OPTIONS_VERSION = 1;
+
+/** Contact items in the header, in the default order. */
+export const CONTACT_ITEMS = ["email", "phone", "location", "links"] as const;
+export const ContactItemSchema = z.enum(CONTACT_ITEMS);
+export type ContactItem = z.output<typeof ContactItemSchema>;
+
+/** none: spacing only; dot: " · "; pipe: " | ". */
+export const CONTACT_SEPARATORS = ["none", "dot", "pipe"] as const;
+export const HEADING_CASES = ["upper", "title"] as const;
+export const HEADING_WEIGHTS = ["semibold", "bold"] as const;
+/** accent: the accent colour; black: the body's ink. */
+export const HEADING_COLORS = ["accent", "black"] as const;
+/** role-first: "Role — Company" + date; company-first: Company + location (right), then italic Role + dates (right). */
+export const ENTRY_LAYOUTS = ["role-first", "company-first"] as const;
+/** line: "Tech: …" on its own line; inline: "Name | tech, tech" with the tech in italics. */
+export const PROJECT_TECH = ["line", "inline"] as const;
+/** title: "Name · Organization"; right: the organization on the right of the title row. */
+export const PROJECT_ORG = ["title", "right"] as const;
+/** rows: one "Label: items" row per group; list: every skill in one comma-separated list. */
+export const SKILLS_LAYOUTS = ["rows", "list"] as const;
+/** right: dates right-aligned on the title row; inline: after the title (" · Aug 2024 – Present"). */
+export const DATE_POSITIONS = ["right", "inline"] as const;
+
+/** Sections whose title the student may rename (every section key; a test keeps it equal to SectionKeySchema). */
+export const TITLED_SECTIONS = [
+  "summary",
+  "education",
+  "experience",
+  "projects",
+  "skills",
+  "certifications",
+  "achievements",
+  "positionsOfResponsibility",
+  "extracurriculars",
+  "languages",
+] as const;
+export const SECTION_TITLE_MAX = 40;
+
+/** A section's own title ("Technical Skills"): one line, a letter in it, no "[ ]" (that reads as a blank to fill). */
+export const SectionTitleSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(SECTION_TITLE_MAX, `Keep it under ${SECTION_TITLE_MAX} characters.`)
+  .refine((t) => /\p{L}/u.test(t) && !/[[\]\n\r]/.test(t), "Use letters, without brackets.");
+
+export const ResumeLayoutSchema = z.object({
+  v: z.literal(LAYOUT_OPTIONS_VERSION).optional(),
+  contactSeparator: z.enum(CONTACT_SEPARATORS).optional(),
+  /** All four items, each once. */
+  contactOrder: z
+    .array(ContactItemSchema)
+    .length(CONTACT_ITEMS.length)
+    .refine((order) => new Set(order).size === order.length, "Each contact item once.")
+    .optional(),
+  headingCase: z.enum(HEADING_CASES).optional(),
+  headingWeight: z.enum(HEADING_WEIGHTS).optional(),
+  headingColor: z.enum(HEADING_COLORS).optional(),
+  headingRule: z.boolean().optional(),
+  sectionTitles: z.partialRecord(z.enum(TITLED_SECTIONS), SectionTitleSchema).optional(),
+  entryLayout: z.enum(ENTRY_LAYOUTS).optional(),
+  projectTech: z.enum(PROJECT_TECH).optional(),
+  projectOrg: z.enum(PROJECT_ORG).optional(),
+  skillsLayout: z.enum(SKILLS_LAYOUTS).optional(),
+  datePosition: z.enum(DATE_POSITIONS).optional(),
+});
+export type ResumeLayout = z.output<typeof ResumeLayoutSchema>;
+
 const percent = (l: { min: number; max: number }) => z.number().int().min(l.min).max(l.max).optional();
 const inches = z.number().min(STYLE_LIMITS.margin.min).max(STYLE_LIMITS.margin.max).optional();
 
@@ -75,5 +153,7 @@ export const ResumeStyleSchema = z.object({
   accent: AccentIdSchema.optional(),
   dateFormat: DateFormatSchema.optional(),
   headerAlign: HeaderAlignSchema.optional(),
+  /** Advanced layout (`ResumeLayoutSchema`). */
+  layout: ResumeLayoutSchema.optional(),
 });
 export type ResumeStyle = z.output<typeof ResumeStyleSchema>;

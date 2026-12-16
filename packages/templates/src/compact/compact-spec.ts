@@ -1,3 +1,4 @@
+import { CONTACT_ITEMS } from "@jobtechuko/shared";
 import type { TemplatePaper, TemplateSpec } from "../spec";
 
 /** Frozen: see CLASSIC_PAPER and CLAUDE.md ("Production-only bugs"). */
@@ -18,9 +19,11 @@ export const COMPACT_SPEC: TemplateSpec = Object.freeze<TemplateSpec>({
   page: { paddingX: 28, paddingY: 26 },
   font: { body: 8, lineHeight: 1.35, meta: 8, family: "plus-jakarta-sans" },
   gap: { section: 7, entry: 3, line: 1 },
-  header: { variant: "rule", nameSize: 14, headlineSize: 8.5, paddingBottom: 6, contact: "separator", align: "left" },
-  heading: { variant: "plain", size: 8, letterSpacing: 0.5, color: "muted" },
+  header: { variant: "rule", nameSize: 14, headlineSize: 8.5, paddingBottom: 6, contact: "separator", align: "left", separator: "|", contactOrder: CONTACT_ITEMS },
+  heading: { variant: "plain", size: 8, letterSpacing: 0.5, color: "muted", case: "upper", weight: 700 },
   skills: "inline",
+  entry: { layout: "role-first", date: "right" },
+  projects: { tech: "line", org: "title" },
   bullet: "•",
   dateFormat: "short",
 });

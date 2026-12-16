@@ -13,7 +13,7 @@ import {
 } from "./fonts";
 import { fitCandidates, fitToOnePage, type FitResult } from "./fit";
 import type { TemplatePaper, TemplateSpec } from "./spec";
-import { ACCENT_COLORS, HARD_TO_READ_PT, LAYOUT_VERSION, MIN_BODY_PT, PT_PER_INCH, bodySizePt, resolveSpec } from "./style";
+import { ACCENT_COLORS, HARD_TO_READ_PT, LAYOUT_VERSION, LAYOUT_VERSION_WITH_OPTIONS, MIN_BODY_PT, PT_PER_INCH, bodySizePt, layoutVersionOf, resolveSpec, usesLayoutOptions } from "./style";
 import { TEMPLATES, getResumeSpec, getTemplateSpec } from "./templates";
 
 /**
@@ -26,6 +26,8 @@ export {
   DEFAULT_FONT_ID,
   HARD_TO_READ_PT,
   LAYOUT_VERSION,
+  LAYOUT_VERSION_WITH_OPTIONS,
+  usesLayoutOptions,
   MAX_PAGE_BREAKS,
   MIN_BODY_PT,
   PT_PER_INCH,
@@ -53,11 +55,13 @@ export type { BlockSize, FitResult, PageBreaks, PageFrame, ResumeFont, TemplateI
 
 /**
  * Key of everything that decides where this resume's pages break (content,
- * template, section order, style, layout version). Page breaks measured for
- * one key are only valid for a document with the same key.
+ * template, section order, style, renderer version). Page breaks measured for
+ * one key are only valid for a document with the same key. A resume without
+ * Advanced layout options keeps the key it had before they existed (version
+ * 1), so its stored breaks still apply; one with options uses version 2.
  */
 export function layoutKey(resume: Resume): string {
-  return hashResumeLayout(resume, LAYOUT_VERSION);
+  return hashResumeLayout(resume, layoutVersionOf(resume.meta.style));
 }
 
 /**

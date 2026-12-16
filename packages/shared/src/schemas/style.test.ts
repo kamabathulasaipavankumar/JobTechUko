@@ -6,8 +6,8 @@ import { sampleResume } from "../fixtures/sample-resume";
 import { formatDateRange, formatPartialDate } from "../format/resume-format";
 import { ImportDraftSchema } from "../import/draft";
 import { draftToResume } from "../import/map";
-import { ResumeSchema, type Resume } from "./resume";
-import { ResumeStyleSchema, STYLE_LIMITS } from "./style";
+import { ResumeSchema, SectionKeySchema, type Resume } from "./resume";
+import { CONTACT_ITEMS, LAYOUT_OPTIONS_VERSION, ResumeStyleSchema, SECTION_TITLE_MAX, STYLE_LIMITS, TITLED_SECTIONS } from "./style";
 
 const withStyle = (style: unknown) => ResumeSchema.safeParse({ ...sampleResume, meta: { style } });
 
@@ -119,5 +119,75 @@ describe("hashResumeLayout", () => {
   it("is stable across key order and equal copies", () => {
     const copy = JSON.parse(JSON.stringify(base)) as Resume;
     expect(hashResumeLayout(copy, 1)).toBe(hashResumeLayout(base, 1));
+  });
+});
+
+describe("meta.style.layout (Advanced layout)", () => {
+  const withLayout = (layout: unknown) => withStyle({ layout });
+
+  it("is optional; empty, versioned and every option are valid", () => {
+    expect(withLayout({}).success).toBe(true);
+    expect(withLayout({ v: LAYOUT_OPTIONS_VERSION }).success).toBe(true);
+    const all = {
+      v: 1,
+      contactSeparator: "pipe",
+      contactOrder: ["links", "email", "phone", "location"],
+      headingCase: "title",
+      headingWeight: "semibold",
+      headingColor: "black",
+      headingRule: false,
+      sectionTitles: { skills: "Technical Skills", positionsOfResponsibility: "Leadership" },
+      entryLayout: "company-first",
+      projectTech: "inline",
+      projectOrg: "right",
+      skillsLayout: "list",
+      datePosition: "inline",
+    };
+    expect(withLayout(all).success).toBe(true);
+    expect(ResumeStyleSchema.parse({ layout: all }).layout).toEqual(all);
+  });
+
+  it("rejects unknown values and a future version", () => {
+    expect(withLayout({ v: 2 }).success).toBe(false);
+    expect(withLayout({ contactSeparator: "/" }).success).toBe(false);
+    expect(withLayout({ entryLayout: "two-column" }).success).toBe(false);
+    expect(withLayout({ skillsLayout: "table" }).success).toBe(false);
+  });
+
+  it("contact order holds each of the four items once", () => {
+    expect(withLayout({ contactOrder: ["email", "email", "phone", "links"] }).success).toBe(false);
+    expect(withLayout({ contactOrder: ["email", "phone", "links"] }).success).toBe(false);
+    expect(withLayout({ contactOrder: [...CONTACT_ITEMS] }).success).toBe(true);
+  });
+
+  it("section titles: any section, one short line with letters, no brackets", () => {
+    expect([...TITLED_SECTIONS]).toEqual(SectionKeySchema.options);
+    expect(withLayout({ sectionTitles: { skills: "  Technical Skills  " } }).success).toBe(true);
+    expect(ResumeStyleSchema.parse({ layout: { sectionTitles: { skills: "  Technical Skills  " } } }).layout?.sectionTitles?.skills).toBe("Technical Skills");
+    for (const bad of ["", "   ", "x".repeat(SECTION_TITLE_MAX + 1), "[Skills]", "123", "Skills\nand more"]) {
+      expect(withLayout({ sectionTitles: { skills: bad } }).success, bad).toBe(false);
+    }
+    expect(withLayout({ sectionTitles: { personal: "Me" } }).success).toBe(false);
+  });
+
+  it("changes the layout hash, never the content hash (an analysis isn't outdated by layout)", () => {
+    const base = ResumeSchema.parse(sampleResume);
+    const laid = ResumeSchema.parse({ ...sampleResume, meta: { style: { layout: { datePosition: "inline" } } } });
+    expect(hashResumeLayout(laid, 2)).not.toBe(hashResumeLayout(base, 2));
+    expect(hashResumeContent(laid)).toBe(hashResumeContent(base));
+  });
+
+  it("AI edits never touch it", () => {
+    const laid = ResumeSchema.parse({ ...sampleResume, meta: { style: { layout: { skillsLayout: "list" } } } });
+    const edit = ResumeEditSchema.parse({
+      id: "e1",
+      op: "replace",
+      target: { section: "summary", field: "summary" },
+      before: laid.summary,
+      after: "A short new summary for the test.",
+      reason: "test",
+    });
+    const result = applyResumeEdits(laid, [edit]);
+    expect(result.ok && result.resume.meta.style).toEqual(laid.meta.style);
   });
 });

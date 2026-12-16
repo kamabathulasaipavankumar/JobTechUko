@@ -157,20 +157,21 @@ jobs:
           path: apps/web/test-results
           retention-days: 7
 
-      # Review screenshots of the Tailor page (Step 2.5), on every run of this branch.
+      # Review screenshots (*.screens.spec.ts: the Tailor page, Advanced layout) on every
+      # run of the branches that asked for them.
       # Its own Playwright project and step, after the uploads above (a new run
       # clears test-results/): a flaky screenshot run doesn't fail the job
       # (continue-on-error), and it never replaces the E2E tests step, which
       # still decides pass/fail on its own.
-      - name: Tailor page screenshots
+      - name: Review screenshots
         id: screens
-        if: always() && (github.ref_name == 'feat-tailoring' || github.head_ref == 'feat-tailoring')
+        if: always() && contains(fromJSON('["feat-tailoring","feat-renderer-layout-options"]'), github.head_ref || github.ref_name)
         continue-on-error: true
         env:
           SCREENSHOTS_DIR: test-results/screens
         run: pnpm --filter @jobtechuko/web exec playwright test --project=screens
 
-      - name: Upload the Tailor page screenshots
+      - name: Upload the review screenshots
         if: always() && steps.screens.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:

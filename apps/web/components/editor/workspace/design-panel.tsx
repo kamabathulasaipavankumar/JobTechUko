@@ -1,12 +1,13 @@
 "use client";
 
-import type { Resume, ResumeStyle, TemplateId } from "@jobtechuko/shared";
+import type { Resume, ResumeLayout, ResumeStyle, TemplateId } from "@jobtechuko/shared";
 import { CheckIcon, LayoutTemplateIcon, PaletteIcon } from "lucide-react";
 import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { TemplatePicker } from "../template-picker";
+import type { LayoutField } from "./advanced-layout";
 import { StylePanel, type StyleField } from "./style-panel";
 import { panelId } from "./workspace-nav";
 
@@ -28,6 +29,7 @@ export function DesignPanel({
   pageCount,
   onTemplateChange,
   onStyleChange,
+  onLayoutChange,
   onStyleReset,
   onFitToOnePage,
   onDone,
@@ -40,6 +42,7 @@ export function DesignPanel({
   pageCount: number;
   onTemplateChange: (templateId: TemplateId) => void;
   onStyleChange: (field: StyleField, value: ResumeStyle[StyleField]) => void;
+  onLayoutChange: <K extends LayoutField>(key: K, value: ResumeLayout[K]) => void;
   onStyleReset: () => void;
   onFitToOnePage: () => Promise<string>;
   onDone: () => void;
@@ -99,6 +102,7 @@ export function DesignPanel({
             resume={resume}
             pageCount={pageCount}
             onChange={onStyleChange}
+            onLayoutChange={onLayoutChange}
             onReset={onStyleReset}
             onFitToOnePage={onFitToOnePage}
           />
