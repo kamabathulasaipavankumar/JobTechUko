@@ -628,18 +628,18 @@ export function ResumeEditor({
             />
           ) : null}
           {/* Middle panel: the active mode (hidden, still mounted, in design mode: forms keep their state). */}
-          <div className={cn("min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom)+2.5rem)] md:overflow-y-auto md:border-r md:pb-8", view === "preview" && "max-md:hidden", design && "hidden")}>
+          <div className={cn("min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom)+2.5rem)] md:overflow-y-auto md:border-r", mode === "edit" ? "md:pb-0" : "md:pb-8", view === "preview" && "max-md:hidden", design && "hidden")}>
             <section
               id={panelId("edit")}
               role="tabpanel"
               aria-labelledby={railTabId("edit")}
               hidden={mode !== "edit"}
-              className="@container/editor p-4 sm:p-6"
+              className="@container/editor p-4"
             >
               {tailorPending > 0 ? <EditingBaseBanner pending={tailorPending} onBack={() => selectView("tailoring")} /> : null}
               <SectionRegistryProvider value={registry}>
-                <div className="grid min-w-0 gap-5 @min-[38rem]/editor:grid-cols-[15rem_minmax(0,1fr)]">
-                  <div className="min-w-0 @min-[38rem]/editor:sticky @min-[38rem]/editor:top-0 @min-[38rem]/editor:self-start">
+                <div className="grid min-w-0 gap-5 @min-[38rem]/editor:grid-cols-[14rem_minmax(0,1fr)]">
+                  <div className="min-w-0 [@media(min-height:750px)]:@min-[38rem]/editor:sticky @min-[38rem]/editor:top-3 @min-[38rem]/editor:self-start">
                     <SectionNav
                       resume={doc}
                       order={order}
@@ -651,12 +651,12 @@ export function ResumeEditor({
                       }
                     />
                   </div>
-                  <div className="flex min-w-0 flex-col gap-6">
+                  <div className="flex min-w-0 flex-col gap-5 @min-[38rem]/editor:pt-2 @min-[38rem]/editor:pr-1">
                     <div className="flex flex-col gap-1">
                       <h2 id="editor-section-heading" tabIndex={-1} className="font-heading text-2xl font-bold tracking-tight outline-none">
                         {current.label}
                       </h2>
-                      <p className="text-muted-foreground">{SECTION_INTRO[section]}</p>
+                      <p className="text-sm text-muted-foreground">{SECTION_INTRO[section]}</p>
                     </div>
                     <SectionForms initialData={initialData} handlers={handlers} wrap={formPanel} />
                     <nav aria-label="Section steps" className="flex items-center justify-between gap-3 border-t pt-4">

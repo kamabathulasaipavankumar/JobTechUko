@@ -39,6 +39,8 @@ function TestNav() {
 it("keeps Basics fixed and announces keyboard button moves with focus on the moved control", async () => {
   render(<TestNav />);
   const nav = within(screen.getByRole("navigation"));
+  expect(nav.queryByRole("button", { name: /Move / })).toBeNull();
+  fireEvent.click(nav.getByRole("button", { name: "Reorder" }));
   expect(nav.queryByRole("button", { name: /Move Basics/ })).toBeNull();
   const up = nav.getByRole("button", { name: "Move Education up" });
   up.focus();
@@ -52,4 +54,6 @@ it("keeps Basics fixed and announces keyboard button moves with focus on the mov
   expect(document.activeElement).toBe(up);
   fireEvent.click(nav.getByRole("button", { name: "Move Education down" }));
   expect(nav.getAllByRole("link")[1]!.textContent).toContain("Summary");
+  fireEvent.click(nav.getByRole("button", { name: "Done" }));
+  expect(nav.queryByRole("button", { name: /Move / })).toBeNull();
 });

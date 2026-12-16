@@ -152,15 +152,18 @@ test.describe("editor workspace", () => {
     await nav.getByTitle("Drag Projects to reorder").dragTo(first);
     await expect(first).toContainText("Projects");
     await expect(previewPage(page)).toContainText(/CampusConnect[\s\S]*Final-year student who builds/);
+    expect(await nav.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
     await shot(1280);
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(first).toContainText("Summary");
     await page.getByRole("button", { name: "Redo", exact: true }).click();
     await expect(first).toContainText("Projects");
     await page.setViewportSize({ width: 1920, height: 1080 });
+    await nav.getByRole("button", { name: "Reorder" }).press("Enter");
     await nav.getByRole("button", { name: "Move Education up" }).press("Enter");
     await expect(nav.getByRole("link").nth(2)).toContainText("Education");
     await shot(1920);
+    await nav.getByRole("button", { name: "Done" }).click();
     await page.setViewportSize({ width: 375, height: 667 });
     await expect(field(page, "Section")).toBeVisible();
     await page.getByRole("button", { name: "Reorder sections" }).click();

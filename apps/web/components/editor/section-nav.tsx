@@ -26,15 +26,15 @@ import { getEditorSection, moveSection, type EditorSectionKey } from "./sections
 function StatusBadge({ value }: { value: number | boolean }) {
   if (value === true) {
     return (
-      <span className="ml-auto inline-flex size-5 items-center justify-center rounded-full bg-success text-success-foreground">
-        <CheckIcon className="size-3.5" aria-hidden />
+      <span className="ml-auto inline-flex size-5 items-center justify-center text-success">
+        <CheckIcon className="size-4" aria-hidden />
         <span className="sr-only">(complete)</span>
       </span>
     );
   }
   if (typeof value === "number" && value > 0) {
     return (
-      <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
+      <span className="ml-auto min-w-5 rounded-md bg-muted px-1 py-0.5 text-center text-xs font-medium text-muted-foreground tabular-nums">
         {value}
         <span className="sr-only"> {value === 1 ? "entry" : "entries"}</span>
       </span>
@@ -66,6 +66,7 @@ export function SectionNav({
   onSelect: (key: EditorSectionKey) => void;
 }) {
   const selectId = useId();
+  const [reordering, setReordering] = useState(false);
   const [open, setOpen] = useState(false);
   const [announcement, announce] = useState("");
   const [dragging, setDragging] = useState<SectionKey | null>(null);
@@ -102,7 +103,7 @@ export function SectionNav({
               }}
               className={cn(
                 "grid place-items-center rounded-md text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                phone ? "size-11" : "h-11 w-8",
+                phone ? "size-11" : "h-11 w-7",
                 disabled ? "opacity-30" : "cursor-pointer hover:bg-muted hover:text-foreground",
               )}
             >
@@ -192,10 +193,21 @@ export function SectionNav({
 
       <nav
         aria-label="Resume sections"
-        className="hidden max-h-[calc(100dvh-12rem)] overflow-y-auto @min-[38rem]/editor:block"
+        className="hidden rounded-xl border bg-card p-2 shadow-xs @min-[38rem]/editor:block"
       >
-        <p className="mb-2 px-1 text-xs font-medium text-muted-foreground">Drag or use arrows to reorder</p>
-        <ul className="flex flex-col gap-1">
+        <div className="mb-1 flex items-center justify-between border-b px-2 pb-1">
+          <h2 className="text-sm font-semibold">Sections</h2>
+          <button
+            type="button"
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-md px-1 text-xs font-semibold text-primary hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            aria-pressed={reordering}
+            onClick={() => setReordering(!reordering)}
+          >
+            {reordering ? <CheckIcon aria-hidden className="size-3.5" /> : <ArrowUpDownIcon aria-hidden className="size-3.5" />}
+            {reordering ? "Done" : "Reorder"}
+          </button>
+        </div>
+        <ul>
           {sections.map((s) => {
             const key = s.key;
             const isActive = s.key === active;
@@ -203,8 +215,8 @@ export function SectionNav({
               <li
                 key={key}
                 className={cn(
-                  "flex items-center rounded-lg",
-                  isActive && "bg-accent",
+                  "group/row flex items-center rounded-lg px-1 transition-colors",
+                  isActive ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   over === key && "ring-2 ring-inset ring-primary",
                   dragging === key && "opacity-50",
                 )}
@@ -222,13 +234,13 @@ export function SectionNav({
                 }}
               >
                 {key === "personal" ? (
-                  <s.icon aria-hidden className="mx-1 size-4 shrink-0" />
+                  <s.icon aria-hidden className="mx-1.5 size-4 shrink-0" />
                 ) : (
                   <span
                     draggable
                     aria-hidden
                     title={`Drag ${s.label} to reorder`}
-                    className="grid h-11 w-6 shrink-0 cursor-grab place-items-center text-muted-foreground active:cursor-grabbing"
+                    className="grid h-11 w-7 shrink-0 cursor-grab place-items-center active:cursor-grabbing"
                     onDragStart={(event) => {
                       event.dataTransfer.effectAllowed = "move";
                       event.dataTransfer.setData("text/plain", key);
@@ -239,7 +251,8 @@ export function SectionNav({
                       setOver(null);
                     }}
                   >
-                    <GripVerticalIcon className="size-4" />
+                    {!reordering && <s.icon className="size-4 group-hover/row:hidden" />}
+                    <GripVerticalIcon className={cn("size-4", !reordering && "hidden group-hover/row:block")} />
                   </span>
                 )}
                 <a
@@ -251,10 +264,8 @@ export function SectionNav({
                     onSelect(s.key);
                   }}
                   className={cn(
-                    "flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-lg px-1 py-2 text-sm focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring font-medium transition-colors duration-150",
-                    isActive
-                      ? "bg-accent text-accent-foreground"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    "flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-lg px-1 py-1 text-sm leading-[1.125rem] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring font-medium transition-colors duration-150",
+                    isActive && "font-semibold text-primary",
                   )}
                 >
                   <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{s.label}</span>
@@ -264,10 +275,10 @@ export function SectionNav({
                       <span className="sr-only">(needs fixing)</span>
                     </span>
                   ) : (
-                    <StatusBadge value={s.status(resume)} />
+                    (!reordering || key === "personal") && <StatusBadge value={s.status(resume)} />
                   )}
                 </a>
-                {key !== "personal" && controls(key)}
+                {reordering && key !== "personal" && controls(key)}
               </li>
             );
           })}
