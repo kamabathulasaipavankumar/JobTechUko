@@ -2,22 +2,30 @@ name: CI
 
 on:
   push:
+    branches: [main]
+    paths-ignore: &docs
+      - '**/*.md'
+      - 'docs/**'
   pull_request:
+    paths-ignore: *docs
+  workflow_dispatch:
 
-# Cancel superseded runs on the same branch/PR.
+# Unique groups also protect pending main runs from replacement.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
+  actions: read # Read this attempt's step timestamps.
 
 jobs:
   checks:
-    name: Typecheck, lint, unit tests, build
+    name: &checks-name Typecheck, lint, unit tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      CI_JOB_NAME: *checks-name
       TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
       # The build only needs well-formed public values (it never calls Supabase),
@@ -49,6 +57,15 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      - &next-cache
+        name: Cache Next.js compiler output
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.next/cache/turbopack
+          key: next-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml', 'apps/web/next.config.ts') }}-${{ github.sha }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml', 'apps/web/next.config.ts') }}-
+
       - name: Build
         run: pnpm build
 
@@ -65,11 +82,28 @@ jobs:
       - name: Contrast check (design tokens)
         run: pnpm design:contrast
 
+      - &timings
+        name: Summarize completed steps
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" |
+            jq -er --arg job "$CI_JOB_NAME" '
+              .jobs[] | select(.name == $job) |
+              "### " + .name, "", "| Step | Result | Seconds |", "|---|---|---:|",
+              (.steps[] | select(.started_at and .completed_at) |
+                ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) as $seconds |
+                "| \(.name) | \(.conclusion) | \($seconds) |")
+            ' >> "$GITHUB_STEP_SUMMARY"
+
   db:
-    name: Database tests (local Supabase)
+    name: &db-name Database tests (local Supabase)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      CI_JOB_NAME: *db-name
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -99,11 +133,14 @@ jobs:
         if: always()
         run: pnpm exec supabase stop --no-backup
 
+      - *timings
+
   e2e:
-    name: E2E (Playwright, local Supabase, fake AI)
+    name: &e2e-name E2E (Playwright, local Supabase, fake AI)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
+      CI_JOB_NAME: *e2e-name
       TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
@@ -133,10 +170,14 @@ jobs:
       - name: Create the e2e user and env files
         run: node scripts/e2e-ci-setup.mjs
 
+      - *next-cache
+
       # Every test, signed-in ones included. playwright.config.ts builds and starts
       # the app on port 3100 with the fake AI provider (never Groq or Gemini) and
       # uses the runner's installed Google Chrome (channel "chrome").
       - name: E2E tests
+        env:
+          CI_LOCAL_RECOVERY: "1"
         run: pnpm test:e2e
 
       # On failure: the HTML report, and each failed test's screenshot and trace
@@ -183,3 +224,5 @@ jobs:
       - name: Stop local Supabase
         if: always()
         run: pnpm exec supabase stop --no-backup
+
+      - *timings

@@ -36,7 +36,7 @@ test("generic recovery confirmation and resend cooldown survive reload on the CI
   await expect(resend).toBeDisabled();
   await page.reload();
   await expect(resend).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Resend reset link" })).toBeEnabled({ timeout: 70_000 });
+  await expect(page.getByRole("button", { name: "Resend reset link" })).toBeEnabled({ timeout: process.env.CI_LOCAL_RECOVERY === "1" ? 15_000 : 70_000 });
 });
 
 test("a newer email fragment replaces the previous reset link in the same tab", async ({ page }) => {
