@@ -1,10 +1,27 @@
 "use client";
 
-import type { Resume } from "@jobtechuko/shared";
-import { CheckIcon, ChevronDownIcon, CircleAlertIcon } from "lucide-react";
-import { useId } from "react";
+import type { Resume, SectionKey } from "@jobtechuko/shared";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ArrowUpDownIcon,
+  GripVerticalIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  CircleAlertIcon,
+} from "lucide-react";
+import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
-import { EDITOR_SECTIONS, type EditorSectionKey } from "./sections";
+import {
+  AppDialog,
+  AppDialogBody,
+  AppDialogFooter,
+  AppDialogHeader,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/app-dialog";
+import { Button } from "@/components/ui/button";
+import { getEditorSection, moveSection, type EditorSectionKey } from "./sections";
 
 function StatusBadge({ value }: { value: number | boolean }) {
   if (value === true) {
@@ -33,27 +50,76 @@ function optionLabel(label: string, value: number | boolean, hasErrors: boolean)
   return label;
 }
 
-/**
- * Inside the Edit panel: a native select (best on phones, compact beside the
- * preview) below 2xl; a list of links at 2xl, where there is room for a column.
- */
 export function SectionNav({
   resume,
   active,
   invalid,
   onSelect,
+  order,
+  onReorder,
 }: {
   resume: Resume;
+  order: SectionKey[];
+  onReorder: (order: SectionKey[]) => void;
   active: EditorSectionKey;
   invalid: ReadonlySet<EditorSectionKey>;
   onSelect: (key: EditorSectionKey) => void;
 }) {
   const selectId = useId();
+  const [open, setOpen] = useState(false);
+  const [announcement, announce] = useState("");
+  const [dragging, setDragging] = useState<SectionKey | null>(null);
+  const [over, setOver] = useState<SectionKey | null>(null);
+  const sections = [getEditorSection("personal"), ...order.map(getEditorSection)];
+
+  function move(key: SectionKey, to: number) {
+    if (order[to] === key || !order[to]) return;
+    onReorder(moveSection(order, key, to));
+    announce(`${getEditorSection(key).label} moved to position ${to + 1} of ${order.length} below Basics.`);
+  }
+
+  function controls(key: SectionKey, phone = false) {
+    const index = order.indexOf(key);
+    return (
+      <div className="flex shrink-0">
+        {([-1, 1] as const).map((delta) => {
+          const Icon = delta < 0 ? ArrowUpIcon : ArrowDownIcon;
+          const target = index + delta;
+          const disabled = !order[target];
+          return (
+            <button
+              key={delta}
+              type="button"
+              aria-label={`Move ${getEditorSection(key).label} ${delta < 0 ? "up" : "down"}`}
+              aria-disabled={disabled}
+              onClick={(event) => {
+                if (disabled) return;
+                const button = event.currentTarget;
+                move(key, target);
+                requestAnimationFrame(() => {
+                  if (button.isConnected) button.focus({ preventScroll: false });
+                });
+              }}
+              className={cn(
+                "grid place-items-center rounded-md text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                phone ? "size-11" : "h-11 w-8",
+                disabled ? "opacity-30" : "cursor-pointer hover:bg-muted hover:text-foreground",
+              )}
+            >
+              <Icon className="size-4" aria-hidden />
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <>
-      {/* Below 2xl */}
-      <div className="flex flex-col gap-2 2xl:hidden">
+      <span role="status" className="sr-only">
+        {open ? "" : announcement}
+      </span>
+      <div className="flex flex-col gap-2 @min-[38rem]/editor:hidden">
         <label htmlFor={selectId} className="text-sm font-medium">
           Section
         </label>
@@ -64,7 +130,7 @@ export function SectionNav({
             onChange={(e) => onSelect(e.target.value as EditorSectionKey)}
             className="h-11 w-full cursor-pointer appearance-none rounded-lg border border-input bg-card pr-10 pl-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
           >
-            {EDITOR_SECTIONS.map((s) => (
+            {sections.map((s) => (
               <option key={s.key} value={s.key}>
                 {optionLabel(s.label, s.status(resume), invalid.has(s.key))}
               </option>
@@ -75,16 +141,107 @@ export function SectionNav({
             aria-hidden
           />
         </div>
+        <Button
+          variant="outline"
+          className="min-h-11"
+          onClick={() => {
+            announce("");
+            setOpen(true);
+          }}
+        >
+          <ArrowUpDownIcon aria-hidden /> Reorder sections
+        </Button>
       </div>
+      <AppDialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          announce("");
+        }}
+        size="lg"
+      >
+        <AppDialogHeader>
+          <DialogTitle>Reorder sections</DialogTitle>
+          <DialogDescription>Basics stays first. Changes appear in your preview immediately.</DialogDescription>
+        </AppDialogHeader>
+        <AppDialogBody className="gap-0">
+          <span role="status" className="sr-only">
+            {announcement}
+          </span>
+          <ol className="divide-y">
+            {order.map((key) => (
+              <li key={key} className="flex min-h-12 items-center justify-between gap-2 font-medium">
+                {getEditorSection(key).label}
+                {controls(key, true)}
+              </li>
+            ))}
+          </ol>
+        </AppDialogBody>
+        <AppDialogFooter>
+          <Button
+            className="min-h-11"
+            onClick={() => {
+              setOpen(false);
+              announce("");
+            }}
+          >
+            Done
+          </Button>
+        </AppDialogFooter>
+      </AppDialog>
 
-      {/* 2xl */}
-      <nav aria-label="Resume sections" className="hidden 2xl:block">
+      <nav
+        aria-label="Resume sections"
+        className="hidden max-h-[calc(100dvh-12rem)] overflow-y-auto @min-[38rem]/editor:block"
+      >
+        <p className="mb-2 px-1 text-xs font-medium text-muted-foreground">Drag or use arrows to reorder</p>
         <ul className="flex flex-col gap-1">
-          {EDITOR_SECTIONS.map((s) => {
-            const Icon = s.icon;
+          {sections.map((s) => {
+            const key = s.key;
             const isActive = s.key === active;
             return (
-              <li key={s.key}>
+              <li
+                key={key}
+                className={cn(
+                  "flex items-center rounded-lg",
+                  isActive && "bg-accent",
+                  over === key && "ring-2 ring-inset ring-primary",
+                  dragging === key && "opacity-50",
+                )}
+                onDragOver={(event) => {
+                  if (!dragging || key === "personal") return;
+                  event.preventDefault();
+                  setOver(key);
+                }}
+                onDrop={(event) => {
+                  if (!dragging || key === "personal") return;
+                  event.preventDefault();
+                  move(dragging, order.indexOf(key));
+                  setDragging(null);
+                  setOver(null);
+                }}
+              >
+                {key === "personal" ? (
+                  <s.icon aria-hidden className="mx-1 size-4 shrink-0" />
+                ) : (
+                  <span
+                    draggable
+                    aria-hidden
+                    title={`Drag ${s.label} to reorder`}
+                    className="grid h-11 w-6 shrink-0 cursor-grab place-items-center text-muted-foreground active:cursor-grabbing"
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", key);
+                      setDragging(key);
+                    }}
+                    onDragEnd={() => {
+                      setDragging(null);
+                      setOver(null);
+                    }}
+                  >
+                    <GripVerticalIcon className="size-4" />
+                  </span>
+                )}
                 <a
                   href={s.key === "personal" ? "?" : `?section=${s.key}`}
                   aria-current={isActive ? "true" : undefined}
@@ -94,14 +251,13 @@ export function SectionNav({
                     onSelect(s.key);
                   }}
                   className={cn(
-                    "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150",
+                    "flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-lg px-1 py-2 text-sm focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring font-medium transition-colors duration-150",
                     isActive
                       ? "bg-accent text-accent-foreground"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
-                  <Icon className="size-4 shrink-0" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{s.label}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{s.label}</span>
                   {invalid.has(s.key) ? (
                     <span className="ml-auto inline-flex items-center text-destructive">
                       <CircleAlertIcon className="size-4" aria-hidden />
@@ -111,6 +267,7 @@ export function SectionNav({
                     <StatusBadge value={s.status(resume)} />
                   )}
                 </a>
+                {key !== "personal" && controls(key)}
               </li>
             );
           })}

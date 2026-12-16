@@ -222,3 +222,14 @@ describe.each(TEMPLATE_IDS)("%s template: a project's organization", (id) => {
     expect(plain).not.toContain("AOTM OCR ·");
   }, 30_000);
 });
+
+it("preserves a saved custom order in preview and extracted PDF text", async () => {
+  const reordered = ResumeSchema.parse(JSON.parse(JSON.stringify({
+    ...resume,
+    meta: { ...resume.meta, sectionOrder: ["projects", ...resume.meta.sectionOrder.filter(key => key !== "projects")] },
+  })));
+  const titles = [resume.personal.fullName, SECTION_TITLE.projects, SECTION_TITLE.summary, SECTION_TITLE.education];
+  expectInOrder(htmlText(renderToStaticMarkup(<ResumeTemplate resume={reordered} />)), titles);
+  const bytes = new Uint8Array(await renderResumePdf(reordered));
+  expectInOrder(squash((await extractText(bytes, { mergePages: true })).text), titles);
+});

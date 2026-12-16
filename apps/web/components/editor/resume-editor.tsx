@@ -42,7 +42,7 @@ import { SectionNav } from "./section-nav";
 import { SectionRegistryProvider } from "./section-registry";
 import { SectionForms, useSectionHandlers } from "./section-forms/section-forms";
 import {
-  EDITOR_SECTIONS,
+  editorOrder,
   SECTION_INTRO,
   getEditorSection,
   modeOfView,
@@ -569,10 +569,12 @@ export function ResumeEditor({
   }, [docRef, downloadPdf]);
 
   const current = getEditorSection(section);
-  const invalidLabels = EDITOR_SECTIONS.filter((s) => invalid.has(s.key)).map((s) => s.label);
-  const sectionIndex = EDITOR_SECTIONS.findIndex((s) => s.key === section);
-  const prevSection = EDITOR_SECTIONS[sectionIndex - 1];
-  const nextSection = EDITOR_SECTIONS[sectionIndex + 1];
+  const order = editorOrder(doc.meta.sectionOrder);
+  const sections = [getEditorSection("personal"), ...order.map(getEditorSection)];
+  const invalidLabels = sections.filter((s) => invalid.has(s.key)).map((s) => s.label);
+  const sectionIndex = sections.findIndex((s) => s.key === section);
+  const prevSection = sections[sectionIndex - 1];
+  const nextSection = sections[sectionIndex + 1];
   const formPanel = (key: EditorSectionKey, children: React.ReactNode) => (
     <div key={key} hidden={section !== key}>
       {children}
@@ -606,7 +608,9 @@ export function ResumeEditor({
             "grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]",
             design
               ? "md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]"
-              : "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]",
+              : mode === "edit"
+                ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,58%)_minmax(0,1fr)] xl:grid-cols-[minmax(0,44rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,48rem)_minmax(0,1fr)]"
+                : "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(20rem,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(24rem,34rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(40rem,48rem)_minmax(0,1fr)]",
           )}
         >
           {design ? (
@@ -630,13 +634,22 @@ export function ResumeEditor({
               role="tabpanel"
               aria-labelledby={railTabId("edit")}
               hidden={mode !== "edit"}
-              className="p-4 sm:p-6"
+              className="@container/editor p-4 sm:p-6"
             >
               {tailorPending > 0 ? <EditingBaseBanner pending={tailorPending} onBack={() => selectView("tailoring")} /> : null}
               <SectionRegistryProvider value={registry}>
-                <div className="grid gap-6 2xl:grid-cols-[12rem_minmax(0,1fr)]">
-                  <div className="2xl:sticky 2xl:top-0 2xl:self-start">
-                    <SectionNav resume={doc} active={section} invalid={invalid} onSelect={selectSection} />
+                <div className="grid min-w-0 gap-5 @min-[38rem]/editor:grid-cols-[15rem_minmax(0,1fr)]">
+                  <div className="min-w-0 @min-[38rem]/editor:sticky @min-[38rem]/editor:top-0 @min-[38rem]/editor:self-start">
+                    <SectionNav
+                      resume={doc}
+                      order={order}
+                      active={section}
+                      invalid={invalid}
+                      onSelect={selectSection}
+                      onReorder={(sectionOrder) =>
+                        update({ meta: { ...docRef.current.meta, sectionOrder } }, { label: "section order" })
+                      }
+                    />
                   </div>
                   <div className="flex min-w-0 flex-col gap-6">
                     <div className="flex flex-col gap-1">

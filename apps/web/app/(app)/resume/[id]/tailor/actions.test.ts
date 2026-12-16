@@ -13,6 +13,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client 
 const BASE = "7d3f5a8e-1c2b-4f6a-9e8d-0a1b2c3d4e5f";
 const JOB = "0b9c6a1e-5d4f-4e3a-8b2c-1d0e9f8a7b6c";
 const base = ResumeSchema.parse(sampleResume);
+base.meta.sectionOrder.reverse(); // Tailoring must retain a custom order.
 const extraction: JobExtraction = {
   isJobDescription: true,
   role: "Software Engineer",

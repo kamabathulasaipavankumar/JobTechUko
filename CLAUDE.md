@@ -147,7 +147,7 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 - **AI never writes `resumes.data` (B8).** AI actions return proposals; the user accepts them in the editor and autosave saves them. Server actions may only create new rows or write metadata columns (`analysis*`).
 - **Sections:** `components/editor/sections.ts` lists Basics (`personal`) followed by every `SectionKeySchema` key, with label, icon, status and a `ready` flag.
   - The current section is in the URL (`?section=education`, updated with `history.replaceState`).
-  - The Edit mode shows a native `<select>` labelled "Section" (below 2xl) or a section list beside the forms (2xl), plus Previous / Next buttons under the form. E2E opens sections with `openSection(page, name)` and modes with `openMode(page, name)`.
+  - The Edit mode shows a native `<select>` labelled "Section" (narrow panels) or a draggable section list beside the forms (editor content width ≥ 38rem). Both use meta.sectionOrder with Basics fixed first, arrow buttons for reordering and a shared AppDialog on narrow panels, plus Previous / Next buttons under the form. E2E opens sections with `openSection(page, name)` and modes with `openMode(page, name)`.
   - Sections that aren't `ready` show a placeholder with their saved entry count.
 - **Autosave contract:**
   - each section form validates with its shared sub-schema from `ResumeSchema` and reports `onValidityChange(valid)` on every change, plus `onValidChange(value)` when valid

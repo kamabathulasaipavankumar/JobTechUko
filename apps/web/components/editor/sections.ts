@@ -112,3 +112,18 @@ export const SECTION_INTRO: Record<EditorSectionKey, string> = {
   extracurriculars: "Sports, NSS/NCC, cultural and volunteering activities.",
   languages: "Languages you can work in.",
 };
+
+/** Include empty sections so they can be positioned before the first entry is added. */
+export function editorOrder(saved: readonly SectionKey[]): SectionKey[] {
+  const keys = EDITOR_SECTIONS.map(s => s.key).filter(key => key !== "personal");
+  return [...new Set([...saved.filter(key => keys.includes(key)), ...keys])];
+}
+
+export function moveSection(order: readonly SectionKey[], key: SectionKey, to: number): SectionKey[] {
+  const next = [...order];
+  const from = next.indexOf(key);
+  if (from < 0 || to < 0 || to >= next.length || !Number.isInteger(to)) return next;
+  next.splice(from, 1);
+  next.splice(to, 0, key);
+  return next;
+}
