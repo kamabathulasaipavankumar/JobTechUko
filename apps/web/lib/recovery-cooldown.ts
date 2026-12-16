@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 const KEY = "reset-wait";
 // Playwright runs a production build, so NODE_ENV alone cannot identify the test stack.
 const localRecoveryTest =
+  !process.env.VERCEL &&
   process.env.CI === "true" &&
   process.env.CI_LOCAL_RECOVERY === "1" &&
   process.env.NEXT_PUBLIC_SITE_URL === "http://localhost:3100" &&
