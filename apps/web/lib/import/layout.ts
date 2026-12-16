@@ -2,7 +2,7 @@ import {
   ACCENT_IDS, CONTACT_ITEMS, ORIGINAL_LAYOUT_THRESHOLD, OriginalLayoutSchema, SectionTitleSchema,
   type ContactItem, type LayoutSkipReason, type OriginalLayout, type ResumeFontId,
 } from "@jobtechuko/shared";
-import { ACCENT_COLORS } from "@jobtechuko/templates";
+import { ACCENT_COLORS, RESUME_FONTS } from "@jobtechuko/templates";
 import { pdfRows, type PdfDocument, type Row } from "./pdf-geometry";
 
 export type Detection = { profile: OriginalLayout } | { reason: LayoutSkipReason };
@@ -24,14 +24,37 @@ function section(text: string) {
   return (Object.keys(titles) as Section[]).find(key => titles[key].test(text.replace(/:$/, "")));
 }
 
-function fontClass(name = ""): ResumeFontId | undefined {
-  if (/jakarta/i.test(name)) return "plus-jakarta-sans";
-  if (/lato/i.test(name)) return "lato";
-  if (/calibri|carlito/i.test(name)) return "carlito";
-  if (/times|tinos/i.test(name)) return "tinos";
-  if (/serif|garamond|georgia|cambria/i.test(name)) return "source-serif-4";
-  if (/arial|helvetica|arimo/i.test(name)) return "arimo";
-  if (/inter|roboto|sans|aptos/i.test(name)) return "inter";
+// A trailing style word on a PostScript name: "Lato-BoldItalic", "TimesNewRomanPS-BoldMT".
+const FONT_STYLE = /(?:regular|book|roman|normal|medium|semibold|demibold|demi|bold|extrabold|black|heavy|light|extralight|thin|italic|oblique|condensed|psmt|mt|ps)$/;
+const fontKey = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+const BUNDLED = RESUME_FONTS.map(f => [fontKey(f.label), f.id] as const);
+
+/**
+ * The family of a PDF font name, as a key: the subset prefix ("ABCDEF+"), the
+ * style after "-" or "," and trailing style words go ("ABCDEF+Lato-Bold" →
+ * "lato", "Arial,BoldItalic" → "arial", "TimesNewRomanPSMT" → "timesnew").
+ */
+export function fontFamilyKey(name = ""): string {
+  let key = fontKey(name.replace(/^[A-Z]{6}\+/, "").split(/[-,]/)[0]!);
+  for (let next = key.replace(FONT_STYLE, ""); next !== key && next.length >= 3; next = key.replace(FONT_STYLE, "")) key = next;
+  return key;
+}
+
+/**
+ * The bundled font for a PDF font name: the same family first (Lato, Inter,
+ * Arimo, … are bundled), and only when none matches a metric-compatible or
+ * similar one (Calibri → Carlito, Times → Tinos, Arial → Arimo, …).
+ */
+export function fontClass(name = ""): ResumeFontId | undefined {
+  const family = fontFamilyKey(name);
+  if (!family) return;
+  const same = BUNDLED.find(([key]) => family === key);
+  if (same) return same[1];
+  if (/calibri/.test(family)) return "carlito";
+  if (/times/.test(family)) return "tinos";
+  if (/arial|helvetica|liberationsans/.test(family)) return "arimo";
+  if (/serif|garamond|georgia|cambria|palatino|book/.test(family)) return "source-serif-4";
+  if (/roboto|opensans|sans|aptos|segoe|verdana|tahoma/.test(family)) return "inter";
 }
 
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -118,7 +141,10 @@ function detect(rows: Row[]): Detection {
   record("headingColor", colors.map(c => c ? Math.max(...rgb(c)) < 55 ? "black" : "accent" : undefined));
   record("accent", colors.map(c => c ? accent(c) : undefined), .9);
   record("headingRule", headings.map(h => h.rule));
-  record("font", [...body.values()].flat().map(r => fontClass(r.font)), .9);
+  // One vote per text run with letters: a bullet or separator drawn in another font
+  // (Word often draws "•" in Calibri) must not outvote the text after it.
+  record("font", [...body.values()].flat().flatMap(r => r.parts)
+    .filter(p => /\p{L}{2}/u.test(p.text)).map(p => fontClass(p.font)), .9);
 
   const experience = body.get("experience") ?? [];
   const first = experience[0]?.text ?? "";
@@ -132,10 +158,18 @@ function detect(rows: Row[]): Detection {
   const skills = body.get("skills") ?? [];
   record("skillsLayout", skills.map(r => r.text.includes(":") ? "rows" : /[,·|]/.test(r.text) ? "list" : undefined));
   const dated = [...experience, ...(body.get("education") ?? []), ...projects].filter(r => date.test(r.text));
-  record("dateFormat", dated.map(r => {
+  // The format is read from dates that show a month. Year-only ranges (normal in
+  // Education and Certifications) fit any format; only "Nov 2025" vs "11/2025" conflicts.
+  const dateStyles = [...dated, ...(body.get("certifications") ?? []).filter(r => date.test(r.text))].map(r => {
     const match = r.text.match(date)![0];
-    return match.includes("/") ? "numeric" : /^[A-Za-z]/.test(match) ? "short" : "year";
-  }));
+    const numeric = /\b(?:0[1-9]|1[0-2])\/(?:19|20)\d{2}/.test(match);
+    const short = /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(?:19|20)\d{2}/i.test(match);
+    return numeric && short ? "mixed" : numeric ? "numeric" : short ? "short" : "year";
+  });
+  const months = dateStyles.filter(style => style !== "year");
+  record("dateFormat", months.length
+    ? months.map(style => style === "mixed" ? undefined : style)
+    : dateStyles.map(() => "year" as const));
   record("datePosition", dated.map(r => {
     const last = r.parts.at(-1)!;
     if (last.x > r.width * .6 && last.end > r.width * .8) return "right";

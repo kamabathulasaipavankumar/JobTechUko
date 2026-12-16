@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
 import { createEmptyResume, ResumeSchema } from "@jobtechuko/shared";
 import { getResumeSpec } from "@jobtechuko/templates";
-import { buildPdf, jakeStylePdf, layoutPdf, scannedPdf, twoColumnPdf, resumeDocx } from "@/test/fixtures/import/fixtures";
+import { buildPdf, jakeStylePdf, layoutPdf, scannedPdf, twoColumnPdf, resumeDocx, wordExportPdf } from "@/test/fixtures/import/fixtures";
 import { extractResumeText } from "./extract";
+import { fontClass, fontFamilyKey } from "./layout";
 
 it.each(["campus", "experienced", "numeric", "mixed"] as const)("detects %s layout without activating it", async kind => {
   const campus = kind === "campus";
@@ -72,4 +73,51 @@ it("reads a Jake-style PDF with small caps, rules and right-aligned dates", asyn
   });
   // Regular small caps cannot be expressed by the renderer's semibold/bold setting.
   expect(layout.profile.evidence.headingWeight).toEqual({ confidence: 0, reason: "unsupported" });
+});
+
+it("maps subset-prefixed and styled names of bundled fonts to themselves, family first", () => {
+  for (const [name, id] of [
+    ["ABCDEF+Lato-Bold", "lato"], ["QWERTY+Lato-Regular", "lato"], ["Lato-BoldItalic", "lato"], ["Lato", "lato"],
+    ["ABCDEF+Inter-SemiBold", "inter"], ["XINTER+Inter-Regular", "inter"], ["Inter,Bold", "inter"],
+    ["ABCDEF+Arimo-Bold", "arimo"], ["CALIBR+Arimo", "arimo"], ["ABCDEF+Carlito", "carlito"],
+    ["ABCDEF+Tinos-Italic", "tinos"], ["ABCDEF+SourceSerif4-Regular", "source-serif-4"], ["PlusJakartaSans-ExtraBold", "plus-jakarta-sans"],
+  ] as const) expect([name, fontClass(name)]).toEqual([name, id]);
+  expect(fontFamilyKey("ABCDEF+Lato-Bold")).toBe("lato");
+  expect(fontFamilyKey("TimesNewRomanPSMT")).toBe("timesnew");
+});
+
+it("falls back to a similar bundled font only when the family isn't bundled", () => {
+  for (const [name, id] of [
+    ["ABCDEF+Calibri-Bold", "carlito"], ["TimesNewRomanPS-BoldMT", "tinos"], ["Arial,Bold", "arimo"], ["Helvetica", "arimo"],
+    ["ABCDEF+Georgia", "source-serif-4"], ["ABCDEF+Roboto-Regular", "inter"],
+  ] as const) expect([name, fontClass(name)]).toEqual([name, id]);
+  expect(fontClass("ABCDEF+ZapfDingbats")).toBeUndefined();
+  expect(fontClass("")).toBeUndefined();
+});
+
+it("reads the text's font, not the bullet's, in a Word-style export", async () => {
+  for (const [body, bold, id] of [
+    ["ABCDEF+Lato-Regular", "ABCDEF+Lato-Bold", "lato"],
+    ["ABCDEF+Inter-Regular", "ABCDEF+Inter-Bold", "inter"],
+    ["ABCDEF+Arimo", "ABCDEF+Arimo-Bold", "arimo"],
+  ] as const) {
+    const { layout } = await extractResumeText(wordExportPdf({ body, bold }));
+    if (!("profile" in layout)) throw Error(layout.reason);
+    expect([body, layout.profile.options.font]).toEqual([body, id]);
+  }
+});
+
+it("reads the date format from month dates; year-only Education and Certifications don't conflict", async () => {
+  const { layout } = await extractResumeText(wordExportPdf());
+  if (!("profile" in layout)) throw Error(layout.reason);
+  expect(layout.profile.options.dateFormat).toBe("short");
+  expect(layout.profile.evidence.dateFormat).toEqual({ confidence: 1 });
+});
+
+it("marks the date format inconsistent only when month styles really conflict", async () => {
+  // "Nov 2025 – Present" (Experience) vs "05/2025 – 07/2025" (Projects).
+  const { layout } = await extractResumeText(wordExportPdf({ numericProject: true }));
+  if (!("profile" in layout)) throw Error(layout.reason);
+  expect(layout.profile.options).not.toHaveProperty("dateFormat");
+  expect(layout.profile.evidence.dateFormat).toEqual({ confidence: .5, reason: "inconsistent" });
 });

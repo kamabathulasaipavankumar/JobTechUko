@@ -11,8 +11,13 @@ import { deflateRawSync } from "node:zlib";
 
 /* ------------------------------------------------------------------ PDFs */
 
-type PdfText = { smallCaps?: boolean; bold?: boolean; color?: string; rule?: boolean; x: number; y: number; text: string; size?: number };
-type PdfPage = { serif?: boolean; texts?: PdfText[]; image?: boolean };
+type PdfText = { smallCaps?: boolean; bold?: boolean; bullet?: boolean; color?: string; rule?: boolean; x: number; y: number; text: string; size?: number };
+/**
+ * `fonts`: BaseFont names (not embedded; pdf.js reports the name), e.g. a
+ * subset-style "ABCDEF+Lato-Regular". `bullet` draws "• " in the bullet font
+ * before the text, as Word and Google Docs exports often do.
+ */
+type PdfPage = { serif?: boolean; texts?: PdfText[]; image?: boolean; fonts?: { body?: string; bold?: string; bullet?: string } };
 
 /** WinAnsi bytes for the standard Helvetica font. */
 const WIN_ANSI: Record<string, number> = { "–": 0x96, "—": 0x97, "•": 0x95, "·": 0xb7, "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94 };
@@ -39,8 +44,14 @@ export function buildPdf(pages: PdfPage[]): Uint8Array {
   const image = add(
     `<< /Type /XObject /Subtype /Image /Width ${imgSize} /Height ${imgSize} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length ${pixels.length + 1} >>\nstream\n${pixels}>\nendstream`,
   );
+  const named = (name: string) => add(`<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`);
   const kids: number[] = [];
   for (const page of pages) {
+    const fonts = {
+      body: page.fonts?.body ? named(page.fonts.body) : page.serif ? serif : font,
+      bold: page.fonts?.bold ? named(page.fonts.bold) : bold,
+      bullet: page.fonts?.bullet ? named(page.fonts.bullet) : font,
+    };
     const ops = [
       page.image ? "q 595 0 0 842 0 0 cm /Im1 Do Q" : "",
       ...(page.texts ?? []).map(t => {
@@ -49,7 +60,7 @@ export function buildPdf(pages: PdfPage[]): Uint8Array {
           ? t.text.split(" ").map(word =>
             `/F1 13 Tf <${hexWinAnsi(word[0]!)}> Tj /F1 10 Tf <${hexWinAnsi(word.slice(1).toUpperCase())}> Tj`
           ).join(" <20> Tj ")
-          : `/${font} ${t.size ?? 9} Tf <${hexWinAnsi(t.text)}> Tj`;
+          : `${t.bullet ? `/F3 ${t.size ?? 9} Tf <${hexWinAnsi("• ")}> Tj ` : ""}/${font} ${t.size ?? 9} Tf <${hexWinAnsi(t.text)}> Tj`;
         const rule = t.rule ? `40 ${t.y - 3} m 555 ${t.y - 3} l S` : "";
         return `${t.color ?? "0 0 0"} rg BT ${t.x} ${t.y} Td ${text} ET ${rule}`;
       }),
@@ -59,7 +70,7 @@ export function buildPdf(pages: PdfPage[]): Uint8Array {
     const content = add(`<< /Length ${ops.length} >>\nstream\n${ops}\nendstream`);
     kids.push(
       add(
-        `<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 595 842] /Contents ${content} 0 R /Resources << /Font << /F1 ${page.serif ? serif : font} 0 R /F2 ${bold} 0 R >> /XObject << /Im1 ${image} 0 R >> >> >>`,
+        `<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 595 842] /Contents ${content} 0 R /Resources << /Font << /F1 ${fonts.body} 0 R /F2 ${fonts.bold} 0 R /F3 ${fonts.bullet} 0 R >> /XObject << /Im1 ${image} 0 R >> >> >>`,
       ),
     );
   }
@@ -265,6 +276,37 @@ export function layoutPdf(kind: "campus" | "experienced" | "mixed" | "numeric") 
 }
 
 /** Jake-style single-column student CV. Small caps use two sizes on one baseline. */
+/**
+ * A Word-style export: body text in `body` (e.g. "ABCDEF+Lato-Regular"), every
+ * bullet glyph in another font (Calibri), month dates in Experience and
+ * Projects ("Nov 2025 – Present") and year-only ranges in Education and
+ * Certifications ("2021 – 2023"). `months` swaps one project's date to the
+ * numeric "05/2025" style, a real conflict.
+ */
+export function wordExportPdf({ body = "ABCDEF+Lato-Regular", bold = "ABCDEF+Lato-Bold", bullet = "GHIJKL+Calibri", numericProject = false } = {}) {
+  const line = (text: string, y: number, x = 40) => ({ x, y, text });
+  const point = (text: string, y: number) => ({ ...line(text, y, 48), bullet: true });
+  const heading = (text: string, y: number) => ({ ...line(text, y), bold: true, size: 11 });
+  return buildPdf([{ fonts: { body, bold, bullet }, texts: [
+    { ...line("Demo Student", 800), bold: true, size: 18 },
+    line("demo@example.test | +91-0000000000 | Pune, Maharashtra", 782),
+    heading("Experience", 750),
+    line("Software Developer Intern — Example Systems", 732), line("Nov 2025 – Present", 732, 470),
+    point("Built synthetic order screens for a demo warehouse dashboard", 716),
+    point("Wrote unit tests for the fictional billing service", 702),
+    point("Fixed layout bugs reported by the demo support team", 688),
+    heading("Projects", 660),
+    line("Campus Planner", 642), line(numericProject ? "05/2025 – 07/2025" : "May 2025 – Jul 2025", 642, 455),
+    point("Tracked workshop schedules for a fictional student club", 626),
+    point("Added reminders for synthetic placement drives", 612),
+    heading("Education", 584),
+    line("Example Institute of Technology, B.Tech Computer Science", 566), line("2021 – 2023", 566, 490),
+    line("Example Junior College, Class XII", 550), line("2019 – 2021", 550, 490),
+    heading("Certifications", 522),
+    line("Example Cloud Foundations", 504), line("2024", 504, 520),
+  ] }]);
+}
+
 export function jakeStylePdf() {
   const line = (text: string, y: number, x = 40) => ({ x, y, text });
   const section = (text: string, y: number) => ({ ...line(text, y), smallCaps: true, rule: true });
