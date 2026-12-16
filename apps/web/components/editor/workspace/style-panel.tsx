@@ -57,7 +57,7 @@ export function StylePanel({
   const style = resume.meta.style ?? {};
   const base = getTemplateSpec(resume.meta.templateId);
   const body = bodySizePt(base, style);
-  const customized = Object.values(style).some((v) => v !== undefined);
+  const customized = Object.entries(style).some(([key, v]) => key !== "originalLayout" && v !== undefined);
 
   // "Now 2 pages (was 1)": compared with the page count when the student last
   // started changing the style (the panel opening, or a reset).

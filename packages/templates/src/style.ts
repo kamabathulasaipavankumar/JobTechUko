@@ -87,7 +87,7 @@ export function bodySizePt(base: TemplateSpec, style: ResumeStyle | undefined): 
  *   the floors above still hold.
  */
 export function resolveSpec(base: TemplateSpec, style: ResumeStyle | undefined): TemplateSpec {
-  if (!style || Object.values(style).every((v) => v === undefined)) return base;
+  if (!style || Object.entries(style).every(([key, v]) => key === "originalLayout" || v === undefined)) return base;
 
   const body = bodySizePt(base, style);
   const bodyFactor = body / base.font.body;

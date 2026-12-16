@@ -4,16 +4,15 @@
  * a DOCX, a fake ".pdf" that is really a PNG, an old .doc header, and zips for
  * the zip-bomb guard. Used by the unit tests and by e2e (uploaded as buffers).
  *
- * NEVER add a real person's resume here, or anywhere in the repo. The only
- * person in these files is the fictional `sampleResume` (sampleResumeText).
+ * NEVER add a real person's resume here, or anywhere in the repo. All names and contact data are fictional.
  */
 import { sampleResumeText } from "@jobtechuko/shared";
 import { deflateRawSync } from "node:zlib";
 
 /* ------------------------------------------------------------------ PDFs */
 
-type PdfText = { x: number; y: number; text: string; size?: number };
-type PdfPage = { texts?: PdfText[]; image?: boolean };
+type PdfText = { bold?: boolean; color?: string; rule?: boolean; x: number; y: number; text: string; size?: number };
+type PdfPage = { serif?: boolean; texts?: PdfText[]; image?: boolean };
 
 /** WinAnsi bytes for the standard Helvetica font. */
 const WIN_ANSI: Record<string, number> = { "–": 0x96, "—": 0x97, "•": 0x95, "·": 0xb7, "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94 };
@@ -33,6 +32,8 @@ export function buildPdf(pages: PdfPage[]): Uint8Array {
   const catalog = add("");
   const pagesObj = add("");
   const font = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  const bold = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  const serif = add("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>");
   const imgSize = 16;
   const pixels = "80".repeat(imgSize * imgSize);
   const image = add(
@@ -42,14 +43,14 @@ export function buildPdf(pages: PdfPage[]): Uint8Array {
   for (const page of pages) {
     const ops = [
       page.image ? "q 595 0 0 842 0 0 cm /Im1 Do Q" : "",
-      ...(page.texts ?? []).map((t) => `BT /F1 ${t.size ?? 9} Tf ${t.x} ${t.y} Td <${hexWinAnsi(t.text)}> Tj ET`),
+      ...(page.texts ?? []).map((t) => `${t.color ?? "0 0 0"} rg BT /${t.bold ? "F2" : "F1"} ${t.size ?? 9} Tf ${t.x} ${t.y} Td <${hexWinAnsi(t.text)}> Tj ET ${t.rule ? `40 ${t.y - 3} m 555 ${t.y - 3} l S` : ""}`),
     ]
       .filter(Boolean)
       .join("\n");
     const content = add(`<< /Length ${ops.length} >>\nstream\n${ops}\nendstream`);
     kids.push(
       add(
-        `<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 595 842] /Contents ${content} 0 R /Resources << /Font << /F1 ${font} 0 R >> /XObject << /Im1 ${image} 0 R >> >> >>`,
+        `<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 595 842] /Contents ${content} 0 R /Resources << /Font << /F1 ${page.serif ? serif : font} 0 R /F2 ${bold} 0 R >> /XObject << /Im1 ${image} 0 R >> >> >>`,
       ),
     );
   }
@@ -218,4 +219,38 @@ export async function resumeDocx(): Promise<Uint8Array> {
     ],
   });
   return new Uint8Array(await Packer.toBuffer(doc));
+}
+
+/** Synthetic campus and experienced layouts, never based on an uploaded file. */
+export function layoutPdf(kind: "campus" | "experienced" | "mixed" | "numeric") {
+  const campus = kind === "campus";
+  const date = campus ? "Aug 2024 – May 2025" : kind === "numeric" ? "08/2024 – 05/2025" : "2024 – 2025";
+  const heading = (text: string, y: number): PdfText => ({
+    text: campus || (kind === "mixed" && y < 650) ? text : text.toUpperCase(),
+    x: 40, y, size: 12, bold: true, color: campus ? "0 0 0" : "0.12 0.23 0.54", rule: campus,
+  });
+  const line = (text: string, y: number, x = 40) => ({ x, y, text });
+  return buildPdf([{ serif: kind === "numeric", texts: [
+    { ...line("Demo Student", 800, campus ? 240 : 40), size: 18, bold: true },
+    ...(kind === "numeric" ? [
+      line("demo@example.test", 775), line("+91-0000000000", 775, 155),
+      line("Bengaluru, India", 775, 260), line("github.com/demo", 775, 380),
+    ] : [line(campus ? "+91-0000000000 | demo@example.test | Bengaluru, India | github.com/demo" :
+      "demo@example.test · +91-0000000000 · Bengaluru, India · github.com/demo", 775, campus ? 150 : 40)]),
+    heading("Summary", 740),
+    line("Computer science student building software for a fictional university placement cell.", 720),
+    line("Enjoys writing unit tests, reviewing changes with teammates and documenting releases.", 705),
+    heading("Technical Skills", 680),
+    line(campus ? "Languages: Java, Python, SQL" : "Java, Python, SQL", 660),
+    heading("Professional Experience", 630),
+    ...(campus ? [line("Example Labs", 610), line("Bengaluru, India", 610, 480),
+      line("Software Engineer Intern", 595), line(date, 595, 460)] :
+      [line("Software Engineer — Example Labs · " + date, 610)]),
+    line("Built a student portal that lists internships and tracks applications for a sample class.", 570),
+    heading("Academic Projects", 540),
+    line(campus ? "Student Portal | Java, SQL" : "Student Portal", 520),
+    line(campus ? "Added search and filters for open roles." : "Tech: Java, SQL", 505),
+    heading("Education", 475),
+    line("Master of Computer Applications (MCA) — Example University", 450),
+  ] }]);
 }

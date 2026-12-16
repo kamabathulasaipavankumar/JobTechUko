@@ -486,8 +486,8 @@ export function ResumeEditor({
   );
   const resetStyle = useCallback(() => {
     const { style: _style, ...meta } = docRef.current.meta;
-    void _style;
-    update({ meta }, { label: "style reset" });
+    const originalLayout = _style?.originalLayout;
+    update({ meta: originalLayout ? { ...meta, style: { originalLayout } } : meta }, { label: "style reset" });
   }, [docRef, update]);
 
   // "Fit to one page": style only, one undo step; nothing changes when it can't fit.

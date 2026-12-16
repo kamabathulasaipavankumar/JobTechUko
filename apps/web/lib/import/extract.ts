@@ -1,4 +1,5 @@
-import { IMPORT_MAX_PDF_PAGES } from "@jobtechuko/shared";
+import { detectLayout, type Detection } from "./layout";
+import { IMPORT_MAX_PDF_PAGES, looksScanned, normalizeExtractedText } from "@jobtechuko/shared";
 import mammoth from "mammoth";
 import { extractLinks, extractText, getDocumentProxy } from "unpdf";
 import { ImportFileError } from "./errors";
@@ -28,7 +29,7 @@ export async function withTimeout<T>(work: Promise<T>, ms: number, onTimeout: ()
   }
 }
 
-export type Extracted = { kind: "pdf" | "docx"; text: string; pages: number };
+export type Extracted = { kind: "pdf" | "docx"; text: string; pages: number; layout: Detection };
 
 export async function extractResumeText(bytes: Uint8Array, timeoutMs = EXTRACT_TIMEOUT_MS): Promise<Extracted> {
   if (bytes.length === 0) throw new ImportFileError("empty");
@@ -44,7 +45,7 @@ async function extractPdf(bytes: Uint8Array): Promise<Extracted> {
   let pdf: Awaited<ReturnType<typeof getDocumentProxy>>;
   try {
     // pdf.js may detach the buffer it's given: pass a copy.
-    pdf = await getDocumentProxy(bytes.slice());
+    pdf = await getDocumentProxy(bytes.slice(), { fontExtraProperties: true });
   } catch {
     // Damaged or password-protected.
     throw new ImportFileError("unreadable");
@@ -60,7 +61,11 @@ async function extractPdf(bytes: Uint8Array): Promise<Extracted> {
       links = [];
     }
     const missing = [...new Set(links)].filter((url) => /^https?:\/\//i.test(url) && !text.includes(url.replace(/^https?:\/\/(www\.)?/i, "")));
-    return { kind: "pdf", text: missing.length ? `${text}\n\nLinks: ${missing.join(" ")}` : text, pages: pdf.numPages };
+    const source = missing.length ? `${text}\n\nLinks: ${missing.join(" ")}` : text;
+    const layout: Detection = looksScanned(normalizeExtractedText(source), pdf.numPages)
+      ? { reason: "scanned" }
+      : await detectLayout(pdf);
+    return { kind: "pdf", text: source, pages: pdf.numPages, layout };
   } catch (error) {
     if (error instanceof ImportFileError) throw error;
     throw new ImportFileError("unreadable");
@@ -76,7 +81,7 @@ async function extractDocx(bytes: Uint8Array): Promise<Extracted> {
   try {
     const { value } = await mammoth.extractRawText({ buffer: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) });
     // Word has no fixed pages; ~3,000 characters per page keeps the scanned check fair.
-    return { kind: "docx", text: value, pages: Math.max(1, Math.ceil(value.length / 3000)) };
+    return { kind: "docx", layout: { reason: "docx" }, text: value, pages: Math.max(1, Math.ceil(value.length / 3000)) };
   } catch {
     throw new ImportFileError("unreadable");
   }

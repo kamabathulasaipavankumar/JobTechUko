@@ -6,7 +6,7 @@ import { z } from "zod";
  * missing field means the template's own value, so `{}` (or no `style`) is
  * "template defaults". Style is layout only: the AI never sees or edits it
  * (edits target content sections only, and `meta` is never sent to a model),
- * and import never sets it.
+ * and import only records inactive originalLayout metadata.
  *
  * Sizes are percentages of the template's values; the renderer
  * (`resolveSpec` in @jobtechuko/templates) applies the absolute floors (body
@@ -140,7 +140,33 @@ export type ResumeLayout = z.output<typeof ResumeLayoutSchema>;
 const percent = (l: { min: number; max: number }) => z.number().int().min(l.min).max(l.max).optional();
 const inches = z.number().min(STYLE_LIMITS.margin.min).max(STYLE_LIMITS.margin.max).optional();
 
+/** Observations only. These options never participate in active template resolution. */
+const OriginalOptions = ResumeLayoutSchema.omit({ v: true, projectOrg: true }).extend({
+  sectionOrder: z.array(z.enum(TITLED_SECTIONS)).min(1).max(TITLED_SECTIONS.length)
+    .refine(keys => new Set(keys).size === keys.length).optional(),
+  font: ResumeFontIdSchema.optional(),
+  headerAlign: HeaderAlignSchema.optional(),
+  dateFormat: DateFormatSchema.optional(),
+  accent: AccentIdSchema.optional(),
+});
+const confidence = z.number().min(0).max(1);
+export const ORIGINAL_LAYOUT_THRESHOLD = 0.75;
+export const OriginalLayoutSchema = z.object({
+  v: z.literal(1),
+  overall: confidence,
+  options: OriginalOptions,
+  evidence: z.record(OriginalOptions.keyof(), z.object({
+    confidence,
+    reason: z.enum(["missing", "inconsistent", "unsupported", "ambiguous"]).optional(),
+  })),
+}).refine(({ options, evidence }) => OriginalOptions.keyof().options.every(key =>
+  evidence[key].confidence >= ORIGINAL_LAYOUT_THRESHOLD
+    ? options[key] !== undefined && !evidence[key].reason
+    : options[key] === undefined && !!evidence[key].reason));
+export type OriginalLayout = z.output<typeof OriginalLayoutSchema>;
+
 export const ResumeStyleSchema = z.object({
+  originalLayout: OriginalLayoutSchema.optional(),
   font: ResumeFontIdSchema.optional(),
   bodySize: percent(STYLE_LIMITS.bodySize),
   headingSize: percent(STYLE_LIMITS.headingSize),
