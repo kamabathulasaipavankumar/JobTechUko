@@ -10,6 +10,7 @@ import {
   importedPhone,
   orderedSections,
   targetKey,
+  type ContactItem,
   type Highlight,
   type Resume,
   type SectionKey,
@@ -239,27 +240,28 @@ function Header({ resume, spec, p }: Ctx): ReactNode {
   const linkColor = band ? ink : paper.accent;
   const location = [personal.city, personal.state].filter(Boolean).join(", ");
 
-  const items: ReactNode[] = [
-    <p.Link key="email" target={PERSONAL("email")} href={`mailto:${personal.email}`} style={{ color: muted }}>
-      {personal.email}
-    </p.Link>,
-  ];
-  if (personal.phone) {
-    items.push(
-      <p.Link key="phone" target={PERSONAL("phone")} href={`tel:${personal.phone}`} style={{ color: muted }}>
-        {importedPhone(resume) ?? formatPhone(personal.phone)}
+  // Each contact item's nodes; drawn in the spec's order (`contactOrder`), each once.
+  const byItem: Record<ContactItem, ReactNode[]> = {
+    email: [
+      <p.Link key="email" target={PERSONAL("email")} href={`mailto:${personal.email}`} style={{ color: muted }}>
+        {personal.email}
       </p.Link>,
-    );
-  }
-  if (location) {
-    items.push(
-      <p.Text key="location" target={PERSONAL("city")} style={{ color: muted }}>
-        {location}
-      </p.Text>,
-    );
-  }
-  personal.links.forEach((link, i) => {
-    items.push(
+    ],
+    phone: personal.phone
+      ? [
+          <p.Link key="phone" target={PERSONAL("phone")} href={`tel:${personal.phone}`} style={{ color: muted }}>
+            {importedPhone(resume) ?? formatPhone(personal.phone)}
+          </p.Link>,
+        ]
+      : [],
+    location: location
+      ? [
+          <p.Text key="location" target={PERSONAL("city")} style={{ color: muted }}>
+            {location}
+          </p.Text>,
+        ]
+      : [],
+    links: personal.links.map((link, i) => (
       <p.Link
         key={`link-${i}`}
         target={targetKey({ section: "personal", field: "links", index: i })}
@@ -267,9 +269,10 @@ function Header({ resume, spec, p }: Ctx): ReactNode {
         style={{ color: linkColor }}
       >
         {displayUrl(link.url)}
-      </p.Link>,
-    );
-  });
+      </p.Link>
+    )),
+  };
+  const items: ReactNode[] = header.contactOrder.flatMap((item) => byItem[item]);
 
   const separated =
     header.contact === "separator"
@@ -278,7 +281,7 @@ function Header({ resume, spec, p }: Ctx): ReactNode {
             ? [item]
             : [
                 <p.Text key={`sep-${i}`} decorative style={{ color: muted }}>
-                  |
+                  {header.separator}
                 </p.Text>,
                 item,
               ],
@@ -340,11 +343,12 @@ function Header({ resume, spec, p }: Ctx): ReactNode {
 
 function SectionHeading({ spec, p, children }: { spec: TemplateSpec; p: Primitives; children: string }) {
   const { heading, paper } = spec;
+  // Upper case is drawn by the renderer (textTransform): the text an ATS extracts stays as written.
   const text: Style = {
     fontSize: heading.size,
-    fontWeight: 700,
+    fontWeight: heading.weight,
     letterSpacing: heading.letterSpacing,
-    textTransform: "uppercase",
+    textTransform: heading.case === "upper" ? "uppercase" : "none",
     color: paper[heading.color],
     lineHeight: 1.3,
   };
@@ -391,6 +395,12 @@ type EntryParts = {
   /** "section:itemId". */
   target: string;
   title: string;
+  /** Drawn inside the title, after it (a project's inline tech stack). */
+  titleExtra?: ReactNode;
+  /** Right-aligned on the title row, before the date (a company's location, a project's organization). */
+  right?: string;
+  /** A second title row (company-first: the italic role); the date goes on it instead. */
+  second?: { title: string };
   date?: string;
   details?: ReactNode;
   /** Set when `details` is one editable field (e.g. a description). */
@@ -437,24 +447,40 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
 
     case "experience":
       return entries(
-        resume.experience.map((exp) => ({
-          target: targetKey({ section: "experience", itemId: exp.id }),
-          title: titled(exp.role, exp.organization),
-          date: importedDate(resume, exp) ?? formatDateRange(exp.dates, spec.dateFormat),
-          details:
-            join(exp.type !== "full_time" && EXPERIENCE_TYPE_LABEL[exp.type], exp.location, exp.remote && "Remote") || undefined,
-          bullets: { target: targetKey({ section: "experience", itemId: exp.id, field: "bullets" }), items: exp.bullets },
-        })),
+        resume.experience.map((exp) => {
+          const base = {
+            target: targetKey({ section: "experience", itemId: exp.id }),
+            date: importedDate(resume, exp) ?? formatDateRange(exp.dates, spec.dateFormat),
+            bullets: { target: targetKey({ section: "experience", itemId: exp.id, field: "bullets" }), items: exp.bullets },
+          };
+          const type = exp.type !== "full_time" && EXPERIENCE_TYPE_LABEL[exp.type];
+          // Company-first: "Company … Location", then "Role · Internship … dates" in italics.
+          return spec.entry.layout === "company-first"
+            ? { ...base, title: exp.organization, right: join(exp.location, exp.remote && "Remote") || undefined, second: { title: join(exp.role, type) } }
+            : { ...base, title: titled(exp.role, exp.organization), details: join(type, exp.location, exp.remote && "Remote") || undefined };
+        }),
       );
 
     case "projects":
       return entries(
         resume.projects.map((proj) => ({
           target: targetKey({ section: "projects", itemId: proj.id }),
-          // "Name · Organization — Role": the same string in the HTML preview and the PDF.
-          title: titled(proj.organization ? `${proj.name} · ${proj.organization}` : proj.name, proj.role),
+          // "Name · Organization — Role": the same string in the HTML preview and the PDF
+          // (or the organization right-aligned: `projects.org`).
+          title: titled(proj.organization && spec.projects.org === "title" ? `${proj.name} · ${proj.organization}` : proj.name, proj.role),
+          right: spec.projects.org === "right" ? proj.organization : undefined,
           date: importedDate(resume, proj) ?? formatDateRange(proj.dates, spec.dateFormat),
-          details: proj.techStack.length > 0 ? `Tech: ${proj.techStack.join(", ")}` : undefined,
+          // "Tech: …" on its own line, or "Name | tech, tech" with the tech in italics (`projects.tech`).
+          titleExtra:
+            spec.projects.tech === "inline" && proj.techStack.length > 0 ? (
+              <>
+                <p.Span style={{ fontWeight: 400, color: spec.paper.muted }}>{" | "}</p.Span>
+                <p.Span target={targetKey({ section: "projects", itemId: proj.id, field: "techStack" })} style={{ fontWeight: 400, fontStyle: "italic" }}>
+                  {proj.techStack.join(", ")}
+                </p.Span>
+              </>
+            ) : undefined,
+          details: spec.projects.tech === "line" && proj.techStack.length > 0 ? `Tech: ${proj.techStack.join(", ")}` : undefined,
           detailsTarget: targetKey({ section: "projects", itemId: proj.id, field: "techStack" }),
           body: proj.description ? (
             <p.Text target={targetKey({ section: "projects", itemId: proj.id, field: "description" })}>{proj.description}</p.Text>
@@ -486,6 +512,24 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
                 <p.Span key={g.id} target={targetKey({ section: "skills", itemId: g.id, field: "skills" })}>
                   {i > 0 ? "  |  " : ""}
                   <p.Span style={{ fontWeight: 600 }}>{`${g.category}: `}</p.Span>
+                  {g.skills.join(", ")}
+                </p.Span>
+              ))}
+            </p.Text>
+          ),
+        }));
+      }
+      if (spec.skills === "list") {
+        // Every skill in one comma-separated list, no labels; a very long one splits between groups.
+        return chunkByLength(resume.skills, (g) => g.skills.join(", ").length + 2).map((groups, c) => ({
+          key: `skills:${c}`,
+          path: [wrap],
+          gap: c === 0 ? spec.gap.entry : SKILLS_GAP,
+          content: (
+            <p.Text>
+              {groups.map((g, i) => (
+                <p.Span key={g.id} target={targetKey({ section: "skills", itemId: g.id, field: "skills" })}>
+                  {i > 0 ? ", " : ""}
                   {g.skills.join(", ")}
                 </p.Span>
               ))}
@@ -574,6 +618,43 @@ function chunkByLength<T>(items: readonly T[], length: (item: T) => number): T[]
   return chunks;
 }
 
+/**
+ * One title row: the title (bold, or italic for a company-first role) on the
+ * left, and on the right `right` then the date (" · " between). With
+ * `entry.date` "inline" the date follows the title instead.
+ */
+function TitleRow({
+  spec,
+  p,
+  title,
+  extra,
+  right,
+  date,
+  italic = false,
+}: {
+  spec: TemplateSpec;
+  p: Primitives;
+  title: string;
+  extra?: ReactNode;
+  right?: string;
+  date?: string;
+  italic?: boolean;
+}) {
+  const muted = spec.paper.muted;
+  const inline = spec.entry.date === "inline" && !!date;
+  const side = join(right, inline ? undefined : date);
+  return (
+    <p.Box style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", columnGap: 9 }}>
+      <p.Text style={italic ? { fontStyle: "italic", flexGrow: 1, flexShrink: 1, flexBasis: 0 } : { fontWeight: 600, flexGrow: 1, flexShrink: 1, flexBasis: 0 }}>
+        {title}
+        {extra}
+        {inline ? <p.Span style={{ fontWeight: 400, fontStyle: "normal", color: muted, fontSize: spec.font.meta }}>{` · ${date}`}</p.Span> : null}
+      </p.Text>
+      {side ? <p.Text style={{ color: muted, flexShrink: 0, fontSize: spec.font.meta }}>{side}</p.Text> : null}
+    </p.Box>
+  );
+}
+
 /** An entry's blocks: the head (title row, details, body, first bullet), each later bullet, then the footer. */
 function entryBlocks({ spec, p }: Ctx, section: Wrap, e: EntryParts): Block[] {
   const muted = spec.paper.muted;
@@ -587,10 +668,8 @@ function entryBlocks({ spec, p }: Ctx, section: Wrap, e: EntryParts): Block[] {
     style: { rowGap: spec.gap.line },
     content: (
       <>
-        <p.Box style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", columnGap: 9 }}>
-          <p.Text style={{ fontWeight: 600, flexGrow: 1, flexShrink: 1, flexBasis: 0 }}>{e.title}</p.Text>
-          {e.date ? <p.Text style={{ color: muted, flexShrink: 0, fontSize: spec.font.meta }}>{e.date}</p.Text> : null}
-        </p.Box>
+        <TitleRow spec={spec} p={p} title={e.title} extra={e.titleExtra} right={e.right} date={e.second ? undefined : e.date} />
+        {e.second ? <TitleRow spec={spec} p={p} title={e.second.title} italic date={e.date} /> : null}
         {e.details ? (
           <p.Text target={e.detailsTarget} style={{ color: muted }}>
             {e.details}
@@ -630,7 +709,7 @@ function resumeBlocks(ctx: Ctx): Block[] {
     const section = sectionBlocks(ctx, key, wrap);
     if (section.length === 0) continue;
     // The heading goes inside the section's first block, so it never ends a page.
-    section[0] = { ...section[0]!, heading: SECTION_TITLE[key], gap: ctx.spec.gap.section };
+    section[0] = { ...section[0]!, heading: ctx.spec.titles?.[key] ?? SECTION_TITLE[key], gap: ctx.spec.gap.section };
     blocks.push(...section);
   }
   return blocks;
