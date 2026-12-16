@@ -141,7 +141,7 @@ test.describe("editor workspace", () => {
     await login(page);
     await skipTourIfShown(page);
     await seedTailorResume(page);
-    await chooseTemplate(page, "Classic"); // Exercise the original Summary-first order before moving sections.
+    await chooseTemplate(page, "Classic");
     await waitForSaved(page);
     const nav = page.getByRole("navigation", { name: "Resume sections" });
     const first = nav.getByRole("link").nth(1);
@@ -157,7 +157,7 @@ test.describe("editor workspace", () => {
     expect(await nav.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
     const steps = page.getByRole("navigation", { name: "Section steps" });
     await expect(steps.getByRole("button", { name: "Previous Projects" })).toBeVisible();
-    await expect(steps.getByRole("button", { name: "Next Education" })).toBeVisible();
+    await expect(steps.getByRole("button", { name: "Next Experience" })).toBeVisible();
     await shot(1280);
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(first).toContainText("Summary");
@@ -165,8 +165,8 @@ test.describe("editor workspace", () => {
     await expect(first).toContainText("Projects");
     await page.setViewportSize({ width: 1920, height: 1080 });
     await nav.getByRole("button", { name: "Reorder" }).press("Enter");
-    await nav.getByRole("button", { name: "Move Education up" }).press("Enter");
-    await expect(nav.getByRole("link").nth(2)).toContainText("Education");
+    await nav.getByRole("button", { name: "Move Experience up" }).press("Enter");
+    await expect(nav.getByRole("link").nth(2)).toContainText("Experience");
     await shot(1920);
     await nav.getByRole("button", { name: "Done" }).click();
     await page.setViewportSize({ width: 375, height: 667 });

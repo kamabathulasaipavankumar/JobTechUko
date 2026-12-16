@@ -1,26 +1,24 @@
-import { RESUME_SCHEMA_VERSION, ResumeSchema, SectionKeySchema, type Resume, type SectionKey, type TemplateId } from "./schemas/resume";
+import { RESUME_SCHEMA_VERSION, ResumeSchema, type Resume, type SectionKey, type TemplateId } from "./schemas/resume";
 
 export const NEW_TEMPLATE = "first-step" as const;
 
-/** Only the leading sections differ. Keep every remaining section in schema order. */
-const leading = Object.freeze({
-  "first-step": ["education", "summary", "projects", "skills"],
-  graduate: ["education", "achievements", "projects"],
-  "intern-ready": ["education", "skills", "projects"],
-  "campus-serif": ["education", "projects", "certifications"],
-  stack: ["skills", "projects", "experience"],
-  builder: ["projects", "skills", "experience"],
-  professional: ["experience", "skills", "summary"],
-  commerce: ["summary", "experience", "certifications"],
-  ledger: ["experience", "certifications", "skills"],
-  clean: ["summary", "skills", "experience"],
-  plain: ["summary", "experience", "education"],
-  "serif-standard": ["summary", "education", "experience"],
-} satisfies Partial<Record<TemplateId, SectionKey[]>>);
+/** Picker groups and order defaults share the same template membership. */
+export const TEMPLATE_GROUPS: readonly (readonly [string, readonly TemplateId[]])[] = Object.freeze([
+  ["Simple/ATS", ["classic", "plain", "serif-standard"]],
+  ["Tech", ["modern", "stack", "builder"]],
+  ["Non-tech", ["commerce", "campus-serif", "ledger"]],
+  ["Fresher", ["first-step", "graduate", "intern-ready"]],
+  ["Experienced", ["professional", "clean", "compact"]],
+]);
 
 export function templateSectionOrder(id: TemplateId): SectionKey[] {
-  const first: readonly SectionKey[] = id in leading ? leading[id as keyof typeof leading] : [];
-  return [...new Set([...first, ...SectionKeySchema.options])];
+  const group = TEMPLATE_GROUPS.find(([, ids]) => ids.includes(id))?.[0];
+  const main: SectionKey[] = group === "Fresher"
+    ? ["education", "projects", "skills", "experience"]
+    : group === "Tech"
+      ? ["skills", "projects", "experience", "education"]
+      : ["experience", "projects", "skills", "education"];
+  return ["summary", ...main, "certifications", "achievements", "positionsOfResponsibility", "extracurriculars", "languages"];
 }
 
 export function newResumeMeta(templateId: TemplateId = NEW_TEMPLATE): Resume["meta"] {
