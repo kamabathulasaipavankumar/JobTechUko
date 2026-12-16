@@ -11,7 +11,7 @@ import { deflateRawSync } from "node:zlib";
 
 /* ------------------------------------------------------------------ PDFs */
 
-type PdfText = { bold?: boolean; color?: string; rule?: boolean; x: number; y: number; text: string; size?: number };
+type PdfText = { smallCaps?: boolean; bold?: boolean; color?: string; rule?: boolean; x: number; y: number; text: string; size?: number };
 type PdfPage = { serif?: boolean; texts?: PdfText[]; image?: boolean };
 
 /** WinAnsi bytes for the standard Helvetica font. */
@@ -43,7 +43,16 @@ export function buildPdf(pages: PdfPage[]): Uint8Array {
   for (const page of pages) {
     const ops = [
       page.image ? "q 595 0 0 842 0 0 cm /Im1 Do Q" : "",
-      ...(page.texts ?? []).map((t) => `${t.color ?? "0 0 0"} rg BT /${t.bold ? "F2" : "F1"} ${t.size ?? 9} Tf ${t.x} ${t.y} Td <${hexWinAnsi(t.text)}> Tj ET ${t.rule ? `40 ${t.y - 3} m 555 ${t.y - 3} l S` : ""}`),
+      ...(page.texts ?? []).map(t => {
+        const font = t.bold ? "F2" : "F1";
+        const text = t.smallCaps
+          ? t.text.split(" ").map(word =>
+            `/F1 13 Tf <${hexWinAnsi(word[0]!)}> Tj /F1 10 Tf <${hexWinAnsi(word.slice(1).toUpperCase())}> Tj`
+          ).join(" <20> Tj ")
+          : `/${font} ${t.size ?? 9} Tf <${hexWinAnsi(t.text)}> Tj`;
+        const rule = t.rule ? `40 ${t.y - 3} m 555 ${t.y - 3} l S` : "";
+        return `${t.color ?? "0 0 0"} rg BT ${t.x} ${t.y} Td ${text} ET ${rule}`;
+      }),
     ]
       .filter(Boolean)
       .join("\n");
@@ -252,5 +261,28 @@ export function layoutPdf(kind: "campus" | "experienced" | "mixed" | "numeric") 
     line(campus ? "Added search and filters for open roles." : "Tech: Java, SQL", 505),
     heading("Education", 475),
     line("Master of Computer Applications (MCA) — Example University", 450),
+  ] }]);
+}
+
+/** Jake-style single-column student CV. Small caps use two sizes on one baseline. */
+export function jakeStylePdf() {
+  const line = (text: string, y: number, x = 40) => ({ x, y, text });
+  const section = (text: string, y: number) => ({ ...line(text, y), smallCaps: true, rule: true });
+  return buildPdf([{ serif: true, texts: [
+    { ...line("Demo Student", 800, 238), size: 20 },
+    line("+91-0000000000 | demo@example.test | github.com/demo", 775, 195),
+    section("Education", 735),
+    line("Example Institute of Technology", 712), line("Bengaluru, India", 712, 480),
+    line("Bachelor of Technology in Computer Science", 696), line("Aug 2022 – May 2026", 696, 460),
+    section("Experience", 660),
+    line("Software Engineering Intern", 637), line("Jun 2025 – Aug 2025", 637, 460),
+    line("Fictional Campus Labs", 621), line("Remote", 621, 510),
+    line("Built a placement calendar that tracks mock interviews and helps students plan weekly practice sessions.", 604),
+    section("Projects", 560),
+    line("Campus Calendar | Python, PostgreSQL", 537), line("Jan 2025 – May 2025", 537, 460),
+    line("Added reminders and a search feature for student workshops using synthetic schedules.", 520),
+    section("Technical Skills", 480),
+    line("Languages: Python, Java, SQL", 457),
+    line("Developer Tools: Git, Docker", 441),
   ] }]);
 }

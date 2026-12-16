@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { createEmptyResume, ResumeSchema } from "@jobtechuko/shared";
 import { getResumeSpec } from "@jobtechuko/templates";
-import { buildPdf, layoutPdf, scannedPdf, twoColumnPdf, resumeDocx } from "@/test/fixtures/import/fixtures";
+import { buildPdf, jakeStylePdf, layoutPdf, scannedPdf, twoColumnPdf, resumeDocx } from "@/test/fixtures/import/fixtures";
 import { extractResumeText } from "./extract";
 
 it.each(["campus", "experienced", "numeric", "mixed"] as const)("detects %s layout without activating it", async kind => {
@@ -55,4 +55,21 @@ it("leaves missing properties out rather than inventing default values", async (
   expect(layout.profile.options).not.toHaveProperty("dateFormat");
   expect(layout.profile.evidence.dateFormat).toEqual({ confidence: 0, reason: "missing" });
   expect(layout.profile.overall).toBeLessThan(.75);
+});
+
+it("reads a Jake-style PDF with small caps, rules and right-aligned dates", async () => {
+  const { layout } = await extractResumeText(jakeStylePdf());
+  if (!("profile" in layout)) throw Error(layout.reason);
+  expect(layout.profile.options).toEqual({
+    headerAlign: "center",
+    contactOrder: ["phone", "email", "links", "location"],
+    contactSeparator: "pipe",
+    sectionOrder: ["education", "experience", "projects", "skills"],
+    sectionTitles: { education: "EDUCATION", experience: "EXPERIENCE", projects: "PROJECTS", skills: "TECHNICAL SKILLS" },
+    headingCase: "upper", headingRule: true, headingColor: "black", accent: "charcoal",
+    font: "tinos", entryLayout: "role-first", datePosition: "right", dateFormat: "short",
+    projectTech: "inline", skillsLayout: "rows",
+  });
+  // Regular small caps cannot be expressed by the renderer's semibold/bold setting.
+  expect(layout.profile.evidence.headingWeight).toEqual({ confidence: 0, reason: "unsupported" });
 });

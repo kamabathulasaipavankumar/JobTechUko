@@ -219,6 +219,8 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OA
 
 ## Resume import (`/resume/import`, `POST /api/import`)
 
+- **Local layout inspection:** `pnpm detect-layout "/path/to/resume.pdf"` runs the detector in memory without signing in, saving a resume or using AI. Only section titles and layout metadata are printed. The script lives outside the app and requires dev dependencies.
+
 - **The route** (`app/api/import/route.ts`) is a Route Handler, not a Server Action, so the mobile app can call it (multipart `file`, or `text` as multipart or JSON). It answers JSON (`ImportResponse` from shared) with `no-store`, never redirects (`getApiUser()` → 401), and refuses cross-site browser posts (Origin / `Sec-Fetch-Site`).
 - **Order: no quota is reserved until the text is known to be usable.**
   1. size (4 MB, `RESUME_UPLOAD_MAX_BYTES`, B6) and the 50-base-resume cap before AI metering
