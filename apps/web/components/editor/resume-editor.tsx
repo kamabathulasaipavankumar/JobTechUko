@@ -9,6 +9,7 @@ import {
   targetFallbacks,
   type AtsTarget,
   type Resume,
+  type ResumeLayout,
   type ResumeStyle,
   type StoredAnalysis,
   type ResumeEdit,
@@ -56,6 +57,7 @@ import { useAutosave } from "./use-autosave";
 import { useEditorDocument } from "./use-editor-document";
 import { ComingSoonMode } from "./workspace/coming-soon-mode";
 import { PreviewTools, usePreviewZoom } from "./workspace/preview-tools";
+import type { LayoutField } from "./workspace/advanced-layout";
 import type { StyleField } from "./workspace/style-panel";
 import { DesignPanel, type DesignTab } from "./workspace/design-panel";
 import { findOnePageStyle } from "./workspace/fit-to-page";
@@ -469,6 +471,18 @@ export function ResumeEditor({
     },
     [docRef, update],
   );
+  // "Advanced layout" (meta.style.layout): the same, one undo step per option per burst.
+  const setLayout = useCallback(
+    <K extends LayoutField>(key: K, value: ResumeLayout[K]) => {
+      const meta = docRef.current.meta;
+      const layout: ResumeLayout = { ...meta.style?.layout, [key]: value };
+      if (value === undefined) delete layout[key];
+      const style: ResumeStyle = { ...meta.style, layout };
+      if (Object.keys(layout).length === 0) delete style.layout;
+      update({ meta: { ...meta, style } }, { label: "layout change", group: `style:layout:${key}` });
+    },
+    [docRef, update],
+  );
   const resetStyle = useCallback(() => {
     const { style: _style, ...meta } = docRef.current.meta;
     void _style;
@@ -624,6 +638,7 @@ export function ResumeEditor({
               pageCount={pageCount}
               onTemplateChange={setTemplate}
               onStyleChange={setStyle}
+              onLayoutChange={setLayout}
               onStyleReset={resetStyle}
               onFitToOnePage={fitOnePage}
               onDone={closeDesign}

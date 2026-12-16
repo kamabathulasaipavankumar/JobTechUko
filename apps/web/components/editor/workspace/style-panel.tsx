@@ -20,6 +20,8 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { SELECT_CLASS } from "../fields/field-utils";
+import { AdvancedLayout, type LayoutChange } from "./advanced-layout";
+import { Segmented } from "./segmented";
 
 export type StyleField = keyof ResumeStyle;
 
@@ -40,6 +42,7 @@ export function StylePanel({
   onChange,
   onReset,
   onFitToOnePage,
+  onLayoutChange,
 }: {
   resume: Resume;
   /** Pages in the live preview, for "Now 2 pages (was 1)". */
@@ -48,6 +51,8 @@ export function StylePanel({
   onReset: () => void;
   /** "Fit to one page": tightens the style (never the content); resolves with a message to show. */
   onFitToOnePage: () => Promise<string>;
+  /** "Advanced layout": one option of `meta.style.layout`. */
+  onLayoutChange: LayoutChange;
 }) {
   const style = resume.meta.style ?? {};
   const base = getTemplateSpec(resume.meta.templateId);
@@ -219,6 +224,17 @@ export function StylePanel({
         onChange={(f) => change("dateFormat", f)}
       />
 
+      <AdvancedLayout
+        resume={resume}
+        onChange={(key, value) => {
+          if (!touched) {
+            setTouched(true);
+            setBaseline(pageCount);
+          }
+          onLayoutChange(key, value);
+        }}
+      />
+
       <div className="border-t pt-4">
         <Button
           variant="outline"
@@ -324,40 +340,5 @@ function Swatch({ name, checked, label, color, onSelect }: { name: string; check
       {/* Paper colour from the template palette (contrast-checked), not a UI token. */}
       <span aria-hidden className="size-7 rounded-full ring-1 ring-foreground/10" style={{ backgroundColor: color }} />
     </label>
-  );
-}
-
-/** A row of choices (radio group styled as a segmented control; 44px tall on phones). */
-function Segmented<T extends string>({
-  legend,
-  hint,
-  name,
-  options,
-  value,
-  onChange,
-}: {
-  legend: string;
-  hint?: string;
-  name: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">{legend}</legend>
-      {hint ? <p className="-mt-1 mb-1 text-xs text-muted-foreground">{hint}</p> : null}
-      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-        {options.map((o) => (
-          <label
-            key={o.value}
-            className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border bg-card px-2 text-sm font-medium transition-colors duration-150 hover:border-primary has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background sm:min-h-9"
-          >
-            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="sr-only" />
-            {o.label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
   );
 }
