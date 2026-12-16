@@ -2,6 +2,7 @@
 
 import {
   pruneImportDisplay,
+  selectTemplate,
   RESUME_TITLE_MAX,
   isSectionEmpty,
   type ImportResult,
@@ -9,6 +10,9 @@ import {
   type Resume,
   type TemplateId,
 } from "@jobtechuko/shared";
+import { getResumeSpec, ResumeTemplate } from "@jobtechuko/templates";
+import { useResumeFont } from "@/components/resume/resume-font";
+import { ScaledPage } from "@/components/resume/scaled-page";
 import { CircleAlertIcon, LoaderCircleIcon, TriangleAlertIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useId, useMemo, useRef, useState, useTransition } from "react";
@@ -124,7 +128,8 @@ export function ImportReview({
     });
   }
 
-  const preview = useMemo(() => ({ ...doc, meta: { ...doc.meta, templateId } }), [doc, templateId]);
+  const preview = useMemo(() => ({ ...doc, meta: selectTemplate(doc.meta, templateId) }), [doc, templateId]);
+  useResumeFont(getResumeSpec(preview).font.family);
 
   const card = (key: EditorSectionKey, form: React.ReactNode) => {
     const section = getEditorSection(key);
@@ -221,7 +226,17 @@ export function ImportReview({
             </p>
           ) : null}
         </div>
-        <TemplatePicker resume={preview} value={templateId} onChange={setTemplateId} />
+        <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+          <div className="min-w-0 max-md:max-h-80 max-md:overflow-y-auto p-1">
+            <TemplatePicker value={templateId} onChange={setTemplateId} />
+          </div>
+          <div className="min-w-0 self-start md:sticky md:top-4">
+            <h3 className="mb-2 text-sm font-semibold">Your preview</h3>
+            <ScaledPage pageClassName="rounded-lg border">
+              <ResumeTemplate resume={preview} embedded />
+            </ScaledPage>
+          </div>
+        </div>
       </section>
 
       {/* Sticky action bar: the one primary action, with the reason it's disabled. */}

@@ -144,7 +144,7 @@ export function resolveSpec(base: TemplateSpec, style: ResumeStyle | undefined):
 export function applyLayout(spec: TemplateSpec, layout: ResumeLayout): TemplateSpec {
   const sep = layout.contactSeparator;
   const rule = layout.headingRule;
-  const titles = layout.sectionTitles && Object.keys(layout.sectionTitles).length > 0 ? Object.freeze({ ...layout.sectionTitles }) : spec.titles;
+  const titles = layout.sectionTitles && Object.keys(layout.sectionTitles).length > 0 ? Object.freeze({ ...spec.titles, ...layout.sectionTitles }) : spec.titles;
   return Object.freeze<TemplateSpec>({
     ...spec,
     header: {

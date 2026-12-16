@@ -1,6 +1,7 @@
 import { extractText } from "unpdf";
 import type { Page } from "@playwright/test";
 import {
+  chooseTemplate,
   deleteAllResumes,
   downloadPdfFromEditor,
   expect,
@@ -50,6 +51,9 @@ test.describe("multi-page resumes", () => {
       await skipTourIfShown(page);
       await newResume(page);
       await page.waitForURL(/\/resume\/[0-9a-f-]{36}/);
+      // These 24 bullets span two pages in Classic but fit on one in First Step.
+      await chooseTemplate(page, "Classic");
+      await expect(previewPage(page).first()).toHaveAttribute("data-template", "classic");
       await field(page, "Full name").fill("Kavya Reddy");
       await openSection(page, "Experience");
       for (let i = 1; i <= 3; i++) {

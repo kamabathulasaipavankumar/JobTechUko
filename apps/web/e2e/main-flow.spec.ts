@@ -235,7 +235,7 @@ test.describe("signed-in main flow", () => {
     });
 
     await test.step("switch template: the preview updates at once and it autosaves", async () => {
-      await expect(previewPage(page)).toHaveAttribute("data-template", "classic");
+      await expect(previewPage(page)).toHaveAttribute("data-template", "first-step");
       await chooseTemplate(page, "Modern");
       await expect(previewPage(page)).toHaveAttribute("data-template", "modern");
       await waitForSaved(page);

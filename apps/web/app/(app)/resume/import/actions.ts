@@ -1,6 +1,6 @@
 "use server";
 
-import { ResumeSchema, ResumeTitleSchema, TemplateIdSchema } from "@jobtechuko/shared";
+import { selectTemplate, ResumeSchema, ResumeTitleSchema, TemplateIdSchema } from "@jobtechuko/shared";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectReview, saveReviewed } from "@/lib/ai/ledger";
@@ -31,7 +31,7 @@ export async function createImportedResume(input: unknown): Promise<CreateImport
     return { ok: false, error: "Some details still need fixing. Check the highlighted fields." };
   }
   const { title, templateId, data } = parsed.data;
-  const resume = { ...data, meta: { ...data.meta, templateId } };
+  const resume = { ...data, meta: selectTemplate(data.meta, templateId) };
 
   const supabase = await createClient();
   const { data: row, error } = await saveReviewed(user.id, "import", parsed.data.usageId, () =>

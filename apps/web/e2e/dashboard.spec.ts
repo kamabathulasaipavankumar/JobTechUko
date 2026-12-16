@@ -60,7 +60,7 @@ test.describe("dashboard", () => {
       await expect(card.getByText(/^ATS score \d+ out of 100, (Strong|Good|Needs work)\.$/)).toBeAttached();
       await expect(card.getByText("1 placeholder to fill")).toBeVisible();
       await expect(card.getByText("1 page", { exact: true })).toBeVisible();
-      await expect(card.getByText("Classic", { exact: true })).toBeVisible();
+      await expect(card.getByText("First Step", { exact: true })).toBeVisible();
       await expect(card.getByText(/^Updated (just now|\d+ minutes? ago)$/)).toBeVisible();
       // Recommendations point at the blank.
       await expect(page.getByRole("link", { name: /Fill 1 placeholder/ })).toBeVisible();

@@ -196,12 +196,12 @@ describe.each(TEMPLATE_IDS)("%s: each option in the preview and the PDF", (id) =
   }, 30_000);
 
   it("date position: inline after the title, or right-aligned", async () => {
-    const inline = withLayout(r0, id, { datePosition: "inline" });
+    const inline = withLayout(r0, id, { entryLayout: "role-first", datePosition: "inline" });
     const line = lineWith(await pdfLines(inline), exp.role)!;
     expect(htmlText(html(inline))).toMatch(new RegExp(`${exp.organization} · \\w+ 20\\d\\d`));
     expect(line.text).toMatch(new RegExp(`${exp.organization} · \\w+ 20\\d\\d`));
     const spec = getResumeSpec(inline);
-    const right = lineWith(await pdfLines(withLayout(r0, id, { datePosition: "right" })), exp.role)!;
+    const right = lineWith(await pdfLines(withLayout(r0, id, { entryLayout: "role-first", datePosition: "right" })), exp.role)!;
     expect(right.right).toBeCloseTo(595.28 - spec.page.paddingX, 0);
     expect(line.right).toBeLessThan(595.28 - spec.page.paddingX - 20);
   }, 30_000);

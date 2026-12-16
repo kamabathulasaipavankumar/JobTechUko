@@ -227,7 +227,7 @@ test.describe("style settings", () => {
       await expect(skillsTitle()).toHaveCSS("text-transform", "uppercase");
       await expect(preview()).toContainText("Technical: Python");
       await expect(preview()).toContainText("Tech: Supabase");
-      // Classic separates contact details with space only (spec header.contact "gap").
+      // First Step separates contact details with space only (spec header.contact "gap").
       await expect(preview()).not.toContainText("·");
     });
 

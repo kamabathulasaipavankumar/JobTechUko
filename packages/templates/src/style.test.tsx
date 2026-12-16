@@ -182,11 +182,11 @@ describe("header alignment", () => {
   }
   const PAGE_CENTRE = 595.28 / 2;
 
-  it("defaults to the template's look (left) and Reset (no style) clears it", () => {
+  it("defaults to the template's own alignment and Reset (no style) clears it", () => {
     for (const id of TEMPLATE_IDS) {
-      expect(getTemplateSpec(id).header.align).toBe("left");
+      const align = getTemplateSpec(id).header.align;
       expect(getResumeSpec(styled(onePageResume, id, { headerAlign: "center" })).header.align).toBe("center");
-      expect(getResumeSpec(styled(onePageResume, id, undefined)).header.align).toBe("left");
+      expect(getResumeSpec(styled(onePageResume, id, undefined)).header.align).toBe(align);
     }
   });
 
@@ -195,7 +195,7 @@ describe("header alignment", () => {
   });
 
   it.each(TEMPLATE_IDS)("%s: the preview centres name, headline and contact line", (id) => {
-    const left = renderToStaticMarkup(<ResumeTemplate resume={styled(onePageResume, id, {})} embedded />);
+    const left = renderToStaticMarkup(<ResumeTemplate resume={styled(onePageResume, id, { headerAlign: "left" })} embedded />);
     const centre = renderToStaticMarkup(<ResumeTemplate resume={styled(onePageResume, id, { headerAlign: "center" })} embedded />);
     expect(left).not.toContain("text-align:center");
     expect(left).not.toContain("justify-content:center");
@@ -206,9 +206,9 @@ describe("header alignment", () => {
 
   it.each(TEMPLATE_IDS)("%s: the PDF puts the name, headline and contact line on the left or centred", async (id) => {
     const { fullName, headline, email } = onePageResume.personal;
-    const leftPdf = await renderResumePdf(styled(onePageResume, id, {}));
+    const leftPdf = await renderResumePdf(styled(onePageResume, id, { headerAlign: "left" }));
     const centrePdf = await renderResumePdf(styled(onePageResume, id, { headerAlign: "center" }));
-    const margin = getResumeSpec(styled(onePageResume, id, {})).page.paddingX;
+    const margin = getResumeSpec(styled(onePageResume, id, { headerAlign: "left" })).page.paddingX;
     for (const text of [fullName, headline!, email]) {
       const l = await line(leftPdf, text);
       const c = await line(centrePdf, text);
@@ -275,7 +275,7 @@ describe.each(TEMPLATE_IDS)("%s: pagination with extreme settings", (id) => {
       const r = styled(resume, id, style);
       const spec = getResumeSpec(r);
       const pages = lines(await pdfItems(await renderResumePdf(r)));
-      const headings = new Set(orderedSections(r).map((k) => SECTION_TITLE[k].toUpperCase()));
+      const headings = new Set(orderedSections(r).map((k) => (getTemplateSpec(id).titles?.[k] ?? SECTION_TITLE[k]).toUpperCase()));
       pages.forEach((page, i) => {
         expect(headings.has(page.at(-1)!.text.toUpperCase()), `${r.personal.fullName} p${i + 1} ends with a heading`).toBe(false);
         for (const line of page) {

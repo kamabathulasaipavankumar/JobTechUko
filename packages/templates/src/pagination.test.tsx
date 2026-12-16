@@ -129,7 +129,7 @@ describe.each(TEMPLATE_IDS)("%s template: blocks (HTML)", (id) => {
     const blocks = htmlBlocks(r);
     const tagStart = (at: number) => html.lastIndexOf("<", at);
     for (const key of orderedSections(r)) {
-      const at = html.indexOf(`>${SECTION_TITLE[key]}</h3>`);
+      const at = html.indexOf(`>${(getTemplateSpec(id).titles?.[key] ?? SECTION_TITLE[key])}</h3>`);
       expect(at, key).toBeGreaterThan(0);
       const owner = blocks.filter((x) => x.at < at).at(-1)!;
       const next = blocks.find((x) => x.at > at);
@@ -139,8 +139,8 @@ describe.each(TEMPLATE_IDS)("%s template: blocks (HTML)", (id) => {
         .replace(/\s+/g, " ")
         .trim();
       // The heading's block holds more than the heading: the start of the section's content.
-      expect(text.startsWith(SECTION_TITLE[key]), key).toBe(true);
-      expect(text.length, `${key}: "${text}"`).toBeGreaterThan(SECTION_TITLE[key].length + 3);
+      expect(text.startsWith((getTemplateSpec(id).titles?.[key] ?? SECTION_TITLE[key])), key).toBe(true);
+      expect(text.length, `${key}: "${text}"`).toBeGreaterThan((getTemplateSpec(id).titles?.[key] ?? SECTION_TITLE[key]).length + 3);
     }
   });
 
@@ -185,7 +185,7 @@ describe.each(TEMPLATE_IDS)("%s template: multi-page PDF", (id) => {
     const pages = await pdfPages(await renderResumePdf(r));
     expect(pages).toHaveLength(expected);
 
-    const headings = new Set(orderedSections(r).map((k) => SECTION_TITLE[k].toUpperCase()));
+    const headings = new Set(orderedSections(r).map((k) => (getTemplateSpec(id).titles?.[k] ?? SECTION_TITLE[k]).toUpperCase()));
     pages.forEach((lines, i) => {
       // A section heading never ends a page.
       expect(headings.has(lines.at(-1)!.text.toUpperCase()), `page ${i + 1} ends with "${lines.at(-1)!.text}"`).toBe(false);
@@ -229,7 +229,7 @@ describe.each(TEMPLATE_IDS)("%s template: multi-page PDF", (id) => {
       const summary = chars === 0 ? undefined : words.slice(0, chars).trim();
       const r = withTemplate({ ...twoPageResume, summary }, id);
       const pages = await pdfPages(await renderResumePdf(r));
-      const headings = new Set(orderedSections(r).map((k) => SECTION_TITLE[k].toUpperCase()));
+      const headings = new Set(orderedSections(r).map((k) => (getTemplateSpec(id).titles?.[k] ?? SECTION_TITLE[k]).toUpperCase()));
       pages.forEach((lines, i) =>
         expect(headings.has(lines.at(-1)!.text.toUpperCase()), `summary ${chars}: page ${i + 1} ends with "${lines.at(-1)!.text}"`).toBe(
           false,
@@ -250,9 +250,18 @@ describe.each(TEMPLATE_IDS)("%s template: multi-page PDF", (id) => {
     // Break before the Projects heading's block.
     const projectsAt = html.indexOf(">Projects</h3>");
     const projectsBlock = htmlBlocks(r).filter((x) => x.at < projectsAt).at(-1)!.index;
-    const pages = await pdfPages(await renderResumePdf(r, { breaks: [projectsBlock] }));
-    expect(pages).toHaveLength(2);
-    expect(pages[1]![0]!.text).toBe("PROJECTS");
+    const breaks = [projectsBlock];
+    const preview = renderToStaticMarkup(<ResumeTemplate resume={r} embedded breaks={breaks} />);
+    const articles = preview.match(/<article\b[^>]*>.*?<\/article>/gs) ?? [];
+    expect(articles).toHaveLength(2);
+    const pages = await pdfPages(await renderResumePdf(r, { breaks }));
+    expect(pages).toHaveLength(articles.length);
+    articles.forEach((article, index) => {
+      const firstLine = article.match(/<(?:p|h3)\b[^>]*>([^<]+)/)?.[1];
+      expect(firstLine).toBeTruthy();
+      expect(pages[index]![0]!.text.toLowerCase()).toBe(firstLine?.toLowerCase());
+    });
+    expect(pages[1]![0]!.text).toBe(spec.heading.case === "upper" ? "PROJECTS" : "Projects");
     expect(pageOf(pages, r.experience.at(-1)!.bullets.at(-1)!.slice(0, 40))).toBe(0);
   });
 

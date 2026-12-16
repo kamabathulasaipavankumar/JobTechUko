@@ -256,11 +256,12 @@ export function designPanel(page: Page) {
 
 /** Opens design mode (top bar on desktop, the More menu on phones). */
 export async function openTemplates(page: Page) {
-  const button = page.getByRole("button", { name: /^Templates/ }).locator("visible=true");
-  if (await button.count()) await button.click();
-  else {
-    await chooseMenuItem(page.getByRole("button", { name: "More actions" }), "Templates & settings");
-  }
+  const button = page.getByRole("button", { name: /^Templates(?: & settings)?$/ });
+  const more = page.getByRole("button", { name: "More actions", exact: true });
+  // The editor route can resolve before its toolbar mounts.
+  await expect(button.or(more).filter({ visible: true })).toBeVisible();
+  if (await button.isVisible()) await button.click();
+  else await chooseMenuItem(more, "Templates & settings");
   await expect(designPanel(page)).toBeVisible();
 }
 
