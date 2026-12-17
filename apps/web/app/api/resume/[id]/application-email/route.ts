@@ -63,6 +63,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/resume/[id]
     id: loaded.id,
     resume: loaded.resume,
     job: loaded.job,
+    previous: loaded.previous,
     request: parsed.data,
     signal: request.signal,
   });

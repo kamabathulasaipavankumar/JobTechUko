@@ -338,7 +338,7 @@ export async function downloadPdfFromEditor(page: Page) {
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     (async () => {
-      await chooseMenuItem(page.getByRole("button", { name: "Download" }), "PDF");
+      await chooseMenuItem(page.getByRole("button", { name: "Download", exact: true }), "PDF");
     })(),
   ]);
   return download;

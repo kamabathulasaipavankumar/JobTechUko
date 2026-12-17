@@ -1,7 +1,7 @@
 "use client";
 
 import { ApplicationEmailEditSchema, type ApplicationEmail, type ApplicationEmailResponse, type Resume } from "@jobtechuko/shared";
-import { FileTextIcon, LoaderCircleIcon, MailIcon, SparklesIcon } from "lucide-react";
+import { ChevronDownIcon, FileTextIcon, LoaderCircleIcon, MailIcon, SparklesIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -27,7 +27,6 @@ import {
   aiCost,
   BAD_TO,
   CANCELLED,
-  DRAFTS_HELP,
   GENERIC,
   IN_PROGRESS,
   JOB_GONE,
@@ -40,7 +39,7 @@ import { EmailProgress } from "./email-progress";
 type Mode = "template" | "ai";
 
 /**
- * "Application drafts" on a tailored copy's Tailoring view: the email that
+ * "Application email" on a tailored copy's Tailoring view: the email that
  * goes with the application, made from this copy and its job.
  *
  * - No draft: To (the safe prefill, the addresses found in the job post, or
@@ -49,7 +48,7 @@ type Mode = "template" | "ai";
  * - Drafting with AI: the progress AppDialog with Cancel. After a Cancel the
  *   stored draft is read again: once the model had answered it was saved (and
  *   counted), and it shows.
- * - A draft: `EmailDraftEditor`, plus Draft again (asks first when edited).
+ * - A draft: `EmailDraftEditor`, plus Draft again (always asks first).
  *
  * The resume is saved first (the route reads the saved copy). The app never
  * sends email, and nothing here logs addresses or text.
@@ -70,10 +69,11 @@ export function ApplicationDrafts({
   flushAndWait: () => Promise<boolean>;
   onDownloadPdf: () => void;
 }) {
+  const [expanded, setExpanded] = useState(true);
   const ids = useId();
   const router = useRouter();
   const [draft, setDraft] = useState<ApplicationEmail | null>(email.draft);
-  const [to, setTo] = useState(email.draft?.to ?? email.prefill ?? "");
+  const [to, setTo] = useState(email.draft ? email.draft.to ?? "" : email.prefill ?? "");
   const [toError, setToError] = useState<string | null>(null);
   const [busy, setBusy] = useState<Mode | null>(null);
   const [progress, setProgress] = useState(false);
@@ -84,7 +84,6 @@ export function ApplicationDrafts({
   const aiButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const flushDraft = useRef<() => Promise<boolean>>(async () => true);
-  const edited = useRef(Boolean(email.draft?.editedAt));
   // The open draft's recipient and phone choice (kept when drafting again).
   const current = useRef({ to: email.draft?.to ?? "", includePhone: email.draft?.includePhone ?? true });
 
@@ -97,14 +96,13 @@ export function ApplicationDrafts({
   const resumeUpdatedAt = resumeSavedAt && resumeSavedAt > email.updatedAt ? resumeSavedAt : email.updatedAt;
 
   const show = (next: ApplicationEmail) => {
-    edited.current = false;
     current.current = { to: next.to ?? "", includePhone: next.includePhone };
     setDraft(next);
     setTo(next.to ?? "");
   };
 
   const request = (mode: Mode) => {
-    if (draft && edited.current) setConfirm(mode);
+    if (draft) setConfirm(mode);
     else void generate(mode);
   };
 
@@ -123,7 +121,10 @@ export function ApplicationDrafts({
     controller.current = abort;
     setBusy(mode);
     try {
-      await flushDraft.current();
+      if (before && !(await flushDraft.current())) {
+        setError("Draft unchanged. Fix invalid fields or retry saving before generating again.");
+        return;
+      }
       if (!(await flushAndWait())) {
         setError(RESUME_NOT_SAVED);
         return;
@@ -134,6 +135,7 @@ export function ApplicationDrafts({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode,
+          previousCreatedAt: before?.createdAt,
           to: ApplicationEmailEditSchema.shape.to.safeParse(recipient).success ? recipient : "",
           includePhone: before ? current.current.includePhone : true,
         }),
@@ -147,6 +149,7 @@ export function ApplicationDrafts({
         heading.current?.focus({ preventScroll: true });
         return;
       }
+      if (json && !json.ok && json.code === "replaced") return setError(json.error);
       if (response.status === 409) return setError(IN_PROGRESS);
       if (!json?.ok && requestConsent(json?.code)) return;
       setError(json && !json.ok ? json.error : GENERIC);
@@ -186,23 +189,28 @@ export function ApplicationDrafts({
     <section
       id={APPLICATION_DRAFTS_ID}
       aria-labelledby={`${ids}-heading`}
-      className="flex scroll-mt-4 flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+      className="flex scroll-mt-4 flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
     >
-      <div className="flex flex-col gap-1">
-        <h2 id={`${ids}-heading`} ref={heading} tabIndex={-1} className="flex items-center gap-2 font-heading text-lg font-bold outline-none">
-          <MailIcon className="size-5 shrink-0" aria-hidden />
-          Application drafts
-        </h2>
-        <p className="text-sm text-muted-foreground">{DRAFTS_HELP}</p>
+      <div className="flex items-center gap-2">
+        <MailIcon className="size-5 shrink-0 text-primary" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <h2 id={`${ids}-heading`} ref={heading} tabIndex={-1}
+            className="font-heading text-lg font-bold outline-none">Application email</h2>
+          <p className="break-words text-sm text-muted-foreground">{[email.role, email.company].filter(Boolean).join(" · ")}</p>
+        </div>
+        <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-expanded={expanded} aria-controls={ids}
+          aria-label={expanded ? "Collapse application email" : "Expand application email"} onClick={() => setExpanded(!expanded)}>
+          <ChevronDownIcon className={expanded ? "rotate-180" : ""} />
+        </Button>
       </div>
-
+      <div id={ids} hidden={!expanded} className="flex flex-col gap-3 [&_button]:min-h-11 [&_button]:min-w-11 [&_input[type=email]]:min-h-11 [&_input[type=text]]:min-h-11 [&_a]:min-h-11">
       {draft === null ? (
         <>
-          <p className="text-sm">Draft the email to send with this resume. You send it yourself, from your own email.</p>
+
           {email.jobAvailable ? (
             <div className="flex flex-col gap-1.5">
               <label htmlFor={`${ids}-to`} className="text-sm font-medium">
-                To
+                To (optional)
               </label>
               <Input
                 id={`${ids}-to`}
@@ -220,11 +228,11 @@ export function ApplicationDrafts({
                 }}
               />
               <p id={`${ids}-to-hint`} className="text-xs text-muted-foreground">
-                {email.prefill
+                {email.prefill && to === email.prefill
                   ? "Filled in from the job post. Check it before you send."
-                  : email.candidates.length > 0
+                  : email.candidates.length > 1
                     ? "Pick the address the job post says to apply to, or type one."
-                    : "Optional. The job post gives no address; you can add it later."}
+                    : "You can add the address later."}
               </p>
               <RecipientChoices candidates={email.candidates} current={to} onPick={(next) => setTo(next)} />
               {toError ? (
@@ -252,9 +260,10 @@ export function ApplicationDrafts({
           feeWarning={email.feeWarning}
           candidates={email.candidates}
           onDownloadPdf={onDownloadPdf}
+          opener={aiButton}
+          generation={{ disabled, cost, request }}
           flushRef={flushDraft}
           onEdited={(fields) => {
-            edited.current = true;
             current.current = fields;
           }}
           onDeleted={() => {
@@ -266,8 +275,7 @@ export function ApplicationDrafts({
 
       {error ? <ErrorNote message={error} /> : null}
 
-      <div className="flex flex-col gap-3 border-t pt-4" role="group" aria-label={draft ? "Draft again" : "Draft the email"}>
-        {draft ? <p className="text-sm font-medium">Draft again</p> : null}
+      {!draft && (
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Button variant="outline" disabled={disabled} onClick={() => request("template")} aria-describedby={`${ids}-free`}>
@@ -276,10 +284,10 @@ export function ApplicationDrafts({
               ) : (
                 <FileTextIcon data-icon="inline-start" aria-hidden />
               )}
-              Free template
+              Use free template
             </Button>
             <p id={`${ids}-free`} className="text-xs text-muted-foreground">
-              Free, unlimited. No allowance used.
+              Unlimited
             </p>
           </div>
           <div className="flex flex-col gap-1.5">
@@ -298,6 +306,7 @@ export function ApplicationDrafts({
             </p>
           </div>
         </div>
+      )}
         {!email.jobAvailable ? <p className="text-sm text-muted-foreground">{JOB_GONE}</p> : null}
       </div>
 
@@ -305,11 +314,12 @@ export function ApplicationDrafts({
 
       <AppDialog alert size="sm" open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <AppDialogHeader>
-          <AlertDialogTitle>Replace your edited draft?</AlertDialogTitle>
+          <AlertDialogTitle>Replace this draft?</AlertDialogTitle>
         </AppDialogHeader>
         <AppDialogBody>
           <AlertDialogDescription>
             A new draft replaces this one, including your edits. Your recipient is kept.
+            {confirm === "ai" ? " " + cost.confirm : null}
           </AlertDialogDescription>
         </AppDialogBody>
         <AppDialogFooter>

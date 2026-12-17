@@ -99,3 +99,30 @@ it("charges a match rejected by the job limit", async () => {
   expect(await runJobMatch({ userId: "user", input: { description } })).toMatchObject({ code: "job_limit" });
   expect(calls()).toEqual(["reserve_usage", "complete_usage"]);
 });
+
+it("refunds the losing AI write when a template wins the same empty draft", async () => {
+  const { draftApplicationEmail } = await import("../application-email/run");
+  const common = {
+    userId: "user", id: "copy", resume: ResumeSchema.parse(sampleResume),
+    job: { id: usageId, description: "Backend Developer", company: "Example", extraction: {
+      isJobDescription: true, role: "Backend Developer", company: "Example", seniority: "fresher" as const,
+      mustHave: ["Node.js"], niceToHave: [], responsibilities: [], keywords: [],
+    } },
+  };
+  let unblock!: () => void;
+  const pending = new Promise<void>(resolve => { unblock = resolve; });
+  rpc.mockImplementationOnce(async () => {
+    await pending;
+    return { data: { ok: true, id: usageId, source: "plan" }, error: null };
+  });
+  const ai = draftApplicationEmail({ ...common, request: { mode: "ai", to: "", includePhone: true } });
+  await vi.waitFor(() => expect(calls()).toEqual(["reserve_usage"]));
+  fake.respond({ data: { id: "copy" } }, { data: null });
+  expect(await draftApplicationEmail({ ...common, request: { mode: "template", to: "", includePhone: true } })).toMatchObject({ ok: true });
+  unblock();
+  expect(await ai).toMatchObject({ ok: false, status: 409, code: "replaced" });
+  expect(fake.queries).toHaveLength(2);
+  expect(fake.op(fake.queries[1], "is")).toEqual(["application_email", null]);
+  expect(calls()).toEqual(["reserve_usage", "refund_usage"]);
+  expect(rpc.mock.calls[1]![1]).toMatchObject({ p_error: "save_failed" });
+});

@@ -2,11 +2,10 @@ import { formatResetDate, type TemplateReason } from "@jobtechuko/shared";
 import type { EmailUsage } from "@/lib/application-email/context";
 
 /**
- * Words for the "Application drafts" card. Plain module (no "use client"):
+ * Words for the "Application email" card. Plain module (no "use client"):
  * the card and its tests share them.
  */
 
-export const DRAFTS_HELP = "Free template: unlimited. Draft with AI: uses your monthly AI drafts.";
 export const IN_PROGRESS = "An email draft is already being generated for this resume.";
 export const CANCEL_NOTE = "If the draft is already done, it will still be saved and counted. Cancelled drafts count toward today's limit.";
 export const CANCELLED = "Cancelled. No draft was saved.";
@@ -42,10 +41,10 @@ export const FALLBACK_SHORT: Readonly<Record<Exclude<TemplateReason, "chosen">, 
 export const FALLBACK_TAIL = "Here is the free template instead. No allowance was used.";
 
 /** The line under "Draft with AI": what it costs in AI drafts and how many are left; `none` disables the button. */
-export function aiCost(usage: EmailUsage | null): { text: string; none: boolean } {
-  if (!usage) return { text: "Uses 1 of your monthly AI drafts.", none: false };
+export function aiCost(usage: EmailUsage | null): { text: string; none: boolean; confirm?: string } {
+  if (!usage) return { confirm: "Uses 1 AI draft", text: "Uses 1 of your monthly AI drafts.", none: false };
   const left = Math.max(0, usage.limit - usage.used);
-  if (left > 0) return { text: `Uses 1 of your AI drafts (${left} left this month).`, none: false };
-  if (usage.credits > 0) return { text: "This month's AI drafts are used up, so this uses 1 top-up credit.", none: false };
+  if (left > 0) return { confirm: `Uses 1 AI draft (${left} left)`, text: `Uses 1 AI draft · ${left} left`, none: false };
+  if (usage.credits > 0) return { confirm: "Uses 1 top-up credit", text: "This month's AI drafts are used up, so this uses 1 top-up credit.", none: false };
   return { text: `This month's AI drafts are used up. They reset on ${formatResetDate(usage.nextReset)}.`, none: true };
 }

@@ -12,7 +12,8 @@ import {
   type ApplicationEmail,
   type Resume,
 } from "@jobtechuko/shared";
-import { CircleAlertIcon, CopyIcon, DownloadIcon, FileTextIcon, InfoIcon, MailIcon, RotateCwIcon, SparklesIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { EllipsisIcon, CircleAlertIcon, CopyIcon, DownloadIcon, FileTextIcon, InfoIcon, MailIcon, RotateCwIcon, SparklesIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { toast } from "sonner";
 import { deleteApplicationEmail, saveApplicationEmail } from "@/app/(app)/resume/[id]/email-actions";
@@ -65,6 +66,8 @@ function fieldErrors(fields: Fields): Partial<Record<FieldName, string>> {
  * draft's own column.
  */
 export function EmailDraftEditor({
+  opener,
+  generation,
   resumeId,
   doc,
   draft,
@@ -77,6 +80,12 @@ export function EmailDraftEditor({
   onEdited,
   onDeleted,
 }: {
+  opener: React.RefObject<HTMLButtonElement | null>;
+  generation: {
+    disabled: boolean;
+    cost: { text: string; none: boolean };
+    request: (mode: "ai" | "template") => void;
+  };
   resumeId: string;
   doc: Resume;
   draft: ApplicationEmail;
@@ -112,8 +121,15 @@ export function EmailDraftEditor({
   );
   const autosave = useAutosave<Fields>(save, 1000);
   useEffect(() => {
-    flushRef.current = () => autosave.flushAndWait();
-  }, [autosave, flushRef]);
+    flushRef.current = async () => {
+      const invalid = Object.keys(fieldErrors(fields)) as FieldName[];
+      if (invalid.length) {
+        setTouched(new Set(invalid));
+        return false;
+      }
+      return autosave.flushAndWait();
+    };
+  }, [autosave, fields, flushRef]);
 
   const errors = useMemo(() => fieldErrors(fields), [fields]);
   const shownErrors = Object.fromEntries(Object.entries(errors).filter(([k]) => touched.has(k as FieldName))) as Partial<
@@ -180,14 +196,51 @@ export function EmailDraftEditor({
   const invalid = Object.keys(errors).length > 0;
 
   return (
-    <div className="flex flex-col gap-4">
-      <p data-email-source={draft.source} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+      <p data-email-source={draft.source} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 font-medium text-muted-foreground">
           {draft.source === "ai" ? <SparklesIcon className="size-3.5" aria-hidden /> : <FileTextIcon className="size-3.5" aria-hidden />}
           {SOURCE_LABEL[draft.source]}
         </span>{" "}
         {fallback ? <span className="text-muted-foreground">AI wasn&apos;t used: {FALLBACK_SHORT[fallback]}</span> : null}
       </p>
+      <p role="status" aria-live="polite" aria-atomic="true" data-email-save={status.kind} className="flex min-h-11 flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        {conflict ? (
+          "Not saved: a newer draft exists."
+        ) : invalid && touched.size > 0 ? (
+          "Fix the highlighted field to save."
+        ) : status.kind === "pending" || status.kind === "saving" ? (
+          "Saving…"
+        ) : status.kind === "error" ? (
+          <>
+            <span className="text-destructive">Couldn&apos;t save.</span>
+            <Button variant="outline" size="sm" onClick={autosave.retry}>
+              Retry
+            </Button>
+          </>
+        ) : (
+          "Saved"
+        )}
+      </p>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button ref={opener} variant="ghost" size="icon" className="min-w-11" aria-label="More email actions" />}>
+            <EllipsisIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60 [&_[role=menuitem]]:min-h-11">
+            <DropdownMenuItem disabled={generation.disabled || generation.cost.none || conflict} onClick={() => generation.request("ai")}>
+              <SparklesIcon /><span>Regenerate with AI<small className="block text-muted-foreground">{generation.cost.text}</small></span>
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={generation.disabled || conflict} onClick={() => generation.request("template")}>
+              <FileTextIcon />Use free template
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void copy("All", composed.all)}><CopyIcon />Copy entire email</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}><Trash2Icon />Delete draft</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       {fallback ? (
         <div role="note" data-email-fallback={fallback} className="flex items-start gap-3 rounded-xl bg-highlight p-4 text-sm text-highlight-foreground">
           <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -218,7 +271,7 @@ export function EmailDraftEditor({
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${ids}-to`} className="text-sm font-medium">
-          To
+          To (optional)
         </label>
         <Input
           id={`${ids}-to`}
@@ -234,8 +287,7 @@ export function EmailDraftEditor({
           onBlur={() => blur("to")}
         />
         <p id={`${ids}-to-hint`} className="text-xs text-muted-foreground">
-          {candidates.length > 0 ? "Check it against the job post. " : "The job post gives no address: add the one you were told to send it to. "}
-          Leave it empty to fill it in your email app.
+          Verify the recipient before sending.
         </p>
         <RecipientChoices candidates={candidates} current={fields.to} onPick={(to) => change({ to })} />
         {shownErrors.to ? <FieldError id={`${ids}-to-error`} message={shownErrors.to} /> : null}
@@ -245,9 +297,12 @@ export function EmailDraftEditor({
       {feeWarning ? <Warning message={feeWarning} /> : null}
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${ids}-subject`} className="text-sm font-medium">
-          Subject
-        </label>
+        <div className="flex items-center justify-between">
+          <label htmlFor={`${ids}-subject`} className="text-sm font-medium">Subject</label>
+          <Button variant="ghost" size="sm" aria-label="Copy Subject" onClick={() => void copy("Subject", composed.subject)}>
+            <CopyIcon />Copy
+          </Button>
+        </div>
         <Input
           id={`${ids}-subject`}
           value={fields.subject}
@@ -260,30 +315,29 @@ export function EmailDraftEditor({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${ids}-body`} className="text-sm font-medium">
-          Body
-        </label>
+        <div className="flex items-center justify-between">
+          <label htmlFor={`${ids}-body`} className="text-sm font-medium">Message</label>
+          <Button variant="ghost" size="sm" aria-label="Copy Message" onClick={() => void copy("Body", composed.body)}>
+            <CopyIcon />Copy
+          </Button>
+        </div>
+        <div className="overflow-hidden rounded-lg border bg-background focus-within:ring-2 focus-within:ring-primary">
         <Textarea
           id={`${ids}-body`}
           value={fields.body}
-          rows={9}
-          className="break-words"
+          rows={6}
+          className="max-h-64 break-words rounded-none border-0 shadow-none"
           aria-invalid={Boolean(shownErrors.body)}
           aria-describedby={cn(`${ids}-body-hint`, shownErrors.body && `${ids}-body-error`)}
           onChange={(e) => change({ body: e.target.value })}
           onBlur={() => blur("body")}
         />
-        <p id={`${ids}-body-hint`} className="text-xs text-muted-foreground">
-          Edit it freely: it&apos;s your email. The signature below is added from your resume.
-        </p>
-        {shownErrors.body ? <FieldError id={`${ids}-body-error`} message={shownErrors.body} /> : null}
-      </div>
-
-      <div className="flex flex-col gap-2 rounded-xl bg-muted p-3 text-sm">
-        <span className="text-xs font-medium text-muted-foreground">Signature (from your resume)</span>
-        <p className="break-words whitespace-pre-line" data-email-signature="">
+        <span className="sr-only" id={`${ids}-body-hint`}>Signature added from your resume</span>
+        <p className="border-t border-dashed px-3 py-2 text-sm break-words whitespace-pre-line" data-email-signature="">
           {signature.join("\n")}
         </p>
+        </div>
+        {shownErrors.body ? <FieldError id={`${ids}-body-error`} message={shownErrors.body} /> : null}
         <label className={cn("flex min-h-11 items-center gap-2", hasPhone ? "cursor-pointer" : "text-muted-foreground")}>
           <input
             type="checkbox"
@@ -297,31 +351,12 @@ export function EmailDraftEditor({
         </label>
       </div>
 
-      <p role="status" aria-live="polite" aria-atomic="true" data-email-save={status.kind} className="flex min-h-11 flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        {conflict ? (
-          "Not saved: a newer draft exists."
-        ) : invalid && touched.size > 0 ? (
-          "Fix the highlighted field to save."
-        ) : status.kind === "pending" || status.kind === "saving" ? (
-          "Saving…"
-        ) : status.kind === "error" ? (
-          <>
-            <span className="text-destructive">Couldn&apos;t save.</span>
-            <Button variant="outline" size="sm" onClick={autosave.retry}>
-              Retry
-            </Button>
-          </>
-        ) : (
-          "Saved"
-        )}
-      </p>
-
-      <section aria-labelledby={`${ids}-send`} className="flex flex-col gap-3 rounded-xl border p-4">
+      <section aria-labelledby={`${ids}-send`} className="flex flex-col gap-2 border-t pt-3">
         <h3 id={`${ids}-send`} className="font-heading text-base font-semibold">
-          Send it yourself
+          Ready to apply?
         </h3>
         <ol className="flex flex-col gap-4 text-sm">
-          <Step n={1} title="Download your tailored resume (PDF)">
+          <Step n={1} title="Download your tailored resume">
             <Button variant="outline" onClick={onDownloadPdf} className="self-start">
               <DownloadIcon data-icon="inline-start" aria-hidden />
               Download PDF
@@ -329,45 +364,19 @@ export function EmailDraftEditor({
           </Step>
           <Step n={2} title="Open your email app">
             <div className="flex flex-wrap gap-2">
-              <MailButton link={gmail} label="Open in Gmail" describedBy={`${ids}-too-long`} external />
-              <MailButton link={mailto} label="Open in mail app" describedBy={`${ids}-too-long`} />
+              <MailButton link={gmail} label="Gmail" describedBy={`${ids}-too-long`} external />
+              <MailButton link={mailto} label="Mail app" describedBy={`${ids}-too-long`} />
+              <Button variant="ghost" onClick={() => void copy("All", composed.all)}>Copy all</Button>
             </div>
             {!gmail.ok || !mailto.ok ? (
               <p id={`${ids}-too-long`} className="text-xs text-muted-foreground">
                 {TOO_LONG}
               </p>
-            ) : (
-              <p className="text-xs text-muted-foreground">It opens with To, Subject and Body filled in. If it doesn&apos;t, use the Copy buttons.</p>
-            )}
-          </Step>
-          <Step n={3} title="Paste what your email app is missing">
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => void copy("Subject", composed.subject)}>
-                <CopyIcon data-icon="inline-start" aria-hidden />
-                Copy Subject
-              </Button>
-              <Button variant="outline" onClick={() => void copy("Body", composed.body)}>
-                <CopyIcon data-icon="inline-start" aria-hidden />
-                Copy Body
-              </Button>
-              <Button variant="outline" onClick={() => void copy("All", composed.all)}>
-                <CopyIcon data-icon="inline-start" aria-hidden />
-                Copy All
-              </Button>
-            </div>
-          </Step>
-          <Step n={4} title="Attach the PDF yourself, then send">
-            <p className="text-muted-foreground">Attach the PDF from step 1. {PRODUCT_NAME} never sends email for you.</p>
+            ) : null}
           </Step>
         </ol>
+        <p className="text-sm text-muted-foreground">Attach the downloaded PDF before sending. {PRODUCT_NAME} never sends email for you.</p>
       </section>
-
-      <div className="border-t pt-4">
-        <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setDeleteOpen(true)}>
-          <Trash2Icon data-icon="inline-start" aria-hidden />
-          Delete draft
-        </Button>
-      </div>
 
       <AppDialog
         alert
@@ -405,7 +414,7 @@ export function RecipientChoices({
   current: string;
   onPick: (email: string) => void;
 }) {
-  if (candidates.length === 0) return null;
+  if (candidates.length < 2) return null;
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs text-muted-foreground">Found in the job post:</span>
@@ -436,7 +445,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
       <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
         {n}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
         <span className="font-medium">
           <span className="sr-only">Step {n}: </span>
           {title}

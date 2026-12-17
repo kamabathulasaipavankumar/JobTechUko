@@ -112,6 +112,7 @@ export function recipientChoice(jd: string, { company, ownEmail }: { company?: s
  * when they gave one (kept when drafting again), else the safe prefill.
  */
 export function recipientForDraft(current: string | null | undefined, choice: RecipientChoice): string | null {
+  if (current != null && !current.trim()) return null; // Explicitly cleared, unlike an initial prefill.
   const typed = current?.trim().toLowerCase();
   if (typed && Email.safeParse(typed).success) return typed;
   return choice.prefill;

@@ -1,6 +1,7 @@
 import "server-only";
-import { AiError, applicationEmailTask } from "@jobtechuko/ai";
+import { ConcurrentDraftWrite, AiError, applicationEmailTask } from "@jobtechuko/ai";
 import {
+  ApplicationEmailSchema,
   ResumeIdSchema,
   buildDraft,
   filterEmailLines,
@@ -30,7 +31,7 @@ import { loadJob } from "@/lib/tailoring/run";
 export type CopyJob = EmailJob & { extraction: JobExtraction };
 
 export type EmailCopyLoad =
-  | { ok: true; id: string; resume: Resume; job: CopyJob }
+  | { ok: true; id: string; resume: Resume; job: CopyJob; previous: ApplicationEmail | null }
   | { ok: false; status: 404 | 422 | 500; error: string; code?: string };
 
 export const NOT_A_COPY = "Application emails are drafted from a tailored copy. Tailor this resume to a job first.";
@@ -45,7 +46,7 @@ export async function loadCopyForEmail(userId: string, id: string): Promise<Emai
   const supabase = await createClient();
   const { data: row, error } = await supabase
     .from("resumes")
-    .select("data, job_id, base_resume_id")
+    .select("data, job_id, base_resume_id, application_email")
     .eq("id", parsedId.data)
     .eq("user_id", userId)
     .maybeSingle();
@@ -69,6 +70,7 @@ export async function loadCopyForEmail(userId: string, id: string): Promise<Emai
   return {
     ok: true,
     id: parsedId.data,
+    previous: ApplicationEmailSchema.safeParse(row.application_email).data ?? null,
     resume: parsed.data,
     job: { id: job.job.id, description: job.description, company: job.job.company, extraction: job.extraction },
   };
@@ -109,16 +111,24 @@ function failure(error: unknown): Extract<DraftResult, { ok: false }> {
   return { ok: false, status: 500, error: message, code };
 }
 
-async function writeDraft(userId: string, id: string, draft: ApplicationEmail) {
+const conflict = { ok: false, status: 409, code: "replaced", error: "A newer draft was made in another tab. Reload to see it." } as const;
+
+async function writeDraft(userId: string, id: string, draft: ApplicationEmail, previous: ApplicationEmail | null) {
   const supabase = await createClient();
-  const write = await supabase
+  const query = supabase
     .from("resumes")
     .update({ application_email: draft })
     .eq("id", id)
     .eq("user_id", userId)
-    .select("id")
-    .single();
-  if (write.error || !write.data) throw write;
+    .eq("job_id", draft.jobId);
+  if (previous) {
+    query.eq("application_email->>createdAt", previous.createdAt);
+    if (previous.editedAt) query.eq("application_email->>editedAt", previous.editedAt);
+    else query.is("application_email->>editedAt", null);
+  } else query.is("application_email", null);
+  const write = await query.select("id").maybeSingle();
+  if (write.error) throw write;
+  if (!write.data) throw new ConcurrentDraftWrite();
 }
 
 /**
@@ -145,6 +155,7 @@ export async function draftApplicationEmail({
   resume,
   job,
   request,
+  previous = null,
   signal,
   now = () => new Date(),
 }: {
@@ -152,18 +163,21 @@ export async function draftApplicationEmail({
   id: string;
   resume: Resume;
   job: CopyJob;
+  previous?: ApplicationEmail | null;
   request: ApplicationEmailRequest;
   signal?: AbortSignal;
   now?: () => Date;
 }): Promise<DraftResult> {
-  const common = { resume, job, to: request.to || null, includePhone: request.includePhone };
+  if ((request.previousCreatedAt ?? null) !== (previous?.createdAt ?? null)) return conflict;
+  const common = { resume, job, to: request.to, includePhone: request.includePhone };
 
   const template = async (reason: TemplateReason): Promise<DraftResult> => {
     const at = now();
     const draft = buildDraft({ ...common, lines: templateLines(resume, job.extraction, at), source: { kind: "template", reason }, now: at });
     try {
-      await writeDraft(userId, id, draft);
+      await writeDraft(userId, id, draft, previous);
     } catch (error) {
+      if (error instanceof ConcurrentDraftWrite) return conflict;
       console.error("application email: save failed", dbErrorSummary((error as { error?: { code?: string; message?: string } | null }).error));
       return { ok: false, status: 500, error: "Couldn't save the draft. Check your connection and try again.", code: "save_failed" };
     }
@@ -190,11 +204,12 @@ export async function draftApplicationEmail({
         persist: async (result) => {
           const at = now();
           draft = buildDraft({ ...common, lines: result.data.lines, source: { kind: "ai" }, now: at });
-          await writeDraft(userId, id, draft);
+          await writeDraft(userId, id, draft, previous);
         },
       },
     );
   } catch (error) {
+    if (error instanceof ConcurrentDraftWrite || (error instanceof Error && error.cause instanceof ConcurrentDraftWrite)) return conflict;
     // Counts only, never content.
     if (Object.keys(drops).length) console.info("application email dropped sentences", drops);
     const reason = templateReasonFor(error);
