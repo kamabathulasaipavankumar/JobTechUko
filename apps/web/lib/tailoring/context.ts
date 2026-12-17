@@ -14,6 +14,7 @@ import type { TailorUsage } from "@/components/tailor/tailor-action";
 import type { InitialJob } from "@/components/tailor/use-tailor-session";
 import { dbErrorSummary } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
+import { emailContext, type EmailContext, type EmailUsage } from "@/lib/application-email/context";
 import { loadJob } from "./run";
 
 /** A tailored copy listed under its base in the editor's Tailoring mode. */
@@ -35,9 +36,18 @@ export type TailoredCopy = {
  *   changed since tailoring ("Base updated since tailoring").
  */
 export type TailoringContext =
-  | { kind: "base"; copies: TailoredCopy[]; initialJob: InitialJob | null; usage: TailorUsage | null }
+  | {
+      kind: "base";
+      copies: TailoredCopy[];
+      initialJob: InitialJob | null;
+      usage: TailorUsage | null;
+      /** A copy whose job was deleted reads as a base; its saved email draft still shows. */
+      email?: EmailContext | null;
+    }
   | {
       kind: "copy";
+      /** The "Application drafts" card. */
+      email: EmailContext;
       job: { job: TailorJob; extraction: JobExtraction } | null;
       tailoring: ResumeTailoring | null;
       base: { id: string; title: string; resume: Resume | null; updatedSince: boolean } | null;
@@ -49,14 +59,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Called after getCurrentUser(); every query filters on the user id (RLS too). Never reads a copy's `data`. */
 export async function loadTailoringContext(
   userId: string,
-  row: { id: string; job_id: string | null; base_resume_id: string | null; tailoring?: unknown },
-  options: { jobId?: unknown; usage?: TailorUsage | null } = {},
+  row: { id: string; job_id: string | null; base_resume_id: string | null; tailoring?: unknown; updated_at: string },
+  options: { jobId?: unknown; usage?: TailorUsage | null; emailUsage?: EmailUsage | null; ownEmail?: string | null } = {},
 ): Promise<TailoringContext> {
   const supabase = await createClient();
 
   if (!row.job_id) {
     const jobId = typeof options.jobId === "string" && UUID.test(options.jobId) ? options.jobId : null;
-    const [{ data, error }, job] = await Promise.all([
+    const [{ data, error }, job, stored] = await Promise.all([
       supabase
         .from("resumes")
         .select(TAILORED_COPIES_SELECT)
@@ -65,8 +75,13 @@ export async function loadTailoringContext(
         .order("updated_at", { ascending: false })
         .limit(MAX_COPIES),
       jobId ? loadJob(userId, jobId) : Promise.resolve(null),
+      // A copy whose job was deleted (job_id emptied) keeps its email draft.
+      row.base_resume_id ? readStoredEmail(userId, row.id) : Promise.resolve(null),
     ]);
     if (error) console.error("tailored copies read failed", dbErrorSummary(error));
+    const detachedDraft = stored
+      ? emailContext({ stored, updatedAt: row.updated_at, job: null, ownEmail: null, usage: options.emailUsage ?? null })
+      : null;
     return {
       kind: "base",
       initialJob: job?.ok
@@ -79,6 +94,7 @@ export async function loadTailoringContext(
           }
         : null,
       usage: options.usage ?? null,
+      email: detachedDraft?.draft ? detachedDraft : null,
       copies: (data ?? []).map((copy) => ({
         id: copy.id,
         title: copy.title,
@@ -90,7 +106,7 @@ export async function loadTailoringContext(
   }
 
   const tailoring = ResumeTailoringSchema.safeParse(row.tailoring).data ?? null;
-  const [job, base] = await Promise.all([
+  const [job, base, stored] = await Promise.all([
     loadJob(userId, row.job_id),
     row.base_resume_id
       ? supabase
@@ -100,6 +116,7 @@ export async function loadTailoringContext(
           .eq("user_id", userId)
           .maybeSingle()
       : Promise.resolve(null),
+    readStoredEmail(userId, row.id),
   ]);
   if (base?.error) console.error("base resume read failed", dbErrorSummary(base.error));
 
@@ -121,5 +138,20 @@ export async function loadTailoringContext(
     job: job.ok ? { job: job.job, extraction: job.extraction } : null,
     tailoring,
     base: baseInfo,
+    email: emailContext({
+      stored,
+      updatedAt: row.updated_at,
+      job: job.ok ? { description: job.description, company: job.job.company, extraction: job.extraction } : null,
+      ownEmail: options.ownEmail ?? null,
+      usage: options.emailUsage ?? null,
+    }),
   };
+}
+
+/** The copy's `application_email` column only (metadata; never `data`). Null when unreadable. */
+async function readStoredEmail(userId: string, id: string): Promise<unknown> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("resumes").select("application_email").eq("id", id).eq("user_id", userId).maybeSingle();
+  if (error) console.error("application email read failed", dbErrorSummary(error));
+  return data?.application_email ?? null;
 }

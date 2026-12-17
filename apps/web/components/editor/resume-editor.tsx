@@ -136,6 +136,10 @@ export function ResumeEditor({
   );
   const autosave = useAutosave(save);
   const { schedule, flush, flushAndWait } = autosave;
+  // The copy's newest save, for the email draft's "Your resume changed after this draft was made".
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const savedAt = autosave.status.kind === "saved" ? autosave.status.at : null;
+  if (savedAt && savedAt !== lastSavedAt) setLastSavedAt(savedAt); // kept while the next save is pending
   const { doc, docRef, invalid, registry, update, setValidity, applyEdits, undo, redo, canUndo, canRedo } = useEditorDocument({
     initialData,
     schedule,
@@ -758,6 +762,8 @@ export function ResumeEditor({
                     onHighlight={onHighlight}
                     onShowInPreview={showInPreview}
                     onAddToBase={addToBase}
+                    resumeSavedAt={lastSavedAt}
+                    onDownloadPdf={requestDownload}
                   />
                 ) : (
                   <ComingSoonMode />

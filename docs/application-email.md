@@ -148,3 +148,21 @@ One migration, then **stop**: the user sees the full SQL, a diff of `reserve_usa
   - ai `application-email.test.ts`: the prompt holds no contact details, no job post and no duties; two concurrent calls make one charge and one `in_progress`; Cancel during the fake wait
   - web `run.test.ts`, `route.test.ts`, `email-actions.test.ts`, and a messages test
 - **Next (Phase 4):** the UI. The page loader needs the job post's `recipientChoice` candidates and `feeMentions` for the To field and the scam notes; detection stays on the server.
+
+## Phase 4 notes (branch `feat-application-email-ui`)
+
+- **Server:** the copy's Tailoring context carries `email` (`lib/application-email/context.ts`, `emailContext`): the stored draft, the copy's `updated_at`, the addresses found in the job post and the safe prefill, the company, the fee warning and this month's `cover_letter` usage. The job post never goes to the browser. A copy whose job was deleted reads as a base, so its saved draft is shown under it, with drafting turned off. `readApplicationEmail` re-reads the draft after a Cancel.
+- **UI** (`components/editor/tailoring/`): `application-drafts.tsx` (the card, the request, Cancel and Draft again), `email-draft-editor.tsx` (the fields, autosave through `useAutosave` on the draft's `createdAt`, the signature and phone toggle, the notices, the send steps, Delete), `email-progress.tsx` (the AppDialog) and `email-messages.ts` (the wording).
+- **Changes from the plan (the user's Phase 4 brief):**
+  - The buttons are **Free template** and **Draft with AI**. The cost line reads "Uses 1 of your application drafts (N left this month)", and the helper line says AI drafts and future cover letters share the allowance.
+  - The progress dialog shows one honest line, not steps, because the route answers once. It shows the Cancel note from the brief.
+  - **Next: draft an application email** is the action on the "Tailored resume saved" toast (15 s). It opens `?view=tailoring#application-drafts`; the card scrolls into view and takes focus. The card itself is always on the copy's Tailoring view.
+  - Copy buttons show a toast, not a "Copied" label.
+  - Addresses found in the job post are one-tap buttons under To.
+- **Tests:** `application-drafts.test.tsx` (happy-dom, 28 tests) covers:
+  - empty state, cost, no allowance left, job deleted, a bad To
+  - template, an unsaved resume, the AI progress dialog, 409, four fallback notices, Cancel both ways, Draft again asking first
+  - fields, autosave Saved / Retry / newer draft with Reload, invalid fields, phone toggle, Copy ×3, send steps, a link too long, Delete, the stale notice, scam warnings
+
+  Also `context.test.ts`, the read action and `applicationDraftsHref`.
+- **Screenshots:** `e2e/application-email.screens.spec.ts` (the `screens` project; CI takes them on this branch). The 409 and the fallback notice are simulated there with `page.route`.

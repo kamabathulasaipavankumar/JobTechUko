@@ -33,6 +33,8 @@ async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">)
   const tailoring = await loadTailoringContext(user.id, row, {
     jobId: query.job,
     usage: usage ? { ...usage.monthly.tailoring, credits: usage.credits, nextReset: usage.nextMonthlyReset } : null,
+    emailUsage: usage ? { ...usage.monthly.cover_letter, credits: usage.credits, nextReset: usage.nextMonthlyReset } : null,
+    ownEmail: parsed.success ? parsed.data.personal.email : null,
   });
 
   if (!parsed.success) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editorHref, editorQuery } from "./editor-href";
+import { applicationDraftsHref, editorHref, editorQuery } from "./editor-href";
 
 const params = (query: string) => Object.fromEntries(new URLSearchParams(query));
 
@@ -36,5 +36,11 @@ describe("editorHref", () => {
   it("is the resume path plus the query", () => {
     expect(editorHref("r1")).toBe("/resume/r1");
     expect(editorHref("r1", { view: "analysis" })).toBe("/resume/r1?view=analysis");
+  });
+});
+
+describe("applicationDraftsHref (Next: draft an application email)", () => {
+  it("opens the copy's Tailoring mode at the Application drafts card", () => {
+    expect(applicationDraftsHref("c1")).toBe("/resume/c1?view=tailoring#application-drafts");
   });
 });

@@ -1,6 +1,6 @@
 "use server";
 
-import { ApplicationEmailEditSchema, ApplicationEmailSchema, ResumeIdSchema } from "@jobtechuko/shared";
+import { type ApplicationEmail, ApplicationEmailEditSchema, ApplicationEmailSchema, ResumeIdSchema } from "@jobtechuko/shared";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { dbErrorSummary } from "@/lib/supabase/errors";
@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type EmailSaveResult = { ok: true; savedAt: string } | { ok: false; error: string; code?: "replaced" };
 export type EmailDeleteResult = { ok: true } | { ok: false; error: string; code?: "replaced" };
+export type EmailReadResult = { ok: true; draft: ApplicationEmail | null } | { ok: false; error: string };
 
 const DRAFT_REPLACED = "This draft was replaced by a newer one. Reload the page to see it.";
 const NOT_FOUND = "Resume not found. It may have been deleted.";
@@ -109,4 +110,27 @@ export async function deleteApplicationEmail(id: string, createdAt: string): Pro
   }
   if (!read.data) return { ok: false, error: NOT_FOUND };
   return read.data.application_email === null ? { ok: true } : { ok: false, error: DRAFT_REPLACED, code: "replaced" };
+}
+
+/**
+ * The stored draft, read again after a Cancel: once the model had answered,
+ * the draft was saved (and counted) even though the request was cancelled.
+ */
+export async function readApplicationEmail(id: string): Promise<EmailReadResult> {
+  const user = await getCurrentUser();
+  const parsedId = ResumeIdSchema.safeParse(id);
+  if (!parsedId.success) return { ok: false, error: NOT_FOUND };
+  const supabase = await createClient();
+  const read = await supabase
+    .from("resumes")
+    .select("application_email")
+    .eq("id", parsedId.data)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (read.error) {
+    console.error("application email: read failed", dbErrorSummary(read.error));
+    return { ok: false, error: "Couldn't check for a saved draft. Reload the page to see it." };
+  }
+  if (!read.data) return { ok: false, error: NOT_FOUND };
+  return { ok: true, draft: ApplicationEmailSchema.safeParse(read.data.application_email).data ?? null };
 }
