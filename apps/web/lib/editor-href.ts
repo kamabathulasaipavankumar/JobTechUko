@@ -30,3 +30,11 @@ export function editorQuery({ view = "edit", section, job }: EditorUrlState): st
 export function editorHref(resumeId: string, state: EditorUrlState = {}): string {
   return `/resume/${resumeId}${editorQuery(state)}`;
 }
+
+/** The tailored copy's "Application drafts" card (Tailoring mode). */
+export const APPLICATION_DRAFTS_ID = "application-drafts";
+
+/** "Next: draft an application email" after a tailored save. */
+export function applicationDraftsHref(copyId: string): string {
+  return `${editorHref(copyId, { view: "tailoring" })}#${APPLICATION_DRAFTS_ID}`;
+}

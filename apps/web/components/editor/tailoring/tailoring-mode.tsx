@@ -22,6 +22,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { tailorHref } from "@/lib/tailor-href";
 import type { TailoringContext } from "@/lib/tailoring/context";
 import { cn } from "@/lib/utils";
+import { ApplicationDrafts } from "./application-drafts";
 import { BaseTailoring, type BaseTailoringProps } from "./base-tailoring";
 
 /**
@@ -35,20 +36,50 @@ import { BaseTailoring, type BaseTailoringProps } from "./base-tailoring";
  */
 export function TailoringMode({
   context,
+  resumeSavedAt,
+  onDownloadPdf,
   ...props
-}: Omit<BaseTailoringProps, "context"> & { context: TailoringContext }) {
-  if (context.kind === "base") return <BaseTailoring context={context} {...props} />;
-  return <CopyTailoring context={context} doc={props.doc} onAddSkill={props.onAddSkill} />;
+}: Omit<BaseTailoringProps, "context"> & {
+  context: TailoringContext;
+  /** The editor's last autosave ("Your resume changed after this draft was made"). */
+  resumeSavedAt: string | null;
+  /** The editor's Download PDF (saves first; asks about placeholders). */
+  onDownloadPdf: () => void;
+}) {
+  const drafts = (email: NonNullable<Extract<TailoringContext, { kind: "base" }>["email"]>) => (
+    <ApplicationDrafts
+      resumeId={props.resumeId}
+      doc={props.doc}
+      email={email}
+      resumeSavedAt={resumeSavedAt}
+      flushAndWait={props.flushAndWait}
+      onDownloadPdf={onDownloadPdf}
+    />
+  );
+  if (context.kind === "base") {
+    // A copy whose job was deleted reads as a base; its saved draft still shows (drafting again is off).
+    if (!context.email) return <BaseTailoring context={context} {...props} />;
+    return (
+      <div className="flex flex-col gap-6">
+        <BaseTailoring context={context} {...props} />
+        {drafts(context.email)}
+      </div>
+    );
+  }
+  return <CopyTailoring context={context} doc={props.doc} onAddSkill={props.onAddSkill} drafts={drafts(context.email)} />;
 }
 
 function CopyTailoring({
   context,
   doc,
   onAddSkill,
+  drafts,
 }: {
   context: Extract<TailoringContext, { kind: "copy" }>;
   doc: Resume;
   onAddSkill: () => void;
+  /** The "Application drafts" card. */
+  drafts: React.ReactNode;
 }) {
   const { job, base } = context;
   const extraction = job?.extraction ?? null;
@@ -107,6 +138,8 @@ function CopyTailoring({
           </p>
         </div>
       ) : null}
+
+      {drafts}
 
       {context.tailoring?.userAdded?.length ? (
         <section aria-labelledby="copy-yours-heading" className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs sm:p-5">
