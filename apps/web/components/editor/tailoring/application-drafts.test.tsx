@@ -221,6 +221,10 @@ describe("drafting", () => {
       expect(text).toContain("No allowance was used.");
       const label = document.querySelector("[data-email-source]")!;
       expect(label.textContent).toBe(`${M.SOURCE_LABEL.template} AI wasn't used: ${M.FALLBACK_SHORT[reason]}`);
+      if (reason === "filtered") {
+        expect(label.textContent).toContain("AI wasn't used: AI draft didn't pass our checks");
+        expect(text).toContain("The AI's draft said things your resume doesn't show"); // the full note still explains it
+      }
     },
   );
 

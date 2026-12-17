@@ -36,7 +36,7 @@ export const SOURCE_LABEL = Object.freeze({ ai: "Drafted with AI", template: "Fr
 export const FALLBACK_SHORT: Readonly<Record<Exclude<TemplateReason, "chosen">, string>> = Object.freeze({
   quota: "AI drafts used up",
   ai_off: "AI switched off",
-  filtered: "AI draft left out",
+  filtered: "AI draft didn't pass our checks",
   error: "AI didn't answer",
 });
 export const FALLBACK_TAIL = "Here is the free template instead. No allowance was used.";
