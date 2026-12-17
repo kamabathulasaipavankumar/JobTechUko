@@ -30,7 +30,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { BAD_TO, FALLBACK, FALLBACK_TAIL, OUTDATED, REPLACED, TOO_LONG } from "./email-messages";
+import { BAD_TO, FALLBACK, FALLBACK_TAIL, OUTDATED, OWN_ADDRESS, REPLACED, TOO_LONG } from "./email-messages";
 
 type Fields = { to: string; subject: string; body: string; includePhone: boolean };
 type FieldName = "to" | "subject" | "body";
@@ -136,7 +136,9 @@ export function EmailDraftEditor({
   const mailto = mailtoLink(composed);
   const signature = signatureLines(doc, fields.includePhone);
   const hasPhone = Boolean(doc.personal.phone);
-  const freeMail = scamWarnings({ recipient: errors.to ? null : fields.to.trim(), jd: "", company }).find((w) => w.kind === "freeMail");
+  const own = isOwnAddress(fields.to, doc);
+  // The student's own address gets a gentle note instead (never both).
+  const freeMail = own ? undefined : scamWarnings({ recipient: errors.to ? null : fields.to.trim(), jd: "", company }).find((w) => w.kind === "freeMail");
   const outdated = draftIsOutdated(draft, resumeUpdatedAt);
   const fallback = draft.source === "template" && draft.templateReason && draft.templateReason !== "chosen" ? draft.templateReason : null;
 
@@ -220,7 +222,7 @@ export function EmailDraftEditor({
           value={fields.to}
           placeholder="hr@company.com"
           aria-invalid={Boolean(shownErrors.to)}
-          aria-describedby={cn(`${ids}-to-hint`, shownErrors.to && `${ids}-to-error`, freeMail && `${ids}-to-warn`)}
+          aria-describedby={cn(`${ids}-to-hint`, shownErrors.to && `${ids}-to-error`, freeMail && `${ids}-to-warn`, own && `${ids}-to-own`)}
           onChange={(e) => change({ to: e.target.value })}
           onBlur={() => blur("to")}
         />
@@ -231,6 +233,7 @@ export function EmailDraftEditor({
         <RecipientChoices candidates={candidates} current={fields.to} onPick={(to) => change({ to })} />
         {shownErrors.to ? <FieldError id={`${ids}-to-error`} message={shownErrors.to} /> : null}
         {freeMail ? <Warning id={`${ids}-to-warn`} message={freeMail.message} /> : null}
+        {own ? <OwnAddressNote id={`${ids}-to-own`} /> : null}
       </div>
       {feeWarning ? <Warning message={feeWarning} /> : null}
 
@@ -466,6 +469,22 @@ function MailButton({
       {label}
       {external ? <span className="sr-only"> (opens in a new tab)</span> : null}
     </a>
+  );
+}
+
+/** To is the resume's own email (case-insensitive, spaces ignored). */
+export function isOwnAddress(to: string, resume: Resume): boolean {
+  const value = to.trim().toLowerCase();
+  return value !== "" && value === resume.personal.email.trim().toLowerCase();
+}
+
+/** A gentle note, not an error: sending to yourself is a fine test; nothing is blocked. */
+export function OwnAddressNote({ id }: { id: string }) {
+  return (
+    <p id={id} role="note" data-own-address="" className="flex items-start gap-2 rounded-xl bg-muted p-3 text-sm">
+      <InfoIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+      <span>{OWN_ADDRESS}</span>
+    </p>
   );
 }
 
