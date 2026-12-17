@@ -2,18 +2,20 @@
 
 import {
   pruneImportDisplay,
-  selectTemplate,
+  chooseTemplate,
+  layoutMessage,
+  ORIGINAL_TEMPLATE,
   RESUME_TITLE_MAX,
   isSectionEmpty,
   type ImportResult,
   type ImportWarning,
   type Resume,
-  type TemplateId,
+  type TemplateChoice,
 } from "@jobtechuko/shared";
 import { getResumeSpec, ResumeTemplate } from "@jobtechuko/templates";
 import { useResumeFont } from "@/components/resume/resume-font";
 import { ScaledPage } from "@/components/resume/scaled-page";
-import { CircleAlertIcon, LoaderCircleIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon, LoaderCircleIcon, TriangleAlertIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useId, useMemo, useRef, useState, useTransition } from "react";
 import { createImportedResume } from "@/app/(app)/resume/import/actions";
@@ -69,7 +71,11 @@ export function ImportReview({
   const [invalid, setInvalid] = useState<ReadonlySet<EditorSectionKey>>(new Set());
   const registry = useMemo(() => createSectionRegistry(), []);
   const [title, setTitle] = useState(() => defaultTitle(initial));
-  const [templateId, setTemplateId] = useState<TemplateId>(initial.meta.templateId);
+  // An import with a detected layout starts on "Your original layout".
+  const [template, setTemplate] = useState<TemplateChoice>(
+    initial.meta.style?.originalLayout ? ORIGINAL_TEMPLATE : initial.meta.templateId,
+  );
+  const layoutNote = layoutMessage({ hasProfile: !!initial.meta.style?.originalLayout, reason: result.layoutSkipReason });
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -119,7 +125,7 @@ export function ImportReview({
     setError(null);
     onDone();
     startTransition(async () => {
-      const outcome = await createImportedResume({ usageId: result.usageId, title: title.trim(), templateId, data: pruneImportDisplay(data) });
+      const outcome = await createImportedResume({ usageId: result.usageId, title: title.trim(), template, data: pruneImportDisplay(data) });
       // Success redirects to the editor; we only get here on failure.
       if (outcome && !outcome.ok) {
         onRestore();
@@ -128,7 +134,7 @@ export function ImportReview({
     });
   }
 
-  const preview = useMemo(() => ({ ...doc, meta: selectTemplate(doc.meta, templateId) }), [doc, templateId]);
+  const preview = useMemo(() => ({ ...doc, meta: chooseTemplate(doc.meta, template) }), [doc, template]);
   useResumeFont(getResumeSpec(preview).font.family);
 
   const card = (key: EditorSectionKey, form: React.ReactNode) => {
@@ -226,9 +232,27 @@ export function ImportReview({
             </p>
           ) : null}
         </div>
+        {layoutNote ? (
+          <div
+            className={cn(
+              "flex gap-3 rounded-lg border p-3 text-sm",
+              layoutNote.tone === "detected" ? "border-success/40" : "bg-muted/50",
+            )}
+          >
+            {layoutNote.tone === "detected" ? (
+              <CircleCheckIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+            ) : (
+              <InfoIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            )}
+            <div className="flex flex-col gap-1">
+              <p className="font-semibold">{layoutNote.title}</p>
+              <p className="text-muted-foreground">{layoutNote.body}</p>
+            </div>
+          </div>
+        ) : null}
         <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
           <div className="min-w-0 max-md:max-h-80 max-md:overflow-y-auto p-1">
-            <TemplatePicker value={templateId} onChange={setTemplateId} />
+            <TemplatePicker value={template} onChange={setTemplate} resume={doc} />
           </div>
           <div className="min-w-0 self-start md:sticky md:top-4">
             <h3 className="mb-2 text-sm font-semibold">Your preview</h3>

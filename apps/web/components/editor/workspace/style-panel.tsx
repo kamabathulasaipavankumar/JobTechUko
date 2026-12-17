@@ -12,7 +12,7 @@ import {
   type ResumeFontId,
   type ResumeStyle,
 } from "@jobtechuko/shared";
-import { ACCENT_COLORS, HARD_TO_READ_PT, RESUME_FONTS, bodySizePt, getTemplateSpec } from "@jobtechuko/templates";
+import { ACCENT_COLORS, HARD_TO_READ_PT, RESUME_FONTS, bodySizePt, getDefaultSpec } from "@jobtechuko/templates";
 import { ChevronDownIcon, InfoIcon, MinimizeIcon, MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -55,9 +55,10 @@ export function StylePanel({
   onLayoutChange: LayoutChange;
 }) {
   const style = resume.meta.style ?? {};
-  const base = getTemplateSpec(resume.meta.templateId);
+  // The template's own values, or with "Your original layout" chosen, its detected ones.
+  const base = getDefaultSpec(resume);
   const body = bodySizePt(base, style);
-  const customized = Object.entries(style).some(([key, v]) => key !== "originalLayout" && v !== undefined);
+  const customized = Object.entries(style).some(([key, v]) => key !== "originalLayout" && key !== "useOriginalLayout" && v !== undefined);
 
   // "Now 2 pages (was 1)": compared with the page count when the student last
   // started changing the style (the panel opening, or a reset).

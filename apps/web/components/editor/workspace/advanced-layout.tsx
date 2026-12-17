@@ -10,7 +10,7 @@ import {
   type ResumeLayout,
   type SectionKey,
 } from "@jobtechuko/shared";
-import { getTemplateSpec } from "@jobtechuko/templates";
+import { getDefaultSpec } from "@jobtechuko/templates";
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,8 @@ export function AdvancedLayout({ resume, onChange }: { resume: Resume; onChange:
   const [open, setOpen] = useState(false);
   const regionId = useId();
   const layout = resume.meta.style?.layout ?? {};
-  const base = getTemplateSpec(resume.meta.templateId);
+  // The template's own choices, or with "Your original layout" chosen, its detected ones.
+  const base = getDefaultSpec(resume);
 
   const separator = layout.contactSeparator ?? (base.header.contact === "gap" ? "none" : base.header.separator === "·" ? "dot" : "pipe");
   const order = layout.contactOrder ?? base.header.contactOrder;
@@ -272,7 +273,7 @@ function SectionTitles({
         <SectionTitleField
           key={key}
           section={key}
-          defaultTitle={getTemplateSpec(resume.meta.templateId).titles?.[key] ?? SECTION_TITLE[key]}
+          defaultTitle={getDefaultSpec(resume).titles?.[key] ?? SECTION_TITLE[key]}
           saved={titles[key]}
           onCommit={(value) => {
             const next = { ...titles };

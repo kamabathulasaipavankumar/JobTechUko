@@ -52,3 +52,13 @@ export function withoutOriginalLayout(style: ResumeStyle | undefined): ResumeSty
 function defined<T extends object>(value: T): Partial<T> {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as Partial<T>;
 }
+
+/**
+ * "Reset to template defaults": clears the student's own style settings, but
+ * never the detected profile, and keeps "Your original layout" chosen when it
+ * was (its values are then the defaults). Undefined when nothing is left.
+ */
+export function resetOwnStyle(style: ResumeStyle | undefined): ResumeStyle | undefined {
+  if (!style?.originalLayout) return undefined;
+  return style.useOriginalLayout ? { originalLayout: style.originalLayout, useOriginalLayout: true } : { originalLayout: style.originalLayout };
+}

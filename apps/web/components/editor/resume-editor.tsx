@@ -6,7 +6,8 @@ import {
   findResumePlaceholders,
   hasPlaceholder,
   scoreResume,
-  selectTemplate,
+  chooseTemplate,
+  resetOwnStyle,
   targetFallbacks,
   type AtsTarget,
   type Resume,
@@ -16,7 +17,7 @@ import {
   type ResumeEdit,
   type StoredSuggestion,
   type TargetLike,
-  type TemplateId,
+  type TemplateChoice,
 } from "@jobtechuko/shared";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -456,8 +457,9 @@ export function ResumeEditor({
   const deferredDoc = useDeferredValue(doc);
   const atsScore = useMemo(() => scoreResume(deferredDoc).score, [deferredDoc]);
 
+  // A template, or "Your original layout" (an imported PDF's): one undo step.
   const setTemplate = useCallback(
-    (templateId: TemplateId) => update({ meta: selectTemplate(docRef.current.meta, templateId) }, { label: "template change" }),
+    (choice: TemplateChoice) => update({ meta: chooseTemplate(docRef.current.meta, choice) }, { label: "template change" }),
     [docRef, update],
   );
 
@@ -484,10 +486,13 @@ export function ResumeEditor({
     },
     [docRef, update],
   );
+  // Back to the template's own settings. Never deletes the detected profile, and keeps
+  // "Your original layout" chosen (its options are then the defaults).
   const resetStyle = useCallback(() => {
-    const { style: _style, ...meta } = docRef.current.meta;
-    const originalLayout = _style?.originalLayout;
-    update({ meta: originalLayout ? { ...meta, style: { originalLayout } } : meta }, { label: "style reset" });
+    // Never deletes the detected layout (`resetOwnStyle`, shared).
+    const { style, ...meta } = docRef.current.meta;
+    const kept = resetOwnStyle(style);
+    update({ meta: kept ? { ...meta, style: kept } : meta }, { label: "style reset" });
   }, [docRef, update]);
 
   // "Fit to one page": style only, one undo step; nothing changes when it can't fit.
