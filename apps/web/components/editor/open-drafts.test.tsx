@@ -116,4 +116,15 @@ describe("Next: draft an application email (the tailored-save toast)", () => {
     expect(router.push).toHaveBeenCalledWith(`/resume/${COPY}?view=tailoring#application-drafts`);
   });
 
+  it("lays the action out under the message (own row, 44px on phones) and starts toasts below the app header", async () => {
+    render(<Toaster />);
+    await act(async () => showTailoredSaved(COPY, router.push));
+    const action = await nextAction();
+    expect(action.className).toContain("basis-full!");
+    expect(action.className).toContain("h-11!");
+    expect(action.closest("[data-sonner-toast]")!.className).toContain("flex-wrap!");
+    const list = document.querySelector<HTMLElement>("[data-sonner-toaster]")!;
+    expect(list.style.getPropertyValue("--offset-top")).toBe("4.75rem");
+    expect(list.style.getPropertyValue("--mobile-offset-top")).toBe("4.75rem");
+  });
 });

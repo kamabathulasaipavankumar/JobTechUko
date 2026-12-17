@@ -6,7 +6,8 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 /**
  * Toasts styled only with design tokens (popover surface + semantic icon
  * colors), so they follow the `.dark` class without a theme provider.
- * Sonner renders an aria-live region and never moves focus.
+ * Sonner renders an aria-live region and never moves focus. Toasts start
+ * below the app header.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
@@ -14,6 +15,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme="light"
       className="toaster group"
       position="top-center"
+      // Below the sticky app header (h-16), so a toast never covers the usage pill or the account menu.
+      offset={{ top: "4.75rem" }}
+      mobileOffset={{ top: "4.75rem" }}
       duration={4000}
       closeButton
       icons={{

@@ -52,9 +52,23 @@ test.describe("application email screenshots", () => {
     await page.getByRole("button", { name: "Save as new resume" }).click();
     await page.getByRole("button", { name: "Save tailored resume" }).click();
     await page.waitForURL((url) => /\/resume\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.includes(baseId), { timeout: 30_000 });
-    await expect(page.getByRole("button", { name: "Next: draft an application email" })).toBeVisible();
-    await page.screenshot({ path: `${DIR}/email-0-next-link-1280.png` });
-    await page.getByRole("button", { name: "Next: draft an application email" }).click();
+    // The save toast: its action under the message, the whole toast below the app header, at both widths.
+    const next = page.getByRole("button", { name: "Next: draft an application email" });
+    await expect(next).toBeVisible();
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: width === 1280 ? 900 : 812 });
+      await page.waitForTimeout(300);
+      const [toastBox, headerBox] = await Promise.all([
+        page.locator("[data-sonner-toast]").first().boundingBox(),
+        page.locator("header").first().boundingBox(),
+      ]);
+      expect(toastBox && headerBox && toastBox.y >= headerBox.y + headerBox.height, "the toast starts below the app header").toBe(true);
+      await page.screenshot({ path: `${DIR}/email-0-next-link-${width}.png` });
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    // Clicked on the new copy's Edit view: the editor switches to Tailoring and focuses the card.
+    await next.click();
+    await expect(page.getByRole("heading", { level: 2, name: "Application drafts" })).toBeFocused();
 
     const card = page.locator("#application-drafts");
     await expect(card.getByRole("heading", { level: 2, name: "Application drafts" })).toBeVisible();
