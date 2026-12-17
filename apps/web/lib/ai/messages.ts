@@ -16,6 +16,8 @@ const QUOTA_MESSAGE: Record<QuotaReason, string> = {
   hourly_limit: "You've matched a lot of jobs in the last hour. Please try again in a little while.",
   user_daily_cap: "You've reached today's AI limit. It resets at midnight (India time).",
   global_cap: "AI is very busy today. Please try again tomorrow.",
+  // Only the application email reserves per resource today (409 from its route).
+  in_progress: "An email for this resume is already being drafted. Wait for it to finish, then try again.",
 };
 
 const AI_MESSAGE: Record<string, string> = {

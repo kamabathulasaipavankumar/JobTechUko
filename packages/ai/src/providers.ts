@@ -26,7 +26,7 @@ export function createModels<I, O>(config: AiConfig, task: AiTask<I, O>, input: 
   if (config.provider === "fake") {
     const output = task.fake(input);
     const text = JSON.stringify(task.wire ? task.wire.toWire(output) : output);
-    chain = [fakeModel("main", text), fakeModel("fallback", text)];
+    chain = [fakeModel("main", text, task.fakeDelayMs), fakeModel("fallback", text, task.fakeDelayMs)];
   } else {
     const groq = createGroq({ apiKey: config.groq.apiKey });
     chain = [
@@ -44,25 +44,43 @@ export function createModels<I, O>(config: AiConfig, task: AiTask<I, O>, input: 
   return chain;
 }
 
-/** Answers every call with `text` (zero tokens). */
-export function fakeModel(modelId: string, text: string): ModelRef {
+/** Answers every call with `text` (zero tokens), after `delayMs` if given (cancel stops the wait). */
+export function fakeModel(modelId: string, text: string, delayMs = 0): ModelRef {
   return {
     provider: "fake",
     modelId,
     model: new MockLanguageModelV4({
       provider: "fake",
       modelId,
-      doGenerate: async () => ({
-        content: [{ type: "text", text }],
-        finishReason: { unified: "stop", raw: undefined },
-        usage: {
-          inputTokens: { total: 0, noCache: 0, cacheRead: undefined, cacheWrite: undefined },
-          outputTokens: { total: 0, text: 0, reasoning: undefined },
-        },
-        warnings: [],
-      }),
+      doGenerate: async ({ abortSignal }) => {
+        if (delayMs > 0) await wait(delayMs, abortSignal);
+        return {
+          content: [{ type: "text", text }],
+          finishReason: { unified: "stop", raw: undefined },
+          usage: {
+            inputTokens: { total: 0, noCache: 0, cacheRead: undefined, cacheWrite: undefined },
+            outputTokens: { total: 0, text: 0, reasoning: undefined },
+          },
+          warnings: [],
+        };
+      },
     }),
   };
+}
+
+function wait(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    const stop = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    signal?.addEventListener("abort", stop, { once: true });
+  });
 }
 
 /** Always fails like an unavailable provider (HTTP 503). */

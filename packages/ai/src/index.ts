@@ -35,3 +35,12 @@ export {
   type TailoringRepairInput,
   type TailoringWithRepair,
 } from "./prompts/resume-tailoring-repair";
+export {
+  applicationEmailTask,
+  fakeApplicationEmail,
+  jobForEmail,
+  ApplicationEmailOutputSchema,
+  APPLICATION_EMAIL_INSTRUCTIONS,
+  type ApplicationEmailInput,
+  type ApplicationEmailOutput,
+} from "./prompts/application-email";

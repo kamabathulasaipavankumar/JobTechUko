@@ -20,6 +20,8 @@ export async function runAi<I, O, P = O>(
     /** The request's signal: Cancel refunds with code "cancelled" (see runMeteredTask). */
     signal?: AbortSignal;
     onProgress?: (step: AiProgress) => void;
+    /** One call at a time for this resource (e.g. a tailored copy's id); refused -> QuotaError("in_progress"). */
+    resource?: string;
   } = {},
 ): Promise<MeteredResult<P>> {
   const user = await getCurrentUser();
@@ -34,6 +36,7 @@ export async function runAi<I, O, P = O>(
     persist: options.persist,
     signal: options.signal,
     onProgress: options.onProgress,
+    resource: options.resource,
   });
 }
 

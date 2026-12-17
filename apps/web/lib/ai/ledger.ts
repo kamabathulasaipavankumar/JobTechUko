@@ -18,6 +18,7 @@ export const supabaseLedger: UsageLedger = Object.freeze({
       p_feature: feature,
       p_global_daily_cap: globalDailyCap,
       p_counts_toward_global: options.countsTowardGlobal,
+      ...(options.resource ? { p_resource: options.resource } : {}),
     });
     if (error) throw new Error(`reserve_usage failed: ${error.code ?? "unknown"}`);
     return ReservationSchema.parse(data);
