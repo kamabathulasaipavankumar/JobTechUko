@@ -1,7 +1,7 @@
 "use client";
 
 import { ApplicationEmailEditSchema, type ApplicationEmail, type ApplicationEmailResponse, type Resume } from "@jobtechuko/shared";
-import { FileTextIcon, LoaderCircleIcon, MailIcon, SparklesIcon } from "lucide-react";
+import { ChevronDownIcon, FileTextIcon, LoaderCircleIcon, MailIcon, SparklesIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -27,7 +27,6 @@ import {
   aiCost,
   BAD_TO,
   CANCELLED,
-  DRAFTS_HELP,
   GENERIC,
   IN_PROGRESS,
   JOB_GONE,
@@ -40,7 +39,7 @@ import { EmailProgress } from "./email-progress";
 type Mode = "template" | "ai";
 
 /**
- * "Application drafts" on a tailored copy's Tailoring view: the email that
+ * "Application email" on a tailored copy's Tailoring view: the email that
  * goes with the application, made from this copy and its job.
  *
  * - No draft: To (the safe prefill, the addresses found in the job post, or
@@ -70,6 +69,7 @@ export function ApplicationDrafts({
   flushAndWait: () => Promise<boolean>;
   onDownloadPdf: () => void;
 }) {
+  const [expanded, setExpanded] = useState(true);
   const ids = useId();
   const router = useRouter();
   const [draft, setDraft] = useState<ApplicationEmail | null>(email.draft);
@@ -189,23 +189,28 @@ export function ApplicationDrafts({
     <section
       id={APPLICATION_DRAFTS_ID}
       aria-labelledby={`${ids}-heading`}
-      className="flex scroll-mt-4 flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+      className="flex scroll-mt-4 flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
     >
-      <div className="flex flex-col gap-1">
-        <h2 id={`${ids}-heading`} ref={heading} tabIndex={-1} className="flex items-center gap-2 font-heading text-lg font-bold outline-none">
-          <MailIcon className="size-5 shrink-0" aria-hidden />
-          Application drafts
-        </h2>
-        <p className="text-sm text-muted-foreground">{DRAFTS_HELP}</p>
+      <div className="flex items-center gap-2">
+        <MailIcon className="size-5 shrink-0 text-primary" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <h2 id={`${ids}-heading`} ref={heading} tabIndex={-1}
+            className="font-heading text-lg font-bold outline-none">Application email</h2>
+          <p className="break-words text-sm text-muted-foreground">{[email.role, email.company].filter(Boolean).join(" · ")}</p>
+        </div>
+        <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-expanded={expanded} aria-controls={ids}
+          aria-label={expanded ? "Collapse application email" : "Expand application email"} onClick={() => setExpanded(!expanded)}>
+          <ChevronDownIcon className={expanded ? "rotate-180" : ""} />
+        </Button>
       </div>
-
+      <div id={ids} hidden={!expanded} className="flex flex-col gap-3 [&_button]:min-h-11 [&_button]:min-w-11 [&_input[type=email]]:min-h-11 [&_input[type=text]]:min-h-11 [&_a]:min-h-11">
       {draft === null ? (
         <>
-          <p className="text-sm">Draft the email to send with this resume. You send it yourself, from your own email.</p>
+
           {email.jobAvailable ? (
             <div className="flex flex-col gap-1.5">
               <label htmlFor={`${ids}-to`} className="text-sm font-medium">
-                To
+                To (optional)
               </label>
               <Input
                 id={`${ids}-to`}
@@ -223,11 +228,11 @@ export function ApplicationDrafts({
                 }}
               />
               <p id={`${ids}-to-hint`} className="text-xs text-muted-foreground">
-                {email.prefill
+                {email.prefill && to === email.prefill
                   ? "Filled in from the job post. Check it before you send."
-                  : email.candidates.length > 0
+                  : email.candidates.length > 1
                     ? "Pick the address the job post says to apply to, or type one."
-                    : "Optional. The job post gives no address; you can add it later."}
+                    : "You can add the address later."}
               </p>
               <RecipientChoices candidates={email.candidates} current={to} onPick={(next) => setTo(next)} />
               {toError ? (
@@ -255,6 +260,7 @@ export function ApplicationDrafts({
           feeWarning={email.feeWarning}
           candidates={email.candidates}
           onDownloadPdf={onDownloadPdf}
+          generation={{ disabled, cost, request, opener: aiButton }}
           flushRef={flushDraft}
           onEdited={(fields) => {
             current.current = fields;
@@ -268,8 +274,7 @@ export function ApplicationDrafts({
 
       {error ? <ErrorNote message={error} /> : null}
 
-      <div className="flex flex-col gap-3 border-t pt-4" role="group" aria-label={draft ? "Draft again" : "Draft the email"}>
-        {draft ? <p className="text-sm font-medium">Draft again</p> : null}
+      {!draft && (
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Button variant="outline" disabled={disabled} onClick={() => request("template")} aria-describedby={`${ids}-free`}>
@@ -278,10 +283,10 @@ export function ApplicationDrafts({
               ) : (
                 <FileTextIcon data-icon="inline-start" aria-hidden />
               )}
-              Free template
+              Use free template
             </Button>
             <p id={`${ids}-free`} className="text-xs text-muted-foreground">
-              Free, unlimited. No allowance used.
+              Unlimited
             </p>
           </div>
           <div className="flex flex-col gap-1.5">
@@ -300,6 +305,7 @@ export function ApplicationDrafts({
             </p>
           </div>
         </div>
+      )}
         {!email.jobAvailable ? <p className="text-sm text-muted-foreground">{JOB_GONE}</p> : null}
       </div>
 

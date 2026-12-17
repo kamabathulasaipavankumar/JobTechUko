@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EmailContext } from "@/lib/application-email/context";
 
 /**
- * The "Application drafts" card on a tailored copy, in a DOM: the empty
+ * The "Application email" card on a tailored copy, in a DOM: the empty
  * state, both buttons and their cost, the AI progress dialog and Cancel, the
  * 409 message, the "AI wasn't used" notices, autosave (Saving / Saved /
  * Retry / a newer draft), Copy, the phone toggle, Delete, the stale-resume
@@ -87,6 +87,11 @@ const click = async (el: Element) => {
     fireEvent.click(el);
   });
 };
+async function menu(name: RegExp) {
+  const opener = button("More email actions");
+  fireEvent.keyDown(opener, { key: "ArrowDown" });
+  await click(await screen.findByRole("menuitem", { name }));
+}
 const sentBody = () => JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string) as Record<string, unknown>;
 
 beforeEach(() => {
@@ -104,37 +109,37 @@ afterEach(() => {
 });
 
 describe("no draft yet", () => {
-  it("is labelled Application drafts, with one helper line, To, both buttons and their cost", () => {
+  it("is labelled Application email, with one helper line, To, both buttons and their cost", () => {
     renderCard();
-    expect(screen.getByRole("heading", { level: 2, name: "Application drafts" })).toBeTruthy();
-    expect(screen.getByText(M.DRAFTS_HELP)).toBeTruthy();
-    expect(field("To").value).toBe(""); // two addresses: never prefilled
-    expect(button("Free template").getAttribute("aria-describedby")).toBeTruthy();
-    expect(screen.getByText("Free, unlimited. No allowance used.")).toBeTruthy();
-    expect(screen.getByText("Uses 1 of your AI drafts (4 left this month).")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Application email" })).toBeTruthy();
+    expect(button("Collapse application email")).toBeTruthy();
+    expect(field("To (optional)").value).toBe(""); // two addresses: never prefilled
+    expect(button("Use free template").getAttribute("aria-describedby")).toBeTruthy();
+    expect(screen.getByText("Unlimited")).toBeTruthy();
+    expect(screen.getByText("Uses 1 AI draft · 4 left")).toBeTruthy();
     // Outline only: "Tailor to job" stays the only primary button.
-    for (const name of ["Free template", "Draft with AI"]) expect(button(name).className).not.toMatch(/\bbg-primary\b/);
+    for (const name of ["Use free template", "Draft with AI"]) expect(button(name).className).not.toMatch(/\bbg-primary\b/);
   });
 
   it("a safe prefill fills To; an address found in the job post fills it with one tap", async () => {
     renderCard(context({ prefill: "careers@example-systems.example", candidates: ["careers@example-systems.example"] }));
-    expect(field("To").value).toBe("careers@example-systems.example");
+    expect(field("To (optional)").value).toBe("careers@example-systems.example");
     cleanup();
     renderCard();
     await click(button("Use hr@example-systems.example"));
-    expect(field("To").value).toBe("hr@example-systems.example");
+    expect(field("To (optional)").value).toBe("hr@example-systems.example");
   });
 
   it("with no AI drafts left, Draft with AI is off and says when they reset; the template stays", () => {
     renderCard(context({ usage: { used: 5, limit: 5, credits: 0, nextReset: "2027-01-01" } }));
     expect((button("Draft with AI") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/AI drafts are used up\. They reset on/)).toBeTruthy();
-    expect((button("Free template") as HTMLButtonElement).disabled).toBe(false);
+    expect((button("Use free template") as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("a deleted job: neither button works, and it says why", () => {
     renderCard(context({ jobAvailable: false, candidates: [] }));
-    expect((button("Free template") as HTMLButtonElement).disabled).toBe(true);
+    expect((button("Use free template") as HTMLButtonElement).disabled).toBe(true);
     expect((button("Draft with AI") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(M.JOB_GONE)).toBeTruthy();
   });
@@ -142,20 +147,20 @@ describe("no draft yet", () => {
   it("own address in To before drafting: the note shows and Free template still works", async () => {
     fetchMock.mockResolvedValueOnce(json({ ok: true, draft: draftOf({ to: doc.personal.email, source: "template", templateReason: "chosen" }) }));
     renderCard();
-    expect(field("To").getAttribute("autocomplete")).toBe("off");
-    fireEvent.change(field("To"), { target: { value: ` ${doc.personal.email} ` } });
+    expect(field("To (optional)").getAttribute("autocomplete")).toBe("off");
+    fireEvent.change(field("To (optional)"), { target: { value: ` ${doc.personal.email} ` } });
     expect(screen.getByText(M.OWN_ADDRESS)).toBeTruthy();
-    fireEvent.change(field("To"), { target: { value: "careers@example-systems.example" } });
+    fireEvent.change(field("To (optional)"), { target: { value: "careers@example-systems.example" } });
     expect(screen.queryByText(M.OWN_ADDRESS)).toBeNull();
-    fireEvent.change(field("To"), { target: { value: doc.personal.email } });
-    await click(button("Free template"));
+    fireEvent.change(field("To (optional)"), { target: { value: doc.personal.email } });
+    await click(button("Use free template"));
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("refuses an unfinished address in To before sending anything", async () => {
     renderCard();
-    fireEvent.change(field("To"), { target: { value: "hr@" } });
-    await click(button("Free template"));
+    fireEvent.change(field("To (optional)"), { target: { value: "hr@" } });
+    await click(button("Use free template"));
     expect(screen.getByText(M.BAD_TO)).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -166,7 +171,7 @@ describe("drafting", () => {
     fetchMock.mockResolvedValue(json({ ok: true, draft: draftOf({ source: "template", templateReason: "chosen" }) }));
     renderCard();
     await click(button("Use careers@example-systems.example"));
-    await click(button("Free template"));
+    await click(button("Use free template"));
     expect(flushAndWait).toHaveBeenCalled();
     expect(fetchMock.mock.calls[0]![0]).toBe(`/api/resume/${ID}/application-email`);
     expect(sentBody()).toEqual({ mode: "template", to: "careers@example-systems.example", includePhone: true });
@@ -179,7 +184,7 @@ describe("drafting", () => {
   it("an unsaved resume stops it before the request", async () => {
     flushAndWait.mockResolvedValueOnce(false);
     renderCard();
-    await click(button("Free template"));
+    await click(button("Use free template"));
     expect(screen.getByRole("alert").textContent).toContain(M.RESUME_NOT_SAVED);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -196,7 +201,7 @@ describe("drafting", () => {
     expect(sentBody().mode).toBe("ai");
     await act(async () => answer(json({ ok: true, draft: draftOf() })));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(field("Body").value).toContain("I would like to apply");
+    expect(field("Message").value).toContain("I would like to apply");
     expect(router.refresh).toHaveBeenCalled();
   });
 
@@ -268,7 +273,7 @@ describe("drafting", () => {
 
   it("Draft again over an edited draft asks first", async () => {
     renderCard(context({ draft: draftOf({ editedAt: "2026-12-17T10:02:00.000Z" }) }));
-    await click(button("Free template"));
+    await menu(/Use free template/);
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
     expect(screen.getByText("Replace this draft?")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -278,9 +283,9 @@ describe("drafting", () => {
 describe("a draft", () => {
   it("has labelled To, Subject and Body, and the phone in the signature by default", () => {
     renderCard(context({ draft: draftOf() }));
-    expect(field("To").value).toBe("careers@example-systems.example");
+    expect(field("To (optional)").value).toBe("careers@example-systems.example");
     expect(field("Subject").value).toContain("Application for");
-    expect(field("Body").value).toContain("Dear Hiring Manager");
+    expect(field("Message").value).toContain("Dear Hiring Manager");
     const toggle = screen.getByRole("checkbox", { name: /Include my phone number/ }) as HTMLInputElement;
     expect(toggle.checked).toBe(true);
     expect(document.querySelector("[data-email-signature]")!.textContent).toBe(signatureLines(doc, true).join("\n"));
@@ -305,7 +310,7 @@ describe("a draft", () => {
   it("a failed save offers Retry", async () => {
     actions.saveApplicationEmail.mockResolvedValueOnce({ ok: false, error: "Couldn't save." });
     renderCard(context({ draft: draftOf() }));
-    fireEvent.change(field("Body"), { target: { value: `${draftOf().body} More.` } });
+    fireEvent.change(field("Message"), { target: { value: `${draftOf().body} More.` } });
     await waitFor(() => expect(button("Retry")).toBeTruthy(), { timeout: 3000 });
     await click(button("Retry"));
     await waitFor(() => expect(actions.saveApplicationEmail).toHaveBeenCalledTimes(2));
@@ -315,10 +320,10 @@ describe("a draft", () => {
   it("a newer draft elsewhere: says so and offers Reload; no more saves", async () => {
     actions.saveApplicationEmail.mockResolvedValue({ ok: false, error: "replaced", code: "replaced" });
     renderCard(context({ draft: draftOf() }));
-    fireEvent.change(field("Body"), { target: { value: `${draftOf().body} More.` } });
+    fireEvent.change(field("Message"), { target: { value: `${draftOf().body} More.` } });
     await waitFor(() => expect(screen.getByText(M.REPLACED)).toBeTruthy(), { timeout: 3000 });
     expect(button("Reload")).toBeTruthy();
-    fireEvent.change(field("Body"), { target: { value: `${draftOf().body} Even more.` } });
+    fireEvent.change(field("Message"), { target: { value: `${draftOf().body} Even more.` } });
     await new Promise((r) => setTimeout(r, 1200));
     expect(actions.saveApplicationEmail).toHaveBeenCalledTimes(1);
   });
@@ -337,20 +342,20 @@ describe("a draft", () => {
     renderCard(context({ draft: draftOf() }));
     await click(screen.getByRole("checkbox", { name: /Include my phone number/ }));
     expect(document.querySelector("[data-email-signature]")!.textContent).toBe(signatureLines(doc, false).join("\n"));
-    await click(button("Copy Body"));
+    await click(button("Copy Message"));
     expect(writeText).toHaveBeenLastCalledWith(composeEmail({ ...draftOf(), includePhone: false }, doc).body);
     expect(writeText.mock.lastCall![0]).not.toContain("98765");
   });
 
-  it("Copy Subject, Copy Body and Copy All copy the whole text, each with a toast", async () => {
+  it("Copy Subject, Copy Message and Copy all copy the whole text, each with a toast", async () => {
     renderCard(context({ draft: draftOf() }));
     const composed = composeEmail(draftOf(), doc);
     await click(button("Copy Subject"));
     expect(writeText).toHaveBeenLastCalledWith(composed.subject);
-    await click(button("Copy Body"));
+    await click(button("Copy Message"));
     expect(writeText).toHaveBeenLastCalledWith(composed.body);
     expect(composed.body).toContain(`\n\n${signatureLines(doc, true).join("\n")}`); // the signature comes along
-    await click(button("Copy All"));
+    await click(button("Copy all"));
     expect(writeText).toHaveBeenLastCalledWith(composed.all);
     expect(composed.all.endsWith(signatureLines(doc, true).join("\n"))).toBe(true);
     expect(toast.success).toHaveBeenCalledTimes(3);
@@ -360,32 +365,32 @@ describe("a draft", () => {
     renderCard(context({ draft: draftOf() }));
     await click(button("Download PDF"));
     expect(onDownloadPdf).toHaveBeenCalled();
-    const gmail = screen.getByRole("link", { name: /Open in Gmail/ }) as HTMLAnchorElement;
+    const gmail = screen.getByRole("link", { name: /Gmail/ }) as HTMLAnchorElement;
     expect(gmail.href).toMatch(/^https:\/\/mail\.google\.com\//);
     expect(gmail.rel).toBe("noopener noreferrer");
-    expect((screen.getByRole("link", { name: "Open in mail app" }) as HTMLAnchorElement).href).toMatch(/^mailto:careers@example-systems\.example\?/);
+    expect((screen.getByRole("link", { name: "Mail app" }) as HTMLAnchorElement).href).toMatch(/^mailto:careers@example-systems\.example\?/);
     expect(screen.getByText(/never sends email for you/)).toBeTruthy();
   });
 
-  it("a body too long for a link: both open buttons are off (never cut), Copy All still works", () => {
+  it("a body too long for a link: both open buttons are off (never cut), Copy all still works", () => {
     const long = `Dear Hiring Manager,\n\n${"I built and tested the order service end to end. ".repeat(40).trim()}`;
     renderCard(context({ draft: draftOf({ body: long }) }));
-    expect((button("Open in Gmail") as HTMLButtonElement).disabled).toBe(true);
-    expect((button("Open in mail app") as HTMLButtonElement).disabled).toBe(true);
+    expect((button("Gmail") as HTMLButtonElement).disabled).toBe(true);
+    expect((button("Mail app") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(M.TOO_LONG)).toBeTruthy();
-    expect(field("Body").value).toBe(long); // the shown text is never cut
+    expect(field("Message").value).toBe(long); // the shown text is never cut
   });
 
   it("Delete asks in an alertdialog, then clears the draft (this draft's createdAt) and focuses the heading", async () => {
     renderCard(context({ draft: draftOf() }));
-    await click(button("Delete draft"));
+    await menu(/Delete draft/);
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Delete this email draft?")).toBeTruthy();
     await click(within(dialog).getByRole("button", { name: "Delete draft" }));
     expect(actions.deleteApplicationEmail).toHaveBeenCalledWith(ID, CREATED);
     await waitFor(() => expect(screen.queryByLabelText("Subject")).toBeNull());
     expect(toast.success).toHaveBeenCalledWith("Email draft deleted.");
-    expect(document.activeElement?.textContent).toBe("Application drafts");
+    expect(document.activeElement?.textContent).toBe("Application email");
   });
 
   it("'Your resume changed after this draft was made' when the copy was saved after the draft", () => {
@@ -411,11 +416,11 @@ describe("a draft", () => {
     renderCard(context({ draft: draftOf({ to: own }) }));
     const note = screen.getByText(M.OWN_ADDRESS).closest("[role=note]")!;
     expect(note).toBeTruthy();
-    expect(field("To").getAttribute("aria-describedby")).toContain(note.id);
-    expect(field("To").getAttribute("aria-invalid")).not.toBe("true");
-    expect(field("To").getAttribute("autocomplete")).toBe("off");
+    expect(field("To (optional)").getAttribute("aria-describedby")).toContain(note.id);
+    expect(field("To (optional)").getAttribute("aria-invalid")).not.toBe("true");
+    expect(field("To (optional)").getAttribute("autocomplete")).toBe("off");
     expect(screen.queryByText(/This is a personal email address/)).toBeNull();
-    expect(screen.getByRole("link", { name: /Open in Gmail/ })).toBeTruthy(); // still sendable
+    expect(screen.getByRole("link", { name: /Gmail/ })).toBeTruthy(); // still sendable
   });
 });
 
@@ -424,20 +429,20 @@ it("sends an explicit clear and never restores a saved blank recipient", async (
   const draft = draftOf({ to: null });
   fetchMock.mockResolvedValueOnce(json({ ok: true, draft }));
   renderCard(context({ prefill }));
-  expect(field("To").value).toBe(prefill);
-  fireEvent.change(field("To"), { target: { value: "" } });
-  await click(button("Free template"));
+  expect(field("To (optional)").value).toBe(prefill);
+  fireEvent.change(field("To (optional)"), { target: { value: "" } });
+  await click(button("Use free template"));
   expect(sentBody().to).toBe("");
   cleanup();
   renderCard(context({ prefill, draft }));
-  expect(field("To").value).toBe("");
+  expect(field("To (optional)").value).toBe("");
   for (const link of screen.getAllByRole("link")) expect(decodeURIComponent(link.getAttribute("href")!)).not.toContain(prefill);
-  await click(button("Copy All"));
+  await click(button("Copy all"));
   expect(writeText.mock.calls[0]![0]).not.toContain(prefill);
 });
 
 async function replaceWithAI() {
-  await click(button("Draft with AI"));
+  await menu(/Regenerate with AI/);
   await click(button("Replace it"));
 }
 
@@ -457,9 +462,9 @@ it("blocks regeneration on failed save until a successful retry", async () => {
 
 it("keeps invalid edits without requesting another generation", async () => {
   renderCard(context({ draft: draftOf() }));
-  fireEvent.change(field("To"), { target: { value: "unfinished@" } });
+  fireEvent.change(field("To (optional)"), { target: { value: "unfinished@" } });
   await replaceWithAI();
-  expect(field("To").value).toBe("unfinished@");
+  expect(field("To (optional)").value).toBe("unfinished@");
   expect(fetchMock).not.toHaveBeenCalled();
   expect(screen.getByText(/Draft unchanged/)).toBeTruthy();
 });
@@ -467,13 +472,31 @@ it("keeps invalid edits without requesting another generation", async () => {
 it("confirms an untouched draft with cost, cancels intact and keeps preferences on replacement", async () => {
   const draft = draftOf({ to: "selected@example.test", includePhone: false });
   renderCard(context({ draft }));
-  await click(button("Draft with AI"));
+  await menu(/Regenerate with AI/);
   expect(screen.getByRole("alertdialog").textContent).toContain("Uses 1 AI draft (4 left)");
   await click(button("Keep my draft"));
   expect(fetchMock).not.toHaveBeenCalled();
   expect(field("Subject").value).toBe(draft.subject);
-  expect(field("Body").value).toBe(draft.body);
+  expect(field("Message").value).toBe(draft.body);
   fetchMock.mockResolvedValueOnce(json({ ok: true, draft }));
   await replaceWithAI();
   expect(sentBody()).toMatchObject({ to: draft.to, includePhone: false });
+});
+
+it("opens a collapsed card from the toast and focuses the heading", async () => {
+  const { focusApplicationDrafts } = await import("@/lib/application-email/open-drafts");
+  renderCard(context({ role: "Engineer", candidates: ["one@example.test"] }));
+  expect(screen.getByText("Engineer · Example Systems Pvt Ltd")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Use one@/ })).toBeNull();
+  await click(button("Collapse application email"));
+  await act(async () => { focusApplicationDrafts(); });
+  expect(button("Collapse application email").getAttribute("aria-expanded")).toBe("true");
+  expect(document.activeElement?.textContent).toBe("Application email");
+});
+
+it("shows the stale-generation conflict separately from a pending request", async () => {
+  fetchMock.mockResolvedValueOnce(json({ ok: false, code: "replaced", error: "A newer draft was made in another tab. Reload to see it." }, 409));
+  renderCard();
+  await click(button("Draft with AI"));
+  expect(screen.getByText(/A newer draft was made/)).toBeTruthy();
 });

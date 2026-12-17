@@ -21,6 +21,7 @@ export type EmailContext = {
   updatedAt: string;
   /** False when the copy's job was deleted: a saved draft still works, a new one can't be made. */
   jobAvailable: boolean;
+  role?: string | null;
   /** Addresses found in the job post, in order (the student picks one or types their own). */
   candidates: string[];
   /** Filled into "To" only when it is safe to (`recipientChoice`). */
@@ -56,6 +57,7 @@ export function emailContext({
     draft,
     updatedAt,
     jobAvailable: true,
+    role: job.extraction?.role,
     candidates: choice.candidates.map((c) => c.email),
     prefill: choice.prefill,
     company: company ?? null,

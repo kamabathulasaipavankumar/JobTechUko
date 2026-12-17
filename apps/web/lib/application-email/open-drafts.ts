@@ -23,6 +23,8 @@ export function openApplicationDrafts(copyId: string, navigate: (href: string) =
 export function focusApplicationDrafts(): boolean {
   const heading = document.querySelector<HTMLElement>(`#${APPLICATION_DRAFTS_ID} h2`);
   if (!heading) return false;
+  const toggle = heading.closest("section")?.querySelector<HTMLButtonElement>("button[aria-expanded=false][aria-controls]");
+  toggle?.click();
   heading.scrollIntoView?.({ block: "start" });
   heading.focus({ preventScroll: true });
   return true;
