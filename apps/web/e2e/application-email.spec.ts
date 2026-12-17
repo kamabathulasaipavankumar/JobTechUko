@@ -143,12 +143,15 @@ test.describe("application email on a tailored copy", () => {
     await expect(card.locator('[data-email-source="template"]')).toBeVisible();
     await expect(recipient).toHaveValue("chosen@example-tech.example");
     await openSection(page, "Basics");
-    await field(page, "Headline").fill("Frontend developer and designer");
+    const headline = "Frontend developer and designer";
+    await field(page, "Headline").fill(headline);
     await field(page, "Headline").blur();
     await waitForSaved(page);
     await openMode(page, "Tailoring");
     await page.reload();
     await expect(card.locator("[data-email-outdated]")).toBeVisible();
     await expect(recipient).toHaveValue("chosen@example-tech.example");
+    await openSection(page, "Basics");
+    await expect(field(page, "Headline")).toHaveValue(headline);
   });
 });
