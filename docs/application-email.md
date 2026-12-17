@@ -1,6 +1,6 @@
 # Application email: implementation plan
 
-**Phases 1–4 implemented.** Authenticated workflow and screenshot checks are in CI. Hosted results and real email-app handoff remain to be verified.
+**Phases 1–4 implemented. Phase 5 tests and fake evaluation added.** Authenticated workflow and screenshot checks are in CI. Hosted results and real email-app handoff remain to be verified.
 
 A student drafts the email that goes with a job application, from a **tailored copy** and its job. JobTechUko never sends email: the student sends it from their own account (Gmail, their mail app, or by copying) and attaches the tailored PDF themselves.
 
@@ -77,6 +77,10 @@ One migration, then **stop**: the user sees the full SQL, a diff of `reserve_usa
 
 ## Tests and eval (Phase 5)
 
+Run `pnpm eval:email` locally. It only uses synthetic fixtures and fake providers, regardless of environment variables. It checks the final draft after filtering and fallback. Each row reports whether the recipient, injection, unsupported claims, cliché, job code or signature check failed. Any failure exits nonzero. The fallback count measures the fake provider only.
+
+The CI database job verifies reservations on local Supabase. The authenticated Playwright job verifies the workflow below. Review the screenshot artifact at 375, 1280 and 1920px. Links are inspected without opening external services. Actual delivery and manual attachment remain outside the test suite.
+
 - **E2E (fake AI):**
   - the template and AI paths
   - the prefill rules, and keeping the typed recipient
@@ -144,7 +148,7 @@ One migration, then **stop**: the user sees the full SQL, a diff of `reserve_usa
   - **Next: draft an application email** is the action on the "Tailored resume saved" toast (15 s), on its own row under the message. The toast outlives the base page, so the click usually lands on the new copy's Edit view: the action asks the open editor (`openApplicationDrafts`, a cancelable window event), which switches to Tailoring and focuses the card's heading. Elsewhere it opens `?view=tailoring#application-drafts`. Toasts start below the app header (`offset` 4.75rem). The card itself is always on the copy's Tailoring view.
   - Copy buttons show a toast, not a "Copied" label.
   - **To is the student's own address** (the resume's email, any case): a gentle note, "This is your own address — fine for a test. Change it to the company's or recruiter's email before you send.", instead of the personal-mailbox warning (never both). Nothing is blocked. The To inputs keep `autoComplete="off"`.
-  - **Links:** Gmail / Mail app only when the encoded link is at most `SAFE_LINK_LENGTH` (1900) characters; otherwise both are disabled with "Too long to open directly, use Copy All." Copy Body and Copy All carry the signature (`composeEmail`).
+  - **Links:** Gmail / Mail app only when the encoded link is at most `SAFE_LINK_LENGTH` (1900) characters; otherwise the affected link is disabled with "Too long to open directly, use Copy All." Copy Body and Copy All carry the signature (`composeEmail`).
 - **After local testing (an experienced candidate's AI draft opened with the degree and had "B.Tech, React" in the subject):**
   - **The subject is always made in code:** the post's own format, else "Application for <Role> – <Full name>" (+ " – <job code>" when the post has one). The model writes no subject (prompt v2); `checkSubject` is gone.
   - **Free template for experienced candidates** (any full-time, part-time or freelance entry; internships alone are a fresher): opens with the most recent role and the years only when the headline or summary states them ("2.5+ years of experience"; never worked out from dates), then the roles newest first (always the current or latest; an internship only if room remains), then at most 2 job-matched skills per sentence, each from a real bullet of that entry. No degree line. The fresher output is unchanged.
