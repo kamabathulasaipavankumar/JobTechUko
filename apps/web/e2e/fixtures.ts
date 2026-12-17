@@ -228,7 +228,8 @@ export function resumeCard(page: Page, title: string) {
 
 /** Wait for autosave to finish ("Saved" in the editor's status). */
 export async function waitForSaved(page: Page) {
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 20_000 });
+  // Tailoring stays mounted in Edit mode. Its hidden email status also says "Saved".
+  await expect(page.getByRole("status").getByText("Saved", { exact: true })).toBeVisible({ timeout: 20_000 });
 }
 
 /** A visible field by its label (all section forms stay mounted, hidden ones too). */
