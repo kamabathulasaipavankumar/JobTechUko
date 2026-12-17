@@ -132,7 +132,9 @@ async function writeDraft(userId: string, id: string, draft: ApplicationEmail) {
  *   filtered (`filterEmailLines`); too few left -> refunded ("filtered") and
  *   the template is used. AI off, the quota or a daily cap used up, or the
  *   provider failing also fall back to the template, with the reason on the
- *   draft. Cancel (the request's signal) answers 499 and stores nothing.
+ *   draft. Cancel (the request's signal) before the model answers: refunded
+ *   (`cancelled`), 499, nothing stored. Once it has answered, the call
+ *   completes: the draft is saved and charged (the client has gone).
  *
  * The recipient is the student's current one (kept when drafting again),
  * else the safe prefill; the model never writes it. Logs carry codes and

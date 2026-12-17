@@ -134,7 +134,7 @@ One migration, then **stop**: the user sees the full SQL, a diff of `reserve_usa
 - **Changes from the plan:**
   1. **The model never sees the job post**, only its stored extraction: role, company, seniority, and which job terms the resume shows or lacks. The plan said the post with its addresses hidden. This version is stricter: injected text and addresses can't reach the model at all, and the job's duties are left out so the email can't claim them. The recipient and the job-code subject still come from the post, in code.
   2. **The route answers JSON instead of streaming**, so a draft already running is a real `409` status. It is a short call, and the progress dialog can still show steps on the client.
-  3. **Cancel answers 499** and stores nothing.
+  3. **Cancel answers 499.** Before the model answers, the call is refunded (`cancelled`, which still counts toward the daily cap) and nothing is stored. Once it has answered, a Cancel doesn't undo it: the draft is saved and charged, as in the analysis. The route answers JSON, so the client can't tell which happened: Phase 4 re-reads the copy's draft after a Cancel and shows a saved one.
 - **Server:**
   - `lib/application-email/run.ts`:
     - `loadCopyForEmail`: the user's copy and its job (`not_a_copy` / `job_deleted`, both 422)
