@@ -47,3 +47,9 @@ export function linkLabelFor(url: string): string {
   if (!host) return "Website";
   return KNOWN_HOSTS.find(([prefix]) => host.startsWith(prefix) || host.includes(`.${prefix}`))?.[1] ?? "Website";
 }
+
+/** "+919876543210" → "+91 98765 43210"; other numbers unchanged (the resume header and the email signature). */
+export function formatPhone(phone: string) {
+  const m = /^\+91(\d{5})(\d{5})$/.exec(phone);
+  return m ? `+91 ${m[1]} ${m[2]}` : phone;
+}

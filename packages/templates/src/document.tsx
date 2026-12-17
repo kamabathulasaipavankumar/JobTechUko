@@ -7,6 +7,7 @@ import {
   formatPartialDate,
   formatScore,
   importedDate,
+  formatPhone,
   importedPhone,
   orderedSections,
   targetKey,
@@ -224,12 +225,6 @@ function Unit({ r, block, index, margin }: { r: Renderer; block: Block; index: n
 }
 
 const PERSONAL = (field: string) => targetKey({ section: "personal", field });
-
-/** "+919876543210" → "+91 98765 43210"; other numbers unchanged. */
-export function formatPhone(phone: string) {
-  const m = /^\+91(\d{5})(\d{5})$/.exec(phone);
-  return m ? `+91 ${m[1]} ${m[2]}` : phone;
-}
 
 function Header({ resume, spec, p }: Ctx): ReactNode {
   const { paper, header, page } = spec;

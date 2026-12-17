@@ -73,3 +73,23 @@ export const PRAISE_TERMS: readonly string[] = Object.freeze([
   // Unmeasured magnitude
   "significantly", "dramatically", "drastically", "substantially", "vastly",
 ]);
+
+/**
+ * Stock phrases an application email shouldn't use (`application-email/filter.ts`):
+ * empty openers, Indian-office set phrases and self-praise nobody can check.
+ * A sentence is dropped when it adds one the resume doesn't already use
+ * ("dynamic programming" in a project keeps "dynamic" allowed). Lowercase;
+ * hyphens and spaces are treated alike.
+ */
+export const CLICHE_TERMS: readonly string[] = Object.freeze([
+  // Openers
+  "i am writing to express", "express my interest", "expressing my interest", "to whom it may concern",
+  // Flattery of the employer
+  "esteemed organisation", "esteemed organization", "esteemed company", "reputed organisation", "reputed organization",
+  "reputed company", "prestigious organisation", "prestigious organization", "golden opportunity", "dream job", "dream company",
+  // Office set phrases
+  "do the needful", "kindly revert", "revert back", "humbly request", "humbly submit",
+  // Self-praise
+  "passionate", "go-getter", "team player", "hard-working", "self-motivated", "result-oriented", "results-driven",
+  "dynamic", "perfect fit", "ideal candidate", "best candidate", "quick learner", "think outside the box", "synergy",
+]);

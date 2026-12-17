@@ -120,6 +120,8 @@ export async function reserve(
   at: string,
   globalCap = 1_000_000,
   countsTowardGlobal?: boolean,
+  /** reserve_usage's p_resource (one pending call per resource; migration *_application_email.sql). */
+  resource?: string,
 ) {
   const args: Record<string, unknown> = {
     p_user: userId,
@@ -128,6 +130,7 @@ export async function reserve(
     p_now: at,
   };
   if (countsTowardGlobal !== undefined) args.p_counts_toward_global = countsTowardGlobal;
+  if (resource !== undefined) args.p_resource = resource;
   const { data, error } = await adminUntyped.rpc("reserve_usage", args);
   if (error) throw error;
   return data as { ok: true; id: string; source: string } | { ok: false; reason: string };

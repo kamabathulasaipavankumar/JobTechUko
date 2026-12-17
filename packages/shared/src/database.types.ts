@@ -29,6 +29,7 @@ export type Database = {
           period_day: string
           period_month: string
           provider: string | null
+          resource_id: string | null
           review_closed: boolean
           settled_at: string | null
           source: string
@@ -50,6 +51,7 @@ export type Database = {
           period_day: string
           period_month: string
           provider?: string | null
+          resource_id?: string | null
           review_closed?: boolean
           settled_at?: string | null
           source: string
@@ -70,6 +72,7 @@ export type Database = {
           period_day?: string
           period_month?: string
           provider?: string | null
+          resource_id?: string | null
           review_closed?: boolean
           settled_at?: string | null
           source?: string
@@ -245,6 +248,7 @@ export type Database = {
           analysis: Json | null
           analysis_hash: string | null
           analyzed_at: string | null
+          application_email: Json | null
           ats_score: number | null
           base_resume_id: string | null
           card: Json | null
@@ -265,6 +269,7 @@ export type Database = {
           analysis?: Json | null
           analysis_hash?: string | null
           analyzed_at?: string | null
+          application_email?: Json | null
           ats_score?: number | null
           base_resume_id?: string | null
           card?: Json | null
@@ -284,6 +289,7 @@ export type Database = {
           analysis?: Json | null
           analysis_hash?: string | null
           analyzed_at?: string | null
+          application_email?: Json | null
           ats_score?: number | null
           base_resume_id?: string | null
           card?: Json | null
@@ -347,6 +353,7 @@ export type Database = {
           p_feature: Database["public"]["Enums"]["ai_feature"]
           p_global_daily_cap: number
           p_now?: string
+          p_resource?: string
           p_user: string
         }
         Returns: Json

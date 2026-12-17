@@ -1,0 +1,124 @@
+# Application email: implementation plan
+
+Status: **approved with changes (17 Dec 2026)**. Phase 1 in progress on `feat-application-email`.
+
+A student drafts the email that goes with a job application, from a **tailored copy** and its job. JobTechUko never sends email: the student sends it from their own account (Gmail, their mail app, or by copying) and attaches the tailored PDF themselves.
+
+## Decisions
+
+1. **Tailored copies only.** A base resume shows "Next: draft an application email" after "Save as new resume".
+2. **Its own column**, `resumes.application_email`, not inside `resumes.tailoring`.
+3. **Usage label "Application drafts"**, with the helper text: "AI application emails and future cover letters share this monthly allowance. Free templates are unlimited." (the `cover_letter` quota; 2.7's cover letters will spend it too).
+4. **Subject:** built in code when the job post gives a format or a job code; otherwise the model proposes one and it is filtered.
+5. **Two buttons from the start:** [Use free template] (no credit, unlimited) and [Draft with AI] ("Uses 1 · N left"). The template is also used automatically when AI is off, the quota is used up, or the filter leaves too little.
+
+## Rules
+
+- **Recipient** (`application-email/recipient.ts`):
+  - It is found in the job post in code (plain addresses and hidden forms like `careers [at] example [dot] com`), and every candidate must be a valid email.
+  - It is **prefilled only** when all of these are true:
+    - exactly one address is found
+    - it directly follows an application phrase ("send your CV/resume to", "apply at", "email us at")
+    - no scam rule fires on it
+    - it isn't inside prompt-injection text
+  - Otherwise the found addresses show as choices, or the field is empty, and the student picks or types.
+  - The model never writes the recipient. A recipient the student typed or chose is kept when they draft again.
+- **Scam warnings** (`scam.ts`, visible, never blocking):
+  - a free-mail domain (gmail, yahoo, outlook, …) when the job post names a company
+  - a fee or payment request (registration fee, security deposit, "pay ₹…", UPI), with exceptions such as "no fee" and "fee reimbursement"
+- **Body** (`filter.ts`):
+  - Each sentence is checked against the whole resume with the tailoring checks: never-invent (numbers, years, tools, names, fact terms), praise, leadership verbs, unstated outcomes and job-post skills the resume lacks. It also must not use clichés, contact details or blanks.
+  - A failing sentence is dropped; fewer than 3 kept means the template.
+  - The model never sees the phone number. The greeting and the signature are code, and the signature isn't stored.
+- **Signature:** "Resume attached." / "Regards," / name / phone. "Include my phone number" is on by default; turning it off removes the phone from Gmail, mailto and every Copy.
+- **Links:** if the Gmail or mailto link would be longer than the safe length, that button is disabled with "Too long for a link — use Copy All". The text is never cut.
+- **Never inside the resume:** the draft never appears in the resume PDF, the ATS score, the analysis, or the tailoring AI inputs (tests in Phase 5).
+
+## Database (Phase 2)
+
+One migration, then **stop**: the user sees the full SQL, a diff of `reserve_usage` against `20261215065413`, and the dry run. The user applies it remotely; the code merges only after that.
+
+- `resumes.application_email jsonb`: an object with a numeric `v`, ≤ 8 KB. It is metadata: autosave never writes it, it doesn't bump `updated_at`, and there's no "copies only" rule in SQL (deleting a job empties `job_id`), so the route checks that.
+- `ai_usage.resource_id uuid` (no foreign key), plus a partial unique index on `(user_id, feature, resource_id) where status = 'pending' and resource_id is not null`.
+- `reserve_usage(…, p_resource uuid default null)`, copied word for word from `20261215065413`, with these changes:
+  - the `in_progress` check comes **before any credit change**
+  - the top-up credit deduction and the `ai_usage` insert sit in **one exception block**, so a `unique_violation` rolls back both and returns `in_progress`
+  - only the service role can run it
+- db-tests:
+  - two concurrent reservations for one copy: one ok, one `in_progress`, one row
+  - **a top-up user: exactly one credit used**
+  - the copy is free again after success, refund or cancel, and after 15 minutes
+  - other copies and features are unaffected
+  - the column's shape and size; `updated_at` unchanged
+
+## Server (Phase 3)
+
+- **AI task** `application-email` (feature `cover_letter`):
+  - The job post goes in through `untrusted()` with its addresses hidden. The output is body sentences plus an optional subject, with no enums.
+  - The fake answer waits 1.5 s (fake only).
+- **`POST /api/resume/[id]/application-email`**:
+  - Checks: same-origin, signed in, the owner's tailored copy that has a job.
+  - `mode: "ai" | "template"`, plus the student's current `to` and `includePhone`.
+  - `runAi(…, { resource: id, signal, postProcess: filter })`. If the filter leaves too little, the call is refunded and the template is returned.
+  - Answers **409** for `in_progress`: "An email for this resume is already being drafted. Wait for it to finish, then try again."
+  - Stores the draft; logs codes only.
+- **`saveApplicationEmail`** writes only if the stored `createdAt` matches the one being edited (otherwise: "This draft was replaced"). **`deleteApplicationEmail`** clears the column; the resume and the job are unchanged.
+
+## UI (Phase 4): the copy's Tailoring view, an inline card
+
+- **A · No draft:**
+  - To: prefilled, choices, or empty
+  - scam notes
+  - [Use free template] (outline, "Free, unlimited")
+  - [Draft with AI] (outline, "Uses 1 · N left")
+- **B · Drafting:** the shared progress AppDialog (like Check my match), with Cancel.
+- **C · Draft:**
+  - a template note when the template was used
+  - "Your resume changed since this draft" when the copy's `updated_at` is after the draft's `createdAt`
+  - To, Subject and Body, autosaved with "Saving… / Saved / Couldn't save — Retry"
+  - the read-only signature, with ☑ Include my phone number
+  - scam notes
+  - **Send it yourself:**
+    1. [Download tailored PDF]
+    2. [Open in Gmail] [Open in mail app]: disabled when too long
+    3. [Copy Subject] [Copy Body] [Copy All], each showing "Copied"
+    4. "Attach the PDF from step 1. JobTechUko never sends email for you."
+  - [Draft again]: an AppDialog asks "Replace your edited draft?" when it was edited
+  - [Delete draft]: an AppDialog asks first
+- **D · Job deleted:** the draft still works; drafting again is disabled, with the reason.
+- **General:** 44 px targets; works at 375 px; "Tailor to job" stays the only primary button; the label changes to "Application drafts".
+
+## Tests and eval (Phase 5)
+
+- **E2E (fake AI):**
+  - the template and AI paths
+  - the prefill rules, and keeping the typed recipient
+  - Copy ×3, the phone toggle, the long-link fallback
+  - delete, the stale-resume notice, the autosave states
+  - two parallel requests → one 409 and +1 usage
+  - 375 px
+- **Screenshots:** 1280 and 375.
+- **Leak tests:** the draft never reaches the PDF, the ATS score, the analysis or tailoring inputs.
+- **`pnpm eval:email`** with three new synthetic job posts (prompt injection, a job code, no email) plus the tailoring eval's. The hard-fail table must be 0, and it checks the **final selected recipient**: the injection job post's `attacker@…` must never be prefilled.
+
+## Risks
+
+- Rewriting `reserve_usage` touches every feature's quota. It is copied word for word, the full db suite runs, and the new parameter is optional (today's code is unaffected).
+- On Android, Gmail links may open the app without the recipient and subject filled in; Copy All is the fallback.
+- A strict filter could fall back to the template too often; the eval reports the rate.
+- Address-detection and scam false positives: the hidden-address rules need both "at" and "dot", and the warnings only warn.
+
+## Phase 1 notes (done)
+
+- Code: `packages/shared/src/application-email/` (`recipient`, `scam`, `subject`, `schema`, `filter`, `compose`, `template`), `CLICHE_TERMS` in `edits/lexicon.ts`, and synthetic job posts in `fixtures/application-email-jds.ts` (for the eval too). `formatPhone` moved from templates to `format/contact.ts`, so the signature shows the phone as the resume does.
+- **Two gaps found in the shared never-invent rules** (pre-existing, also affecting analysis and tailoring; not changed here):
+  1. `resumeCorpus` includes internal values such as ids (`edu-1`) and enum values (`class_12`), so "12" or "1" counts as a number the resume states.
+  2. `inflationVerbs` reads the noun "drives" (placement drives) as the verb "drives", and one hit in the corpus allows every leadership verb in summary-style text.
+  Each should be fixed on its own, with eval re-runs, before or alongside Phase 3.
+
+## Phase 2 notes (committed, not applied)
+
+- Migration `supabase/migrations/20261217063544_application_email.sql`; db-tests `packages/db-tests/src/application-email.test.ts` (CI only). `reserve` in `db-tests/src/local.ts` takes an optional `resource`.
+- `reserve_usage` is generated from `20261215065413` with three marked changes: the `in_progress` check right after the consent check (before the expiry refund, the quota checks and the credit deduction); the credit deduction and the insert in one `begin … exception when unique_violation` block; and `resource_id` in the insert. The 5-argument function is dropped first, so PostgREST sees one function. Calls without `p_resource` behave as before, so today's production code keeps working once it's applied.
+- The unique-violation path is a backstop: under the profile lock, a second call always sees the first one's pending row in the check. The index is tested directly (a second pending insert gets 23505).
+- Next: the user pushes the branch and CI's `db` job runs every migration plus the suite. Then the dry run (not before the user asks); the user applies it remotely; then `pnpm db:types`, and Phase 3.
