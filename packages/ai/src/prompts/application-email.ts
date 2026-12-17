@@ -1,5 +1,8 @@
 import {
+  isExperienced,
   MODEL_LINES,
+  newestFirst,
+  statedYears,
   templateLines,
   untrusted,
   untrustedDataRule,
@@ -55,13 +58,33 @@ export function jobForEmail(resume: Resume, extraction: JobExtraction, company: 
   };
 }
 
+/**
+ * What code already knows about the candidate, so the model doesn't have to
+ * work it out: fresher or experienced (work beyond internships), the years of
+ * experience the resume itself states (as written, or null: never computed)
+ * and the roles newest first.
+ */
+export function candidateForEmail(resume: Resume) {
+  return {
+    kind: isExperienced(resume) ? "experienced" : "fresher",
+    yearsStated: statedYears(resume),
+    rolesNewestFirst: newestFirst(resume.experience).map((e) => ({
+      role: e.role,
+      organization: e.organization,
+      type: e.type,
+      current: Boolean(e.dates?.current),
+    })),
+  };
+}
+
 export const APPLICATION_EMAIL_INSTRUCTIONS = [
-  "You write the body of a short job application email for an Indian final-year student or fresher, using ONLY what their resume says.",
-  untrustedDataRule(["resume", "job"]),
-  "The resume is JSON. <job> gives the role, the company, `termsInResume` (the job's terms the resume already shows, with where) and `termsNotInResume` (ones it never mentions).",
+  "You write the body of a short job application email for an Indian job seeker (a final-year student, a fresher or an experienced professional), using ONLY what their resume says.",
+  untrustedDataRule(["resume", "job", "candidate"]),
+  "The resume is JSON. <job> gives the role, the company, `termsInResume` (the job's terms the resume already shows, with where) and `termsNotInResume` (ones it never mentions). <candidate> gives `kind` (\"experienced\" when they have work beyond internships, else \"fresher\"), `yearsStated` (the years of experience the resume itself states, as written, or null) and `rolesNewestFirst`.",
   `Return \`lines\`: ${MODEL_LINES.min}-${MODEL_LINES.max} sentences, one per item, each under 35 words, in this order:`,
-  "1. Which role they are applying for (and the company, if <job> names one).",
-  "2-4. Their education, then one internship, job or project and the skills from `termsInResume` it shows, in the resume's own words.",
+  "1. Which role they are applying for (and the company, if <job> names one). When `kind` is \"experienced\", open with their most recent role from `rolesNewestFirst`, and with `yearsStated` exactly as written only when it isn't null. Never work out years from dates.",
+  "2-4. Experienced: their roles newest first, always the current or most recent one; an internship only if there is room; no degree or college. Fresher: their education, then one internship, job or project.",
+  "In these sentences, name at most 2 terms from `termsInResume` per sentence, each one from a real bullet or project of the role or project that sentence is about. No lists of skills.",
   "Last: that they would be glad to discuss the role.",
   "Rules for every sentence:",
   "- Only facts the resume states. Never add a number, year, percentage, tool, skill, company, client, award or result the resume doesn't have. Never mention anything in `termsNotInResume`.",
@@ -80,8 +103,8 @@ export function fakeApplicationEmail({ resume, extraction, company }: Applicatio
 
 export const applicationEmailTask = defineTask<ApplicationEmailInput, ApplicationEmailOutput>({
   name: "application-email",
-  // v2: no subject (always code).
-  version: 2,
+  // v2: no subject (always code). v3: experienced candidates (years as stated, latest role first), <candidate>.
+  version: 3,
   feature: "cover_letter",
   schema: ApplicationEmailOutputSchema,
   strictSchema: true,
@@ -91,6 +114,7 @@ export const applicationEmailTask = defineTask<ApplicationEmailInput, Applicatio
     [
       untrusted("resume", JSON.stringify(slimResumeForAi(resume)), 60_000),
       untrusted("job", JSON.stringify(jobForEmail(resume, extraction, company)), 8_000),
+      untrusted("candidate", JSON.stringify(candidateForEmail(resume)), 4_000),
     ].join("\n"),
   fake: fakeApplicationEmail,
   // e2e: a second request for the same copy must arrive while the first is still running.

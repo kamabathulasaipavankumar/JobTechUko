@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseAiConfig } from "./config";
 import { AiError, QuotaError } from "./errors";
 import { runMeteredTask } from "./metered";
-import { ApplicationEmailOutputSchema, applicationEmailTask, fakeApplicationEmail, type ApplicationEmailInput } from "./prompts/application-email";
+import { APPLICATION_EMAIL_INSTRUCTIONS, ApplicationEmailOutputSchema, applicationEmailTask, candidateForEmail, fakeApplicationEmail, type ApplicationEmailInput } from "./prompts/application-email";
 import { failingModel } from "./providers";
 import { InMemoryLedger } from "./testing";
 
@@ -28,7 +28,7 @@ describe("applicationEmailTask: what the model sees", () => {
 
   it("is metered as cover_letter (Application drafts) and wraps every piece of data", () => {
     expect(applicationEmailTask.feature).toBe("cover_letter");
-    expect(prompt).toMatch(/^<resume>\n[\s\S]*\n<\/resume>\n<job>\n[\s\S]*\n<\/job>$/);
+    expect(prompt).toMatch(/^<resume>\n[\s\S]*\n<\/resume>\n<job>\n[\s\S]*\n<\/job>\n<candidate>\n[\s\S]*\n<\/candidate>$/);
     expect(applicationEmailTask.instructions).toContain("<resume>, <job>");
   });
 
@@ -171,5 +171,50 @@ describe("what each fallback costs the student (the template is used after each)
     const config = parseAiConfig({ AI_ENABLED: "false" });
     await expect(runMeteredTask({ ...base, config, ledger })).rejects.toMatchObject({ code: "disabled" });
     expect(ledger.calls).toHaveLength(0);
+  });
+});
+
+describe("experienced candidates (the same guidance as the free template)", () => {
+  const experienced = ResumeSchema.parse({
+    ...sampleResume,
+    summary: "Front-End Developer with 2.5+ years of experience building React apps.",
+    experience: [
+      { id: "e-old", type: "full_time", role: "Junior Web Developer", organization: "Example Web Studio", dates: { start: "2022-07", end: "2024-03", current: false }, bullets: [] },
+      { id: "e-new", type: "full_time", role: "Front-End Developer", organization: "Example Digital Pvt Ltd", dates: { start: "2024-04", current: true }, bullets: ["Built React components in TypeScript."] },
+    ],
+  });
+
+  it("<candidate> says experienced, the years exactly as the resume states them, and the roles newest first", () => {
+    expect(candidateForEmail(experienced)).toEqual({
+      kind: "experienced",
+      yearsStated: "2.5+ years",
+      rolesNewestFirst: [
+        { role: "Front-End Developer", organization: "Example Digital Pvt Ltd", type: "full_time", current: true },
+        { role: "Junior Web Developer", organization: "Example Web Studio", type: "full_time", current: false },
+      ],
+    });
+    expect(applicationEmailTask.prompt({ ...input, resume: experienced })).toContain('"kind":"experienced","yearsStated":"2.5+ years"');
+  });
+
+  it("a fresher: kind fresher, no years", () => {
+    expect(candidateForEmail(resume)).toMatchObject({ kind: "fresher", yearsStated: null });
+  });
+
+  it("the instructions: latest role and stated years first, never computed; no degree; at most 2 terms per sentence", () => {
+    for (const rule of [
+      "open with their most recent role",
+      "`yearsStated` exactly as written only when it isn't null. Never work out years from dates.",
+      "always the current or most recent one; an internship only if there is room; no degree or college",
+      "name at most 2 terms from `termsInResume` per sentence",
+    ]) {
+      expect(APPLICATION_EMAIL_INSTRUCTIONS).toContain(rule);
+    }
+    expect(APPLICATION_EMAIL_INSTRUCTIONS).not.toContain("subject`:");
+  });
+
+  it("the fake answer follows it too (it is the template's facts)", () => {
+    const out = fakeApplicationEmail({ ...input, resume: experienced });
+    expect(out.lines[0]).toMatch(/^I am a Front-End Developer with 2\.5\+ years of experience, and I would like to apply for/);
+    expect(filterEmailLines(experienced, out.lines, extraction).dropped).toEqual([]);
   });
 });
