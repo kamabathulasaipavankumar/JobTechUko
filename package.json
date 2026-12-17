@@ -16,7 +16,8 @@
     "check:css": "node scripts/check-css.mjs",
     "eval:ai": "pnpm --filter @jobtechuko/ai eval",
     "eval:tailor": "pnpm --filter @jobtechuko/ai eval:tailor",
-    "eval:email": "pnpm --filter @jobtechuko/ai eval:email"
+    "eval:email": "pnpm --filter @jobtechuko/ai eval:email",
+    "eval:email:fake": "pnpm --filter @jobtechuko/ai eval:email:fake"
   },
   "packageManager": "pnpm@12.23.0",
   "devDependencies": {

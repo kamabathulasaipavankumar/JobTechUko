@@ -58,7 +58,7 @@ jobs:
         run: pnpm test
 
       - name: Application email evaluation (synthetic, fake AI)
-        run: pnpm eval:email
+        run: pnpm eval:email:fake
 
       - &next-cache
         name: Cache Next.js compiler output
