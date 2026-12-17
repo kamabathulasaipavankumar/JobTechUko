@@ -198,7 +198,7 @@ jobs:
           path: apps/web/test-results
           retention-days: 7
 
-      # Review screenshots (*.screens.spec.ts: the Tailor page, Advanced layout, original layout) on every
+      # Review screenshots (*.screens.spec.ts: the Tailor page, Advanced layout, original layout, application email) on every
       # run of the branches that asked for them.
       # Its own Playwright project and step, after the uploads above (a new run
       # clears test-results/): a flaky screenshot run doesn't fail the job
@@ -206,7 +206,7 @@ jobs:
       # still decides pass/fail on its own.
       - name: Review screenshots
         id: screens
-        if: always() && contains(fromJSON('["feat-tailoring","feat-renderer-layout-options","feat-import-original-template"]'), github.head_ref || github.ref_name)
+        if: always() && contains(fromJSON('["feat-tailoring","feat-renderer-layout-options","feat-import-original-template","feat-application-email-ui"]'), github.head_ref || github.ref_name)
         continue-on-error: true
         env:
           SCREENSHOTS_DIR: test-results/screens
