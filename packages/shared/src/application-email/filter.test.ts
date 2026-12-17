@@ -43,6 +43,7 @@ describe("filterEmailLines: only what the resume says", () => {
     ["My code is on github.com/example.", "contact"],
     ["Call me on +91 98765 43210.", "contact"],
     ["Please find my resume attached.", "closing"],
+    ["I have attached my resume for your review.", "closing"],
     ["Regards, Ananya", "closing"],
     ["Dear Sir/Madam,", "closing"],
   ] as const)("drops %j (%s)", (line, reason) => {

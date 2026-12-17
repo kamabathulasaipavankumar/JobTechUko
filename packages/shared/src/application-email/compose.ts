@@ -4,7 +4,7 @@ import type { Resume } from "../schemas/resume";
 import type { ApplicationEmail } from "./schema";
 
 export const GREETING = "Dear Hiring Manager,";
-export const ATTACHED = "Resume attached.";
+export const ATTACHED = "I have attached my resume for your review.";
 
 /**
  * Longest Gmail compose or mailto link we hand to a browser. Mail apps and

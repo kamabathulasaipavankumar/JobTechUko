@@ -30,7 +30,7 @@ A student drafts the email that goes with a job application, from a **tailored c
   - Each sentence is checked against the whole resume with the tailoring checks: never-invent (numbers, years, tools, names, fact terms), praise, leadership verbs, unstated outcomes and job-post skills the resume lacks. It also must not use clichés, contact details or blanks.
   - A failing sentence is dropped; fewer than 3 kept means the template.
   - The model never sees the phone number. The greeting and the signature are code, and the signature isn't stored.
-- **Signature:** "Resume attached." / "Regards," / name / phone. "Include my phone number" is on by default; turning it off removes the phone from Gmail, mailto and every Copy.
+- **Signature:** "I have attached my resume for your review." / "Regards," / name / phone. "Include my phone number" is on by default; turning it off removes the phone from Gmail, mailto and every Copy.
 - **Links:** if the Gmail or mailto link would be longer than the safe length, that button is disabled with "Too long for a link — use Copy All". The text is never cut.
 - **Never inside the resume:** the draft never appears in the resume PDF, the ATS score, the analysis, or the tailoring AI inputs (tests in Phase 5).
 

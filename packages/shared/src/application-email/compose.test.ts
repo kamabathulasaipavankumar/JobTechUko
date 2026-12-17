@@ -24,10 +24,10 @@ describe("composeEmail", () => {
     );
   });
 
-  it("ends with the signature built from the resume: resume attached, name, phone", () => {
+  it("places the attachment sentence immediately before Regards, then name and phone", () => {
     expect(signatureLines(resume, true)).toEqual([ATTACHED, "", "Regards,", "Ananya Iyer", "+91 98765 43210"]);
     const email = composeEmail(draft, resume);
-    expect(email.body.endsWith("Resume attached.\n\nRegards,\nAnanya Iyer\n+91 98765 43210")).toBe(true);
+    expect(email.body.endsWith("I have attached my resume for your review.\n\nRegards,\nAnanya Iyer\n+91 98765 43210")).toBe(true);
     expect(email.all).toBe(`To: careers@example-systems.example\nSubject: ${draft.subject}\n\n${email.body}`);
   });
 
