@@ -1,4 +1,4 @@
-import type { AccentId, ResumeLayout, ResumeStyle } from "@jobtechuko/shared";
+import { effectiveStyle, type AccentId, type ResumeLayout, type ResumeStyle } from "@jobtechuko/shared";
 import type { TemplateSpec } from "./spec";
 
 /**
@@ -33,7 +33,7 @@ export function usesLayoutOptions(layout: ResumeLayout | undefined): boolean {
 
 /** The renderer version that goes into a resume's layout key. */
 export function layoutVersionOf(style: ResumeStyle | undefined): number {
-  return usesLayoutOptions(style?.layout) ? LAYOUT_VERSION_WITH_OPTIONS : LAYOUT_VERSION;
+  return usesLayoutOptions(effectiveStyle(style)?.layout) ? LAYOUT_VERSION_WITH_OPTIONS : LAYOUT_VERSION;
 }
 
 /** Body text never gets smaller than this (pt), whatever the template or the slider says. */
@@ -86,8 +86,10 @@ export function bodySizePt(base: TemplateSpec, style: ResumeStyle | undefined): 
  *   layout, skills layout, date position. Content and sizes never change, so
  *   the floors above still hold.
  */
-export function resolveSpec(base: TemplateSpec, style: ResumeStyle | undefined): TemplateSpec {
-  if (!style || Object.entries(style).every(([key, v]) => key === "originalLayout" || v === undefined)) return base;
+export function resolveSpec(base: TemplateSpec, own: ResumeStyle | undefined): TemplateSpec {
+  // "Your original layout" chosen: its detected options under the student's own settings.
+  const style = effectiveStyle(own);
+  if (!style || Object.entries(style).every(([key, v]) => key === "originalLayout" || key === "useOriginalLayout" || v === undefined)) return base;
 
   const body = bodySizePt(base, style);
   const bodyFactor = body / base.font.body;

@@ -1,3 +1,4 @@
+import { effectiveStyle } from "../format/original-layout";
 import { z } from "zod";
 import { findResumePlaceholders } from "../edits/placeholders";
 import { ResumeSchema, SectionKeySchema, TemplateIdSchema, type Resume, type SectionKey } from "../schemas/resume";
@@ -86,9 +87,11 @@ const THUMB_ITEMS: Readonly<Record<Exclude<SectionKey, "summary">, number>> = Ob
  */
 export function thumbResume(resume: Resume): Resume {
   const bullets = (list: readonly string[]) => list.slice(0, 2).map((b) => clip(b, 160)!);
-  const { font: _font, originalLayout: _original, ...style } = resume.meta.style ?? {};
+  // "Your original layout" is baked in (its options as plain settings), so the card needn't carry the profile.
+  const { font: _font, originalLayout: _original, useOriginalLayout: _on, ...style } = effectiveStyle(resume.meta.style) ?? {};
   void _font;
   void _original;
+  void _on;
   const thumb: Resume = {
     ...resume,
     summary: clip(resume.summary, 300),
