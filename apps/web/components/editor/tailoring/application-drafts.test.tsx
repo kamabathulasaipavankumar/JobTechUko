@@ -270,7 +270,7 @@ describe("drafting", () => {
     renderCard(context({ draft: draftOf({ editedAt: "2026-12-17T10:02:00.000Z" }) }));
     await click(button("Free template"));
     expect(await screen.findByRole("alertdialog")).toBeTruthy();
-    expect(screen.getByText("Replace your edited draft?")).toBeTruthy();
+    expect(screen.getByText("Replace this draft?")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -462,4 +462,18 @@ it("keeps invalid edits without requesting another generation", async () => {
   expect(field("To").value).toBe("unfinished@");
   expect(fetchMock).not.toHaveBeenCalled();
   expect(screen.getByText(/Draft unchanged/)).toBeTruthy();
+});
+
+it("confirms an untouched draft with cost, cancels intact and keeps preferences on replacement", async () => {
+  const draft = draftOf({ to: "selected@example.test", includePhone: false });
+  renderCard(context({ draft }));
+  await click(button("Draft with AI"));
+  expect(screen.getByRole("alertdialog").textContent).toContain("Uses 1 AI draft (4 left)");
+  await click(button("Keep my draft"));
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(field("Subject").value).toBe(draft.subject);
+  expect(field("Body").value).toBe(draft.body);
+  fetchMock.mockResolvedValueOnce(json({ ok: true, draft }));
+  await replaceWithAI();
+  expect(sentBody()).toMatchObject({ to: draft.to, includePhone: false });
 });

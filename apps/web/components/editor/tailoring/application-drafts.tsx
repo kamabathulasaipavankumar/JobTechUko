@@ -49,7 +49,7 @@ type Mode = "template" | "ai";
  * - Drafting with AI: the progress AppDialog with Cancel. After a Cancel the
  *   stored draft is read again: once the model had answered it was saved (and
  *   counted), and it shows.
- * - A draft: `EmailDraftEditor`, plus Draft again (asks first when edited).
+ * - A draft: `EmailDraftEditor`, plus Draft again (always asks first).
  *
  * The resume is saved first (the route reads the saved copy). The app never
  * sends email, and nothing here logs addresses or text.
@@ -84,7 +84,6 @@ export function ApplicationDrafts({
   const aiButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const flushDraft = useRef<() => Promise<boolean>>(async () => true);
-  const edited = useRef(Boolean(email.draft?.editedAt));
   // The open draft's recipient and phone choice (kept when drafting again).
   const current = useRef({ to: email.draft?.to ?? "", includePhone: email.draft?.includePhone ?? true });
 
@@ -97,14 +96,13 @@ export function ApplicationDrafts({
   const resumeUpdatedAt = resumeSavedAt && resumeSavedAt > email.updatedAt ? resumeSavedAt : email.updatedAt;
 
   const show = (next: ApplicationEmail) => {
-    edited.current = false;
     current.current = { to: next.to ?? "", includePhone: next.includePhone };
     setDraft(next);
     setTo(next.to ?? "");
   };
 
   const request = (mode: Mode) => {
-    if (draft && edited.current) setConfirm(mode);
+    if (draft) setConfirm(mode);
     else void generate(mode);
   };
 
@@ -257,7 +255,6 @@ export function ApplicationDrafts({
           onDownloadPdf={onDownloadPdf}
           flushRef={flushDraft}
           onEdited={(fields) => {
-            edited.current = true;
             current.current = fields;
           }}
           onDeleted={() => {
@@ -308,11 +305,12 @@ export function ApplicationDrafts({
 
       <AppDialog alert size="sm" open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <AppDialogHeader>
-          <AlertDialogTitle>Replace your edited draft?</AlertDialogTitle>
+          <AlertDialogTitle>Replace this draft?</AlertDialogTitle>
         </AppDialogHeader>
         <AppDialogBody>
           <AlertDialogDescription>
             A new draft replaces this one, including your edits. Your recipient is kept.
+            {confirm === "ai" ? " " + cost.confirm : null}
           </AlertDialogDescription>
         </AppDialogBody>
         <AppDialogFooter>
