@@ -12,7 +12,7 @@ import {
   type ApplicationEmail,
   type Resume,
 } from "@jobtechuko/shared";
-import { CircleAlertIcon, CopyIcon, DownloadIcon, InfoIcon, MailIcon, RotateCwIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, CopyIcon, DownloadIcon, FileTextIcon, InfoIcon, MailIcon, RotateCwIcon, SparklesIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { toast } from "sonner";
 import { deleteApplicationEmail, saveApplicationEmail } from "@/app/(app)/resume/[id]/email-actions";
@@ -30,7 +30,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { BAD_TO, FALLBACK, FALLBACK_TAIL, OUTDATED, OWN_ADDRESS, REPLACED, TOO_LONG } from "./email-messages";
+import { BAD_TO, FALLBACK, FALLBACK_SHORT, FALLBACK_TAIL, OUTDATED, OWN_ADDRESS, REPLACED, SOURCE_LABEL, TOO_LONG } from "./email-messages";
 
 type Fields = { to: string; subject: string; body: string; includePhone: boolean };
 type FieldName = "to" | "subject" | "body";
@@ -181,6 +181,13 @@ export function EmailDraftEditor({
 
   return (
     <div className="flex flex-col gap-4">
+      <p data-email-source={draft.source} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 font-medium text-muted-foreground">
+          {draft.source === "ai" ? <SparklesIcon className="size-3.5" aria-hidden /> : <FileTextIcon className="size-3.5" aria-hidden />}
+          {SOURCE_LABEL[draft.source]}
+        </span>{" "}
+        {fallback ? <span className="text-muted-foreground">AI wasn&apos;t used: {FALLBACK_SHORT[fallback]}</span> : null}
+      </p>
       {fallback ? (
         <div role="note" data-email-fallback={fallback} className="flex items-start gap-3 rounded-xl bg-highlight p-4 text-sm text-highlight-foreground">
           <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden />

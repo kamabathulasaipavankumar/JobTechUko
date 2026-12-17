@@ -214,12 +214,25 @@ describe("drafting", () => {
       fetchMock.mockResolvedValue(json({ ok: true, draft: draftOf({ source: "template", templateReason: reason }) }));
       renderCard();
       await click(button("Draft with AI"));
-      const note = await screen.findByText(/AI wasn't used/);
-      const text = note.closest("[role=note]")!.textContent!;
+      const note = await waitFor(() => document.querySelector(`[data-email-fallback=${reason}]`)!);
+      const text = note.textContent!;
+      expect(text).toContain("AI wasn't used.");
       expect(text).toContain(M.FALLBACK[reason]);
       expect(text).toContain("No allowance was used.");
+      const label = document.querySelector("[data-email-source]")!;
+      expect(label.textContent).toBe(`${M.SOURCE_LABEL.template} AI wasn't used: ${M.FALLBACK_SHORT[reason]}`);
     },
   );
+
+  it.each([
+    ["ai", undefined, "Drafted with AI"],
+    ["template", "chosen", "Free template"],
+  ] as const)("labels a %s draft \"%s\" with no fallback reason", (source, templateReason, label) => {
+    renderCard(context({ draft: draftOf({ source, templateReason }) }));
+    const el = document.querySelector("[data-email-source]")!;
+    expect(el.textContent!.trim()).toBe(label);
+    expect(screen.queryByText(/AI wasn't used/)).toBeNull();
+  });
 
   function abortableFetch() {
     fetchMock.mockImplementation(

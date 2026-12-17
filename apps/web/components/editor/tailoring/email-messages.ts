@@ -30,6 +30,15 @@ export const FALLBACK: Readonly<Record<Exclude<TemplateReason, "chosen">, string
   filtered: "The AI's draft said things your resume doesn't show, so it was left out.",
   error: "The AI service didn't answer this time.",
 });
+/** The draft's label: how it was made (`draft.source`). */
+export const SOURCE_LABEL = Object.freeze({ ai: "Drafted with AI", template: "Free template" });
+/** Short reason on the label when a Draft with AI request came back as the template. */
+export const FALLBACK_SHORT: Readonly<Record<Exclude<TemplateReason, "chosen">, string>> = Object.freeze({
+  quota: "AI drafts used up",
+  ai_off: "AI switched off",
+  filtered: "AI draft left out",
+  error: "AI didn't answer",
+});
 export const FALLBACK_TAIL = "Here is the free template instead. No allowance was used.";
 
 /** The line under "Draft with AI": what it costs in AI drafts and how many are left; `none` disables the button. */
