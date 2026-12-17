@@ -12,6 +12,10 @@ describe("aiErrorMessage", () => {
     expect(aiErrorMessage(quota("daily_limit"))).toMatch(/midnight \(India time\)/);
     expect(aiErrorMessage(quota("global_cap"))).toMatch(/busy/);
     expect(aiErrorMessage(quota("consent_required"))).toMatch(/Privacy Policy/);
+    expect(aiErrorMessage(quota("in_progress"))).toBe(
+      "An email for this resume is already being drafted. Wait for it to finish, then try again.",
+    );
+    expect(aiErrorCode(quota("in_progress"))).toBe("quota:in_progress");
   });
 
   it("says nothing was charged when the call failed", () => {

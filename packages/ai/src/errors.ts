@@ -11,6 +11,9 @@ import type { QuotaReason } from "@jobtechuko/shared";
  * - invalid_output:       output didn't match the schema, even after one repair
  * - cancelled:            the caller aborted (the user pressed Cancel) before the model answered.
  *                         Refunded, but counts toward the per-user daily cap (reserve_usage).
+ * - filtered:             the answer was valid, but the task's post-filter left too little to use
+ *                         (e.g. an application email with under 3 safe sentences). Refunded;
+ *                         the caller falls back to code (the free template).
  */
 export type AiErrorCode =
   | "disabled"
@@ -21,7 +24,8 @@ export type AiErrorCode =
   | "invalid_output"
   | "save_failed"
   | "save_rejected"
-  | "cancelled";
+  | "cancelled"
+  | "filtered";
 
 export class AiError extends Error {
   readonly code: AiErrorCode;

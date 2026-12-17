@@ -21,6 +21,13 @@ export type ReserveOptions = {
    * with counts_toward_global = false (the internal test plan).
    */
   countsTowardGlobal: boolean;
+  /**
+   * One call at a time per resource (reserve_usage `p_resource`), e.g. the
+   * tailored copy an application email is drafted for: while one is pending,
+   * another for the same user, feature and resource is refused as
+   * `in_progress` before anything is charged.
+   */
+  resource?: string;
 };
 
 /**

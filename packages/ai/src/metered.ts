@@ -72,6 +72,7 @@ export async function runMeteredTask<I, O, P = O>({
   signal,
   onProgress,
   onRefundError,
+  resource,
 }: {
   config: AiConfig;
   ledger: UsageLedger;
@@ -90,12 +91,15 @@ export async function runMeteredTask<I, O, P = O>({
   onProgress?: (step: AiProgress) => void;
   /** Called if a refund itself fails (e.g. database down); default logs to console. */
   onRefundError?: (error: unknown) => void;
+  /** One call at a time for this resource (see ReserveOptions.resource); refused -> QuotaError("in_progress"). */
+  resource?: string;
 }): Promise<MeteredResult<P>> {
   if (!config.enabled) throw new AiError("disabled", "AI is switched off");
   if (config.problem) throw new AiError("misconfigured", config.problem);
 
   const reservation = await ledger.reserve(userId, task.feature, config.globalDailyCap, {
     countsTowardGlobal: config.provider !== "fake",
+    ...(resource ? { resource } : {}),
   });
   if (!reservation.ok) throw new QuotaError(reservation.reason);
 

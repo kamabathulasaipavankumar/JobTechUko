@@ -53,6 +53,8 @@ export const QUOTA_REASONS = [
   "hourly_limit",
   "user_daily_cap",
   "global_cap",
+  /** A call for the same resource (e.g. one tailored copy's application email) is still running. */
+  "in_progress",
 ] as const;
 export type QuotaReason = (typeof QUOTA_REASONS)[number];
 

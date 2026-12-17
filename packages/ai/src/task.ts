@@ -22,6 +22,12 @@ export type AiTask<Input, Output> = {
   fake: (input: Input) => Output;
   maxOutputTokens?: number;
   /**
+   * Fake provider only: how long its answer takes (ms), so e2e can start a
+   * second request while the first is still running. The caller's cancel
+   * still stops it at once. Never used with a real model.
+   */
+  fakeDelayMs?: number;
+  /**
    * Strict JSON-schema decoding on the provider (the model can't produce a
    * wrong shape or enum value). Only for schemas where every property is
    * required (no optional fields), which strict mode demands: use `wire` when

@@ -116,9 +116,34 @@ One migration, then **stop**: the user sees the full SQL, a diff of `reserve_usa
   2. `inflationVerbs` reads the noun "drives" (placement drives) as the verb "drives", and one hit in the corpus allows every leadership verb in summary-style text.
   Each should be fixed on its own, with eval re-runs, before or alongside Phase 3.
 
-## Phase 2 notes (committed, not applied)
+## Phase 2 notes (applied 17 Dec 2026)
 
 - Migration `supabase/migrations/20261217063544_application_email.sql`; db-tests `packages/db-tests/src/application-email.test.ts` (CI only). `reserve` in `db-tests/src/local.ts` takes an optional `resource`.
 - `reserve_usage` is generated from `20261215065413` with three marked changes: the `in_progress` check right after the consent check (before the expiry refund, the quota checks and the credit deduction); the credit deduction and the insert in one `begin … exception when unique_violation` block; and `resource_id` in the insert. The 5-argument function is dropped first, so PostgREST sees one function. Calls without `p_resource` behave as before, so today's production code keeps working once it's applied.
 - The unique-violation path is a backstop: under the profile lock, a second call always sees the first one's pending row in the check. The index is tested directly (a second pending insert gets 23505).
 - Next: the user pushes the branch and CI's `db` job runs every migration plus the suite. Then the dry run (not before the user asks); the user applies it remotely; then `pnpm db:types`, and Phase 3.
+
+## Phase 3 notes (branch `feat-application-email-ai`)
+
+- **Shared:** `QUOTA_REASONS` gains `in_progress`. `application-email/draft.ts`: `ApplicationEmailRequestSchema`, `ApplicationEmailResponse`, `jobPostSubject`, and `buildDraft`. `buildDraft` makes the recipient (the student's own choice wins, then the safe prefill), the subject (from the post's format or job code, then the model's if `checkSubject` passes, then the default) and the greeting.
+- **AI:** the `application-email` task (v1, `cover_letter`).
+  - `ReserveOptions.resource` → `p_resource`, passed through `runMeteredTask` / `runAi` (`resource`). `InMemoryLedger` refuses a second pending call for the same resource the way `reserve_usage` does.
+  - A new `AiError` code, `filtered`: the post-filter left fewer than 3 sentences. The call is refunded with that code and the caller falls back to the template.
+  - `AiTask.fakeDelayMs`: fake provider only, so e2e can overlap two requests. Cancel stops the wait.
+- **Changes from the plan:**
+  1. **The model never sees the job post**, only its stored extraction: role, company, seniority, and which job terms the resume shows or lacks. The plan said the post with its addresses hidden. This version is stricter: injected text and addresses can't reach the model at all, and the job's duties are left out so the email can't claim them. The recipient and the job-code subject still come from the post, in code.
+  2. **The route answers JSON instead of streaming**, so a draft already running is a real `409` status. It is a short call, and the progress dialog can still show steps on the client.
+  3. **Cancel answers 499** and stores nothing.
+- **Server:**
+  - `lib/application-email/run.ts`:
+    - `loadCopyForEmail`: the user's copy and its job (`not_a_copy` / `job_deleted`, both 422)
+    - `draftApplicationEmail`: template, or AI with `resource: id`
+    - `templateReasonFor`: the fallback reasons are `ai_off`, `quota` (monthly allowance or a daily/global cap), `filtered` and `error`. A call already running (409), Cancel (499), consent (403) and a failed save (500) have no fallback.
+    - Logs carry codes and drop counts only.
+  - `POST /api/resume/[id]/application-email`, with a body of at most 4 KB, measured as well as checked by header.
+  - `email-actions.ts`: `saveApplicationEmail` and `deleteApplicationEmail`. Both write only `where application_email->>createdAt = <the draft being edited>`, so a newer draft is never overwritten or deleted. Deleting a draft that is already gone is fine.
+- **Tests:**
+  - shared `draft.test.ts`: the final recipient for the injection post is empty, never the attacker's address
+  - ai `application-email.test.ts`: the prompt holds no contact details, no job post and no duties; two concurrent calls make one charge and one `in_progress`; Cancel during the fake wait
+  - web `run.test.ts`, `route.test.ts`, `email-actions.test.ts`, and a messages test
+- **Next (Phase 4):** the UI. The page loader needs the job post's `recipientChoice` candidates and `feeMentions` for the To field and the scam notes; detection stays on the server.
