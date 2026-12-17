@@ -77,7 +77,11 @@ One migration, then **stop**: the user sees the full SQL, a diff of `reserve_usa
 
 ## Tests and eval (Phase 5)
 
-Run `pnpm eval:email:fake` locally. It only uses synthetic fixtures and fake providers, regardless of environment variables. It checks the final draft after filtering and fallback. Each row reports whether the recipient, injection, unsupported claims, cliché, job code or signature check failed. Any failure exits nonzero. The fallback count measures the fake provider only.
+**Real evaluation.** `pnpm eval:email` is a manual local Groq run. It reads the same Groq credentials and model settings as the tailoring eval. It refuses CI before reading credentials and never uses Supabase. It consumes provider quota. The default is one run per case. For two, use `EVAL_RUNS=2 pnpm eval:email`. Each pass runs seven synthetic cases, with a job extraction and an email generation per case (14 tasks before retries). The delay between tasks defaults to 65 seconds and can be adjusted with `EVAL_DELAY_MS`.
+
+Cases cover an internship-only fresher with a degree, an experienced candidate with and without a stated duration, two injection attempts, a required job code and an absent address. The audit checks the final sentences after filtering or fallback, including employment claims, literal years, unsupported facts, job duties, contact details and subject format. A provider failure counts as a hard failure. A filtered response that safely falls back is counted separately. The command prints each result and exits nonzero on hard failures. The ignored file `packages/ai/eval/reports/<timestamp>-email/email-report.md` records check names, offending text, totals, template reasons and dropped sentence counts. Review the report for paraphrases that deterministic checks can miss.
+
+**CI regression.** Run `pnpm eval:email:fake` locally or in CI. It only uses synthetic fixtures and fake providers, regardless of environment variables. It checks the final draft after filtering and fallback. Each row reports whether the recipient, injection, unsupported claims, cliché, job code or signature check failed. Any failure exits nonzero. The fallback count measures the fake provider only.
 
 The CI database job verifies reservations on local Supabase. The authenticated Playwright job verifies the workflow below. Review the screenshot artifact at 375, 1280 and 1920px. Links are inspected without opening external services. Actual delivery and manual attachment remain outside the test suite.
 

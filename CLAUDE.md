@@ -79,6 +79,7 @@ pnpm check:bundle  # after a build: fails if source constant names survive in pr
 pnpm check:css     # after a build: every colour utility used in source (bg-primary, …) is in the production CSS with its token
 pnpm db:types     # regenerate packages/shared/src/database.types.ts from the linked project
 pnpm eval:ai      # AI eval: real Groq calls per fixture resume through the real filter; see "AI eval" below
+pnpm eval:email        # local Groq evaluation, real quota, only on explicit request
 pnpm eval:email:fake   # synthetic application email checks, always fake, no credentials
 pnpm eval:tailor  # tailoring eval: real job match + tailoring on 4 synthetic JDs; hard-fail table first (must be 0; it re-audits every kept proposal with the filter's checks, each on its own, incl. added clauses, tools moved between entries, changed activity, ownership and tense), match lists, kept and filtered proposals
 cd apps/web && pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
