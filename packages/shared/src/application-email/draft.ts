@@ -8,6 +8,7 @@ import { defaultSubject, findSubjectInstruction, subjectFromJobPost } from "./su
 
 /** What `POST /api/resume/:id/application-email` takes. */
 export const ApplicationEmailRequestSchema = z.object({
+  previousCreatedAt: z.iso.datetime().nullable().optional(),
   mode: z.enum(["ai", "template"]),
   /** The recipient in the field now (typed or chosen): kept when drafting again. "" = none. */
   to: z.union([z.email().max(254), z.literal("")]).default(""),

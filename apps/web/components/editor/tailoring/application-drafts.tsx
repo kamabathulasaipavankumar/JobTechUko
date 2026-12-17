@@ -135,6 +135,7 @@ export function ApplicationDrafts({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode,
+          previousCreatedAt: before?.createdAt,
           to: ApplicationEmailEditSchema.shape.to.safeParse(recipient).success ? recipient : "",
           includePhone: before ? current.current.includePhone : true,
         }),
@@ -148,6 +149,7 @@ export function ApplicationDrafts({
         heading.current?.focus({ preventScroll: true });
         return;
       }
+      if (json && !json.ok && json.code === "replaced") return setError(json.error);
       if (response.status === 409) return setError(IN_PROGRESS);
       if (!json?.ok && requestConsent(json?.code)) return;
       setError(json && !json.ok ? json.error : GENERIC);

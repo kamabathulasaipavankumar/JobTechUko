@@ -1,5 +1,8 @@
+export class ConcurrentDraftWrite extends Error {}
+
 /** Fail closed. Only a server/transport failure can restore a generated result's quota. */
 export function isServerSaveFailure(failure: unknown): boolean {
+  if (failure instanceof ConcurrentDraftWrite) return true;
   if (!failure || typeof failure !== "object") return false;
   const response = failure as { status?: number; error?: unknown; cause?: unknown };
   const error = (response.error ?? failure) as { code?: string; message?: string; status?: number };
