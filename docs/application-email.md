@@ -115,3 +115,10 @@ One migration, then **stop**: the user sees the full SQL, a diff of `reserve_usa
   1. `resumeCorpus` includes internal values such as ids (`edu-1`) and enum values (`class_12`), so "12" or "1" counts as a number the resume states.
   2. `inflationVerbs` reads the noun "drives" (placement drives) as the verb "drives", and one hit in the corpus allows every leadership verb in summary-style text.
   Each should be fixed on its own, with eval re-runs, before or alongside Phase 3.
+
+## Phase 2 notes (committed, not applied)
+
+- Migration `supabase/migrations/20261217063544_application_email.sql`; db-tests `packages/db-tests/src/application-email.test.ts` (CI only). `reserve` in `db-tests/src/local.ts` takes an optional `resource`.
+- `reserve_usage` is generated from `20261215065413` with three marked changes: the `in_progress` check right after the consent check (before the expiry refund, the quota checks and the credit deduction); the credit deduction and the insert in one `begin … exception when unique_violation` block; and `resource_id` in the insert. The 5-argument function is dropped first, so PostgREST sees one function. Calls without `p_resource` behave as before, so today's production code keeps working once it's applied.
+- The unique-violation path is a backstop: under the profile lock, a second call always sees the first one's pending row in the check. The index is tested directly (a second pending insert gets 23505).
+- Next: the user pushes the branch and CI's `db` job runs every migration plus the suite. Then the dry run (not before the user asks); the user applies it remotely; then `pnpm db:types`, and Phase 3.
