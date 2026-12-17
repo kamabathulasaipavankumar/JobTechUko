@@ -75,7 +75,7 @@ test.describe("application email screenshots", () => {
     await shootCard(page, card, "1-empty");
 
     await card.getByRole("button", { name: "Use free template" }).click();
-    await expect(card.getByLabel("Subject")).toBeVisible({ timeout: 30_000 });
+    await expect(card.getByLabel("Subject", { exact: true })).toBeVisible({ timeout: 30_000 });
     await shootCard(page, card, "2-template-draft");
 
     const to = card.getByLabel("To (optional)");

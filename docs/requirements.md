@@ -60,6 +60,7 @@ What this means for the product:
 | F17 | Paid plans and credit top-ups | Later | Needs real legal pages and a payment provider first. |
 | F18 | DPDP consent, privacy notice, account deletion, data export | Partial: consent at sign-up + one-time prompt and interim notice done (2.2); self-service deletion implemented on fix-ba-review, export planned (2.10) | Account menu requires the exact phrase `delete my account`. Hard deletion cascades to owned records. CI flow unverified. Full reviewed legal text before launch. |
 | F19 | Editor workspace: mode rail (Analysis, Tailoring, Edit, Chat), always-visible preview, inline rename, document undo/redo, preview zoom, phone bottom tabs, "Report a bug" | Done (2.4b) | Tailoring is built (2.5); Chat shows "Coming soon" until 2.6. Feedback goes to the `feedback` table (insert-only for users, 20 per India day). |
+| F20 | Application email from a tailored copy | Implemented, hosted verification pending | Unlimited free template or one AI draft from the shared cover letter allowance. Edit, download the resume and attach it manually in your own mail app. [Workflow and checks](application-email.md) |
 
 ### 2.1 Rules for every AI feature
 
@@ -377,6 +378,8 @@ Two merges to `main`; the user approves each.
   - **E2E (mock):** send a message, receive a card, edit the card text, accept, and the document updates; the limit message appears at N+1; keyboard-only run; 375 px.
 
 ### 2.7 Cover letters
+
+F20 creates an email message to accompany a tailored resume. F14 remains a separate planned cover letter document with PDF/DOCX export. Both share the monthly AI draft allowance. JobTechUko never sends an email or attaches a file on the user's behalf.
 
 - **Feature:** `cover_letters` table + schema, generate from resume + job, editor with autosave, PDF (and DOCX after 2.9), list on the dashboard or the job page.
 - **Tests:**

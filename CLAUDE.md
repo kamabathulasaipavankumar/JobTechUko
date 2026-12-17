@@ -79,6 +79,7 @@ pnpm check:bundle  # after a build: fails if source constant names survive in pr
 pnpm check:css     # after a build: every colour utility used in source (bg-primary, …) is in the production CSS with its token
 pnpm db:types     # regenerate packages/shared/src/database.types.ts from the linked project
 pnpm eval:ai      # AI eval: real Groq calls per fixture resume through the real filter; see "AI eval" below
+pnpm eval:email   # synthetic application email checks, always fake, no credentials
 pnpm eval:tailor  # tailoring eval: real job match + tailoring on 4 synthetic JDs; hard-fail table first (must be 0; it re-audits every kept proposal with the filter's checks, each on its own, incl. added clauses, tools moved between entries, changed activity, ownership and tense), match lists, kept and filtered proposals
 cd apps/web && pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
 ```
@@ -451,3 +452,9 @@ Ad-hoc SQL against the remote project: `pnpm exec supabase db query --remote --r
 - The Next.js version is newer than most training data. Read `apps/web/AGENTS.md`, and check `node_modules/next/dist/docs/` before using Next.js APIs.
 - Add new shared logic (schemas, pure helpers) to `packages/shared` when the future mobile app would also need it.
 - Use shadcn/ui primitives and Tailwind theme tokens (`bg-background`, `text-muted-foreground`, …) rather than hard-coded colors.
+
+## Application email (F20)
+
+See `docs/application-email.md`. Only a tailored copy with its job can generate. Store the draft in `resumes.application_email` separately from resume content, scoring and AI inputs. If the job disappears, keep the saved draft editable. Preserve an explicitly cleared To and the phone preference. Require a successful save and confirmation before replacement. Guard writes against concurrent changes. Meter AI against `cover_letter` per copy and keep templates free.
+
+The model proposes body lines only. Filter them before use. Code chooses the subject, recipient suggestion, greeting and signature. Never send mail or attach files automatically. Run `pnpm eval:email` and the application email tests after changes. Authenticated browser and database checks require the local CI stack.
