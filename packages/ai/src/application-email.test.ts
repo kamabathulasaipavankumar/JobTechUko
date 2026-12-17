@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseAiConfig } from "./config";
 import { AiError, QuotaError } from "./errors";
 import { runMeteredTask } from "./metered";
-import { applicationEmailTask, fakeApplicationEmail, type ApplicationEmailInput } from "./prompts/application-email";
+import { ApplicationEmailOutputSchema, applicationEmailTask, fakeApplicationEmail, type ApplicationEmailInput } from "./prompts/application-email";
 import { failingModel } from "./providers";
 import { InMemoryLedger } from "./testing";
 
@@ -19,7 +19,7 @@ const extraction: JobExtraction = {
   responsibilities: ["Own the on-call rotation for payment services"],
   keywords: [],
 };
-const input: ApplicationEmailInput = { resume, extraction, company: null, wantSubject: true };
+const input: ApplicationEmailInput = { resume, extraction, company: null };
 const fakeConfig = parseAiConfig({ AI_ENABLED: "true", AI_PROVIDER: "fake", AI_GLOBAL_DAILY_CAP: "100" });
 const COPY = "6f1d2c3b-4a5e-4f6a-8b7c-9d0e1f2a3b4c";
 
@@ -28,7 +28,7 @@ describe("applicationEmailTask: what the model sees", () => {
 
   it("is metered as cover_letter (Application drafts) and wraps every piece of data", () => {
     expect(applicationEmailTask.feature).toBe("cover_letter");
-    expect(prompt).toMatch(/^<resume>\n[\s\S]*\n<\/resume>\n<job>\n[\s\S]*\n<\/job>\n<want_subject>true<\/want_subject>$/);
+    expect(prompt).toMatch(/^<resume>\n[\s\S]*\n<\/resume>\n<job>\n[\s\S]*\n<\/job>$/);
     expect(applicationEmailTask.instructions).toContain("<resume>, <job>");
   });
 
@@ -46,9 +46,10 @@ describe("applicationEmailTask: what the model sees", () => {
     expect(prompt).toContain('"termsNotInResume":["Kubernetes"');
   });
 
-  it("asks for no subject when code makes it", () => {
-    expect(applicationEmailTask.prompt({ ...input, wantSubject: false })).toContain("<want_subject>false</want_subject>");
-    expect(fakeApplicationEmail({ ...input, wantSubject: false }).subject).toBeNull();
+  it("never asks for a subject: it is always made in code", () => {
+    expect(prompt).not.toContain("want_subject");
+    expect(applicationEmailTask.instructions).toContain("no subject");
+    expect(Object.keys(ApplicationEmailOutputSchema.shape)).toEqual(["lines"]);
   });
 });
 
@@ -59,7 +60,6 @@ describe("fakeApplicationEmail", () => {
     const filtered = filterEmailLines(resume, out.lines, extraction);
     expect(filtered).toMatchObject({ enough: true, dropped: [] });
     expect(out.lines[0]).toBe("I would like to apply for the Backend Developer role at Example Systems Pvt Ltd.");
-    expect(out.subject).toBe("Application for the Backend Developer role");
   });
 });
 

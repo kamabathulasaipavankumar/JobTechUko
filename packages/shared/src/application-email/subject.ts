@@ -47,10 +47,10 @@ export function cleanSubject(subject: string): string {
 }
 
 /**
- * The subject built in code, when the job post gives a format or a job code
- * (`source: "jobPost"`); null when it gives neither (the model proposes one,
- * then `checkSubject` in filter.ts). Fills "<Your Name>", "[Role]" and
- * "<Job Code>" slots; a job code the format doesn't hold is added at the end.
+ * The subject the job post asks for: its format (filling "<Your Name>",
+ * "[Role]" and "<Job Code>" slots; a job code the format doesn't hold is
+ * added at the end), else the default with its job code; null when the post
+ * gives neither (then `defaultSubject`).
  */
 export function subjectFromJobPost(
   instruction: SubjectInstruction,
@@ -63,11 +63,18 @@ export function subjectFromJobPost(
     if (instruction.jobCode && !subject.toUpperCase().includes(instruction.jobCode)) subject = `${subject} - ${instruction.jobCode}`;
     return cleanSubject(subject) || null;
   }
-  if (instruction.jobCode) return cleanSubject(`Application for ${roleText} - ${instruction.jobCode} - ${name}`);
+  if (instruction.jobCode) return defaultSubject({ name, role, jobCode: instruction.jobCode });
   return null;
 }
 
-/** The plain subject used by the template and when a proposed subject fails its checks. */
-export function defaultSubject({ name, role }: { name: string; role?: string | null }): string {
-  return cleanSubject(`Application for ${role?.trim() || "the open role"} - ${name}`);
+/** Between the parts of the default subject (an en dash; each part is cleaned on its own). */
+export const SUBJECT_SEPARATOR = " – ";
+
+/**
+ * "Application for <Role> – <Full name>", plus " – <job code>" when the post
+ * has one. Always made in code: no degree or skill suffix, nothing from the model.
+ */
+export function defaultSubject({ name, role, jobCode }: { name: string; role?: string | null; jobCode?: string | null }): string {
+  const parts = [`Application for ${role?.trim() || "the open role"}`, name, ...(jobCode ? [jobCode] : [])];
+  return parts.map(cleanSubject).filter(Boolean).join(SUBJECT_SEPARATOR).slice(0, SUBJECT_MAX).trim();
 }

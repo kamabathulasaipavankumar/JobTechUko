@@ -60,18 +60,15 @@ describe("buildDraft: the recipient is code, and the student's choice wins", () 
   });
 });
 
-describe("buildDraft: the subject", () => {
-  it("is built in code from the post's format and job code, even when the model proposed one", () => {
-    // "Subject: Application for Backend Developer - <Your Name>" + "Job Code: REQ-2041" (added at the end).
+describe("buildDraft: the subject (always code; the model never writes it)", () => {
+  it("follows the post's format, with its job code added at the end", () => {
+    // "Subject: Application for Backend Developer - <Your Name>" + "Job Code: REQ-2041".
     expect(jobPostSubject(resume, job(JD_WITH_JOB_CODE))).toBe(`Application for Backend Developer - ${name} - REQ-2041`);
-    expect(draft(JD_WITH_JOB_CODE, { modelSubject: "Application for Backend Developer role - Node.js" }).subject).toBe(
-      `Application for Backend Developer - ${name} - REQ-2041`,
-    );
+    expect(draft(JD_WITH_JOB_CODE).subject).toBe(`Application for Backend Developer - ${name} - REQ-2041`);
   });
 
-  it("is built in code from a job code alone", () => {
-    expect(draft(`${JD_NO_EMAIL}
-Job Code: REQ-2041`).subject).toBe(`Application for Backend Developer - REQ-2041 - ${name}`);
+  it("a job code alone: Application for <Role> – <Full name> – <code>", () => {
+    expect(draft(`${JD_NO_EMAIL}\nJob Code: REQ-2041`).subject).toBe(`Application for Backend Developer – ${name} – REQ-2041`);
   });
 
   it("follows a format the post gives", () => {
@@ -79,24 +76,11 @@ Job Code: REQ-2041`).subject).toBe(`Application for Backend Developer - REQ-2041
     expect(draft(post).subject).toBe(`Application - Backend Developer - ${name}`);
   });
 
-  it("uses the model's subject when the post gives none and it passes the checks", () => {
+  it("otherwise the default, Application for <Role> – <Full name>, for AI and template drafts alike: no degree or skill suffix", () => {
     expect(jobPostSubject(resume, job(JD_NO_EMAIL))).toBeNull();
-    expect(draft(JD_NO_EMAIL, { modelSubject: "Application for Backend Developer - Node.js, SQL" }).subject).toBe(
-      "Application for Backend Developer - Node.js, SQL",
-    );
-  });
-
-  it.each([
-    ["names a tool the resume lacks", "Application for Backend Developer - Kubernetes expert"],
-    ["doesn't name the role", "Job application from a fresher"],
-    ["is a cliché", "Application for Backend Developer - passionate team player"],
-  ])("falls back to the plain subject when the model's %s", (_label, modelSubject) => {
-    expect(draft(JD_NO_EMAIL, { modelSubject }).subject).toBe(`Application for Backend Developer - ${name}`);
-  });
-
-  it("ignores any model subject for a template draft", () => {
-    const d = draft(JD_NO_EMAIL, { modelSubject: "Application for Backend Developer - Node.js, SQL", source: { kind: "template", reason: "filtered" } });
-    expect(d.subject).toBe(`Application for Backend Developer - ${name}`);
+    for (const source of [{ kind: "ai" as const }, { kind: "template" as const, reason: "filtered" as const }]) {
+      expect(draft(JD_NO_EMAIL, { source }).subject).toBe(`Application for Backend Developer – ${name}`);
+    }
   });
 });
 

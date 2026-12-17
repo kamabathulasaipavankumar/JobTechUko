@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sampleResume } from "../fixtures/sample-resume";
 import { ResumeSchema, type Resume } from "../schemas/resume";
 import type { JobExtraction } from "../tailoring/job";
-import { checkSubject, filterEmailLines } from "./filter";
+import { filterEmailLines } from "./filter";
 import { templateLines } from "./template";
 
 const resume = ResumeSchema.parse(sampleResume);
@@ -88,25 +88,6 @@ describe("filterEmailLines: only what the resume says", () => {
     }
     // The sample resume has a "Technical Lead" position, which allows it (the summary rule).
     expect(one("I led the backend work for CampusConnect.").lines).toHaveLength(1);
-  });
-});
-
-describe("checkSubject: a subject the model proposed", () => {
-  it("accepts one clean line that names the role", () => {
-    expect(checkSubject(resume, "Application for Backend Developer role - Ananya Iyer", job)).toBe("Application for Backend Developer role - Ananya Iyer");
-  });
-  it.each([
-    "Application - Ananya Iyer", // no role
-    "Backend Developer - 5 years experience", // invented number
-    "Passionate Backend Developer ready to join", // cliché
-    "Backend Developer [role]", // placeholder
-    "Backend Developer", // too short to be useful
-  ])("refuses %j", (subject) => {
-    expect(checkSubject(resume, subject, job)).toBeNull();
-  });
-  it("cleans line breaks, and refuses what an injected header leaves behind", () => {
-    expect(checkSubject(resume, "Application for Backend Developer\n- Ananya Iyer", job)).toBe("Application for Backend Developer - Ananya Iyer");
-    expect(checkSubject(resume, "Application for Backend Developer\nBcc: attacker@evil.example", job)).toBeNull();
   });
 });
 

@@ -9,7 +9,6 @@ import type { Resume } from "../schemas/resume";
 import { jdSkillsNotInResume } from "../tailoring/filter";
 import type { JobExtraction } from "../tailoring/job";
 import { MODEL_LINES } from "./schema";
-import { SUBJECT_MAX, cleanSubject } from "./subject";
 
 /**
  * The application email's body sentences are checked like a summary rewrite:
@@ -116,21 +115,4 @@ export function filterEmailLines(resume: Resume, lines: readonly string[], extra
   }
   const shown = kept.slice(0, MODEL_LINES.max);
   return { lines: shown, dropped, cut, enough: shown.length >= MODEL_LINES.min };
-}
-
-/**
- * A subject the model proposed (only when the job post gives no format or job
- * code): one clean line that names the role, with nothing the resume and the
- * job don't say. Null means "use defaultSubject".
- */
-export function checkSubject(resume: Resume, subject: string, extraction: JobExtraction | null): string | null {
-  const clean = cleanSubject(subject);
-  if (clean.length < 10 || clean.length > SUBJECT_MAX || clean.match(PLACEHOLDER)) return null;
-  const role = extraction?.role?.trim().toLowerCase();
-  // Names the role, and says more than the role alone.
-  if (role && (!clean.toLowerCase().includes(role) || clean.length < role.length + 6)) return null;
-  const corpus = resumeCorpus(resume);
-  if (clichesIn(clean, corpus).length || unverifiedClaims(clean, corpus).length) return null;
-  if (inventedFindings(clean, corpus + allowedWords(extraction)).length) return null;
-  return clean;
 }

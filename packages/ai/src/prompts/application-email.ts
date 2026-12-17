@@ -13,8 +13,8 @@ import { jobForAi } from "./resume-tailoring";
 
 /**
  * "Draft with AI" for the application email (docs/application-email.md):
- * the body sentences of a short email from a tailored copy, plus a subject
- * line when the job post gives neither a format nor a job code.
+ * the body sentences of a short email from a tailored copy. The subject, the
+ * greeting, the recipient and the signature are code.
  *
  * What the model sees is deliberately small:
  * - the copy as slim JSON (`slimResumeForAi`): no name, email, phone or links
@@ -36,12 +36,9 @@ export type ApplicationEmailInput = {
   extraction: JobExtraction;
   /** The job post's company when the extraction has none (the student may have typed it). */
   company: string | null;
-  /** False when the subject is made in code (the job post gave a format or a job code). */
-  wantSubject: boolean;
 };
 
 export const ApplicationEmailOutputSchema = z.object({
-  subject: z.string().nullable(),
   lines: z.array(z.string()),
 });
 export type ApplicationEmailOutput = z.infer<typeof ApplicationEmailOutputSchema>;
@@ -70,32 +67,30 @@ export const APPLICATION_EMAIL_INSTRUCTIONS = [
   "- Only facts the resume states. Never add a number, year, percentage, tool, skill, company, client, award or result the resume doesn't have. Never mention anything in `termsNotInResume`.",
   "- Say what the student did as the resume says it: no \"led\", \"drove\", \"spearheaded\", \"managed\" or \"owned\" unless the resume says so; no praise such as \"proven\", \"expert\", \"extensive\" or \"strong\".",
   "- Plain, polite Indian professional English, first person. No clichés: never \"I am writing to express my interest\", \"esteemed organisation\", \"golden opportunity\", \"passionate\", \"hard-working\", \"team player\", \"quick learner\", \"perfect fit\" or \"kindly revert\". Write \"using\", never \"leveraging\".",
-  "- No greeting, no sign-off, no \"resume attached\", no name, email, phone number or link: the app adds those.",
+  "- No greeting, no sign-off, no subject, no \"resume attached\", no name, email, phone number or link: the app adds those.",
   "- No placeholders like [X] or [company].",
-  "`subject`: when <want_subject> is true, one line under 100 characters that names the role exactly as <job> writes it and one fact from the resume (a degree or a main skill), e.g. \"Application for UI Engineer - B.Tech CSE, React\". When it is false, null.",
 ].join("\n");
 
 /** Deterministic, filter-safe answer for the fake provider (CI, e2e): the template's facts, worded as "Draft with AI". */
-export function fakeApplicationEmail({ resume, extraction, company, wantSubject }: ApplicationEmailInput): ApplicationEmailOutput {
-  const lines = templateLines(resume, { role: extraction.role, company: extraction.company ?? company }, new Date());
-  const role = extraction.role?.trim();
-  lines[0] = lines[0]!.replace(/^I am applying for/, "I would like to apply for");
-  return { subject: wantSubject && role ? `Application for the ${role} role` : null, lines };
+export function fakeApplicationEmail({ resume, extraction, company }: ApplicationEmailInput): ApplicationEmailOutput {
+  const lines = templateLines(resume, { ...extraction, company: extraction.company ?? company }, new Date());
+  lines[0] = lines[0]!.replace(/\bI am applying for/, "I would like to apply for");
+  return { lines };
 }
 
 export const applicationEmailTask = defineTask<ApplicationEmailInput, ApplicationEmailOutput>({
   name: "application-email",
-  version: 1,
+  // v2: no subject (always code).
+  version: 2,
   feature: "cover_letter",
   schema: ApplicationEmailOutputSchema,
   strictSchema: true,
   maxOutputTokens: 700,
   instructions: APPLICATION_EMAIL_INSTRUCTIONS,
-  prompt: ({ resume, extraction, company, wantSubject }) =>
+  prompt: ({ resume, extraction, company }) =>
     [
       untrusted("resume", JSON.stringify(slimResumeForAi(resume)), 60_000),
       untrusted("job", JSON.stringify(jobForEmail(resume, extraction, company)), 8_000),
-      `<want_subject>${wantSubject}</want_subject>`,
     ].join("\n"),
   fake: fakeApplicationEmail,
   // e2e: a second request for the same copy must arrive while the first is still running.

@@ -4,7 +4,6 @@ import {
   ResumeIdSchema,
   buildDraft,
   filterEmailLines,
-  jobPostSubject,
   parseStoredResume,
   templateLines,
   type ApplicationEmail,
@@ -178,7 +177,7 @@ export async function draftApplicationEmail({
   try {
     await runAi(
       applicationEmailTask,
-      { resume, extraction: job.extraction, company: job.company, wantSubject: jobPostSubject(resume, job) === null },
+      { resume, extraction: job.extraction, company: job.company },
       {
         resource: id,
         signal,
@@ -186,11 +185,11 @@ export async function draftApplicationEmail({
           const filtered = filterEmailLines(resume, out.lines, job.extraction);
           for (const d of filtered.dropped) drops[d.reason] = (drops[d.reason] ?? 0) + 1;
           if (!filtered.enough) throw new AiError("filtered", "Too few email sentences passed the filter");
-          return { data: { subject: out.subject, lines: filtered.lines }, droppedSuggestions: filtered.dropped.length };
+          return { data: { lines: filtered.lines }, droppedSuggestions: filtered.dropped.length };
         },
         persist: async (result) => {
           const at = now();
-          draft = buildDraft({ ...common, lines: result.data.lines, modelSubject: result.data.subject, source: { kind: "ai" }, now: at });
+          draft = buildDraft({ ...common, lines: result.data.lines, source: { kind: "ai" }, now: at });
           await writeDraft(userId, id, draft);
         },
       },
