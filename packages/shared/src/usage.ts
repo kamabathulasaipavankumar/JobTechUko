@@ -17,7 +17,8 @@ export type MonthlyFeature = (typeof MONTHLY_FEATURES)[number];
 export const AI_FEATURE_LABEL: Record<AiFeature, string> = {
   tailoring: "Tailorings",
   analysis: "AI analyses",
-  cover_letter: "Cover letters",
+  // Application emails ("Draft with AI") spend this quota.
+  cover_letter: "AI drafts",
   import: "Imports",
   chat: "Chat messages",
   health_check: "Health checks",
