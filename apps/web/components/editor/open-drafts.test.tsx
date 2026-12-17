@@ -1,0 +1,119 @@
+// @vitest-environment happy-dom
+import { ResumeSchema, sampleResume, type JobExtraction } from "@jobtechuko/shared";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { TailoringContext } from "@/lib/tailoring/context";
+
+/**
+ * Bug (Phase 4): "Next: draft an application email" on the tailored-save
+ * toast did nothing when clicked on the new copy's Edit view: it pushed the
+ * same page with ?view=tailoring, which never reaches the editor (its view is
+ * client state). Now the real toast's action asks the open editor, which
+ * switches to Tailoring and focuses the Application drafts heading.
+ */
+
+const router = { push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), prefetch: vi.fn() };
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/resume/x", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/app/(app)/resume/[id]/actions", () => ({ saveResumeData: vi.fn(), savePageBreaks: vi.fn(), renameResumeTitle: vi.fn() }));
+vi.mock("@/app/(app)/resume/[id]/email-actions", () => ({
+  saveApplicationEmail: vi.fn(),
+  deleteApplicationEmail: vi.fn(),
+  readApplicationEmail: vi.fn(),
+}));
+vi.mock("@/app/(app)/resume/[id]/tailor/actions", () => ({ createTailoredResume: vi.fn() }));
+vi.mock("@/app/(app)/feedback-actions", () => ({ submitFeedback: vi.fn() }));
+
+const { Toaster } = await import("@/components/ui/sonner");
+const { ResumeEditor } = await import("./resume-editor");
+const { showTailoredSaved, NEXT_EMAIL } = await import("@/components/tailor/tailored-saved-toast");
+const { toast } = await import("sonner");
+/** The newest toast's action (sonner keeps toasts in a global store between tests). */
+const nextAction = async () => (await screen.findAllByRole("button", { name: NEXT_EMAIL })).at(-1)!;
+
+const COPY = "7d3f5a8e-1c2b-4f6a-9e8d-0a1b2c3d4e5f";
+const doc = ResumeSchema.parse(sampleResume);
+const extraction: JobExtraction = {
+  isJobDescription: true,
+  role: "Backend Developer",
+  company: "Example Tech",
+  seniority: "fresher",
+  mustHave: ["Git"],
+  niceToHave: [],
+  responsibilities: [],
+  keywords: [],
+};
+const copyContext: TailoringContext = {
+  kind: "copy",
+  job: { job: { id: "00000000-0000-4000-8000-000000000001", title: "Backend Developer", company: "Example Tech" }, extraction },
+  tailoring: null,
+  base: null,
+  email: {
+    draft: null,
+    updatedAt: "2026-12-17T09:00:00.000Z",
+    jobAvailable: true,
+    candidates: [],
+    prefill: null,
+    company: "Example Tech",
+    feeWarning: null,
+    usage: { used: 0, limit: 5, credits: 0, nextReset: "2027-01-01" },
+  },
+};
+
+beforeAll(() => {
+  // happy-dom lacks these browser APIs the workspace uses.
+  window.matchMedia ??= ((query: string) =>
+    ({ matches: query.includes("min-width"), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }) as MediaQueryList);
+  if (!document.fonts) {
+    Object.defineProperty(document, "fonts", {
+      value: { ready: Promise.resolve(), load: async () => [], check: () => true, add() {}, addEventListener() {}, removeEventListener() {} },
+      configurable: true,
+    });
+  }
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+});
+afterEach(() => {
+  toast.dismiss();
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("Next: draft an application email (the tailored-save toast)", () => {
+  it("from the copy's Edit view: shows Tailoring and focuses the Application drafts heading, without navigating", async () => {
+    render(
+      <>
+        <Toaster />
+        <ResumeEditor id={COPY} userId="user-1" title="Copy" initialData={doc} initialSection="personal" nextReset="2027-01-01" tailoring={copyContext} />
+      </>,
+    );
+    const tailoringPanel = document.getElementById("workspace-panel-tailoring")!;
+    expect(tailoringPanel.hidden).toBe(true); // Edit is showing
+
+    await act(async () => showTailoredSaved(COPY, router.push));
+    const action = await nextAction();
+    await act(async () => {
+      fireEvent.click(action);
+    });
+
+    await waitFor(() => expect(tailoringPanel.hidden).toBe(false));
+    // The rail (md+) and the bottom tabs (phones) both say Tailoring.
+    for (const tab of screen.getAllByRole("tab", { name: "Tailoring" })) expect(tab.getAttribute("aria-selected")).toBe("true");
+    const heading = screen.getByRole("heading", { level: 2, name: "Application drafts" });
+    expect(document.activeElement).toBe(heading);
+    expect(new URLSearchParams(window.location.search).get("view")).toBe("tailoring");
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("when that copy isn't open (another page), it navigates to the copy's card", async () => {
+    render(<Toaster />);
+    await act(async () => showTailoredSaved(COPY, router.push));
+    await act(async () => {
+      fireEvent.click(await nextAction());
+    });
+    expect(router.push).toHaveBeenCalledWith(`/resume/${COPY}?view=tailoring#application-drafts`);
+  });
+
+});

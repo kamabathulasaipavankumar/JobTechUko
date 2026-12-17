@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/app-dialog";
 import { Input } from "@/components/ui/input";
 import type { EmailContext } from "@/lib/application-email/context";
+import { focusApplicationDrafts } from "@/lib/application-email/open-drafts";
 import { APPLICATION_DRAFTS_ID } from "@/lib/editor-href";
 import { EmailDraftEditor, RecipientChoices } from "./email-draft-editor";
 import {
@@ -89,9 +90,7 @@ export function ApplicationDrafts({
 
   // Arriving from "Next: draft an application email": bring the card into view.
   useEffect(() => {
-    if (window.location.hash !== `#${APPLICATION_DRAFTS_ID}`) return;
-    heading.current?.scrollIntoView({ block: "start" });
-    heading.current?.focus({ preventScroll: true });
+    if (window.location.hash === `#${APPLICATION_DRAFTS_ID}`) focusApplicationDrafts();
   }, []);
 
   const cost = aiCost(email.usage);
