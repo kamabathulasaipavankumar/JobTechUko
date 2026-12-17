@@ -1,0 +1,59 @@
+// @vitest-environment happy-dom
+import { ORIGINAL_LAYOUT_SAMPLE, ResumeSchema, sampleResume, type ImportResult } from "@jobtechuko/shared";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { ImportReview } from "./import-review";
+
+const create = vi.hoisted(() => vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined));
+vi.mock("@/app/(app)/resume/import/actions", () => ({ createImportedResume: create }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+// happy-dom has no document.fonts.
+vi.mock("@/components/resume/resume-font", () => ({ useResumeFont: () => ({ ready: true }) }));
+
+afterEach(() => {
+  cleanup();
+  create.mockClear();
+});
+
+const base = ResumeSchema.parse(sampleResume);
+const withProfile: ImportResult = {
+  resume: { ...base, meta: { ...base.meta, templateId: "first-step", style: { originalLayout: ORIGINAL_LAYOUT_SAMPLE } } },
+  warnings: [],
+  dropped: 0,
+};
+
+const radio = (name: string) => screen.getByRole("radio", { name }) as HTMLInputElement;
+
+it('says the layout was detected, selects "Your original layout" and creates the resume with it', async () => {
+  render(<ImportReview result={withProfile} onDone={vi.fn()} onRestore={vi.fn()} />);
+  expect(screen.getByText("Your original layout was detected")).toBeTruthy();
+  expect(radio("Your original layout").checked).toBe(true);
+  // The preview shows the detected layout: Title Case renamed headings, centred name.
+  expect(screen.getAllByText("Technical Skills").length).toBeGreaterThan(0);
+
+  fireEvent.click(radio("Classic"));
+  expect(radio("Classic").checked).toBe(true);
+  fireEvent.click(radio("Your original layout"));
+  fireEvent.click(screen.getByRole("button", { name: /create resume/i }));
+  await waitFor(() => expect(create).toHaveBeenCalledOnce());
+  expect(create.mock.calls[0]![0]).toMatchObject({ template: "original" });
+}, 30_000); // renders every section form: over 5 s under a full parallel run
+
+it("explains in plain words why a two-column PDF has no original layout", () => {
+  render(
+    <ImportReview
+      result={{ resume: { ...base, meta: { ...base.meta, templateId: "first-step" } }, layoutSkipReason: "two_column", warnings: [], dropped: 0 }}
+      onDone={vi.fn()}
+      onRestore={vi.fn()}
+    />,
+  );
+  expect(screen.getByText("Original layout not available")).toBeTruthy();
+  expect(screen.getByText(/uses two columns/)).toBeTruthy();
+  expect(screen.queryByRole("radio", { name: "Your original layout" })).toBeNull();
+  expect(radio("First Step").checked).toBe(true);
+}, 30_000); // renders every section form: over 5 s under a full parallel run
+
+it("says nothing about layouts for pasted text", () => {
+  render(<ImportReview result={{ resume: base, warnings: [], dropped: 0 }} onDone={vi.fn()} onRestore={vi.fn()} />);
+  expect(screen.queryByText(/original layout/i)).toBeNull();
+}, 30_000); // renders every section form: over 5 s under a full parallel run

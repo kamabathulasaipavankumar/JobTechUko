@@ -6,7 +6,7 @@ import { applyResumeEdits } from "../edits";
 import { buildTailored } from "../tailoring";
 import { ORIGINAL_TEMPLATE, chooseTemplate, createEmptyResume, selectOriginalLayout, selectTemplate, templateChoice } from "../resume-factory";
 import { ResumeSchema, type Resume } from "../schemas/resume";
-import { effectiveStyle, isOriginalLayoutActive, originalLayoutStyle, withoutOriginalLayout } from "./original-layout";
+import { effectiveStyle, isOriginalLayoutActive, originalLayoutStyle, resetOwnStyle, withoutOriginalLayout } from "./original-layout";
 
 const imported = (): Resume => {
   const r = createEmptyResume({ fullName: "Demo Student", email: "demo@example.test" });
@@ -113,4 +113,14 @@ it("tailored copies (and any applied edit) keep the profile and the choice", () 
   if (!edited.ok) throw Error(JSON.stringify(edited.failures));
   expect(edited.resume.meta).toEqual(r.meta);
   expect(buildTailored(r, [], []).resume.meta).toEqual(r.meta);
+});
+
+describe("resetOwnStyle", () => {
+  it("never deletes the detected profile and keeps the original layout chosen", () => {
+    const own = { font: "lato", bodySize: 90, originalLayout: ORIGINAL_LAYOUT_SAMPLE } as const;
+    expect(resetOwnStyle({ ...own, useOriginalLayout: true })).toEqual({ originalLayout: ORIGINAL_LAYOUT_SAMPLE, useOriginalLayout: true });
+    expect(resetOwnStyle(own)).toEqual({ originalLayout: ORIGINAL_LAYOUT_SAMPLE });
+    expect(resetOwnStyle({ font: "lato", useOriginalLayout: true })).toBeUndefined();
+    expect(resetOwnStyle(undefined)).toBeUndefined();
+  });
 });

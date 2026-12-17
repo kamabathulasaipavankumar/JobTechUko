@@ -456,3 +456,22 @@ export async function seedTailorResume(page: Page): Promise<string> {
   await waitForSaved(page);
   return id;
 }
+
+/**
+ * From the dashboard: imports a synthetic PDF (fake AI), fills the role the
+ * fake parser leaves empty (when there is one), and stops on the review screen ("Create resume"
+ * enabled). `bytes` from test/fixtures/import (e.g. `layoutPdf("campus")`).
+ */
+export async function importPdfToReview(page: Page, bytes: Uint8Array) {
+  await page.getByRole("link", { name: /^Import resume$|import a PDF or DOCX/ }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Import your resume" })).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from(bytes) });
+  await page.getByRole("button", { name: "Read my resume" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Check your imported resume" })).toBeVisible({ timeout: 60_000 });
+  const role = field(page, "Role");
+  if ((await role.count()) > 0 && (await role.first().getAttribute("aria-invalid")) === "true") {
+    await role.first().fill("Software Engineer Intern");
+    await role.first().blur();
+  }
+  await expect(page.getByRole("button", { name: "Create resume" })).toBeEnabled();
+}

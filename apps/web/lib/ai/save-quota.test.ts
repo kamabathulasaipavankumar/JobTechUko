@@ -60,7 +60,7 @@ it("refunds the import receipt on a failed reviewed insert", async () => {
   const { createImportedResume } = await import("@/app/(app)/resume/import/actions");
   fake.respond({ error: { code: "08006" } });
   const data = ResumeSchema.parse(sampleResume);
-  expect((await createImportedResume({ title: "Test", templateId: "classic", data, usageId })).ok).toBe(false);
+  expect((await createImportedResume({ title: "Test", template: "classic", data, usageId })).ok).toBe(false);
   expect(rpc).toHaveBeenCalledWith("settle_review_save", {
     p_user: "user", p_feature: "import", p_id: usageId, p_saved: false,
   });
