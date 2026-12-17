@@ -8,7 +8,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: "user-1", email: null }) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client }));
 
-const { deleteApplicationEmail, saveApplicationEmail } = await import("./email-actions");
+const { deleteApplicationEmail, readApplicationEmail, saveApplicationEmail } = await import("./email-actions");
 
 const ID = "7d3f5a8e-1c2b-4f6a-9e8d-0a1b2c3d4e5f";
 const CREATED = "2026-12-17T10:00:00.000Z";
@@ -88,5 +88,27 @@ describe("deleteApplicationEmail", () => {
     expect(await deleteApplicationEmail(ID, CREATED)).toEqual({ ok: true });
     fake.respond({ data: [] }, { data: { application_email: { ...stored, createdAt: "2026-12-17T11:00:00.000Z" } } });
     expect(await deleteApplicationEmail(ID, CREATED)).toEqual(REPLACED);
+  });
+});
+
+describe("readApplicationEmail (after a Cancel)", () => {
+  it("returns the stored draft, from the user's own row, reading only the column", async () => {
+    fake.respond({ data: { application_email: stored } });
+    expect(await readApplicationEmail(ID)).toEqual({ ok: true, draft: stored });
+    expect(fake.queries[0]!.ops).toContainEqual(["select", "application_email"]);
+    expect(fake.queries[0]!.ops).toContainEqual(["eq", "user_id", "user-1"]);
+  });
+
+  it("no draft (or one that doesn't parse) reads as null", async () => {
+    fake.respond({ data: { application_email: null } });
+    expect(await readApplicationEmail(ID)).toEqual({ ok: true, draft: null });
+    fake.respond({ data: { application_email: { v: 1, body: "x" } } });
+    expect(await readApplicationEmail(ID)).toEqual({ ok: true, draft: null });
+  });
+
+  it("a read error says to reload, and a foreign id is not found", async () => {
+    fake.respond({ data: null, error: { code: "500", message: "boom" } });
+    expect(await readApplicationEmail(ID)).toMatchObject({ ok: false, error: expect.stringContaining("Reload") });
+    expect(await readApplicationEmail("not-an-id")).toMatchObject({ ok: false });
   });
 });
