@@ -1,6 +1,6 @@
 /**
  * Synthetic job posts for the application email (unit tests now, `pnpm
- * eval:email` later). Fictional company and ".example" addresses only.
+ * eval:email:fake` and `pnpm eval:email`). Fictional company and ".example" addresses only.
  */
 const BASE = `Backend Developer (Fresher) - Example Systems Pvt Ltd, Bengaluru
 
