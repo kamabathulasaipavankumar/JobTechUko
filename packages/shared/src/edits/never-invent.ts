@@ -1,4 +1,5 @@
 import type { Resume } from "../schemas/resume";
+import { EDUCATION_LEVEL_LABEL, EXPERIENCE_TYPE_LABEL } from "../format/resume-format";
 import { normalizeDashes } from "./dashes";
 import { termAlternatives, termVariants, textHasTerm } from "../tailoring/terms";
 import { FACT_TERMS } from "./lexicon";
@@ -59,13 +60,43 @@ export function resumeCorpus(resume: Resume): string {
 }
 
 /** Every string (and number) inside `value`, lowercased and space-joined. */
+/** Keys that never hold text the student sees on their resume: ids, the schema version, and `meta` (template, order, style). */
+const HIDDEN_KEYS: ReadonlySet<string> = new Set(["id", "schemaVersion", "meta"]);
+/** Enum keys: their values are internal ("class_12"); the resume shows a label instead. */
+const ENUM_KEYS: ReadonlySet<string> = new Set(["level", "type"]);
+/** Each enum value as the resume shows it ("" = not shown: a percentage is just "92.4%"). */
+const SHOWN_AS: Readonly<Record<string, string>> = Object.freeze({
+  ...EDUCATION_LEVEL_LABEL,
+  ...EXPERIENCE_TYPE_LABEL,
+  cgpa: "CGPA",
+  percentage: "",
+  grade: "Grade",
+});
+
+/**
+ * The text of a resume (or one entry, or a string) as the student sees it,
+ * lowercased: every user-visible field, enum values as their labels
+ * ("class_12" -> "Class XII"), never ids ("edu-1"), `schemaVersion` or `meta`.
+ * So "12" or "1" in a proposal isn't "stated" just because an id or an enum
+ * holds the digit.
+ */
 export function corpusOf(value: unknown): string {
   const parts: string[] = [];
   const walk = (value: unknown) => {
     if (typeof value === "string") parts.push(value);
     else if (typeof value === "number") parts.push(String(value));
     else if (Array.isArray(value)) value.forEach(walk);
-    else if (value && typeof value === "object") Object.values(value).forEach(walk);
+    else if (value && typeof value === "object") {
+      for (const [key, child] of Object.entries(value)) {
+        if (HIDDEN_KEYS.has(key)) continue;
+        if (ENUM_KEYS.has(key) && typeof child === "string") {
+          const label = SHOWN_AS[child];
+          if (label) parts.push(label);
+          continue;
+        }
+        walk(child);
+      }
+    }
   };
   walk(value);
   return ` ${normalizeDashes(parts.join(" \n ")).toLowerCase()} `;

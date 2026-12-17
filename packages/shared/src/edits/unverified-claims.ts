@@ -49,10 +49,55 @@ const INFLATION = new RegExp(
 /** Technical things one "manages" (no leadership claim): checked in the words around the verb. */
 const MANAGED_THING = /\b(?:state|data|cache|caching|memory|dependenc(?:y|ies)|packages?|files?|sessions?|config(?:uration)?s?|content|inventory|errors?|forms?|routes?|routing|assets?|secrets?|tokens?|versions?)\b/;
 
-/** Inflation verbs in `text` (lowercased matches), managing a technical thing excepted. */
+/**
+ * Nouns spelled like the verbs, by the word before them: "placement drives",
+ * "a blood donation drive", "Google Drive", "sales leads". Only "drive(s)"
+ * and "lead(s)": "drove", "led" and "driving" are verbs anywhere (except the
+ * cases in nounUse).
+ */
+const NOUN_BEFORE: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
+  drive: new Set([
+    "placement", "recruitment", "hiring", "campus", "pool", "walk-in", "off-campus", "on-campus", "interview",
+    "donation", "blood", "awareness", "cleanliness", "cleanup", "clean-up", "plantation", "tree", "fund", "fundraising",
+    "fund-raising", "vaccination", "enrolment", "enrollment", "membership", "registration", "collection", "food", "book",
+    "clothes", "relief", "literacy", "signature", "sports", "hard", "disk", "flash", "usb", "pen", "google", "test", "road",
+  ]),
+  lead: new Set(["sales", "qualified", "potential", "new", "business", "customer", "marketing", "inbound", "outbound", "hot"]),
+});
+/** Words after which "drives" / "leads" is a plural noun: determiners, quantifiers, prepositions. */
+const BEFORE_PLURAL_NOUN = new Set([
+  "the", "these", "those", "all", "many", "several", "multiple", "various", "some", "few", "two", "three", "four", "five",
+  "of", "for", "in", "during", "across", "at", "from", "between", "such", "our", "their", "its", "his", "her", "my",
+]);
+/** Things a "driving …" phrase names (no leadership claim). */
+const DRIVING_NOUN = /^\s+(?:licen[cs]e|school|test|range|simulator|cycle)\b/;
+/** "LED", "LEDs" as written, or "led" before a lighting word: the light, not the verb. */
+const LED_NOUN = /^\s*(?:-\s*based|strips?|lights?|lighting|matri(?:x|ces)|displays?|bulbs?|panels?|screens?|drivers?|indicators?|arrays?|cubes?|lamps?|tvs?)\b/i;
+
+/** True when this match is a noun, not the verb (see NOUN_BEFORE, BEFORE_PLURAL_NOUN, DRIVING_NOUN, LED_NOUN). */
+function nounUse(text: string, lower: string, word: string, index: number): boolean {
+  const after = lower.slice(index + word.length, index + word.length + 25);
+  if (word === "led" || word === "leds") return /^LEDs?$/.test(text.slice(index, index + word.length)) || LED_NOUN.test(after);
+  if (word === "driving") return DRIVING_NOUN.test(after);
+  const stem = word.replace(/s$/, "");
+  if (stem !== "drive" && stem !== "lead") return false;
+  // The word just before, in the same sentence ("portal. Drives adoption" has none: a verb).
+  const prev = /([a-z0-9][a-z0-9-]*)\s+$/.exec(lower.slice(Math.max(0, index - 40), index))?.[1];
+  if (!prev) return false;
+  if (NOUN_BEFORE[stem]!.has(prev)) return true;
+  // A plural after a determiner, a number or an -ing verb is the object, not the verb: "tracking drives", "two leads".
+  return word.endsWith("s") && (BEFORE_PLURAL_NOUN.has(prev) || /^\d+$/.test(prev) || /[a-z]{3,}ing$/.test(prev));
+}
+
+/**
+ * Inflation verbs in `text` (lowercased matches): managing a technical thing
+ * and the nouns spelled like the verbs ("placement drives", "LED strip",
+ * "driving licence") excepted.
+ */
 export function inflationVerbs(text: string): string[] {
   const lower = text.toLowerCase();
   const found = [...lower.matchAll(INFLATION)].filter((m) => {
+    if (nounUse(text, lower, m[0], m.index)) return false;
     if (!/^manag(?:ed|es?|ing)$/.test(m[0])) return true;
     const around = lower.slice(Math.max(0, m.index - 25), m.index + m[0].length + 30);
     return !MANAGED_THING.test(around);
