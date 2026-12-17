@@ -10,7 +10,7 @@ import { FIRST_STEP_SPEC } from "./first-step/first-step-spec";
 import { GRADUATE_SPEC } from "./graduate/graduate-spec";
 import { INTERN_READY_SPEC } from "./intern-ready/intern-ready-spec";
 import { PROFESSIONAL_SPEC } from "./professional/professional-spec";
-import type { Resume, TemplateId } from "@jobtechuko/shared";
+import { withoutOriginalLayout, type Resume, type TemplateId } from "@jobtechuko/shared";
 import { CLASSIC_SPEC } from "./classic/classic-spec";
 import { COMPACT_SPEC } from "./compact/compact-spec";
 import { MODERN_SPEC } from "./modern/modern-spec";
@@ -79,5 +79,17 @@ export function getTemplateSpec(templateId: TemplateId | string | undefined): Te
  * out (preview, PDF, pagination), never the bare template spec.
  */
 export function getResumeSpec(resume: Resume, templateId?: TemplateId): TemplateSpec {
-  return resolveSpec(getTemplateSpec(templateId ?? resume.meta.templateId), resume.meta.style);
+  // Another template shown in place of this one (a thumbnail) never takes "Your original layout".
+  const style = templateId && templateId !== resume.meta.templateId ? withoutOriginalLayout(resume.meta.style) : resume.meta.style;
+  return resolveSpec(getTemplateSpec(templateId ?? resume.meta.templateId), style);
+}
+
+/**
+ * The spec a resume's style settings start from: its template, or with "Your
+ * original layout" chosen, First Step with the detected options. The Style
+ * panel shows these as the defaults; "Reset to template defaults" returns here.
+ */
+export function getDefaultSpec(resume: Resume): TemplateSpec {
+  const { originalLayout, useOriginalLayout } = resume.meta.style ?? {};
+  return resolveSpec(getTemplateSpec(resume.meta.templateId), originalLayout && useOriginalLayout ? { originalLayout, useOriginalLayout } : undefined);
 }

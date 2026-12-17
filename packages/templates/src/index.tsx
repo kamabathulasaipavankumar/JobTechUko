@@ -14,7 +14,7 @@ import {
 import { fitCandidates, fitToOnePage, type FitResult } from "./fit";
 import type { TemplatePaper, TemplateSpec } from "./spec";
 import { ACCENT_COLORS, HARD_TO_READ_PT, LAYOUT_VERSION, LAYOUT_VERSION_WITH_OPTIONS, MIN_BODY_PT, PT_PER_INCH, bodySizePt, layoutVersionOf, resolveSpec, usesLayoutOptions } from "./style";
-import { TEMPLATES, getResumeSpec, getTemplateSpec } from "./templates";
+import { TEMPLATES, getDefaultSpec, getResumeSpec, getTemplateSpec } from "./templates";
 
 /**
  * HTML entry (client- and server-safe). The PDF renderer lives in
@@ -42,6 +42,7 @@ export {
   fontLoadDescriptors,
   formatPageBreaks,
   getResumeFont,
+  getDefaultSpec,
   getResumeSpec,
   getTemplateSpec,
   measureBlocks,

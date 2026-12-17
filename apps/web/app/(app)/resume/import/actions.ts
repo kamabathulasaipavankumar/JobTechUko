@@ -1,6 +1,6 @@
 "use server";
 
-import { selectTemplate, ResumeSchema, ResumeTitleSchema, TemplateIdSchema } from "@jobtechuko/shared";
+import { chooseTemplate, ResumeSchema, ResumeTitleSchema, TemplateChoiceSchema } from "@jobtechuko/shared";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectReview, saveReviewed } from "@/lib/ai/ledger";
@@ -11,7 +11,8 @@ import { createClient } from "@/lib/supabase/server";
 const CreateImportedSchema = z.object({
   usageId: z.uuid().optional(),
   title: ResumeTitleSchema,
-  templateId: TemplateIdSchema,
+  /** A template, or "original" for the layout detected from the PDF. */
+  template: TemplateChoiceSchema,
   data: ResumeSchema,
 });
 
@@ -30,8 +31,8 @@ export async function createImportedResume(input: unknown): Promise<CreateImport
     await rejectReview(user.id, "import", input);
     return { ok: false, error: "Some details still need fixing. Check the highlighted fields." };
   }
-  const { title, templateId, data } = parsed.data;
-  const resume = { ...data, meta: selectTemplate(data.meta, templateId) };
+  const { title, template, data } = parsed.data;
+  const resume = { ...data, meta: chooseTemplate(data.meta, template) };
 
   const supabase = await createClient();
   const { data: row, error } = await saveReviewed(user.id, "import", parsed.data.usageId, () =>

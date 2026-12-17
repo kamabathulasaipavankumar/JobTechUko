@@ -149,6 +149,9 @@ const OriginalOptions = ResumeLayoutSchema.omit({ v: true, projectOrg: true }).e
   dateFormat: DateFormatSchema.optional(),
   accent: AccentIdSchema.optional(),
 });
+/** Every property the layout detector reports on (each has evidence, set or not). */
+export const ORIGINAL_LAYOUT_KEYS = OriginalOptions.keyof().options;
+export type OriginalLayoutOptions = z.output<typeof OriginalOptions>;
 const confidence = z.number().min(0).max(1);
 export const ORIGINAL_LAYOUT_THRESHOLD = 0.75;
 export const OriginalLayoutSchema = z.object({
@@ -167,6 +170,12 @@ export type OriginalLayout = z.output<typeof OriginalLayoutSchema>;
 
 export const ResumeStyleSchema = z.object({
   originalLayout: OriginalLayoutSchema.optional(),
+  /**
+   * "Your original layout" is the chosen template: the profile's detected
+   * options apply on top of First Step (`effectiveStyle`). Without a profile it
+   * does nothing. Switching template clears it; the profile itself stays.
+   */
+  useOriginalLayout: z.boolean().optional(),
   font: ResumeFontIdSchema.optional(),
   bodySize: percent(STYLE_LIMITS.bodySize),
   headingSize: percent(STYLE_LIMITS.headingSize),

@@ -1,10 +1,19 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
-import { TEMPLATE_IDS } from "@jobtechuko/shared";
+import { ORIGINAL_LAYOUT_SAMPLE, ResumeSchema, TEMPLATE_IDS, sampleResume } from "@jobtechuko/shared";
 import { getTemplateSpec } from "@jobtechuko/templates";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TemplatePicker } from "./template-picker";
+
+// happy-dom has no document.fonts; the font itself isn't under test here.
+const fonts = vi.hoisted(() => [] as string[]);
+vi.mock("@/components/resume/resume-font", () => ({
+  useResumeFont: (id: string) => {
+    fonts.push(id);
+    return { ready: true };
+  },
+}));
 
 afterEach(cleanup);
 
@@ -36,4 +45,34 @@ it("keeps all fifteen WebP thumbnails under 500 KB combined", () => {
     total += image.length;
   }
   expect(total).toBeLessThan(500_000);
+});
+
+const imported = (() => {
+  const base = ResumeSchema.parse(sampleResume);
+  return { ...base, meta: { ...base.meta, templateId: "first-step" as const, style: { originalLayout: ORIGINAL_LAYOUT_SAMPLE } } };
+})();
+
+it('shows "Your original layout" first, in "From your PDF", with a live thumbnail of the resume', () => {
+  const change = vi.fn();
+  render(<TemplatePicker value="original" onChange={change} resume={imported} />);
+  const groups = screen.getAllByRole("group").filter((el) => el.getAttribute("role") === "group");
+  expect(groups[0]!.getAttribute("aria-label")).toBe("From your PDF");
+  const original = within(groups[0]!).getByRole("radio", { name: "Your original layout" }) as HTMLInputElement;
+  expect(original.checked).toBe(true);
+  expect(screen.getAllByRole("radio")).toHaveLength(16);
+  // The thumbnail is the student's own resume, in the detected font, hidden from assistive tech.
+  const thumb = original.closest("label")!.querySelector("article");
+  expect(thumb?.textContent).toContain(imported.personal.fullName);
+  expect(thumb?.getAttribute("data-font")).toBe("tinos");
+  expect(thumb?.closest("[aria-hidden]")).not.toBeNull();
+  expect(fonts).toContain("tinos");
+
+  fireEvent.click(screen.getByRole("radio", { name: "Classic" }));
+  expect(change).toHaveBeenCalledWith("classic");
+});
+
+it("offers no original layout without a detected profile", () => {
+  render(<TemplatePicker value="first-step" onChange={vi.fn()} resume={ResumeSchema.parse(sampleResume)} />);
+  expect(screen.queryByRole("group", { name: "From your PDF" })).toBeNull();
+  expect(screen.queryByRole("radio", { name: "Your original layout" })).toBeNull();
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Resume, ResumeLayout, ResumeStyle, TemplateId } from "@jobtechuko/shared";
+import { templateChoice, type Resume, type ResumeLayout, type ResumeStyle, type TemplateChoice } from "@jobtechuko/shared";
 import { CheckIcon, LayoutTemplateIcon, PaletteIcon } from "lucide-react";
 import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,7 @@ export function DesignPanel({
   onTabChange: (tab: DesignTab) => void;
   resume: Resume;
   pageCount: number;
-  onTemplateChange: (templateId: TemplateId) => void;
+  onTemplateChange: (choice: TemplateChoice) => void;
   onStyleChange: (field: StyleField, value: ResumeStyle[StyleField]) => void;
   onLayoutChange: <K extends LayoutField>(key: K, value: ResumeLayout[K]) => void;
   onStyleReset: () => void;
@@ -86,7 +86,7 @@ export function DesignPanel({
           </TabsTab>
         </TabsList>
         <TabsPanel value="templates" className="-mx-1 min-h-0 overflow-y-auto overscroll-contain px-1 py-1">
-          <TemplatePicker value={resume.meta.templateId} onChange={onTemplateChange} />
+          <TemplatePicker value={templateChoice(resume.meta)} onChange={onTemplateChange} resume={resume} />
           <section aria-labelledby="design-page-heading" className="flex flex-col gap-1 border-t pt-4">
             <h3 id="design-page-heading" className="font-heading text-sm font-semibold">
               Page
