@@ -418,3 +418,20 @@ describe("a draft", () => {
     expect(screen.getByRole("link", { name: /Open in Gmail/ })).toBeTruthy(); // still sendable
   });
 });
+
+it("sends an explicit clear and never restores a saved blank recipient", async () => {
+  const prefill = "careers@example.test";
+  const draft = draftOf({ to: null });
+  fetchMock.mockResolvedValueOnce(json({ ok: true, draft }));
+  renderCard(context({ prefill }));
+  expect(field("To").value).toBe(prefill);
+  fireEvent.change(field("To"), { target: { value: "" } });
+  await click(button("Free template"));
+  expect(sentBody().to).toBe("");
+  cleanup();
+  renderCard(context({ prefill, draft }));
+  expect(field("To").value).toBe("");
+  for (const link of screen.getAllByRole("link")) expect(decodeURIComponent(link.getAttribute("href")!)).not.toContain(prefill);
+  await click(button("Copy All"));
+  expect(writeText.mock.calls[0]![0]).not.toContain(prefill);
+});

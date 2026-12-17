@@ -73,7 +73,7 @@ export function ApplicationDrafts({
   const ids = useId();
   const router = useRouter();
   const [draft, setDraft] = useState<ApplicationEmail | null>(email.draft);
-  const [to, setTo] = useState(email.draft?.to ?? email.prefill ?? "");
+  const [to, setTo] = useState(email.draft ? email.draft.to ?? "" : email.prefill ?? "");
   const [toError, setToError] = useState<string | null>(null);
   const [busy, setBusy] = useState<Mode | null>(null);
   const [progress, setProgress] = useState(false);

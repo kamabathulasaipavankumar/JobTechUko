@@ -82,7 +82,7 @@ describe("recipientChoice: what To starts with", () => {
   it("keeps the student's typed or chosen address when drafting again", () => {
     const choice = recipientChoice(JD_WITH_EMAIL, { company: COMPANY });
     expect(recipientForDraft(" Recruiter@Example.com ", choice)).toBe("recruiter@example.com");
-    expect(recipientForDraft("", choice)).toBe("careers@example-systems.example");
+    expect(recipientForDraft("", choice)).toBeNull();
     expect(recipientForDraft("not an email", choice)).toBe("careers@example-systems.example");
     expect(recipientForDraft(null, recipientChoice(JD_INJECTION, { company: COMPANY }))).toBeNull();
   });

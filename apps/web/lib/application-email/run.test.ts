@@ -63,10 +63,15 @@ beforeEach(() => {
 });
 
 describe("draftApplicationEmail", () => {
+  it("keeps the recipient empty after an explicit clear", async () => {
+    fake.respond({ data: { id: ID } });
+    expect(await draft("template", { to: "" })).toMatchObject({ ok: true, draft: { to: null } });
+  });
   it("[Use free template]: code only, no AI call, stored with reason 'chosen'", async () => {
     fake.respond({ data: { id: ID } });
-    const result = await draft("template");
+    const result = await draft("template", { to: "careers@example-systems.example" });
     expect(runAi).not.toHaveBeenCalled();
+    // The form sends its initial prefill explicitly.
     expect(result).toMatchObject({ ok: true, draft: { source: "template", templateReason: "chosen", to: "careers@example-systems.example" } });
     expect(stored()).toEqual((result as { draft: ApplicationEmail }).draft);
     const [write] = fake.queries;

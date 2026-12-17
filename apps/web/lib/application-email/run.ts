@@ -156,7 +156,7 @@ export async function draftApplicationEmail({
   signal?: AbortSignal;
   now?: () => Date;
 }): Promise<DraftResult> {
-  const common = { resume, job, to: request.to || null, includePhone: request.includePhone };
+  const common = { resume, job, to: request.to, includePhone: request.includePhone };
 
   const template = async (reason: TemplateReason): Promise<DraftResult> => {
     const at = now();
