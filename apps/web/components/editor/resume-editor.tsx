@@ -33,6 +33,7 @@ import { PlaceholderDownloadDialog } from "@/components/resume/placeholder-downl
 import { Button } from "@/components/ui/button";
 import { editorQuery } from "@/lib/editor-href";
 import { tailorHref } from "@/lib/tailor-href";
+import { focusApplicationDrafts, OPEN_DRAFTS_EVENT, type OpenDraftsDetail } from "@/lib/application-email/open-drafts";
 import type { TailoringContext } from "@/lib/tailoring/context";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
@@ -184,6 +185,19 @@ export function ResumeEditor({
     },
     [isMd, section],
   );
+
+  // "Next: draft an application email" (the tailored-save toast) while this copy is open:
+  // switch to Tailoring here and focus the card (navigating to the same page wouldn't reach us).
+  useEffect(() => {
+    const onOpenDrafts = (event: Event) => {
+      if ((event as CustomEvent<OpenDraftsDetail>).detail?.id !== id) return;
+      event.preventDefault();
+      flushSync(() => selectView("tailoring"));
+      focusApplicationDrafts();
+    };
+    window.addEventListener(OPEN_DRAFTS_EVENT, onOpenDrafts);
+    return () => window.removeEventListener(OPEN_DRAFTS_EVENT, onOpenDrafts);
+  }, [id, selectView]);
 
   // md+: only the workspace columns scroll, never the page (see globals.css).
   useEffect(() => {

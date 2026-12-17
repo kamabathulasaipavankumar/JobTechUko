@@ -85,13 +85,14 @@ describe("draftApplicationEmail", () => {
     expect(stored()).not.toHaveProperty("templateReason");
   });
 
-  it("asks the model for a subject only when the post gives no format or code", async () => {
+  it("the subject is code for an AI draft too: the default, or the post's job code", async () => {
     fake.respond({ data: { id: ID } });
-    await draft("ai");
-    expect((runAi.mock.calls[0]![1] as { wantSubject: boolean }).wantSubject).toBe(true);
+    const first = await draft("ai");
+    expect(runAi.mock.calls[0]![1]).not.toHaveProperty("wantSubject");
+    expect(first).toMatchObject({ ok: true, draft: { subject: expect.stringMatching(/^Application for Backend Developer – /) } });
     fake.respond({ data: { id: ID } });
-    await draft("ai", { description: `${JD_WITH_EMAIL}\nJob Code: REQ-2041` });
-    expect((runAi.mock.calls[1]![1] as { wantSubject: boolean }).wantSubject).toBe(false);
+    const coded = await draft("ai", { description: `${JD_WITH_EMAIL}\nJob Code: REQ-2041` });
+    expect(coded).toMatchObject({ ok: true, draft: { subject: expect.stringMatching(/ – REQ-2041$/) } });
   });
 
   it("keeps the recipient the student typed, and their phone choice", async () => {

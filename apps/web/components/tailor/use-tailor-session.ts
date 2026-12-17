@@ -20,7 +20,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { createTailoredResume } from "@/app/(app)/resume/[id]/tailor/actions";
-import { applicationDraftsHref } from "@/lib/editor-href";
+import { showTailoredSaved } from "./tailored-saved-toast";
 import { clearSession, emptySession, parseSession, readSessionRaw, sessionKey, writeSession, type TailorSession } from "./tailor-session";
 import { useTailorRequest } from "./use-tailor-request";
 
@@ -237,10 +237,7 @@ export function useTailorSession({
     savedRef.current = true;
     clearSession(key);
     const copyId = result.id;
-    toast.success("Tailored resume saved. Your base resume is unchanged.", {
-      duration: 15_000,
-      action: { label: "Next: draft an application email", onClick: () => router.push(applicationDraftsHref(copyId)) },
-    });
+    showTailoredSaved(copyId, (href) => router.push(href));
     router.push(`/resume/${copyId}`);
   }, [built, flushAndWait, key, match, ownProposals, resumeId, router, session.userSkills, withUser.applied]);
 

@@ -36,12 +36,17 @@ describe("subject built in code", () => {
     );
   });
 
-  it("uses role, code and name for a job code alone, and nothing without either", () => {
+  it("a job code alone gives the default plus the code; nothing without either", () => {
     expect(subjectFromJobPost({ format: null, jobCode: "REQ-2041" }, { name: NAME, role: "Backend Developer" })).toBe(
-      "Application for Backend Developer - REQ-2041 - Ananya Iyer",
+      "Application for Backend Developer – Ananya Iyer – REQ-2041",
     );
     expect(subjectFromJobPost({ format: null, jobCode: null }, { name: NAME, role: "Backend Developer" })).toBeNull();
-    expect(defaultSubject({ name: NAME, role: null })).toBe("Application for the open role - Ananya Iyer");
+  });
+
+  it("the default: Application for <Role> – <Full name> (each part cleaned; the en dash kept between them)", () => {
+    expect(defaultSubject({ name: NAME, role: "Backend Developer" })).toBe("Application for Backend Developer – Ananya Iyer");
+    expect(defaultSubject({ name: NAME, role: null })).toBe("Application for the open role – Ananya Iyer");
+    expect(defaultSubject({ name: NAME, role: "UI\nEngineer" })).toBe("Application for UI Engineer – Ananya Iyer");
   });
 
   it("keeps one safe line: no line breaks, addresses or links, capped", () => {

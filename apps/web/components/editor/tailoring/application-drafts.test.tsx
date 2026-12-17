@@ -111,7 +111,7 @@ describe("no draft yet", () => {
     expect(field("To").value).toBe(""); // two addresses: never prefilled
     expect(button("Free template").getAttribute("aria-describedby")).toBeTruthy();
     expect(screen.getByText("Free, unlimited. No allowance used.")).toBeTruthy();
-    expect(screen.getByText("Uses 1 of your application drafts (4 left this month).")).toBeTruthy();
+    expect(screen.getByText("Uses 1 of your AI drafts (4 left this month).")).toBeTruthy();
     // Outline only: "Tailor to job" stays the only primary button.
     for (const name of ["Free template", "Draft with AI"]) expect(button(name).className).not.toMatch(/\bbg-primary\b/);
   });
@@ -125,10 +125,10 @@ describe("no draft yet", () => {
     expect(field("To").value).toBe("hr@example-systems.example");
   });
 
-  it("with no application drafts left, Draft with AI is off and says when they reset; the template stays", () => {
+  it("with no AI drafts left, Draft with AI is off and says when they reset; the template stays", () => {
     renderCard(context({ usage: { used: 5, limit: 5, credits: 0, nextReset: "2027-01-01" } }));
     expect((button("Draft with AI") as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/application drafts are used up\. They reset on/)).toBeTruthy();
+    expect(screen.getByText(/AI drafts are used up\. They reset on/)).toBeTruthy();
     expect((button("Free template") as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -137,6 +137,19 @@ describe("no draft yet", () => {
     expect((button("Free template") as HTMLButtonElement).disabled).toBe(true);
     expect((button("Draft with AI") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(M.JOB_GONE)).toBeTruthy();
+  });
+
+  it("own address in To before drafting: the note shows and Free template still works", async () => {
+    fetchMock.mockResolvedValueOnce(json({ ok: true, draft: draftOf({ to: doc.personal.email, source: "template", templateReason: "chosen" }) }));
+    renderCard();
+    expect(field("To").getAttribute("autocomplete")).toBe("off");
+    fireEvent.change(field("To"), { target: { value: ` ${doc.personal.email} ` } });
+    expect(screen.getByText(M.OWN_ADDRESS)).toBeTruthy();
+    fireEvent.change(field("To"), { target: { value: "careers@example-systems.example" } });
+    expect(screen.queryByText(M.OWN_ADDRESS)).toBeNull();
+    fireEvent.change(field("To"), { target: { value: doc.personal.email } });
+    await click(button("Free template"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("refuses an unfinished address in To before sending anything", async () => {
@@ -201,12 +214,29 @@ describe("drafting", () => {
       fetchMock.mockResolvedValue(json({ ok: true, draft: draftOf({ source: "template", templateReason: reason }) }));
       renderCard();
       await click(button("Draft with AI"));
-      const note = await screen.findByText(/AI wasn't used/);
-      const text = note.closest("[role=note]")!.textContent!;
+      const note = await waitFor(() => document.querySelector(`[data-email-fallback=${reason}]`)!);
+      const text = note.textContent!;
+      expect(text).toContain("AI wasn't used.");
       expect(text).toContain(M.FALLBACK[reason]);
       expect(text).toContain("No allowance was used.");
+      const label = document.querySelector("[data-email-source]")!;
+      expect(label.textContent).toBe(`${M.SOURCE_LABEL.template} AI wasn't used: ${M.FALLBACK_SHORT[reason]}`);
+      if (reason === "filtered") {
+        expect(label.textContent).toContain("AI wasn't used: AI draft didn't pass our checks");
+        expect(text).toContain("The AI's draft said things your resume doesn't show"); // the full note still explains it
+      }
     },
   );
+
+  it.each([
+    ["ai", undefined, "Drafted with AI"],
+    ["template", "chosen", "Free template"],
+  ] as const)("labels a %s draft \"%s\" with no fallback reason", (source, templateReason, label) => {
+    renderCard(context({ draft: draftOf({ source, templateReason }) }));
+    const el = document.querySelector("[data-email-source]")!;
+    expect(el.textContent!.trim()).toBe(label);
+    expect(screen.queryByText(/AI wasn't used/)).toBeNull();
+  });
 
   function abortableFetch() {
     fetchMock.mockImplementation(
@@ -319,8 +349,10 @@ describe("a draft", () => {
     expect(writeText).toHaveBeenLastCalledWith(composed.subject);
     await click(button("Copy Body"));
     expect(writeText).toHaveBeenLastCalledWith(composed.body);
+    expect(composed.body).toContain(`\n\n${signatureLines(doc, true).join("\n")}`); // the signature comes along
     await click(button("Copy All"));
     expect(writeText).toHaveBeenLastCalledWith(composed.all);
+    expect(composed.all.endsWith(signatureLines(doc, true).join("\n"))).toBe(true);
     expect(toast.success).toHaveBeenCalledTimes(3);
   });
 
@@ -371,5 +403,18 @@ describe("a draft", () => {
     renderCard(context({ draft: draftOf({ to: "hiring.example@gmail.com" }), feeWarning: "This job post asks for money." }));
     expect(screen.getByText(/This is a personal email address \(gmail\.com\)/)).toBeTruthy();
     expect(screen.getByText("This job post asks for money.")).toBeTruthy();
+    expect(screen.queryByText(M.OWN_ADDRESS)).toBeNull();
+  });
+
+  it("To is the student's own address (any case): a gentle note instead of the personal-mailbox warning; nothing blocked", async () => {
+    const own = doc.personal.email.toUpperCase();
+    renderCard(context({ draft: draftOf({ to: own }) }));
+    const note = screen.getByText(M.OWN_ADDRESS).closest("[role=note]")!;
+    expect(note).toBeTruthy();
+    expect(field("To").getAttribute("aria-describedby")).toContain(note.id);
+    expect(field("To").getAttribute("aria-invalid")).not.toBe("true");
+    expect(field("To").getAttribute("autocomplete")).toBe("off");
+    expect(screen.queryByText(/This is a personal email address/)).toBeNull();
+    expect(screen.getByRole("link", { name: /Open in Gmail/ })).toBeTruthy(); // still sendable
   });
 });

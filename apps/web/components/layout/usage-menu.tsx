@@ -29,7 +29,7 @@ export function aiUsesLeft(usage: UsageSummary): { left: number; total: number; 
 /**
  * Header usage pill ("AI uses: 63% left (5/8)": analyses + imports this
  * month), opening the full breakdown: what's left of the plan's AI allowance
- * this month (tailorings, analyses, cover letters, imports) and today (chat).
+ * this month (tailorings, analyses, AI drafts, imports) and today (chat).
  * Numbers come from get_my_usage(); this component only renders them.
  */
 export function UsageMenu({ usage }: { usage: UsageSummary | null }) {

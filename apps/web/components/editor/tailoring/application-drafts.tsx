@@ -20,8 +20,9 @@ import {
 } from "@/components/ui/app-dialog";
 import { Input } from "@/components/ui/input";
 import type { EmailContext } from "@/lib/application-email/context";
+import { focusApplicationDrafts } from "@/lib/application-email/open-drafts";
 import { APPLICATION_DRAFTS_ID } from "@/lib/editor-href";
-import { EmailDraftEditor, RecipientChoices } from "./email-draft-editor";
+import { EmailDraftEditor, isOwnAddress, OwnAddressNote, RecipientChoices } from "./email-draft-editor";
 import {
   aiCost,
   BAD_TO,
@@ -89,9 +90,7 @@ export function ApplicationDrafts({
 
   // Arriving from "Next: draft an application email": bring the card into view.
   useEffect(() => {
-    if (window.location.hash !== `#${APPLICATION_DRAFTS_ID}`) return;
-    heading.current?.scrollIntoView({ block: "start" });
-    heading.current?.focus({ preventScroll: true });
+    if (window.location.hash === `#${APPLICATION_DRAFTS_ID}`) focusApplicationDrafts();
   }, []);
 
   const cost = aiCost(email.usage);
@@ -214,7 +213,7 @@ export function ApplicationDrafts({
                 value={to}
                 placeholder="hr@company.com"
                 aria-invalid={Boolean(toError)}
-                aria-describedby={`${ids}-to-hint${toError ? ` ${ids}-to-error` : ""}`}
+                aria-describedby={[`${ids}-to-hint`, toError && `${ids}-to-error`, isOwnAddress(to, doc) && `${ids}-to-own`].filter(Boolean).join(" ")}
                 onChange={(e) => {
                   setTo(e.target.value);
                   setToError(null);
@@ -233,6 +232,7 @@ export function ApplicationDrafts({
                   {toError}
                 </p>
               ) : null}
+              {isOwnAddress(to, doc) ? <OwnAddressNote id={`${ids}-to-own`} /> : null}
             </div>
           ) : null}
           {email.feeWarning && email.jobAvailable ? (

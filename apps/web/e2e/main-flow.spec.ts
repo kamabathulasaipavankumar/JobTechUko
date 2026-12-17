@@ -82,7 +82,7 @@ test.describe("signed-in main flow", () => {
       // The e2e account is on the internal test plan (high limits), so check the format, not Free's numbers.
       const popover = page.getByRole("dialog", { name: / plan$/ });
       await expect(popover).toBeVisible();
-      for (const label of ["Tailorings", "AI analyses", "Cover letters", "Imports"]) {
+      for (const label of ["Tailorings", "AI analyses", "AI drafts", "Imports"]) {
         await expect(popover.getByText(label, { exact: true })).toBeVisible();
       }
       await expect(popover.getByText(/^\d+\/\d+ this month/).first()).toBeVisible();
