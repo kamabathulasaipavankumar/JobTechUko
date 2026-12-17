@@ -9,7 +9,7 @@ import type { TailoringContext } from "@/lib/tailoring/context";
  * toast did nothing when clicked on the new copy's Edit view: it pushed the
  * same page with ?view=tailoring, which never reaches the editor (its view is
  * client state). Now the real toast's action asks the open editor, which
- * switches to Tailoring and focuses the Application drafts heading.
+ * switches to Tailoring and focuses the Application email heading.
  */
 
 const router = { push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), prefetch: vi.fn() };
@@ -82,7 +82,7 @@ afterEach(() => {
 });
 
 describe("Next: draft an application email (the tailored-save toast)", () => {
-  it("from the copy's Edit view: shows Tailoring and focuses the Application drafts heading, without navigating", async () => {
+  it("from the copy's Edit view: shows Tailoring and focuses the Application email heading, without navigating", async () => {
     render(
       <>
         <Toaster />
@@ -101,7 +101,7 @@ describe("Next: draft an application email (the tailored-save toast)", () => {
     await waitFor(() => expect(tailoringPanel.hidden).toBe(false));
     // The rail (md+) and the bottom tabs (phones) both say Tailoring.
     for (const tab of screen.getAllByRole("tab", { name: "Tailoring" })) expect(tab.getAttribute("aria-selected")).toBe("true");
-    const heading = screen.getByRole("heading", { level: 2, name: "Application drafts" });
+    const heading = screen.getByRole("heading", { level: 2, name: "Application email" });
     expect(document.activeElement).toBe(heading);
     expect(new URLSearchParams(window.location.search).get("view")).toBe("tailoring");
     expect(router.push).not.toHaveBeenCalled();

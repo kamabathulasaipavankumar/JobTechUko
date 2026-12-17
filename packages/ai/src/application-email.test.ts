@@ -1,4 +1,6 @@
-import { JD_INJECTION, ResumeSchema, filterEmailLines, sampleResume, type JobExtraction } from "@jobtechuko/shared";
+import { resumeAnalysisTask } from "./prompts/resume-analysis";
+import { resumeTailoringTask } from "./prompts/resume-tailoring";
+import { JD_INJECTION, scoreResume, ResumeSchema, filterEmailLines, sampleResume, type JobExtraction } from "@jobtechuko/shared";
 import { describe, expect, it } from "vitest";
 import { parseAiConfig } from "./config";
 import { AiError, QuotaError } from "./errors";
@@ -217,4 +219,11 @@ describe("experienced candidates (the same guidance as the free template)", () =
     expect(out.lines[0]).toMatch(/^I am a Front-End Developer with 2\.5\+ years of experience, and I would like to apply for/);
     expect(filterEmailLines(experienced, out.lines, extraction).dropped).toEqual([]);
   });
+});
+
+it("keeps the separate email column out of ATS and both AI inputs", () => {
+  const row = { ...resume, application_email: { body: "SyntheticEmailOnlyMarker" } };
+  expect(scoreResume(row)).toEqual(scoreResume(resume));
+  expect(resumeAnalysisTask.prompt({ resume: row })).toEqual(resumeAnalysisTask.prompt({ resume }));
+  expect(resumeTailoringTask.prompt({ resume: row, extraction })).toEqual(resumeTailoringTask.prompt({ resume, extraction }));
 });

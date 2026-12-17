@@ -1,6 +1,6 @@
 # Application email: implementation plan
 
-Status: **approved with changes (17 Dec 2026)**. Phase 1 in progress on `feat-application-email`.
+**Phases 1–4 implemented.** Authenticated workflow and screenshot checks are in CI. Hosted results and real email-app handoff remain to be verified.
 
 A student drafts the email that goes with a job application, from a **tailored copy** and its job. JobTechUko never sends email: the student sends it from their own account (Gmail, their mail app, or by copying) and attaches the tailored PDF themselves.
 
@@ -8,8 +8,8 @@ A student drafts the email that goes with a job application, from a **tailored c
 
 1. **Tailored copies only.** A base resume shows "Next: draft an application email" after "Save as new resume".
 2. **Its own column**, `resumes.application_email`, not inside `resumes.tailoring`.
-3. **Usage label "Application drafts"**, with the helper text: "AI application emails and future cover letters share this monthly allowance. Free templates are unlimited." (the `cover_letter` quota; 2.7's cover letters will spend it too).
-4. **Subject:** built in code when the job post gives a format or a job code; otherwise the model proposes one and it is filtered.
+3. **AI drafts** share the `cover_letter` allowance with future cover letters.
+4. **Subject** is built in code using the job's format, role and reference where available.
 5. **Two buttons from the start:** [Use free template] (no credit, unlimited) and [Draft with AI] ("Uses 1 · N left"). The template is also used automatically when AI is off, the quota is used up, or the filter leaves too little.
 
 ## Rules
@@ -54,39 +54,26 @@ One migration, then **stop**: the user sees the full SQL, a diff of `reserve_usa
 ## Server (Phase 3)
 
 - **AI task** `application-email` (feature `cover_letter`):
-  - The job post goes in through `untrusted()` with its addresses hidden. The output is body sentences plus an optional subject, with no enums.
+  - The model receives the slim resume, selected job facts and candidate context. It returns body sentences only.
   - The fake answer waits 1.5 s (fake only).
 - **`POST /api/resume/[id]/application-email`**:
   - Checks: same-origin, signed in, the owner's tailored copy that has a job.
   - `mode: "ai" | "template"`, plus the student's current `to` and `includePhone`.
   - `runAi(…, { resource: id, signal, postProcess: filter })`. If the filter leaves too little, the call is refunded and the template is returned.
   - Answers **409** for `in_progress`: "An email for this resume is already being drafted. Wait for it to finish, then try again."
-  - Stores the draft; logs codes only.
+  - Generation compares `previousCreatedAt` with the saved draft before reserving. The final update checks the job, owner and both draft timestamps or requires an empty column. A lost write returns 409 `replaced` and refunds the AI reservation as `save_failed`. Daily limits still apply.
+  - Logs contain codes only.
 - **`saveApplicationEmail`** writes only if the stored `createdAt` matches the one being edited (otherwise: "This draft was replaced"). **`deleteApplicationEmail`** clears the column; the resume and the job are unchanged.
 
-## UI (Phase 4): the copy's Tailoring view, an inline card
+## UI (Phase 4)
 
-- **A · No draft:**
-  - To: prefilled, choices, or empty
-  - scam notes
-  - [Use free template] (outline, "Free, unlimited")
-  - [Draft with AI] (outline, "Uses 1 · N left")
-- **B · Drafting:** the shared progress AppDialog (like Check my match), with Cancel.
-- **C · Draft:**
-  - a template note when the template was used
-  - "Your resume changed since this draft" when the copy's `updated_at` is after the draft's `createdAt`
-  - To, Subject and Body, autosaved with "Saving… / Saved / Couldn't save — Retry"
-  - the read-only signature, with ☑ Include my phone number
-  - scam notes
-  - **Send it yourself:**
-    1. [Download tailored PDF]
-    2. [Open in Gmail] [Open in mail app]: disabled when too long
-    3. [Copy Subject] [Copy Body] [Copy All], each showing "Copied"
-    4. "Attach the PDF from step 1. JobTechUko never sends email for you."
-  - [Draft again]: an AppDialog asks "Replace your edited draft?" when it was edited
-  - [Delete draft]: an AppDialog asks first
-- **D · Job deleted:** the draft still works; drafting again is disabled, with the reason.
-- **General:** 44 px targets; works at 375 px; "Tailor to job" stays the only primary button; the label changes to "Application drafts".
+- The save toast opens the collapsible **Application email** card and focuses its heading.
+- The optional recipient starts with a safe suggestion. Clearing it leaves it blank through edits, regeneration and reload. Multiple candidates appear as choices.
+- **Use free template** is unlimited. **Draft with AI** shows the cost and balance.
+- Review To, Subject, Message and the generated signature. Phone inclusion defaults on when available. The save status and Retry appear beside the draft source.
+- **Ready to apply?** Download the tailored PDF, then open Gmail or another mail app, or copy the email. The student attaches the PDF and sends it.
+- **More email actions** includes both regeneration methods, copying and deletion. Replacement always asks first. Invalid fields or failed saves stop regeneration before any request.
+- **BA-12** When the job is deleted, the existing draft remains editable and exportable. Both generation options are disabled and the card explains why. Deleting the draft clears only the email column.
 
 ## Tests and eval (Phase 5)
 
@@ -147,25 +134,22 @@ One migration, then **stop**: the user sees the full SQL, a diff of `reserve_usa
   - shared `draft.test.ts`: the final recipient for the injection post is empty, never the attacker's address
   - ai `application-email.test.ts`: the prompt holds no contact details, no job post and no duties; two concurrent calls make one charge and one `in_progress`; Cancel during the fake wait
   - web `run.test.ts`, `route.test.ts`, `email-actions.test.ts`, and a messages test
-- **Next (Phase 4):** the UI. The page loader needs the job post's `recipientChoice` candidates and `feeMentions` for the To field and the scam notes; detection stays on the server.
 
 ## Phase 4 notes (branch `feat-application-email-ui`)
 
 - **Server:** the copy's Tailoring context carries `email` (`lib/application-email/context.ts`, `emailContext`): the stored draft, the copy's `updated_at`, the addresses found in the job post and the safe prefill, the company, the fee warning and this month's `cover_letter` usage. The job post never goes to the browser. A copy whose job was deleted reads as a base, so its saved draft is shown under it, with drafting turned off. `readApplicationEmail` re-reads the draft after a Cancel.
 - **UI** (`components/editor/tailoring/`): `application-drafts.tsx` (the card, the request, Cancel and Draft again), `email-draft-editor.tsx` (the fields, autosave through `useAutosave` on the draft's `createdAt`, the signature and phone toggle, the notices, the send steps, Delete), `email-progress.tsx` (the AppDialog) and `email-messages.ts` (the wording).
 - **Changes from the plan (the user's Phase 4 brief):**
-  - The buttons are **Free template** and **Draft with AI**. The allowance is called **AI drafts** everywhere (the helper line "Free template: unlimited. Draft with AI: uses your monthly AI drafts.", the cost line "Uses 1 of your AI drafts (N left this month)", the usage menu, the onboarding tour). No mention of cover letters in the UI; the dashboard's "Cover letters" coming-soon tile is a separate feature.
   - The progress dialog shows one honest line, not steps, because the route answers once. It shows the Cancel note from the brief.
   - **Next: draft an application email** is the action on the "Tailored resume saved" toast (15 s), on its own row under the message. The toast outlives the base page, so the click usually lands on the new copy's Edit view: the action asks the open editor (`openApplicationDrafts`, a cancelable window event), which switches to Tailoring and focuses the card's heading. Elsewhere it opens `?view=tailoring#application-drafts`. Toasts start below the app header (`offset` 4.75rem). The card itself is always on the copy's Tailoring view.
   - Copy buttons show a toast, not a "Copied" label.
-  - Addresses found in the job post are one-tap buttons under To.
   - **To is the student's own address** (the resume's email, any case): a gentle note, "This is your own address — fine for a test. Change it to the company's or recruiter's email before you send.", instead of the personal-mailbox warning (never both). Nothing is blocked. The To inputs keep `autoComplete="off"`.
-  - **Links:** Open in Gmail / Open in mail app only when the encoded link is at most `SAFE_LINK_LENGTH` (1900) characters; otherwise both are disabled with "Too long to open directly, use Copy All." Copy Body and Copy All carry the signature (`composeEmail`).
+  - **Links:** Gmail / Mail app only when the encoded link is at most `SAFE_LINK_LENGTH` (1900) characters; otherwise both are disabled with "Too long to open directly, use Copy All." Copy Body and Copy All carry the signature (`composeEmail`).
 - **After local testing (an experienced candidate's AI draft opened with the degree and had "B.Tech, React" in the subject):**
   - **The subject is always made in code:** the post's own format, else "Application for <Role> – <Full name>" (+ " – <job code>" when the post has one). The model writes no subject (prompt v2); `checkSubject` is gone.
   - **Free template for experienced candidates** (any full-time, part-time or freelance entry; internships alone are a fresher): opens with the most recent role and the years only when the headline or summary states them ("2.5+ years of experience"; never worked out from dates), then the roles newest first (always the current or latest; an internship only if room remains), then at most 2 job-matched skills per sentence, each from a real bullet of that entry. No degree line. The fresher output is unchanged.
   - **Prompt v3** gets the same rules through a `<candidate>` block (`kind`, `yearsStated`, `rolesNewestFirst`).
-- **Tests:** `application-drafts.test.tsx` (happy-dom, 28 tests) covers:
+- **Tests:** `application-drafts.test.tsx` (happy-dom) covers:
   - empty state, cost, no allowance left, job deleted, a bad To
   - template, an unsaved resume, the AI progress dialog, 409, four fallback notices, Cancel both ways, Draft again asking first
   - fields, autosave Saved / Retry / newer draft with Reload, invalid fields, phone toggle, Copy ×3, send steps, a link too long, Delete, the stale notice, scam warnings

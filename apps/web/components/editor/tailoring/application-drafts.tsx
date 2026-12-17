@@ -260,7 +260,8 @@ export function ApplicationDrafts({
           feeWarning={email.feeWarning}
           candidates={email.candidates}
           onDownloadPdf={onDownloadPdf}
-          generation={{ disabled, cost, request, opener: aiButton }}
+          opener={aiButton}
+          generation={{ disabled, cost, request }}
           flushRef={flushDraft}
           onEdited={(fields) => {
             current.current = fields;

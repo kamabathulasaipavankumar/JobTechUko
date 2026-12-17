@@ -1,8 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
-import { TAILOR_JD, deleteAllResumes, expect, field, hasCredentials, login, openMode, seedTailorResume, skipTourIfShown, test } from "./fixtures";
+import { expectClientError, TAILOR_JD, deleteAllResumes, expect, field, hasCredentials, login, openMode, seedTailorResume, skipTourIfShown, test } from "./fixtures";
 
 /**
- * Review screenshots of a tailored copy's "Application drafts" card (Phase 4,
+ * Review screenshots of a tailored copy's "Application email" card (Phase 4,
  * fake provider): the empty state, a template draft, the AI progress dialog,
  * the 409 message, an "AI wasn't used" notice, and the phone view. Its own
  * Playwright project ("screens"), never part of the pass/fail run (the e2e
@@ -23,7 +23,7 @@ test.describe("application email screenshots", () => {
 
   /** The card at 1280 and 375 (a tall viewport: the Tailoring panel scrolls on its own from md). */
   async function shootCard(page: Page, card: Locator, name: string) {
-    for (const width of [1280, 375]) {
+    for (const width of [1280, 375, 1920]) {
       await page.setViewportSize({ width, height: 2600 });
       await page.waitForTimeout(400);
       await card.scrollIntoViewIfNeeded();
@@ -32,7 +32,7 @@ test.describe("application email screenshots", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
   }
 
-  test("Application drafts: empty, template, AI progress, 409, fallback, phone", async ({ page }) => {
+  test("Application email: empty, template, AI progress, 409, fallback, phone", async ({ page }) => {
     test.setTimeout(240_000);
     page.on("dialog", (dialog) => void (dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss()));
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -68,29 +68,52 @@ test.describe("application email screenshots", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     // Clicked on the new copy's Edit view: the editor switches to Tailoring and focuses the card.
     await next.click();
-    await expect(page.getByRole("heading", { level: 2, name: "Application drafts" })).toBeFocused();
+    await expect(page.getByRole("heading", { level: 2, name: "Application email" })).toBeFocused();
 
     const card = page.locator("#application-drafts");
-    await expect(card.getByRole("heading", { level: 2, name: "Application drafts" })).toBeVisible();
+    await expect(card.getByRole("heading", { level: 2, name: "Application email" })).toBeVisible();
     await shootCard(page, card, "1-empty");
 
-    await card.getByRole("button", { name: "Free template" }).click();
+    await card.getByRole("button", { name: "Use free template" }).click();
     await expect(card.getByLabel("Subject")).toBeVisible({ timeout: 30_000 });
     await shootCard(page, card, "2-template-draft");
 
+    const to = card.getByLabel("To (optional)");
+    const original = await to.inputValue();
+    await to.fill("recruiter@gmail.com");
+    await expect(card.getByRole("note").first()).toBeVisible();
+    await shootCard(page, card, "warning");
+    await to.fill(original);
+    await expect(card.locator('[data-email-save="saved"]')).toBeVisible();
+    for (const width of [375, 1280, 1920]) {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+      await card.getByRole("button", { name: "More email actions" }).click();
+      const replace = page.getByRole("menuitem", { name: /Regenerate with AI/ });
+      await expect(replace).toBeVisible();
+      await page.screenshot({ path: `${DIR}/email-menu-${width}.png` });
+      await replace.click();
+      await expect(page.getByRole("alertdialog")).toBeVisible();
+      await page.screenshot({ path: `${DIR}/email-replace-${width}.png` });
+      await page.getByRole("button", { name: "Keep my draft" }).click();
+      await expect(page.getByRole("alertdialog")).toBeHidden();
+    }
+
     // Phones: the whole page with the card in view (bottom tabs, dialogs within 85dvh).
     await page.setViewportSize({ width: 375, height: 812 });
-    await card.getByRole("heading", { name: "Application drafts" }).scrollIntoViewIfNeeded();
+    await card.getByRole("heading", { name: "Application email" }).scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${DIR}/email-6-mobile-375.png` });
-    await card.getByRole("button", { name: "Delete draft" }).click();
+    await card.getByRole("button", { name: "More email actions" }).click();
+    await page.getByRole("menuitem", { name: "Delete draft" }).click();
     await expect(page.getByRole("alertdialog")).toBeVisible();
     await page.screenshot({ path: `${DIR}/email-6-mobile-delete-dialog-375.png` });
     await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
     await page.setViewportSize({ width: 1280, height: 900 });
 
     // The real AI request (the fake provider waits 1.5 s): the progress dialog with Cancel and its note.
-    await card.getByRole("button", { name: "Draft with AI" }).click();
+    await card.getByRole("button", { name: "More email actions" }).click();
+    await page.getByRole("menuitem", { name: /Regenerate with AI/ }).click();
+    await page.getByRole("button", { name: "Replace it" }).click();
     const progress = page.getByRole("dialog", { name: "Drafting your email" });
     await expect(progress).toBeVisible();
     await page.screenshot({ path: `${DIR}/email-3-ai-progress-1280.png` });
@@ -99,11 +122,14 @@ test.describe("application email screenshots", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(progress).toBeHidden({ timeout: 30_000 });
 
+    expectClientError(409, `/api${new URL(page.url()).pathname}/application-email`);
     // Simulated: a draft already running for this copy (409).
     await page.route(ROUTE, (route) =>
       route.fulfill({ status: 409, json: { ok: false, error: "An email for this resume is already being drafted.", code: "in_progress" } }),
     );
-    await card.getByRole("button", { name: "Draft with AI" }).click();
+    await card.getByRole("button", { name: "More email actions" }).click();
+    await page.getByRole("menuitem", { name: /Regenerate with AI/ }).click();
+    await page.getByRole("button", { name: "Replace it" }).click();
     await expect(card.getByRole("alert")).toContainText("already being generated");
     await shootCard(page, card, "4-409");
     await page.unroute(ROUTE);
@@ -115,7 +141,9 @@ test.describe("application email screenshots", () => {
       const json = (await response.json()) as { ok: boolean; draft?: Record<string, unknown> };
       await route.fulfill({ response, json: json.ok ? { ...json, draft: { ...json.draft, templateReason: "quota" } } : json });
     });
-    await card.getByRole("button", { name: "Draft with AI" }).click();
+    await card.getByRole("button", { name: "More email actions" }).click();
+    await page.getByRole("menuitem", { name: /Regenerate with AI/ }).click();
+    await page.getByRole("button", { name: "Replace it" }).click();
     await expect(card.getByText("AI wasn't used.")).toBeVisible({ timeout: 30_000 });
     await shootCard(page, card, "5-fallback");
     await page.unroute(ROUTE);

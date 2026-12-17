@@ -66,6 +66,7 @@ function fieldErrors(fields: Fields): Partial<Record<FieldName, string>> {
  * draft's own column.
  */
 export function EmailDraftEditor({
+  opener,
   generation,
   resumeId,
   doc,
@@ -79,11 +80,11 @@ export function EmailDraftEditor({
   onEdited,
   onDeleted,
 }: {
+  opener: React.RefObject<HTMLButtonElement | null>;
   generation: {
     disabled: boolean;
     cost: { text: string; none: boolean };
     request: (mode: "ai" | "template") => void;
-    opener: React.RefObject<HTMLButtonElement | null>;
   };
   resumeId: string;
   doc: Resume;
@@ -224,7 +225,7 @@ export function EmailDraftEditor({
       </p>
 
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button ref={generation.opener} variant="ghost" size="icon" className="min-w-11" aria-label="More email actions" />}>
+          <DropdownMenuTrigger render={<Button ref={opener} variant="ghost" size="icon" className="min-w-11" aria-label="More email actions" />}>
             <EllipsisIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60 [&_[role=menuitem]]:min-h-11">
@@ -516,7 +517,7 @@ function Warning({ id, message }: { id?: string; message: string }) {
   return (
     <p id={id} role="note" className="flex items-start gap-2 rounded-xl bg-highlight p-3 text-sm text-highlight-foreground">
       <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <span className="max-h-64 break-words rounded-none border-0 shadow-none">{message}</span>
+      <span className="break-words">{message}</span>
     </p>
   );
 }
