@@ -107,6 +107,7 @@ One migration, then **stop**: the user sees the full SQL, a diff of `reserve_usa
 - On Android, Gmail links may open the app without the recipient and subject filled in; Copy All is the fallback.
 - A strict filter could fall back to the template too often; the eval reports the rate.
 - Address-detection and scam false positives: the hidden-address rules need both "at" and "dot", and the warnings only warn.
+- **Known item for the cover-letter feature (2.7):** sharing the `cover_letter` allowance is intended (Decision 3). The one-pending rule is per `(user_id, feature, resource_id)` (`ai_usage_one_pending_per_resource` and the `in_progress` check in `reserve_usage`), and the email passes the copy's id as `resource`. If cover letters pass the same copy's id, a cover letter being drafted refuses that copy's email as `in_progress` (409), and the other way round, for the few seconds the call runs. Before 2.7 ships, either accept that (one AI draft per copy at a time), pass no `resource` for cover letters, or give them a feature of their own that spends the same allowance. The Phase 2 migration stays as it is.
 
 ## Phase 1 notes (done)
 

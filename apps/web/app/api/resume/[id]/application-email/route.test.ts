@@ -43,6 +43,14 @@ describe("POST /api/resume/:id/application-email", () => {
     expect(args.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it("tells the client when AI wasn't used: a fallback draft comes back with its source and reason", async () => {
+    const fallback = { v: 1, source: "template", templateReason: "quota" };
+    draftApplicationEmail.mockResolvedValue({ ok: true, draft: fallback });
+    const response = await post({ mode: "ai" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, draft: fallback });
+  });
+
   it("answers 409 when a draft for this copy is already being made", async () => {
     draftApplicationEmail.mockResolvedValue({ ok: false, status: 409, error: "An email for this resume is already being drafted.", code: "in_progress" });
     const response = await post({ mode: "ai" });

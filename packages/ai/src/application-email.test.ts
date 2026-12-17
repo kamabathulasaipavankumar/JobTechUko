@@ -4,6 +4,7 @@ import { parseAiConfig } from "./config";
 import { AiError, QuotaError } from "./errors";
 import { runMeteredTask } from "./metered";
 import { applicationEmailTask, fakeApplicationEmail, type ApplicationEmailInput } from "./prompts/application-email";
+import { failingModel } from "./providers";
 import { InMemoryLedger } from "./testing";
 
 const resume = ResumeSchema.parse(sampleResume);
@@ -102,5 +103,73 @@ describe("one call at a time per copy (resource)", () => {
     expect(ledger.calls.at(-1)).toMatchObject({ op: "refund", errorCode: "cancelled" });
     // The copy is free again.
     await expect(run(ledger, COPY)).resolves.toBeDefined();
+  });
+
+  it("Cancel after the model has answered doesn't undo it: the draft is saved and the call is charged", async () => {
+    const ledger = new InMemoryLedger();
+    const controller = new AbortController();
+    const saved: unknown[] = [];
+    const result = await runMeteredTask({
+      config: fakeConfig,
+      ledger,
+      userId: "user-1",
+      task: applicationEmailTask,
+      input,
+      resource: COPY,
+      signal: controller.signal,
+      onProgress: (step) => {
+        if (step === "answered") controller.abort(); // the student pressed Cancel just after the answer arrived
+      },
+      persist: async (output) => {
+        saved.push(output.data);
+      },
+    });
+    expect(controller.signal.aborted).toBe(true);
+    expect(result.data.lines.length).toBeGreaterThan(0);
+    expect(saved).toHaveLength(1);
+    expect(ledger.count("complete")).toBe(1);
+    expect(ledger.count("refund")).toBe(0);
+  });
+});
+
+describe("what each fallback costs the student (the template is used after each)", () => {
+  const base = { ledger: undefined as unknown as InMemoryLedger, userId: "user-1", task: applicationEmailTask, input, resource: COPY };
+  const ops = (ledger: InMemoryLedger) => ledger.calls.map((c) => c.op);
+
+  it("filtered: too few sentences pass -> refunded with code 'filtered'", async () => {
+    const ledger = new InMemoryLedger();
+    const run = runMeteredTask({
+      ...base,
+      config: fakeConfig,
+      ledger,
+      postProcess: () => {
+        throw new AiError("filtered", "too few sentences");
+      },
+    });
+    await expect(run).rejects.toMatchObject({ code: "filtered" });
+    expect(ops(ledger)).toEqual(["reserve", "refund"]);
+    expect(ledger.calls.at(-1)).toMatchObject({ errorCode: "filtered" });
+  });
+
+  it("provider error on every model -> refunded", async () => {
+    const ledger = new InMemoryLedger();
+    const models = ["main", "fallback"].map((id) => ({ provider: "groq", modelId: id, model: failingModel(id) }));
+    await expect(runMeteredTask({ ...base, config: fakeConfig, ledger, models })).rejects.toBeInstanceOf(AiError);
+    expect(ops(ledger)).toEqual(["reserve", "refund"]);
+  });
+
+  it("quota used up -> refused at reserve: nothing charged, no row", async () => {
+    const ledger = new InMemoryLedger();
+    ledger.refuse = "quota_exhausted";
+    await expect(runMeteredTask({ ...base, config: fakeConfig, ledger })).rejects.toBeInstanceOf(QuotaError);
+    expect(ops(ledger)).toEqual(["reserve"]);
+    expect(ledger.rows.size).toBe(0);
+  });
+
+  it("AI switched off -> nothing reserved at all", async () => {
+    const ledger = new InMemoryLedger();
+    const config = parseAiConfig({ AI_ENABLED: "false" });
+    await expect(runMeteredTask({ ...base, config, ledger })).rejects.toMatchObject({ code: "disabled" });
+    expect(ledger.calls).toHaveLength(0);
   });
 });
