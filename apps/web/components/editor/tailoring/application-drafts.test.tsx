@@ -435,3 +435,31 @@ it("sends an explicit clear and never restores a saved blank recipient", async (
   await click(button("Copy All"));
   expect(writeText.mock.calls[0]![0]).not.toContain(prefill);
 });
+
+async function replaceWithAI() {
+  await click(button("Draft with AI"));
+  await click(button("Replace it"));
+}
+
+it("blocks regeneration on failed save until a successful retry", async () => {
+  renderCard(context({ draft: draftOf() }));
+  actions.saveApplicationEmail.mockResolvedValueOnce({ ok: false, error: "offline" });
+  fireEvent.change(field("Subject"), { target: { value: "Edited subject" } });
+  await replaceWithAI();
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(field("Subject").value).toBe("Edited subject");
+  await click(button("Retry"));
+  await waitFor(() => expect(screen.getByText("Saved")).toBeTruthy());
+  fetchMock.mockResolvedValueOnce(json({ ok: true, draft: draftOf() }));
+  await replaceWithAI();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it("keeps invalid edits without requesting another generation", async () => {
+  renderCard(context({ draft: draftOf() }));
+  fireEvent.change(field("To"), { target: { value: "unfinished@" } });
+  await replaceWithAI();
+  expect(field("To").value).toBe("unfinished@");
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(screen.getByText(/Draft unchanged/)).toBeTruthy();
+});

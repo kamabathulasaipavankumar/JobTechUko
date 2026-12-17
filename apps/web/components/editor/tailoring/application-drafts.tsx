@@ -123,7 +123,10 @@ export function ApplicationDrafts({
     controller.current = abort;
     setBusy(mode);
     try {
-      await flushDraft.current();
+      if (before && !(await flushDraft.current())) {
+        setError("Draft unchanged. Fix invalid fields or retry saving before generating again.");
+        return;
+      }
       if (!(await flushAndWait())) {
         setError(RESUME_NOT_SAVED);
         return;

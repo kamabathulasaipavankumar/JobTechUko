@@ -112,8 +112,15 @@ export function EmailDraftEditor({
   );
   const autosave = useAutosave<Fields>(save, 1000);
   useEffect(() => {
-    flushRef.current = () => autosave.flushAndWait();
-  }, [autosave, flushRef]);
+    flushRef.current = async () => {
+      const invalid = Object.keys(fieldErrors(fields)) as FieldName[];
+      if (invalid.length) {
+        setTouched(new Set(invalid));
+        return false;
+      }
+      return autosave.flushAndWait();
+    };
+  }, [autosave, fields, flushRef]);
 
   const errors = useMemo(() => fieldErrors(fields), [fields]);
   const shownErrors = Object.fromEntries(Object.entries(errors).filter(([k]) => touched.has(k as FieldName))) as Partial<
