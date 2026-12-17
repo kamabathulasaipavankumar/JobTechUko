@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PRODUCT_NAME } from "../brand";
 import { LAYOUT_SKIP_MESSAGES, layoutMessage } from "./layout-message";
 
 describe("layoutMessage", () => {
@@ -11,11 +10,14 @@ describe("layoutMessage", () => {
     for (const reason of Object.keys(LAYOUT_SKIP_MESSAGES) as (keyof typeof LAYOUT_SKIP_MESSAGES)[]) {
       const message = layoutMessage({ hasProfile: false, reason })!;
       expect(message.tone).toBe("fallback");
-      expect(message.body).toMatch(/Pick a template below/);
+      expect(message.body).toMatch(/^Your content is imported/);
+      expect(message.body).toMatch(/ Pick a template below; you can change it any time\.$/);
       // Plain language: no codes, no jargon from the detector.
       expect(message.body).not.toMatch(/_|confidence|profile|geometry/i);
     }
-    expect(layoutMessage({ hasProfile: false, reason: "two_column" })!.body).toContain(`${PRODUCT_NAME} templates use one column`);
+    expect(layoutMessage({ hasProfile: false, reason: "two_column" })!.body).toBe(
+      "Your content is imported. Your PDF uses two columns; our templates use one column so ATS software reads everything in the right order. Pick a template below; you can change it any time.",
+    );
   });
 
   it("says nothing for pasted text (no file, no reason)", () => {

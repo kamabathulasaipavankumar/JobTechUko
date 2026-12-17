@@ -1,4 +1,3 @@
-import { PRODUCT_NAME } from "../brand";
 import type { LayoutSkipReason } from "./pipeline";
 
 /**
@@ -10,12 +9,13 @@ export type LayoutMessage = { tone: "detected" | "fallback"; title: string; body
 const PICK = "Pick a template below; you can change it any time.";
 
 export const LAYOUT_SKIP_MESSAGES = Object.freeze<Record<LayoutSkipReason, string>>({
-  docx: "We can match your original layout only from a PDF. This file is a Word document.",
-  scanned: "Your PDF looks like a scan, so we couldn't read its layout.",
+  docx: "Your content is imported. We can copy the original layout only from a PDF — export your Word file as PDF and import that to keep its look.",
+  // A scan with no readable text never gets here: the import route refuses it first.
+  scanned: "Your content is imported, but this PDF looks scanned, so we couldn't copy its layout.",
   two_column:
-    `Your PDF uses two columns. ${PRODUCT_NAME} templates use one column, so ATS software reads them in the right order.`,
-  low_confidence: "We couldn't detect your original layout clearly enough to copy it.",
-  unsupported_pdf: "We couldn't read the layout of this PDF.",
+    "Your content is imported. Your PDF uses two columns; our templates use one column so ATS software reads everything in the right order.",
+  low_confidence: "Your content is imported, but we couldn't detect the original layout clearly enough to copy it.",
+  unsupported_pdf: "Your content is imported, but we couldn't read this PDF's layout.",
 });
 
 export function layoutMessage(input: { hasProfile: boolean; reason?: LayoutSkipReason }): LayoutMessage | null {
