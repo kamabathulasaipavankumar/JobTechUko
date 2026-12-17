@@ -156,7 +156,7 @@ One migration, then **stop**: the user sees the full SQL, a diff of `reserve_usa
 - **Changes from the plan (the user's Phase 4 brief):**
   - The buttons are **Free template** and **Draft with AI**. The cost line reads "Uses 1 of your application drafts (N left this month)", and the helper line says AI drafts and future cover letters share the allowance.
   - The progress dialog shows one honest line, not steps, because the route answers once. It shows the Cancel note from the brief.
-  - **Next: draft an application email** is the action on the "Tailored resume saved" toast (15 s). It opens `?view=tailoring#application-drafts`; the card scrolls into view and takes focus. The card itself is always on the copy's Tailoring view.
+  - **Next: draft an application email** is the action on the "Tailored resume saved" toast (15 s), on its own row under the message. The toast outlives the base page, so the click usually lands on the new copy's Edit view: the action asks the open editor (`openApplicationDrafts`, a cancelable window event), which switches to Tailoring and focuses the card's heading. Elsewhere it opens `?view=tailoring#application-drafts`. Toasts start below the app header (`offset` 4.75rem). The card itself is always on the copy's Tailoring view.
   - Copy buttons show a toast, not a "Copied" label.
   - Addresses found in the job post are one-tap buttons under To.
 - **Tests:** `application-drafts.test.tsx` (happy-dom, 28 tests) covers:
