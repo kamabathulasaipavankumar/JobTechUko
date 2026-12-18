@@ -22,7 +22,11 @@ const FORM_KEYS: readonly EditorSectionKey[] = ["personal", ...SectionKeySchema.
 /**
  * After the editor resets forms (undo, redo, applied edits), each form reports
  * its new values back through `update`. Those echoes must not become new
- * history steps (they would wipe redo), so recording pauses briefly.
+ * history steps (they would wipe redo), so recording pauses briefly, but only
+ * for those forms' own reports. A labelled change (template, style, section
+ * order, …) or another form is always recorded: a template change made within
+ * the window used to be lost from history, so the next Undo went back past it
+ * and dropped the summary typed before it (e2e workspace.spec flake).
  */
 const ECHO_MS = 400;
 
@@ -69,7 +73,7 @@ export function useEditorDocument({
 
   const historyRef = useRef<History<Resume>>(emptyHistory());
   const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false });
-  const echoUntil = useRef(0);
+  const echo = useRef<{ until: number; keys: ReadonlySet<EditorSectionKey> }>({ until: 0, keys: new Set() });
   const setHistory = useCallback((next: History<Resume>) => {
     historyRef.current = next;
     setHistoryState({ canUndo: next.past.length > 0, canRedo: next.future.length > 0 });
@@ -83,7 +87,9 @@ export function useEditorDocument({
       if (JSON.stringify(next) === JSON.stringify(current)) return;
       const keys = Object.keys(patch);
       const typingIn = keys.length === 1 && FORM_KEYS.includes(keys[0] as EditorSectionKey) ? (keys[0] as EditorSectionKey) : null;
-      const record = options.record ?? Date.now() >= echoUntil.current;
+      const isEcho =
+        !options.label && typingIn !== null && echo.current.keys.has(typingIn) && Date.now() < echo.current.until;
+      const record = options.record ?? !isEcho;
       if (record) {
         setHistory(
           recordChange(historyRef.current, current, {
@@ -114,7 +120,7 @@ export function useEditorDocument({
   const resetForms = useCallback(
     (keys: readonly EditorSectionKey[], value: Resume) => {
       const activeId = document.activeElement instanceof HTMLElement ? document.activeElement.id : "";
-      echoUntil.current = Date.now() + ECHO_MS;
+      echo.current = { until: Date.now() + ECHO_MS, keys: new Set(keys) };
       for (const key of keys) {
         registry.get(key)?.reset(value[key as keyof Resume]);
         setValidity(key, true); // the value came from a valid document
