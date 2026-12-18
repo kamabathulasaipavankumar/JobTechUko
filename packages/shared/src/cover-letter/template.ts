@@ -54,7 +54,7 @@ function action(raw: string, current: boolean) {
   return sentence(verb[0].toLowerCase() + text.slice(verb[0].length));
 }
 
-function evidence(resume: Resume, job: JobExtraction) {
+export function coverLetterEvidence(resume: Resume, job: JobExtraction) {
   const terms = jobTerms(job).scorable;
   const work = newestFirst(resume.experience);
   const jobs = work.filter(e => ["full_time", "part_time", "freelance"].includes(e.type));
@@ -86,7 +86,7 @@ function evidence(resume: Resume, job: JobExtraction) {
   }).slice(0, 3);
 }
 
-function example({ label, prefix, text }: ReturnType<typeof evidence>[number], index: number, entries: ReturnType<typeof evidence>) {
+function example({ label, prefix, text }: ReturnType<typeof coverLetterEvidence>[number], index: number, entries: ReturnType<typeof coverLetterEvidence>) {
   const previous = entries[index - 1];
   const same = previous?.label === label && previous.prefix === prefix;
   return same ? `I ${index === 1 ? "also " : ""}${text}` : `${prefix} ${label}, I ${text}`;
@@ -115,7 +115,7 @@ export function coverLetterTemplate(resume: Resume, job: JobExtraction, copyId: 
   const target = role ? `the ${role} position` : "the advertised position";
   const opening = sentence(`I am applying for ${target}${company ? " at " + company : ""}`);
   const intro = background(resume, now);
-  const examples = evidence(resume, job);
+  const examples = coverLetterEvidence(resume, job);
   const skills = [...new Set(examples.flatMap(e => e.matches))].slice(0, 2);
   const paragraphs = [
     [opening, intro].filter(Boolean).join(" "),
