@@ -82,10 +82,13 @@ export function registeredResumeFonts(): ResumeFontId[] {
   return [...registered];
 }
 
+// Some ATS readers take only one character per glyph, even with a valid ToUnicode map.
+export const ATS_FEATURES = { liga: false, clig: false, dlig: false };
+
 /** react-pdf primitives. Frozen: passed whole AND read by property (CLAUDE.md minifier rule). */
 export const PDF_PRIMITIVES: Primitives = Object.freeze({
   Page: ({ style, font, children }) => (
-    <Page size="A4" style={{ fontFamily: pdfFontFamily(font), ...style }}>
+    <Page size="A4" style={{ fontFamily: pdfFontFamily(font), fontFeatureSettings: ATS_FEATURES, ...style }}>
       {children}
     </Page>
   ),

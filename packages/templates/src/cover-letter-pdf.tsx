@@ -2,7 +2,7 @@ import { Document, Font, Page, Text, renderToBuffer } from "@react-pdf/renderer"
 import type { CoverLetter, Resume } from "@jobtechuko/shared";
 import { getDocumentProxy } from "unpdf";
 import { letterForResume } from "./letter";
-import { pdfFontFamily, pdfPageCount, registerResumeFont } from "./pdf";
+import { ATS_FEATURES, pdfFontFamily, pdfPageCount, registerResumeFont } from "./pdf";
 
 
 const margin = 54; // 0.75 inch
@@ -77,11 +77,11 @@ export async function renderCoverLetterPdf(resume: Resume, draft: CoverLetter, c
     const headerSpacing = Math.max(spacing, (regular.ascent - regular.descent) / regular.unitsPerEm + 0.001);
     for (const size of [11, 10.5, 10]) {
       const rows = contactRows(letter.header.contacts, " | ", 595.28 - 2 * margin - 2,
-        text => regular.layout(text).advanceWidth * size / regular.unitsPerEm);
+        text => regular.layout(text, ATS_FEATURES).advanceWidth * size / regular.unitsPerEm);
       if (!rows) continue;
       const pdf = await renderToBuffer(
         <Document language="en-IN">
-          <Page size="A4" wrap style={{ padding: margin, fontFamily: family, color: "#000000", backgroundColor: "#ffffff", textAlign: "left" }}>
+          <Page size="A4" wrap style={{ padding: margin, fontFeatureSettings: ATS_FEATURES, fontFamily: family, color: "#000000", backgroundColor: "#ffffff", textAlign: "left" }}>
             {letter.blocks.map((block, i) => (
               <Text key={i} style={{
                 fontSize: block.kind === "name" ? 18 : block.kind === "subject" ? 11 : size,
