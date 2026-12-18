@@ -13,11 +13,13 @@ import { CANCEL_NOTE } from "./email-messages";
  * clicking outside does nothing. Focus goes back to the button that opened it.
  */
 export function EmailProgress({
+  title = "Drafting your email",
   open,
   cancelling,
   onCancel,
   opener,
 }: {
+  title?: string;
   open: boolean;
   cancelling: boolean;
   onCancel: () => void;
@@ -33,7 +35,7 @@ export function EmailProgress({
       data-email-progress=""
     >
       <AppDialogHeader>
-        <DialogTitle>Drafting your email</DialogTitle>
+        <DialogTitle>{title}</DialogTitle>
       </AppDialogHeader>
       <AppDialogBody>
         <div role="status" aria-live="polite" className="flex items-start gap-3">
