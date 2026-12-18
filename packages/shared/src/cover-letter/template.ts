@@ -39,7 +39,7 @@ function background(resume: Resume, now: Date): string {
   const status = edu?.dates?.current || (end && (end > today || (end.length === 4 && end === today))) ? "I am pursuing"
     : end && (end < today || end.length === 10) ? "I completed" : null;
   const institution = school ? " at " + school : "";
-  return sentence(status ? `${status} ${article(course)} ${course}${institution}` : `My studies include ${course}${institution}`);
+  return sentence(`${status ?? "My education includes"} ${article(course)} ${course}${institution}`);
 }
 
 // Recognize only explicit actions. Never infer ownership from a fragment or a team result.

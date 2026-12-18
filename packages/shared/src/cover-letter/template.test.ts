@@ -108,7 +108,8 @@ it.each([
   [{ current: false, end: "2026-11" }, "I completed"],
   [{ current: false, end: "2026" }, "I am pursuing"],
   [{ current: false, end: "2025" }, "I completed"],
-  [undefined, "My studies include"],
+  [undefined, "My education includes a B.Tech in Computer Science and Engineering at PSG College of Technology."],
+  [{ current: false, start: "2022" }, "My education includes a B.Tech in Computer Science and Engineering at PSG College of Technology."],
 ] as const)("uses only supported education status for %j", (dates, expected) => {
   const resume = ResumeSchema.parse(sampleResume);
   resume.education[0]!.dates = dates;
