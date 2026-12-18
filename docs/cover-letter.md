@@ -46,6 +46,8 @@ Send only the contact-free resume and allowlisted stored extraction through the 
 
 Use synthetic fixtures only. CI runs `pnpm eval:cover-letter:fake`. Manual `pnpm eval:cover-letter` uses Groq outside CI with fixed stored extractions, one pass by default and configurable `EVAL_RUNS`. Hard-fail invented claims, wrong seniority or years, missing current role, company praise or ungrounded admiration, copied duties, injection, contact leakage in body, missing evidence, malformed structure or unsafe PDF output. Report case, failed check and text, totals, word counts, fallback reasons and drops per filter. Review short drafts and fallback rates separately.
 
+**Built** (`packages/ai/eval/cover-letter.ts`): six cases (`fresher`, `experienced-stated`, `experienced-no-years`, `company-unknown`, `injection`, `sparse`), each a synthetic resume with a fixed extraction grounded in its JD. `checkCoverLetter` records the first failing check for every dropped sentence. The audit runs on the letter the student would get, AI or template. Each run reports total and body words, AI or template (with the reason and missing parts), drops per filter, and the AI difference: the % of body sentences not in the free template's letter for the same input. Reports (`cover-letter-report.md` and `.json`) are rewritten after each run. The fake run adds probe sentences that must be dropped. PDF checks wait for Phase 4.
+
 ## Approved boundaries and privacy review
 
 Use the single column and copy-only access for v1. Defer dashboard access and DOCX. Preserve edits when blocking oversized PDFs.
