@@ -27,3 +27,12 @@ export const CoverLetterSchema = z.discriminatedUnion("source", [
   return jsonByteLength(letter) + keys * 2 - 1 + letter.paragraphs.length - 1 <= COVER_LETTER_MAX_BYTES;
 }, "Cover letter exceeds 16 KiB");
 export type CoverLetter = z.infer<typeof CoverLetterSchema>;
+
+// Omitting the timestamps asserts that there is no existing draft.
+export const CoverLetterRequestSchema = z.strictObject({
+  mode: z.enum(["ai", "template"]),
+  previousCreatedAt: z.iso.datetime().nullable().optional(),
+  previousEditedAt: z.iso.datetime().nullable().optional(),
+});
+export type CoverLetterRequest = z.infer<typeof CoverLetterRequestSchema>;
+export type CoverLetterResponse = { ok: true; draft: CoverLetter } | { ok: false; error: string; code?: string };
