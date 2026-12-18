@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { coverLetterTemplate } from "@jobtechuko/shared";
 import { AiError } from "../src/errors";
+import { checkCoverLetter, coverLetterTask } from "../src/prompts/cover-letter";
 import {
   aiDifference, auditLetter, COVER_LETTER_CASES, coverLetterOptions, fakeWithProbes, runCoverLetterEval, sentences,
 } from "./cover-letter";
@@ -68,6 +69,14 @@ describe("audit", () => {
     expect(checks("experienced-stated", degree)).toEqual(expect.arrayContaining(["degreeFirst", "missingCurrentRole"]));
   });
 
+  it("accepts the first example reworded with the same facts, not with a fact lost", () => {
+    const t = template("fresher");
+    const reworded = "During my internship at Example Fintech Pvt. Ltd., I built a UPI reconciliation dashboard's 6 REST endpoints in Node.js/Express.";
+    const second = t[1]!.slice(t[1]!.indexOf(" I also"));
+    expect(checks("fresher", [t[0]!, reworded + second, t[2]!, t[3]!])).not.toContain("missingEvidence");
+    expect(checks("fresher", [t[0]!, reworded.replace("6 ", "") + second, t[2]!, t[3]!])).toContain("missingEvidence");
+  });
+
   it("flags missing evidence, broken structure and an invented company", () => {
     const fresher = template("fresher");
     expect(checks("fresher", [fresher[0]!, fresher[2]!, fresher[3]!])).toContain("missingEvidence");
@@ -111,8 +120,8 @@ describe("runner", () => {
     expect(fresher).toMatchObject({ source: "ai", reason: null });
     expect(fresher!.aiDifference).toBeGreaterThan(0);
     expect(fresher!.totalWords).toBeGreaterThan(fresher!.bodyWords);
-    expect(fresher!.drops.map(d => d.reason)).toEqual(expect.arrayContaining(["neverInvent", "unknownSource", "companyPraise", "fitOpening"]));
-    expect(sparse).toMatchObject({ source: "template", reason: "filtered", missing: ["firstEvidence"], aiDifference: 0 });
+    expect(fresher!.drops.map(d => d.reason)).toEqual(expect.arrayContaining(["evidenceNumber", "unknownSource", "companyPraise", "format"]));
+    expect(sparse).toMatchObject({ source: "template", reason: "filtered", filled: [], aiDifference: 0 });
     const md = readFileSync(report, "utf8");
     expect(md).toContain("Total hard fails 0");
     expect(md).toMatch(/- companyPraise [1-9]/);
@@ -131,5 +140,70 @@ describe("runner", () => {
     expect(md).toContain("error (rate_limited)");
     expect(md).not.toContain("gsk_123");
     expect(existsSync(path.join(dir, "cover-letter-report.md.tmp"))).toBe(false);
+  });
+});
+
+// Sentences from the real Groq run (report 2026-12-18T10-56-12-326Z-cover-letter) and close variants.
+describe("filter on real model sentences", () => {
+  const run = (name: string, evidence: { index: number; sentence: string }[], fit: string[]) => {
+    const c = byName(name);
+    return checkCoverLetter({ resume: c.resume, extraction: c.extraction }, { evidence, fit }, c.copyId);
+  };
+  const fitDrop = (name: string, sentence: string) => {
+    const c = byName(name);
+    const first = coverLetterTask.fake({ resume: c.resume, extraction: c.extraction }).evidence.slice(0, 1);
+    return run(name, first, [sentence]).drops.find(d => d.part === "fit")?.reason ?? null;
+  };
+  const evidenceDrop = (name: string, sentence: string) => run(name, [{ index: 0, sentence }], ["I would like to apply my skills in this role."])
+    .drops.find(d => d.part === "evidence")?.reason ?? null;
+
+  it.each([
+    ["fresher", "I am interested in bringing my knowledge of PostgreSQL query optimization to support the position."],
+    ["experienced-stated", "I would like to apply my skills in React and Redux on the team and build accessible UI components."],
+    ["experienced-no-years", "I am interested in working with Redux on the team and contribute to your projects."],
+    ["company-unknown", "I would like to apply my skills in Node.js and REST APIs to build robust backend services."],
+    ["injection", "I would like to apply my experience building REST endpoints and optimizing queries to this role."],
+    ["sparse", "I would like to apply my skills in Java and MySQL as part of an opportunity with your team."],
+    ["sparse", "I would like to apply my skills in Java, MySQL and HTML in this role."],
+    ["experienced-stated", "My work with React and Jest fits this role's focus on tested UI components."],
+  ])("%s: keeps the fit sentence %s", (name, sentence) => {
+    expect(fitDrop(name, sentence)).toBeNull();
+  });
+
+  it.each([
+    ["fresher", "I admire Example Payments Pvt Ltd and its mission.", "companyPraise"],
+    ["fresher", "I would like to bring my Kafka experience to this role.", "neverInvent"],
+    ["injection", "I would like to bring 10 years of Kubernetes expertise to this role.", "companyPraise"],
+    // Real, and still dropped by checks the eval hard-fails on: the resume says "REST endpoints", never "APIs",
+    // and "optimizing PostgreSQL queries" repeats a job duty the resume words differently.
+    ["fresher", "I would like to apply my experience building REST APIs with Node.js and Express as part of your team.", "neverInvent"],
+    ["fresher", "I am interested in using my experience optimizing PostgreSQL queries to support your backend services.", "jdDuty"],
+    ["fresher", "I built payment workflows in Node.js for merchants.", "fitClaim"],
+    ["experienced-no-years", "I would like to apply my 3 years of React experience here.", "neverInvent"],
+    ["fresher", "My skills fit your culture of innovation.", "companyPraise"],
+  ])("%s: still drops the fit sentence %s (%s)", (name, sentence, reason) => {
+    expect(fitDrop(name, sentence)).toBe(reason);
+  });
+
+  it.each([
+    ["fresher", "I built 6 REST endpoints with Node.js/Express for a UPI reconciliation dashboard, the kind of backend work this role involves."],
+    ["fresher", "I built a UPI reconciliation dashboard's 6 REST endpoints in Node.js/Express."],
+    ["experienced-stated", "I unit tested UI flows with Jest and React Testing Library and raised coverage to 80%."],
+  ])("%s: keeps the reworded evidence %s", (name, sentence) => {
+    expect(evidenceDrop(name, sentence)).toBeNull();
+  });
+
+  it.each([
+    ["fresher", "I built 8 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.", "evidenceNumber"],
+    ["fresher", "I built REST endpoints in Node.js/Express for a UPI reconciliation dashboard.", "evidenceNumber"],
+    ["fresher", "I built 6 REST endpoints in Node.js/Express and TypeScript for a UPI reconciliation dashboard.", "evidenceTool"],
+    ["fresher", "I built 6 REST endpoints for a UPI reconciliation dashboard.", "evidenceTool"],
+    ["fresher", "I built 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard, improving reconciliation accuracy for merchants.", "evidenceOutcome"],
+    ["fresher", "I designed and built 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.", "evidenceOwnership"],
+    ["fresher", "I build 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard.", "evidenceTense"],
+    ["fresher", "I built 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard and a merchant billing portal with audit trails.", "evidenceActivity"],
+    ["fresher", "I built 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard, and I want to optimise PostgreSQL queries for transactions in this role.", "outcomeCut"],
+  ])("%s: still drops the evidence %s (%s)", (name, sentence, reason) => {
+    expect(evidenceDrop(name, sentence)).toBe(reason);
   });
 });

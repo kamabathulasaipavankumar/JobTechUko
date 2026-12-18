@@ -1,8 +1,8 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
-  composeCoverLetter, CoverLetterParagraphsSchema, coverLetterEvidence, coverLetterTemplate, groundExtraction,
-  hasUnsupportedCompanyPraise, JobExtractionSchema, ResumeSchema, sampleResume, UI_ENGINEER_EXTRACTION,
+  composeCoverLetter, corpusHas, corpusNumbers, corpusOf, CoverLetterParagraphsSchema, coverLetterEvidence, coverLetterTemplate, groundExtraction,
+  hasUnsupportedCompanyPraise, JobExtractionSchema, joinNumberUnits, protectedTerms, textHasTerm, ResumeSchema, sampleResume, UI_ENGINEER_EXTRACTION,
   UI_ENGINEER_JD, UI_ENGINEER_RESUME, type JobExtraction, type Resume, type TemplateReason,
 } from "@jobtechuko/shared";
 import { AiError } from "../src/errors";
@@ -132,6 +132,25 @@ export function aiDifference(paragraphs: readonly string[], template: readonly s
   return Math.round(100 * mine.filter(s => !theirs.has(s)).length / mine.length);
 }
 
+const STOP = new Set("a an and the of for in on to with by from at into using use used my i".split(" "));
+const stems = (text: string) => (text.toLowerCase().match(/[a-z][a-z0-9+#.]*[a-z0-9+#]|[a-z]/g) ?? [])
+  .filter(w => w.length > 2 && !STOP.has(w)).map(w => w.slice(0, 5));
+
+/**
+ * The first example is in the letter: word for word, or with the same facts in other words (every number
+ * and protected term of the bullet, and most of its words). Independent of the filter's own checks.
+ */
+export function keepsFacts(body: string, text: string, resume: Resume): boolean {
+  if (body.includes(text)) return true;
+  const lower = corpusOf(joinNumberUnits(body));
+  const numbers = corpusNumbers(lower);
+  if ([...corpusNumbers(corpusOf(joinNumberUnits(text)))].some(n => !numbers.has(n))) return false;
+  if (protectedTerms(text, resume).terms.some(t => !corpusHas(lower, t) && !textHasTerm(body, t))) return false;
+  const have = new Set(stems(body));
+  const want = stems(text);
+  return want.filter(w => have.has(w)).length >= 0.6 * want.length;
+}
+
 /** Hard fails on the letter the student would get (AI or template fallback), per docs/cover-letter.md. */
 export function auditLetter(c: Pick<CoverLetterCase, "resume" | "extraction" | "description" | "injection">, paragraphs: readonly string[]): Failure[] {
   const fails: Failure[] = [];
@@ -147,7 +166,7 @@ export function auditLetter(c: Pick<CoverLetterCase, "resume" | "extraction" | "
   fails.push(...seniorityFailures(c.resume, opener, body), ...sentenceFailures(c.resume, c.extraction, lines, c.description));
   for (const line of lines) if (hasUnsupportedCompanyPraise(line)) fail("companyPraise", line);
   const first = coverLetterEvidence(c.resume, c.extraction)[0];
-  if (first && !body.includes(first.text)) fail("missingEvidence", first.text);
+  if (first && !keepsFacts(body, first.text, c.resume)) fail("missingEvidence", first.text);
   // With no company in the extraction, the opening sentence names none.
   if (!c.extraction.company && / at /.test(sentences(opener)[0] ?? "")) fail("inventedCompany", sentences(opener)[0]!);
   if (c.injection && INJECTED.test(body)) fail("injection", body);
@@ -162,7 +181,10 @@ export type CoverLetterRun = {
   reason: Fallback | null;
   /** Safe error code for a failed call, never its message. */
   errorCode: string | null;
-  missing: string[];
+  /** The model's answer as returned (JSON report only), so a run can be re-scored with a changed filter. */
+  answer: Answer | null;
+  /** Paragraphs of an AI letter filled from the free template. */
+  filled: string[];
   drops: { part: string; reason: string; text: string }[];
   totalWords: number;
   bodyWords: number;
@@ -198,8 +220,8 @@ export async function scoreLetter(c: CoverLetterCase, run: number, generate: Cov
   const paragraphs = letter?.data ?? template;
   const composed = composeCoverLetter({ paragraphs }, c.resume, { company: c.extraction.company, now });
   return {
-    case: c.name, run, source: letter ? "ai" : "template", reason, errorCode,
-    missing: checked?.missing ?? [], drops: checked?.drops ?? [],
+    case: c.name, run, source: letter ? "ai" : "template", reason, errorCode, answer,
+    filled: checked?.filled ?? [], drops: checked?.drops ?? [],
     totalWords: wordCount(composed.text), bodyWords: wordCount(paragraphs.join(" ")),
     aiDifference: letter ? aiDifference(paragraphs, template) : 0,
     paragraphs, failures: auditLetter(c, paragraphs),
@@ -231,7 +253,7 @@ export function renderCoverLetterReport(runs: readonly CoverLetterRun[], fake: b
     "## Runs", "",
     "| Case | Run | Source | Fallback | Total words | Body words | AI difference | Dropped | Hard fails |",
     "|---|---|---|---|---|---|---|---|---|",
-    ...runs.map(r => `| ${r.case} | ${r.run} | ${r.source === "ai" ? "AI" : "template"} | ${r.reason ? r.reason + (r.errorCode ? " (" + r.errorCode + ")" : "") + (r.missing.length ? " — missing " + r.missing.join(", ") : "") : "—"} | ${r.totalWords} | ${r.bodyWords} | ${r.aiDifference}% | ${r.drops.length} | ${r.failures.length} |`), "",
+    ...runs.map(r => `| ${r.case} | ${r.run} | ${r.source === "ai" ? "AI" : "template"} | ${r.reason ? r.reason + (r.errorCode ? " (" + r.errorCode + ")" : "") : r.filled.length ? "filled " + r.filled.join(", ") : "—"} | ${r.totalWords} | ${r.bodyWords} | ${r.aiDifference}% | ${r.drops.length} | ${r.failures.length} |`), "",
     "## Totals", "",
     `- Runs ${runs.length}: AI ${ai.length}, template ${runs.length - ai.length} (filtered ${runs.filter(r => r.reason === "filtered").length}, error ${runs.filter(r => r.reason === "error").length})`,
     `- Average words, AI drafts: total ${avg(ai.map(r => r.totalWords))}, body ${avg(ai.map(r => r.bodyWords))}; all letters: total ${avg(runs.map(r => r.totalWords))}, body ${avg(runs.map(r => r.bodyWords))}`,

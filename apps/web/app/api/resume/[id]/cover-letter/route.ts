@@ -94,7 +94,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/resume/[id]
       postProcess: out => {
         const checked = filterCoverLetter(input, out, id);
         if (!checked) throw new AiError("filtered");
-        const draft = CoverLetterSchema.safeParse({ ...base, source: "ai", paragraphs: checked.data });
+        const filled = checked.filled.length ? { filled: checked.filled } : {};
+        const draft = CoverLetterSchema.safeParse({ ...base, source: "ai", paragraphs: checked.data, ...filled });
         if (!draft.success) throw new AiError("filtered");
         return { data: draft.data, droppedSuggestions: checked.droppedSuggestions };
       },
