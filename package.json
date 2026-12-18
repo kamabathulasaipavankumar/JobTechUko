@@ -17,7 +17,9 @@
     "eval:ai": "pnpm --filter @jobtechuko/ai eval",
     "eval:tailor": "pnpm --filter @jobtechuko/ai eval:tailor",
     "eval:email": "pnpm --filter @jobtechuko/ai eval:email",
-    "eval:email:fake": "pnpm --filter @jobtechuko/ai eval:email:fake"
+    "eval:email:fake": "pnpm --filter @jobtechuko/ai eval:email:fake",
+    "eval:cover-letter": "pnpm --filter @jobtechuko/ai eval:cover-letter",
+    "eval:cover-letter:fake": "pnpm --filter @jobtechuko/ai eval:cover-letter:fake"
   },
   "packageManager": "pnpm@12.23.0",
   "devDependencies": {
