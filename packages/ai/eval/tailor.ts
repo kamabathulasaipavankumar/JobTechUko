@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   activityChanges,
@@ -289,7 +289,27 @@ export async function scoreTailoring(
   };
 }
 
+function selectFixtures(value: string | undefined) {
+  if (value === undefined) return TAILOR_FIXTURES;
+  const names = new Set(value.split(",").map(name => name.trim()));
+  const available = TAILOR_FIXTURES.map(f => f.name);
+  for (const name of names) {
+    if (!available.includes(name)) {
+      throw new Error(`Invalid EVAL_CASES entry "${name}". Choose from ${available.join(", ")}.`);
+    }
+  }
+  return TAILOR_FIXTURES.filter(f => names.has(f.name));
+}
+
+// Replace each file atomically so an interrupted write leaves the previous report readable.
+function checkpoint(file: string, content: string) {
+  const temp = file + ".tmp";
+  writeFileSync(temp, content);
+  renameSync(temp, file);
+}
+
 export async function runTailorEval(options: TailorEvalOptions): Promise<{ runs: TailorRun[]; dir: string }> {
+  const fixtures = selectFixtures((options.env ?? process.env).EVAL_CASES);
   const cfg = config(options);
   const log = options.log ?? (() => {});
   const dir = options.outDir ?? path.join(REPORTS_DIR, `${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}-tailor${options.fake ? "-fake" : ""}`);
@@ -299,7 +319,7 @@ export async function runTailorEval(options: TailorEvalOptions): Promise<{ runs:
   const pause = async () => {
     if (calls++ > 0 && options.delayMs > 0) await new Promise((r) => setTimeout(r, options.delayMs));
   };
-  for (const fixture of TAILOR_FIXTURES) {
+  for (const fixture of fixtures) {
     for (let run = 1; run <= options.runs; run++) {
       await pause();
       const m = await call(jobMatchTask, { description: fixture.jd }, cfg);
@@ -334,6 +354,8 @@ export async function runTailorEval(options: TailorEvalOptions): Promise<{ runs:
       }
       const result: TailorRun = { ...partial, hardFails: hardFails(fixture, partial) };
       runs.push(result);
+      checkpoint(path.join(dir, "tailor-report.json"), JSON.stringify(runs, null, 2));
+      checkpoint(path.join(dir, "tailor-report.md"), renderTailorReport(runs, Boolean(options.fake)));
       log(
         `${fixture.name} run ${run}: role ${result.match.roleOk ? "ok" : "MISSING"}, company ${result.match.companyOk ? "ok" : "MISSING"}; ` +
           result.tailorings
@@ -343,8 +365,6 @@ export async function runTailorEval(options: TailorEvalOptions): Promise<{ runs:
       );
     }
   }
-  writeFileSync(path.join(dir, "tailor-report.json"), JSON.stringify(runs, null, 2));
-  writeFileSync(path.join(dir, "tailor-report.md"), renderTailorReport(runs, Boolean(options.fake)));
   return { runs, dir };
 }
 

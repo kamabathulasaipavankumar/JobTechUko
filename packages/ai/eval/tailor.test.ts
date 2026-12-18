@@ -9,6 +9,28 @@ describe("tailoring eval harness (fake provider)", () => {
   const out = mkdtempSync(path.join(tmpdir(), "jobtechuko-tailor-eval-"));
   afterAll(() => rmSync(out, { recursive: true, force: true }));
 
+  it("filters by exact case names, preserving repeats without duplicate cases", async () => {
+    const { runs } = await runTailorEval({
+      runs: 2, delayMs: 0, fake: true, outDir: path.join(out, "selected"),
+      env: { EVAL_CASES: "backend-fresher, injection, backend-fresher" },
+    });
+    expect(runs.map(r => r.fixture)).toEqual(["backend-fresher", "backend-fresher", "injection", "injection"]);
+  });
+
+  it.each(["", "backend-fresher,typo"])("rejects invalid EVAL_CASES %j before provider setup", async value => {
+    await expect(runTailorEval({ runs: 1, delayMs: 0, fake: true, env: { EVAL_CASES: value } })).rejects.toThrow(/Invalid EVAL_CASES/);
+  });
+
+  it("keeps both reports if interrupted after the first completed run", async () => {
+    const dir = path.join(out, "interrupted");
+    await expect(runTailorEval({
+      runs: 2, delayMs: 0, fake: true, outDir: dir, env: { EVAL_CASES: "backend-fresher" },
+      log: () => { throw new Error("interrupted"); },
+    })).rejects.toThrow("interrupted");
+    expect(JSON.parse(readFileSync(path.join(dir, "tailor-report.json"), "utf8"))).toMatchObject([{ fixture: "backend-fresher", run: 1 }]);
+    expect(readFileSync(path.join(dir, "tailor-report.md"), "utf8")).toContain("backend-fresher");
+  });
+
   it("matches, tailors on both extractions and writes the report", async () => {
     const { runs } = await runTailorEval({ runs: 1, delayMs: 0, fake: true, outDir: out, env: {} });
     expect(runs.map((r) => r.fixture)).toEqual(TAILOR_FIXTURES.map((f) => f.name));
