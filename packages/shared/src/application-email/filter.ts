@@ -63,6 +63,21 @@ function clichesIn(text: string, corpus: string): string[] {
   return CLICHE_TERMS.filter((term) => corpusHas(lower, unhyphen(term)) && !corpusHas(known, unhyphen(term)));
 }
 
+// Match the qualified phrase within one resume field. A modifier elsewhere
+// (e.g. "strong SQL") is not evidence for the same claim about Java.
+export function unsupportedIntensity(text: string, corpus: string): string[] {
+  const claim = text.toLowerCase().replace(/[.!?]+$/, "");
+  const unsupported: string[] = [];
+  for (const match of claim.matchAll(/\b(?:extensive|regularly|deep|strong|expert|highly)\b/g)) {
+    const after = claim.slice(match.index);
+    // A final modifier or predicate ("my Java skills are strong") needs its subject.
+    const phrase = after === match[0] || (match[0] === "regularly" && match.index > 2) || /\b(?:is|are|was|were)\s+$/.test(claim.slice(0, match.index))
+      ? claim.replace(/^(?:my|the)\s+/, "") : after;
+    if (!corpusHas(corpus, phrase)) unsupported.push(match[0]);
+  }
+  return unsupported;
+}
+
 /** One sentence: null when it passes (possibly with an outcome clause cut), or why it fails. */
 function checkLine(resume: Resume, corpus: string, allowed: string, extraction: JobExtraction | null, line: string): { text: string; cut: boolean } | EmailLineDrop {
   let text = plainVerbs(normalizeDashes(line).replace(/\s+/g, " ").trim(), null);
@@ -86,7 +101,7 @@ function checkLine(resume: Resume, corpus: string, allowed: string, extraction: 
   if (invented.length) return { reason: "neverInvent", terms: invented.map((f) => f.value) };
   const praise = unverifiedClaims(text, corpus);
   if (praise.length) return { reason: "praise", terms: praise };
-  const inflation = unsupportedInflation(text, corpus);
+  const inflation = [...unsupportedInflation(text, corpus), ...unsupportedIntensity(text, corpus)];
   if (inflation.length) return { reason: "inflation", terms: inflation };
   const jdSkills = extraction ? jdSkillsNotInResume(resume, text, extraction) : [];
   if (jdSkills.length) return { reason: "jdSkill", terms: jdSkills };

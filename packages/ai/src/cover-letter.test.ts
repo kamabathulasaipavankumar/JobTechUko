@@ -102,3 +102,10 @@ it("uses the same employer wording for model evidence and template fills", () =>
     expect(result?.data[0]).toContain("at Example Software Pvt Ltd");
   }
 });
+
+it.each(["extensive", "regularly", "deep", "strong", "expert", "highly"])("rejects unsupported %s in letter fit", word => {
+  const line = word === "regularly" ? "I regularly use SQL." : word === "highly" ? "I am highly skilled in SQL." : "My " + word + " SQL skills fit this role.";
+  const result = checkCoverLetter(input, { ...answer, fit: [line] }, "copy");
+  expect(result.drops.some(drop => drop.text === line)).toBe(true);
+  expect(result.letter?.data).not.toContain(line);
+});

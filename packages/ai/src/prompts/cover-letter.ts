@@ -1,7 +1,7 @@
 import {
   activityChanges, corpusHas, corpusNumbers, corpusOf, coverLetterEvidence, coverLetterTemplate, cutUnverifiedOutcomes,
   evidenceLead, EMAIL_DROP_REASONS, filterEmailLines, hasUnsupportedCompanyPraise, inventedFindings, joinNumberUnits, protectedTerms,
-  responsibilityLeaks, resumeCorpus, tenseChange, textHasTerm, toolsNotInEntry, unsupportedInflation, unsupportedOwnership,
+  responsibilityLeaks, resumeCorpus, tenseChange, textHasTerm, toolsNotInEntry, unsupportedInflation, unsupportedIntensity, unsupportedOwnership,
   untrusted, untrustedDataRule, type JobExtraction, type Resume,
 } from "@jobtechuko/shared";
 import { z } from "zod";
@@ -130,6 +130,7 @@ export function checkCoverLetter({ resume, extraction }: Input, answer: Answer, 
     if (toolsNotInEntry(resume, core, corpusOf(before)).length || inventedFindings(core, corpusOf(before)).length) return "evidenceTool";
     if (cutUnverifiedOutcomes(core, before).cut) return "evidenceOutcome";
     if (unsupportedOwnership(core, before, before).length || unsupportedInflation(core, before).length) return "evidenceOwnership";
+    if (unsupportedIntensity(core, corpusOf(before)).length) return "inflation";
     if (tenseChange(before, core, source.current)) return "evidenceTense";
     if (activityChanges(before, core, before).length) return "evidenceActivity";
     if (link && PAST_CLAIM.test(link)) return "fitClaim";
