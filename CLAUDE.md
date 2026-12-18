@@ -81,6 +81,8 @@ pnpm db:types     # regenerate packages/shared/src/database.types.ts from the li
 pnpm eval:ai      # AI eval: real Groq calls per fixture resume through the real filter; see "AI eval" below
 pnpm eval:email        # local Groq evaluation, real quota, only on explicit request
 pnpm eval:email:fake   # synthetic application email checks, always fake, no credentials
+pnpm eval:cover-letter:fake  # synthetic cover letter checks, fake provider + probe sentences, no credentials (CI)
+pnpm eval:cover-letter       # real Groq cover letter calls on fixed stored extractions, never in CI; EVAL_RUNS (1), EVAL_CASES, EVAL_DELAY_MS
 pnpm eval:tailor  # tailoring eval: real job match + tailoring on 4 synthetic JDs; hard-fail table first (must be 0; it re-audits every kept proposal with the filter's checks, each on its own, incl. added clauses, tools moved between entries, changed activity, ownership and tense), match lists, kept and filtered proposals
 cd apps/web && pnpm dlx shadcn@latest add <component>   # add a shadcn/ui component
 ```

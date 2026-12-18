@@ -60,6 +60,9 @@ jobs:
       - name: Application email evaluation (synthetic, fake AI)
         run: pnpm eval:email:fake
 
+      - name: Cover letter evaluation (synthetic, fake AI)
+        run: pnpm eval:cover-letter:fake
+
       - &next-cache
         name: Cache Next.js compiler output
         uses: actions/cache@v4

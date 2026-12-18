@@ -14,7 +14,9 @@
     "eval": "vitest run --config eval/vitest.config.ts run.eval",
     "eval:tailor": "vitest run --config eval/vitest.config.ts tailor.eval",
     "eval:email": "vitest run --config eval/vitest.config.ts email-real.eval",
-    "eval:email:fake": "vitest run --config eval/vitest.config.ts email-fake.eval"
+    "eval:email:fake": "vitest run --config eval/vitest.config.ts email-fake.eval",
+    "eval:cover-letter": "vitest run --config eval/vitest.config.ts cover-letter-real.eval",
+    "eval:cover-letter:fake": "vitest run --config eval/vitest.config.ts cover-letter-fake.eval"
   },
   "dependencies": {
     "@ai-sdk/google": "4.0.122",

@@ -22,6 +22,15 @@ it("stores only editable paragraphs and lifecycle metadata", () => {
   }
 });
 
+it("records which paragraphs of an AI draft came from the free template", () => {
+  const letter = { ...draft, paragraphs: ["Opening", "Evidence", "Fit", "Close"], filled: ["evidence", "fit"] };
+  expect(CoverLetterSchema.parse(letter)).toEqual(letter);
+  for (const filled of [[], ["opening"], ["fit", "fit", "evidence"]]) {
+    expect(CoverLetterSchema.safeParse({ ...letter, filled }).success).toBe(false);
+  }
+  expect(CoverLetterSchema.safeParse({ ...letter, source: "template", templateReason: "filtered" }).success).toBe(false);
+});
+
 it("derives the UUIDv5 test vector for this copy and a distinct reservation for other copies", async () => {
   const resource = await coverLetterResourceId(id);
   // Reference value from Python uuid.uuid5(UUID(id), "cover-letter").

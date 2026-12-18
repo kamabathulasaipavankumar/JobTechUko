@@ -1,6 +1,6 @@
-import { ResumeSchema, sampleResume, UI_ENGINEER_RESUME, UI_ENGINEER_EXTRACTION, type JobExtraction } from "@jobtechuko/shared";
+import { coverLetterTemplate, ResumeSchema, sampleResume, UI_ENGINEER_RESUME, UI_ENGINEER_EXTRACTION, type JobExtraction } from "@jobtechuko/shared";
 import { expect, it } from "vitest";
-import { coverLetterTask, filterCoverLetter } from "./prompts/cover-letter";
+import { checkCoverLetter, coverLetterTask, filterCoverLetter } from "./prompts/cover-letter";
 
 const resume = ResumeSchema.parse(sampleResume);
 const extraction: JobExtraction = {
@@ -43,7 +43,21 @@ it.each(["I built 3000 services.", "I led the team.", "I managed the incident re
 it("refuses missing evidence, swapped sources and unsupported fit claims", () => {
   expect(filter({ ...answer, evidence: [] })).toBeNull();
   expect(filter({ ...answer, evidence: [{ index: 0, sentence: answer.evidence[1]!.sentence }] })).toBeNull();
-  expect(filter({ ...answer, fit: ["I would like to join your prestigious company."] })).toBeNull();
+});
+
+it("fills only the failed paragraph from the free template and records it", () => {
+  const template = coverLetterTemplate(resume, extraction, "copy");
+  const noFit = checkCoverLetter(input, { ...answer, fit: ["I would like to join your prestigious company."] }, "copy");
+  expect(noFit.filled).toEqual(["fit"]);
+  expect(noFit.letter?.data[2]).toBe(template[2]);
+  expect(noFit.letter?.data[1]).toBe(filter(answer)?.data[1]);
+  // A later example passed, the first didn't: the template's wording of the first one leads.
+  const second = answer.evidence[1]!;
+  const firstFailed = checkCoverLetter(input, { ...answer, evidence: [{ index: 0, sentence: "I built 3000 services." }, second] }, "copy");
+  expect(firstFailed.filled).toEqual(["evidence"]);
+  expect(firstFailed.letter?.data[1]).toBe(filter(answer)?.data[1]);
+  expect(firstFailed.letter?.data[1]).not.toContain("3000");
+  expect(filter(answer)).toMatchObject({ filled: [] });
 });
 
 it.each(["2.5+ years", null])("preserves the current role and stated tenure (%s) without converting job requirements to facts", years => {
@@ -57,4 +71,21 @@ it.each(["2.5+ years", null])("preserves the current role and stated tenure (%s)
   expect(result?.data[0]).toContain("currently a Software Engineer at Example Software Pvt Ltd");
   if (years) expect(result?.data[0]).toContain(years);
   else expect(result?.data.join(" ")).not.toMatch(/years?|B\.Tech|college/i);
+});
+
+it("records the first failing check for every dropped sentence", () => {
+  const first = answer.evidence[0]!;
+  const checked = checkCoverLetter(input, {
+    evidence: [first, first, { index: 9, sentence: "I built it." }, { index: 1, sentence: "Built it." },
+      { index: 1, sentence: answer.evidence[1]!.sentence + " Then more." }],
+    fit: [...answer.fit, ...answer.fit, "I would like to admire Example Systems.", "Excited to join.", "I would like to help!",
+      "I built REST APIs in Node.js.", "I am interested in learning more about this role.", "I would like to work with the team."],
+  }, "copy");
+  expect(checked.drops.map(d => `${d.part}:${d.reason}`)).toEqual([
+    "evidence:duplicate", "evidence:unknownSource", "evidence:format", "evidence:format",
+    "fit:duplicate", "fit:companyPraise", "fit:format", "fit:format", "fit:fitClaim", "fit:overLimit",
+  ]);
+  expect(checked.letter?.droppedSuggestions).toBe(checked.drops.length);
+  expect(checked.filled).toEqual([]);
+  expect(checkCoverLetter(input, { evidence: [], fit: [] }, "copy")).toMatchObject({ letter: null, filled: [] });
 });
