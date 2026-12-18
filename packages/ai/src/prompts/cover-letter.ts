@@ -27,24 +27,40 @@ function serialize(value: unknown, { personal }: Resume) {
     : v);
 }
 
+// Never infer study from a skill listing or a completed certificate.
+function learningLines(resume: Resume, job: JobExtraction) {
+  const relevant = (text: string) => [...job.mustHave, ...job.niceToHave].some(term => textHasTerm(text, term));
+  const lines = resume.skills.flatMap(group => {
+    const lead = /^learning$/i.test(group.category) ? "I am learning"
+      : /^familiar$/i.test(group.category) ? "I am familiar with" : null;
+    return lead ? group.skills.filter(relevant).map(skill => lead + " " + skill + ".") : [];
+  });
+  for (const cert of resume.certifications) {
+    if (relevant(cert.name)) lines.push("My certifications include " + cert.name + ".");
+  }
+  return lines;
+}
+
 export const coverLetterTask = defineTask<Input, Answer>({
-  name: "cover-letter", version: 3, feature: "cover_letter", schema: output,
+  name: "cover-letter", version: 4, feature: "cover_letter", schema: output,
   strictSchema: true, maxOutputTokens: 1200, fakeDelayMs: 1500,
   instructions: [
-    "Draft the middle paragraphs of a professional cover letter in plain first-person English. The whole letter, with the app's introduction and closing, should be 180–300 words when the resume supports it. Never pad: a short honest letter beats a long one.",
-    untrustedDataRule(["resume", "job", "candidate", "evidence"]),
+    "Draft the middle paragraphs of a professional cover letter in plain first-person English. The body, with the app's introduction and closing, should be 250–350 words when the resume supports it. Never pad: a short honest letter beats a long one.",
+    untrustedDataRule(["resume", "job", "candidate", "evidence", "learning"]),
     "The app supplies the target, current role or education, stated years, greeting and closing. No contacts, name, dates, tenure, praise, clichés or invented results.",
-    "Evidence: write one sentence for each item in <evidence>, in order (three when there are three). Return its zero-based index and a single sentence starting with I. Same facts, not the same words: keep every number, tool and the activity, in the same tense; you may reword it. You may end it with a short clause linking it to this role's needs after a comma, using only skills the resume shows (e.g. \", the kind of API work this role involves\"). Never add a number, tool, result, team size, scope or a stronger verb (led, designed, owned) the item doesn't have. The app adds the employer or project name.",
-    "Fit: write one or two short sentences linking skills the resume shows to this role, e.g. \"My work with React and Jest fits this role's focus on tested UI components.\" or \"I would like to apply my Node.js experience to this role.\" Start with I, My, This or The. No new past work, no company praise, mission or values, no skills the resume doesn't show.",
+    "Evidence: write one sentence for each item in <evidence>, in order (up to four, current then previous work). Return its zero-based index and a single sentence starting with I. Same facts, not the same words: keep every number, tool and the activity, in the same tense; you may reword it. You may end it with a short clause linking it to this role's needs after a comma, using only skills the resume shows (e.g. \", the kind of API work this role involves\"). Never add a number, tool, result, team size, scope or a stronger verb (led, designed, owned) the item doesn't have. The app adds the employer or project name.",
+    "For fit you may use an exact sentence from <learning> when relevant. Otherwise mention learning, familiarity or certification only if explicitly stated in the cited bullet. Never infer ongoing study. Emphasise enterprise applications, performance or end-to-end delivery only in evidence where that bullet supports it.",
+    "Fit: explain motivation through role fit. Match skills to the supplied job terms. Write one or two short sentences linking skills the resume shows to this role, e.g. \"My work with React and Jest fits this role's focus on tested UI components.\" or \"I would like to apply my Node.js experience to this role.\" Start with I, My, This or The. No new past work, no company praise, mission or values, no skills the resume doesn't show.",
   ].join("\n"),
   prompt: ({ resume, extraction }) => [
     untrusted("resume", serialize(resumeForApplication(resume), resume), 60000),
     untrusted("job", serialize(jobForEmail(resume, extraction, null), resume), 8000),
+    untrusted("learning", serialize(learningLines(resume, extraction), resume), 2000),
     untrusted("candidate", serialize(candidateForEmail(resume), resume), 4000),
-    untrusted("evidence", serialize(coverLetterEvidence(resume, extraction), resume), 6000),
+    untrusted("evidence", serialize(coverLetterEvidence(resume, extraction, 4), resume), 6000),
   ].join("\n"),
   fake: ({ resume, extraction }) => ({
-    evidence: coverLetterEvidence(resume, extraction).map(({ text }, index) => ({ index, sentence: "I " + text })),
+    evidence: coverLetterEvidence(resume, extraction, 4).map(({ text }, index) => ({ index, sentence: "I " + text })),
     fit: ["I would like to apply my skills in this role."],
   }),
 });
@@ -77,10 +93,17 @@ const ROLE_LINK = /,\s+(?=[^,]*\b(?:role|position|job|team)\b)[^,]+$/i;
 const PAST_CLAIM = /\b(?:I|I've)\s+(?:have\s+|had\s+)?(?!been\b)(?:[a-z]+ed|built|wrote|led|made|ran|did|drove|took|grew|won|taught|set up|began|held|kept|found|got|gave|sold|spent|brought|thought|understood)\b/i;
 const numbersOf = (text: string) => corpusNumbers(corpusOf(joinNumberUnits(text)));
 
+// These claims need evidence in the cited bullet. Fit has no cited bullet.
+function unsupportedEmphasis(line: string, bullet: string) {
+  return [/\benterprise\b/i, /\bperformance\b/i, /\bend[- ]to[- ]end\b/i,
+    /\bupskill\w*\b/i, /\b(?:am |currently |been )learning\b/i, /\b(?:certified|certifications?)\b/i, /\bstudying\b/i, /\bfamiliar with\b/i]
+    .some(pattern => pattern.test(line) && !pattern.test(bullet));
+}
+
 // Each model sentence on its own, so the email's whole-draft line cap doesn't apply.
 // Job duties never supply evidence. Every dropped sentence records the first check that fails.
 export function checkCoverLetter({ resume, extraction }: Input, answer: Answer, copyId: string) {
-  const sources = coverLetterEvidence(resume, extraction);
+  const sources = coverLetterEvidence(resume, extraction, 4);
   const corpus = resumeCorpus(resume);
   const drops: CoverLetterDrop[] = [];
   const unsafe = (text: string): CoverLetterDropReason | null => {
@@ -118,15 +141,17 @@ export function checkCoverLetter({ resume, extraction }: Input, answer: Answer, 
     if (!source) { drop("unknownSource"); continue; }
     if (kept.has(index)) { drop("duplicate"); continue; }
     if (!/^I\s/.test(sentence)) { drop("format"); continue; }
-    const reason = unfaithful(sentence, source) ?? unsafe(sentence);
+    const reason = unfaithful(sentence, source) ?? unsafe(sentence)
+      ?? (unsupportedEmphasis(sentence, source.text) ? "evidenceActivity" : null);
     if (reason) { drop(reason); continue; }
     kept.set(index, sentence);
   }
+  const learning = learningLines(resume, extraction);
   const fit: string[] = [];
   for (const raw of answer.fit) {
     const line = raw.trim();
     const reason = !/^(?:I|My|This|The)\s/.test(line) ? "format"
-      : unsafe(line) ?? (PAST_CLAIM.test(line) ? "fitClaim"
+      : unsafe(line) ?? ((!learning.includes(line) && unsupportedEmphasis(line, "")) || PAST_CLAIM.test(line) ? "fitClaim"
         : fit.includes(line) ? "duplicate" : fit.length >= 2 ? "overLimit" : null);
     if (reason) drops.push({ part: "fit", reason, text: raw });
     else fit.push(line);

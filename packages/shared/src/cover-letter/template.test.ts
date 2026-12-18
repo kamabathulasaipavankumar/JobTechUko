@@ -5,7 +5,7 @@ import { ResumeSchema } from "../schemas/resume";
 import { composeCoverLetter } from "./compose";
 import { hasUnsupportedCompanyPraise } from "./safety";
 import { CoverLetterSchema } from "./schema";
-import { coverLetterTemplate } from "./template";
+import { coverLetterEvidence, coverLetterTemplate } from "./template";
 
 const copyId = "7d3f5a8e-1c2b-4f6a-9e8d-0a1b2c3d4e5f";
 const today = new Date("2026-12-18T08:00:00Z");
@@ -157,4 +157,16 @@ it("names an older employer when the current role has no usable evidence", () =>
   resume.experience = [{ ...latest, bullets: [] }, { ...latest, id: "prior", organization: "Previous Labs",
     dates: { current: false, end: "2022" }, bullets: ["Developed React components."] }];
   expect(coverLetterTemplate(resume, UI_ENGINEER_EXTRACTION, copyId, today)[1]).toMatch(/^At Previous Labs, I /);
+});
+
+it("reserves the fourth AI example for earlier employment without lengthening the free template", () => {
+  const resume = ResumeSchema.parse(UI_ENGINEER_RESUME);
+  const current = resume.experience[0]!;
+  resume.experience = [
+    { ...current, bullets: ["Develop React components.", "Built React screens.", "Tested React forms.", "Built React pages."] },
+    { ...current, id: "older", organization: "Previous Labs", dates: { current: false, end: "2023" },
+      bullets: ["Co-led a React migration."] },
+  ];
+  expect(coverLetterEvidence(resume, UI_ENGINEER_EXTRACTION)).toHaveLength(3);
+  expect(coverLetterEvidence(resume, UI_ENGINEER_EXTRACTION, 4)[3]?.label).toBe("Previous Labs");
 });

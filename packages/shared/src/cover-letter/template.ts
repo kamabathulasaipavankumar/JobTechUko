@@ -49,7 +49,7 @@ function action(raw: string, current: boolean) {
   return sentence(verb[0].toLowerCase() + text.slice(verb[0].length));
 }
 
-export function coverLetterEvidence(resume: Resume, job: JobExtraction) {
+export function coverLetterEvidence(resume: Resume, job: JobExtraction, limit: 3 | 4 = 3) {
   const terms = jobTerms(job).scorable;
   const work = newestFirst(resume.experience);
   const jobs = work.filter(e => ["full_time", "part_time", "freelance"].includes(e.type));
@@ -69,7 +69,7 @@ export function coverLetterEvidence(resume: Resume, job: JobExtraction) {
     ...(jobs.length ? [] : projects),
   ];
   const seen = new Set<string>();
-  return entries.flatMap(({ label, bullets, current, prefix, introduced }) => {
+  const candidates = entries.flatMap(({ label, bullets, current, prefix, introduced }) => {
     if (!label) return [];
     return bullets.flatMap(raw => {
       const text = action(raw, current);
@@ -79,7 +79,14 @@ export function coverLetterEvidence(resume: Resume, job: JobExtraction) {
       seen.add(text);
       return [{ label, prefix, text, matches, current, introduced }];
     }).sort((a, b) => b.matches.length - a.matches.length);
-  }).slice(0, 3);
+  });
+  const selected = candidates.slice(0, limit);
+  // Reserve one AI example for earlier work when the current job fills every slot.
+  if (limit === 4 && selected.length === limit && selected.every(e => e.introduced)) {
+    const older = candidates.find(e => !e.introduced && e.prefix === "At");
+    if (older) selected[limit - 1] = older;
+  }
+  return selected;
 }
 
 type Evidence = ReturnType<typeof coverLetterEvidence>[number];

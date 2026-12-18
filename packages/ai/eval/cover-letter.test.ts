@@ -207,3 +207,23 @@ describe("filter on real model sentences", () => {
     expect(evidenceDrop(name, sentence)).toBe(reason);
   });
 });
+
+it("rejects unsupported study and delivery claims without discarding genuine evidence", () => {
+  const c = byName("experienced-stated");
+  const answer = coverLetterTask.fake(c);
+  for (const line of ["I am learning React.", "My focus is enterprise applications.", "I specialise in end-to-end delivery.", "My focus is performance."]) {
+    const checked = checkCoverLetter(c, { ...answer, fit: [line] }, c.copyId);
+    expect(checked.drops.some(drop => drop.text === line)).toBe(true);
+    expect(checked.letter?.data).toBeDefined();
+  }
+});
+
+it("allows a stated learning entry without promoting familiarity to ongoing study", () => {
+  const c = structuredClone(byName("fresher"));
+  const line = "I am learning TypeScript.";
+  const answer = { ...coverLetterTask.fake(c), fit: [line] };
+  c.resume.skills.push({ id: "study", category: "Learning", skills: ["TypeScript"] });
+  expect(checkCoverLetter(c, answer, c.copyId).letter?.data).toContain(line);
+  c.resume.skills.at(-1)!.category = "Familiar";
+  expect(checkCoverLetter(c, answer, c.copyId).letter?.data).not.toContain(line);
+});
