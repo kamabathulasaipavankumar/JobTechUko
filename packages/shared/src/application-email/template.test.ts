@@ -148,7 +148,7 @@ it.each([
 });
 
 it("uses the spoken initial and removes the duplicate city throughout email text", () => {
-  const resume = structuredClone(experienced);
+  const resume = ResumeSchema.parse(experiencedInput);
   Object.assign(resume.experience[2]!, { role: "R&D Software Engineer", organization: "Example Digital Pvt. Ltd. Bengaluru", location: "Bengaluru" });
   const text = templateLines(resume, apple, NOW).join(" ");
   expect(text).toContain("I am an R&D Software Engineer");
