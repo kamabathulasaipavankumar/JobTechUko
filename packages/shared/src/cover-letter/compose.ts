@@ -1,3 +1,4 @@
+import { displayUrl } from "../format/resume-format";
 import type { ContactItem } from "../schemas/style";
 import { letterField } from "./safety";
 import { GREETING } from "../application-email/compose";
@@ -13,7 +14,7 @@ const indianDate = new Intl.DateTimeFormat("en-IN", {
 export function coverLetterHeader(resume: Resume, linkId?: string | null, order: readonly ContactItem[] = ["phone", "email", "links"]) {
   const { fullName, phone, email, links } = resume.personal;
   const link = links.find(l => /^https?:\/\//i.test(l.url) && (linkId === undefined || l.id === linkId));
-  const items = { phone: phone && (importedPhone(resume) ?? formatPhone(phone)), email, links: link?.url, location: null };
+  const items = { phone: phone && (importedPhone(resume) ?? formatPhone(phone)), email, links: link && displayUrl(link.url), location: null };
   const contacts = order.map(key => items[key])
     .filter((value): value is string => Boolean(value));
   return { fullName, contacts };

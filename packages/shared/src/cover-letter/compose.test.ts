@@ -14,7 +14,7 @@ it("uses today's Indian date on each export of the same draft and leaves email u
     now: new Date("2026-12-17T18:30:00Z"), company: "Example Systems", linkId: "link-linkedin",
   });
   expect(after.text).toBe([
-    "Ananya Iyer", "+91 98765 43210 | ananya.iyer@example.com | https://www.linkedin.com/in/example", "",
+    "Ananya Iyer", "+91 98765 43210 | ananya.iyer@example.com | linkedin.com/in/example", "",
     "18 December 2026", "Hiring Manager", "Example Systems", "", "Dear Hiring Manager,", "",
     "Opening.", "", "Evidence.", "", "Closing.", "", "Sincerely,", "Ananya Iyer",
   ].join("\n"));
@@ -36,5 +36,5 @@ it("omits an unknown company block and unavailable contact fields", () => {
 it("preserves the imported phone and only includes a web link", () => {
   const copy = ResumeSchema.parse({ ...sampleResume, meta: { importDisplay: { phone: "+91-9876543210", dates: [] } } });
   copy.personal.links.unshift({ id: "other", label: "Other", url: "mailto:test@example.org" });
-  expect(coverLetterHeader(copy).contacts).toEqual(["+91-9876543210", "ananya.iyer@example.com", "https://github.com/example"]);
+  expect(coverLetterHeader(copy).contacts).toEqual(["+91-9876543210", "ananya.iyer@example.com", "github.com/example"]);
 });
