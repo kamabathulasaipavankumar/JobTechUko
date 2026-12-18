@@ -1,3 +1,4 @@
+import { letterField } from "./safety";
 import { GREETING } from "../application-email/compose";
 import { formatPhone } from "../format/contact";
 import { importedPhone } from "../import/display";
@@ -24,7 +25,7 @@ export function composeCoverLetter(
 ) {
   const header = coverLetterHeader(resume, linkId);
   const date = indianDate.format(now);
-  const employer = company?.replace(/\s+/g, " ").trim();
+  const employer = letterField(company);
   const recipient = employer ? ["Hiring Manager", employer] : [];
   const signOff = ["Sincerely,", header.fullName];
   const text = [
