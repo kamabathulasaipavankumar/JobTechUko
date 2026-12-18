@@ -19,7 +19,7 @@ it("grounds a fresher letter in education, the internship and matched bullets", 
   const paragraphs = coverLetterTemplate(fresher, job);
   expect(paragraphs).toHaveLength(4);
   expect(paragraphs[0]).toContain("B.Tech");
-  expect(paragraphs[0]).toContain("internship at Example Fintech");
+  expect(paragraphs[1]).toMatch(/^During my internship at Example Fintech Pvt. Ltd., I built/);
   expect(paragraphs[1]).toContain("6 REST endpoints in Node.js/Express");
   expect(paragraphs[1]).toContain("4s to 300ms by adding PostgreSQL indexes");
   expect(paragraphs[2]).toMatch(/Node\.js|PostgreSQL/);
@@ -70,4 +70,31 @@ it("filters unsafe company labels, praise, instructions, contacts and placeholde
   }
   expect(hasUnsupportedCompanyPraise("I admire your mission.")).toBe(true);
   expect(hasUnsupportedCompanyPraise("The role calls for React.")).toBe(false);
+});
+
+it("orders current then older jobs before a stronger internship match and skips fragments", () => {
+  const resume = ResumeSchema.parse(UI_ENGINEER_RESUME);
+  const [current, intern] = resume.experience;
+  resume.projects = [];
+  resume.experience = [
+    intern!,
+    { ...current!, id: "previous", organization: "Previous Labs", dates: { current: false, end: "2023" },
+      bullets: ["Co-led a React migration."] },
+    { ...current!, bullets: ["React Redux TypeScript JavaScript", "Develop React components."] },
+  ];
+  const text = coverLetterTemplate(resume, UI_ENGINEER_EXTRACTION)[1]!;
+  expect(text).toBe("At Example Software Pvt Ltd, I develop React components. At Previous Labs, I co-led a React migration. During my internship at Example Labs, I built responsive landing pages with HTML5, CSS3 and JavaScript.");
+});
+
+it("keeps compound actions and skips quotations, fragments and internships when work fills all slots", () => {
+  const resume = ResumeSchema.parse(UI_ENGINEER_RESUME);
+  resume.experience[0]!.bullets = [
+    'Built "React Redux TypeScript" components', "React Redux JavaScript HTML5", "Unit tested UI flows with Jest and React Testing Library, raising coverage to 80%",
+    "Built a React dashboard", "Maintained a Redux store",
+  ];
+  const text = coverLetterTemplate(resume, UI_ENGINEER_EXTRACTION)[1]!;
+  expect(text).toContain("I unit tested UI flows with Jest and React Testing Library, raising coverage to 80%.");
+  expect(text).toContain("built a React dashboard");
+  expect(text).toContain("maintained a Redux store");
+  expect(text).not.toMatch(/Example Labs|co-led|["“”]|resume describes/i);
 });

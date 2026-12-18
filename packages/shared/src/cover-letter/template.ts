@@ -25,40 +25,59 @@ function background(resume: Resume): string {
   const field = letterField(edu?.fieldOfStudy);
   const course = degree && field && !degree.toLowerCase().includes(field.toLowerCase()) ? degree + " in " + field : degree ?? field;
   const school = letterField(edu?.institution);
-  const internship = work.find(e => e.type === "internship");
-  const employer = letterField(internship?.organization);
   return [
     course && sentence(`My studies include ${course}${school ? " at " + school : ""}`),
-    employer && sentence(`I ${internship?.dates?.current ? "am completing" : "undertook"} an internship at ${employer}`),
   ].filter(Boolean).join(" ");
 }
 
-// Keep a bullet with its own source. A term in a skills list or another entry cannot
-// turn a requested skill into something used on this project.
+// Recognize only explicit actions. Never infer ownership from a fragment or a team result.
+const past = /^(?:Unit tested|Co-led|Built|Created|Implemented|Cut|Added|Worked|Designed|Developed|Integrated|Improved|Made|Tested|Optimized|Optimised|Wrote|Led|Maintained|Supported|Contributed|Reduced|Deployed|Automated|Resolved|Managed|Collaborated|Helped|Assisted)\s+/i;
+const present = /^(?:Unit test|Co-lead|Build|Create|Implement|Cut|Add|Work|Design|Develop|Integrate|Improve|Make|Test|Optimize|Optimise|Write|Lead|Maintain|Support|Contribute|Reduce|Deploy|Automate|Resolve|Manage|Collaborate|Help|Assist)\s+/i;
+
+function action(raw: string, current: boolean) {
+  const text = letterField(raw)?.replace(/^I\s+/, "");
+  if (!text || /["“”]/.test(text)) return;
+  const verb = past.exec(text) ?? (current && present.exec(text));
+  if (!verb) return;
+  return sentence(verb[0].toLowerCase() + text.slice(verb[0].length));
+}
+
 function evidence(resume: Resume, job: JobExtraction) {
   const terms = jobTerms(job).scorable;
+  const work = newestFirst(resume.experience);
+  const jobs = work.filter(e => ["full_time", "part_time", "freelance"].includes(e.type));
+  const internships = work.filter(e => e.type === "internship");
+  const employment = (entry: Resume["experience"][number]) => ({
+    label: letterField(entry.organization), bullets: entry.bullets, current: !!entry.dates?.current,
+    prefix: entry.type === "internship" ? "During my internship at" : "At",
+  });
+  const projects = resume.projects.map(p => ({
+    label: letterField(p.name), bullets: p.bullets, current: !!p.dates?.current, prefix: "On",
+  }));
   const entries = [
-    ...newestFirst(resume.experience).map(e => ({ label: letterField(e.organization), prefix: "At", bullets: e.bullets })),
-    ...resume.projects.map(p => ({ label: letterField(p.name), prefix: "On", bullets: p.bullets })),
+    ...jobs.map(employment),
+    ...(jobs.length ? projects : []),
+    ...internships.map(employment),
+    ...(jobs.length ? [] : projects),
   ];
   const seen = new Set<string>();
-  return entries.flatMap(({ label, prefix, bullets }) => bullets.flatMap(raw => {
-    const text = letterField(raw);
-    if (!label || !text || seen.has(text)) return [];
-    seen.add(text);
-    const matches = terms.map(t => termAsWritten(text, t)).filter((s): s is string => !!s);
-    return [{ label, prefix, text, matches }];
-  })).sort((a, b) => b.matches.length - a.matches.length).slice(0, 2);
+  return entries.flatMap(({ label, bullets, current, prefix }) => {
+    if (!label) return [];
+    return bullets.flatMap(raw => {
+      const text = action(raw, current);
+      if (!text || seen.has(text)) return [];
+      const matches = terms.map(t => termAsWritten(text, t)).filter((s): s is string => !!s);
+      if (prefix === "On" && !matches.length) return [];
+      seen.add(text);
+      return [{ label, prefix, text, matches }];
+    }).sort((a, b) => b.matches.length - a.matches.length);
+  }).slice(0, 3);
 }
 
 function example({ label, prefix, text }: ReturnType<typeof evidence>[number], index: number, entries: ReturnType<typeof evidence>) {
   const previous = entries[index - 1];
-  const context = previous?.label === label && previous.prefix === prefix ? "I also" : `${prefix} ${label}, I`;
-  // Add a subject only to clear action verbs. Preserve fragments, acronyms and passive results verbatim.
-  if (/^(?:Built|Created|Implemented|Cut|Added|Worked|Designed|Developed|Integrated|Improved|Made|Tested|Optimized|Optimised|Wrote|Led)\b/.test(text)) {
-    return sentence(`${context} ${text[0]!.toLowerCase()}${text.slice(1)}`);
-  }
-  return `My resume describes the work at ${label} in these terms: “${sentence(text)}”`;
+  const same = previous?.label === label && previous.prefix === prefix;
+  return same ? `I ${index === 1 ? "also " : ""}${text}` : `${prefix} ${label}, I ${text}`;
 }
 
 /** No model, raw JD, inferred years, or company narrative. Sparse resumes get a shorter letter. */
