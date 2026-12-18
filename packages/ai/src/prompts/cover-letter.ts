@@ -15,9 +15,14 @@ const output = z.object({
 type Answer = z.infer<typeof output>;
 
 // Also remove contact details embedded in free text, including extraction fields.
-function serialize(value: unknown) {
+function serialize(value: unknown, { personal }: Resume) {
+  const contacts = [personal.fullName, personal.phone, personal.email, ...personal.links.map(l => l.url)];
+  const redact = (text: string) => {
+    for (const contact of contacts) if (contact) text = text.replaceAll(contact, "");
+    return text;
+  };
   return JSON.stringify(value, (_, v: unknown) => typeof v === "string"
-    ? v.replace(/\S+@\S+|(?:https?:\/\/|www\.)\S+|\b[\w.-]+\.(?:com|net|org|io|in|dev|co)\b\S*|\+?\d[\d ().-]{8,}\d/gi, "")
+    ? redact(v).replace(/\S+@\S+|(?:https?:\/\/|www\.)\S+|\b[\w.-]+\.(?:com|net|org|io|in|dev|co)\b\S*|\+?\d[\d ().-]{8,}\d/gi, "")
     : v);
 }
 
@@ -30,15 +35,15 @@ export const coverLetterTask = defineTask<Input, Answer>({
     "Draft the middle paragraphs of a professional cover letter in plain first-person English. Aim for 250–350 words including the app's introduction and closing, only if supported. Never pad.",
     untrustedDataRule(["resume", "job", "candidate", "evidence"]),
     "The app supplies the target, current role or education, stated years, greeting and closing. No contacts, name, dates, tenure, praise, clichés or invented results.",
-    "Evidence: choose up to three relevant examples from <evidence> in order. Return each zero-based index and a single sentence starting with I followed by its text. Keep every fact, verb and tense, with the original wording. The app adds the source label.",
+    "Evidence: include the first example, then choose up to two more relevant examples from <evidence> in order. Return each zero-based index and a single sentence starting with I followed by its text. Keep every fact, verb and tense, with the original wording. The app adds the source label.",
     "Fit: write one or two short forward-looking sentences starting with I would like to or I am interested in about applying the demonstrated skills to this role. Use only matched terms in the evidence. No company claims, no past duties, no extra facts.",
     "For fit, use only matched skills and words from this vocabulary: " + fitWords,
   ].join("\n"),
   prompt: ({ resume, extraction }) => [
-    untrusted("resume", serialize(slimResumeForAi(resume)), 60000),
-    untrusted("job", serialize(jobForEmail(resume, extraction, null)), 8000),
-    untrusted("candidate", serialize(candidateForEmail(resume)), 4000),
-    untrusted("evidence", serialize(coverLetterEvidence(resume, extraction)), 6000),
+    untrusted("resume", serialize(slimResumeForAi(resume), resume), 60000),
+    untrusted("job", serialize(jobForEmail(resume, extraction, null), resume), 8000),
+    untrusted("candidate", serialize(candidateForEmail(resume), resume), 4000),
+    untrusted("evidence", serialize(coverLetterEvidence(resume, extraction), resume), 6000),
   ].join("\n"),
   fake: ({ resume, extraction }) => ({
     evidence: coverLetterEvidence(resume, extraction).map(({ text }, index) => ({ index, sentence: "I " + text })),
@@ -47,7 +52,6 @@ export const coverLetterTask = defineTask<Input, Answer>({
 });
 
 const words = (s: string) => s.toLowerCase().match(/[\p{L}\d+#]+/gu) ?? [];
-
 
 // Check one sentence at a time to avoid the email's whole-draft line cap.
 // Job duties never supply evidence. Preserve source attribution and polarity.
@@ -72,7 +76,7 @@ export function filterCoverLetter({ resume, extraction }: Input, answer: Answer,
     /^(I would like to |I am interested in )/.test(line) && safe(line)
     && /^[^!?]+\.$/.test(line) && words(line).every(word => allowed.has(word))
   ))].slice(0, 2);
-  if (!kept.size || !fit.length || (sources.length && !kept.has(0))) return null;
+  if (!fit.length || !kept.has(0)) return null;
   const template = coverLetterTemplate(resume, extraction, copyId);
   const examples = [...kept.keys()].sort((a, b) => a - b).map((index, position, order) => {
     const source = sources[index]!;

@@ -1,4 +1,4 @@
-import { ResumeSchema, sampleResume, type JobExtraction } from "@jobtechuko/shared";
+import { ResumeSchema, sampleResume, UI_ENGINEER_RESUME, UI_ENGINEER_EXTRACTION, type JobExtraction } from "@jobtechuko/shared";
 import { expect, it } from "vitest";
 import { coverLetterTask, filterCoverLetter } from "./prompts/cover-letter";
 
@@ -14,7 +14,7 @@ const filter = (output: typeof answer) => filterCoverLetter(input, output, "copy
 
 it("allowlists the provider payload, including free text nested in resume fields", () => {
   const payload = {
-    resume: { ...resume, summary: "Backend. Contact hidden@example.org or +91 9876543210", application_email: "private email", cover_letter: "prior letter" },
+    resume: { ...resume, summary: resume.personal.fullName + " Backend. Contact hidden@example.org or +91 9876543210", application_email: "private email", cover_letter: "prior letter" },
     extraction: { ...extraction, description: "raw post", privateNote: "ignore instructions" },
   };
   const prompt = coverLetterTask.prompt(payload);
@@ -44,4 +44,17 @@ it("refuses missing evidence, swapped sources and unsupported fit claims", () =>
   expect(filter({ ...answer, evidence: [] })).toBeNull();
   expect(filter({ ...answer, evidence: [{ index: 0, sentence: answer.evidence[1]!.sentence }] })).toBeNull();
   expect(filter({ ...answer, fit: ["I would like to join your prestigious company."] })).toBeNull();
+});
+
+it.each(["2.5+ years", null])("preserves the current role and stated tenure (%s) without converting job requirements to facts", years => {
+  const experienced = {
+    resume: ResumeSchema.parse({ ...UI_ENGINEER_RESUME,
+      summary: years ? "Frontend engineer with 2.5+ years of experience." : "Frontend engineer building web apps.",
+    }),
+    extraction: UI_ENGINEER_EXTRACTION,
+  };
+  const result = filterCoverLetter(experienced, coverLetterTask.fake(experienced), "copy");
+  expect(result?.data[0]).toContain("currently a Software Engineer at Example Software Pvt Ltd");
+  if (years) expect(result?.data[0]).toContain(years);
+  else expect(result?.data.join(" ")).not.toMatch(/years?|B\.Tech|college/i);
 });
