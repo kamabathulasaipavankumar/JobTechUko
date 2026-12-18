@@ -1,6 +1,6 @@
 import {
   activityChanges, corpusHas, corpusNumbers, corpusOf, coverLetterEvidence, coverLetterTemplate, cutUnverifiedOutcomes,
-  evidenceLead, EMAIL_DROP_REASONS, filterEmailLines, hasUnsupportedCompanyPraise, inventedFindings, joinNumberUnits, protectedTerms,
+  evidenceLead, EMAIL_DROP_REASONS, filterEmailLines, hasUnsupportedCompanyPraise, inventedFindings, joinNumberUnits, limitJobTitle, protectedTerms,
   responsibilityLeaks, resumeCorpus, tenseChange, textHasTerm, toolsNotInEntry, unsupportedInflation, unsupportedIntensity, unsupportedOwnership,
   untrusted, untrustedDataRule, type JobExtraction, type Resume,
 } from "@jobtechuko/shared";
@@ -175,7 +175,7 @@ export function checkCoverLetter({ resume, extraction }: Input, answer: Answer, 
   // The template's role-fit paragraph is its second-last one (a letter with evidence has four).
   const fitParagraph = fit.length ? fit.join(" ") : template.at(-2)!;
   return {
-    letter: { data: [template[0]!, examples, fitParagraph, template.at(-1)!], droppedSuggestions: drops.length, filled },
+    letter: { data: limitJobTitle([template[0]!, examples, fitParagraph, template.at(-1)!], extraction.role), droppedSuggestions: drops.length, filled },
     drops, filled,
   };
 }

@@ -1,3 +1,4 @@
+import { limitJobTitle } from "../application-email/compose";
 import { employerName, indefiniteArticle, isExperienced, newestFirst, statedYears } from "../application-email/template";
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "../tailoring/job";
@@ -133,5 +134,5 @@ export function coverLetterTemplate(resume: Resume, job: JobExtraction, copyId: 
     roleFit(skills, copyId),
     "I would welcome the chance to discuss how I can contribute. Thank you for your time and consideration.",
   ];
-  return CoverLetterParagraphsSchema.parse(paragraphs.filter(Boolean));
+  return CoverLetterParagraphsSchema.parse(limitJobTitle(paragraphs.filter(Boolean), role));
 }

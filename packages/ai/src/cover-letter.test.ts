@@ -109,3 +109,11 @@ it.each(["extensive", "regularly", "deep", "strong", "expert", "highly"])("rejec
   expect(result.drops.some(drop => drop.text === line)).toBe(true);
   expect(result.letter?.data).not.toContain(line);
 });
+
+it("counts the generated introduction toward the two job-title mentions", () => {
+  const result = checkCoverLetter(input, { ...answer, fit: [
+    "The Backend Developer position interests me.", "I would like to discuss the Backend Developer role.",
+  ] }, "copy");
+  expect(result.letter?.data.join(" ").match(/backend developer/gi)).toHaveLength(2);
+  expect(result.letter?.data.join(" ")).toContain("I would like to discuss this role.");
+});
