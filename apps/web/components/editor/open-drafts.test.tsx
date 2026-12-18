@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { ResumeSchema, sampleResume, type JobExtraction } from "@jobtechuko/shared";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TailoringContext } from "@/lib/tailoring/context";
 
 /**
@@ -28,7 +28,7 @@ const { ResumeEditor } = await import("./resume-editor");
 const { showTailoredSaved, NEXT_EMAIL } = await import("@/components/tailor/tailored-saved-toast");
 const { toast } = await import("sonner");
 /** The newest toast's action (sonner keeps toasts in a global store between tests). */
-const nextAction = async () => (await screen.findAllByRole("button", { name: NEXT_EMAIL })).at(-1)!;
+const nextAction = () => screen.getAllByRole("button", { name: NEXT_EMAIL }).at(-1)!;
 
 const COPY = "7d3f5a8e-1c2b-4f6a-9e8d-0a1b2c3d4e5f";
 const doc = ResumeSchema.parse(sampleResume);
@@ -75,9 +75,24 @@ beforeAll(() => {
     disconnect() {}
   } as unknown as typeof ResizeObserver;
 });
+beforeEach(() => {
+  // Sonner schedules removal after the exit animation, even across unmount.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+});
+
+async function showToast() {
+  await act(async () => {
+    showTailoredSaved(COPY, router.push);
+    // Flush Sonner's deferred insertion without advancing the toast duration.
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
+
 afterEach(() => {
-  toast.dismiss();
   cleanup();
+  toast.dismiss();
+  vi.clearAllTimers();
+  vi.useRealTimers();
   vi.clearAllMocks();
 });
 
@@ -92,13 +107,13 @@ describe("Next: draft an application email (the tailored-save toast)", () => {
     const tailoringPanel = document.getElementById("workspace-panel-tailoring")!;
     expect(tailoringPanel.hidden).toBe(true); // Edit is showing
 
-    await act(async () => showTailoredSaved(COPY, router.push));
-    const action = await nextAction();
+    await showToast();
+    const action = nextAction();
     await act(async () => {
       fireEvent.click(action);
     });
 
-    await waitFor(() => expect(tailoringPanel.hidden).toBe(false));
+    expect(tailoringPanel.hidden).toBe(false);
     // The rail (md+) and the bottom tabs (phones) both say Tailoring.
     for (const tab of screen.getAllByRole("tab", { name: "Tailoring" })) expect(tab.getAttribute("aria-selected")).toBe("true");
     const heading = screen.getByRole("heading", { level: 2, name: "Application email" });
@@ -109,17 +124,17 @@ describe("Next: draft an application email (the tailored-save toast)", () => {
 
   it("when that copy isn't open (another page), it navigates to the copy's card", async () => {
     render(<Toaster />);
-    await act(async () => showTailoredSaved(COPY, router.push));
+    await showToast();
     await act(async () => {
-      fireEvent.click(await nextAction());
+      fireEvent.click(nextAction());
     });
     expect(router.push).toHaveBeenCalledWith(`/resume/${COPY}?view=tailoring#application-drafts`);
   });
 
   it("lays the action out under the message (own row, 44px on phones) and starts toasts below the app header", async () => {
     render(<Toaster />);
-    await act(async () => showTailoredSaved(COPY, router.push));
-    const action = await nextAction();
+    await showToast();
+    const action = nextAction();
     expect(action.className).toContain("basis-full!");
     expect(action.className).toContain("h-11!");
     expect(action.closest("[data-sonner-toast]")!.className).toContain("flex-wrap!");
