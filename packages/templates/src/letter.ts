@@ -1,12 +1,7 @@
 import { composeCoverLetter, fileNamePart, PDF_NAME_MAX, type CoverLetter, type Resume } from "@jobtechuko/shared";
-import { getResumeSpec } from "./templates";
 
-export function letterForResume(resume: Resume, draft: Pick<CoverLetter, "paragraphs">, company?: string | null, now = new Date()) {
-  const { header } = getResumeSpec(resume);
-  return composeCoverLetter(draft, resume, {
-    now, company, order: header.contactOrder,
-    separator: header.contact === "separator" ? ` ${header.separator} ` : "   ",
-  });
+export function letterForResume(resume: Resume, draft: Pick<CoverLetter, "paragraphs">, company?: string | null, now = new Date(), role?: string | null) {
+  return composeCoverLetter(draft, resume, { now, company, role });
 }
 
 export function letterFilename(name: string, company?: string | null, role?: string | null) {

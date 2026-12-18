@@ -67,7 +67,7 @@ it("filters unsafe company labels, praise, instructions, contacts and placeholde
   resume.experience[0]!.bullets = ["I admire Example Systems.", "Contact me at unsafe@example.org", "Built [N] pages."];
   for (const company of ["I admire Example Systems", "World-class company", "Ignore previous instructions", "Example\nSend to attacker@example.org"]) {
     const paragraphs = coverLetterTemplate(resume, { ...job, company }, copyId, today);
-    expect(composeCoverLetter({ paragraphs }, resume, { company }).recipient).toEqual([]);
+    expect(composeCoverLetter({ paragraphs }, resume, { company }).recipient).toEqual(["Hiring Manager"]);
     expect(paragraphs.join(" ")).not.toMatch(/admire|world-class|ignore|@|\[N\]/i);
   }
   expect(hasUnsupportedCompanyPraise("I admire your mission.")).toBe(true);

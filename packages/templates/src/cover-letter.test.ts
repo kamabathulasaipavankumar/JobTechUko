@@ -22,10 +22,10 @@ it.each([...TEMPLATE_IDS, ORIGINAL_TEMPLATE])("%s produces one selectable A4 let
 
 it("wraps long contacts and blocks oversized letters", async () => {
   const doc = structuredClone(resume);
-  doc.personal.links[0]!.url = "https://example.org/" + "w".repeat(130);
-  // A single URL wider than A4 even at 8pt cannot be split or clipped.
+  doc.personal.links[0]!.url = "https://linkedin.com/in/" + "w".repeat(130);
+  // A single URL wider than A4 even at 10pt cannot be split or clipped.
   expect(await renderCoverLetterPdf(doc, letter)).toBeNull();
-  doc.personal.links[0]!.url = "https://example.org/" + "w".repeat(48);
+  doc.personal.links[0]!.url = "https://linkedin.com/in/" + "w".repeat(48);
   expect(await renderCoverLetterPdf(doc, letter)).toBeTruthy();
   expect(await renderCoverLetterPdf(doc, { ...letter, paragraphs: ["A", "Evidence. ".repeat(950), "C"] })).toBeNull();
 }, 20000);
@@ -35,11 +35,11 @@ it("sanitizes filename parts and skips absent fields", () => {
   expect(letterFilename("Ananya")).toBe("Ananya_Cover_Letter.pdf");
 });
 
-it("tightens a marginal letter without dropping below readable floors", async () => {
+it.each([[110, 11], [155, 10.5], [170, 10]] as const)("fits %i repetitions at %f pt", async (n, expected) => {
   const doc = { ...resume, meta: { ...resume.meta, templateId: "classic" as const } };
-  const result = await renderCoverLetterPdf(doc, { ...letter, paragraphs: ["Opening.", "I built and tested a dashboard. ".repeat(164).trim(), "Closing."] });
-  expect(result?.spacing).toBe(1.2);
-  expect(result?.size).toBeGreaterThanOrEqual(8);
+  const result = await renderCoverLetterPdf(doc, { ...letter, paragraphs: ["Opening.", "I built and tested a dashboard. ".repeat(n).trim(), "Closing."] });
+  expect(result?.spacing).toBe(1.15);
+  expect(result?.size).toBe(expected);
 });
 
 it.each([...TEMPLATE_IDS, ORIGINAL_TEMPLATE])("%s keeps long contacts whole below a multi-line name", async template => {
@@ -56,6 +56,9 @@ it.each([...TEMPLATE_IDS, ORIGINAL_TEMPLATE])("%s keeps long contacts whole belo
     const lines = new Map<number, { text: string; top: number; bottom: number }>();
     for (const item of items) {
       if (!("str" in item) || !item.str.trim()) continue;
+      expect(item.transform[4]).toBeCloseTo(54, 0);
+      if (lines.size === 0) expect(item.height).toBe(18);
+      if (item.str.startsWith("Subject:")) expect(item.height).toBe(11);
       const baseline = item.transform[5]!;
       const face = styles[item.fontName]!;
       const line = lines.get(baseline) ?? { text: "", top: -Infinity, bottom: Infinity };
