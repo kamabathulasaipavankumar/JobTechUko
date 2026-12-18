@@ -97,6 +97,7 @@ test.describe("editor workspace", () => {
       await expect(previewPage(page)).toHaveAttribute("data-template", "modern");
       await undo.click();
       await expect(previewPage(page)).toHaveAttribute("data-template", "first-step");
+      await expect(preview()).toContainText(SUMMARY); // undo removed only the template change
       await waitForSaved(page);
       await page.reload();
       await expect(previewPage(page)).toHaveAttribute("data-template", "first-step");
