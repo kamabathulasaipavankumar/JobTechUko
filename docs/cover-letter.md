@@ -18,12 +18,12 @@ With two uses left, email and letter can run together and spend one each. With o
 
 ## 3. Letter content and safety
 
-Target 250–350 words in four short paragraphs. Merge the middle two for sparse evidence. Prefer a shorter truthful letter over padding.
+Target 250–350 words for AI drafts only. Aim for 170–250 words in the free template when the evidence supports it. Use three or four short paragraphs. Never pad a short letter or invent experience to reach a word count.
 
-1. Name the target role and company when known. Freshers lead with education and internships. Experienced applicants lead with the current or latest role, using years only as stated. Never calculate tenure from dates.
-2. Connect one or two actual work, internship or project bullets to matched requirements. Keep the employer, activity and result together.
+1. Open with the target role and company when known. For freshers use the education end date or Present to choose completed or pursuing. Keep status neutral when dates are missing or inconclusive. For experienced applicants give the current or latest role and only stated years. Never calculate tenure from dates.
+2. Use up to three first-person evidence sentences from real bullets. Prioritize current then older jobs, with internships only if space remains. Include relevant projects. Preserve source, action, tense and result. Skip fragments and quoted text.
 3. Explain interest using only facts in the stored extraction. If company context is missing, describe role fit. Filter company praise and unsupported “I admire <Company>” claims out of generated text and count them as hard failures in evaluation. A name alone supplies no company context. Never present requested duties as past work.
-4. Invite a discussion and thank the reader.
+4. Vary role-fit wording by a stable hash of the copy ID. Close the free template with “I would welcome the chance to discuss how I can contribute.”
 
 Send only the contact-free resume and allowlisted stored extraction through the email prompt helpers. Never send the raw JD, email draft or other letters. Request grouped body sentences only. Reuse candidate classification, never-invent, contact, cliché, inflation and unsupported-outcome checks per sentence, without the email's short sentence-count cap. Check evidence against its source bullet and detect JD duty leakage. If filtering loses required evidence or structure, refund and use the deterministic free template.
 
@@ -50,6 +50,11 @@ Use synthetic fixtures only. CI runs `pnpm eval:cover-letter:fake`. Manual `pnpm
 
 Use the single column and copy-only access for v1. Defer dashboard access and DOCX. Preserve edits when blocking oversized PDFs.
 
-**Proposed privacy wording for owner review only.** “You can create a cover letter from a tailored resume and its saved job details. If you choose Draft with AI, we use the resume content and selected job details to draft the paragraphs. Your name and contact header come from your resume when you copy or download the letter.”
+**Privacy draft for owner approval only.** The contact header in your cover letter comes from your resume.
 
-Check the wording against the implemented flow and obtain approval before changing the privacy page. No new legal commitments.
+**Proposed additions pending verification before publication**
+
+- Phase 3 must confirm the actual provider payload before adding “If you choose Draft with AI, we send resume content and selected job details to our AI provider to draft the letter.”
+- Phases 2 and 3 must verify storage and both deletion paths before adding “Your letter is saved with your tailored resume until you delete the letter or that resume.”
+
+Phase 1 only assembles letters. Neither provider transmission nor persistence is implemented for cover letters yet. Review the final wording before any privacy-page change.
