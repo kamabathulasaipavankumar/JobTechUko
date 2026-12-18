@@ -20,6 +20,7 @@ export * from "./edits";
 export * from "./ats";
 export * from "./import";
 export * from "./application-email";
+export * from "./cover-letter";
 export type { Database, Json, Tables, TablesInsert, TablesUpdate, Enums } from "./database.types";
 export type { ProfileUpdate } from "./database";
 export * from "./history/history";

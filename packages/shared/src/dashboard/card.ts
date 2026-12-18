@@ -1,3 +1,4 @@
+import { jsonByteLength } from "../json-byte-length";
 import { effectiveStyle } from "../format/original-layout";
 import { z } from "zod";
 import { findResumePlaceholders } from "../edits/placeholders";
@@ -110,7 +111,7 @@ export function thumbResume(resume: Resume): Resume {
   };
   // Still too big: drop the last sections (in display order) until it fits.
   const order = [...thumb.meta.sectionOrder];
-  while (byteLength(thumb) > CARD_THUMB_MAX_BYTES && order.length > 0) {
+  while (jsonByteLength(thumb) > CARD_THUMB_MAX_BYTES && order.length > 0) {
     const last = order.pop()!;
     if (last === "summary") thumb.summary = undefined;
     else (thumb as Record<string, unknown>)[last] = [];
@@ -120,20 +121,4 @@ export function thumbResume(resume: Resume): Resume {
 
 function shortHighlight<T extends { description?: string }>(h: T): T {
   return { ...h, description: clip(h.description, 120) };
-}
-
-/** UTF-8 length of the JSON (no TextEncoder: this package also runs in React Native). */
-function byteLength(value: unknown): number {
-  const json = JSON.stringify(value);
-  let n = 0;
-  for (let i = 0; i < json.length; i++) {
-    const c = json.charCodeAt(i);
-    if (c < 0x80) n += 1;
-    else if (c < 0x800) n += 2;
-    else if (c >= 0xd800 && c < 0xdc00) {
-      n += 4; // surrogate pair: one 4-byte character
-      i++;
-    } else n += 3;
-  }
-  return n;
 }
