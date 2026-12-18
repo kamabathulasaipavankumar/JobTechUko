@@ -89,3 +89,16 @@ it("records the first failing check for every dropped sentence", () => {
   expect(checked.filled).toEqual([]);
   expect(checkCoverLetter(input, { evidence: [], fit: [] }, "copy")).toMatchObject({ letter: null, filled: [] });
 });
+
+it("uses the same employer wording for model evidence and template fills", () => {
+  const resume = ResumeSchema.parse(UI_ENGINEER_RESUME);
+  Object.assign(resume.experience[0]!, { organization: "Example Software Pvt Ltd Bengaluru", location: "Bengaluru" });
+  const data = { resume, extraction: UI_ENGINEER_EXTRACTION };
+  expect(coverLetterTask.prompt(data)).not.toContain("Example Software Pvt Ltd Bengaluru");
+  const answer = coverLetterTask.fake(data);
+  for (const evidence of [answer.evidence, answer.evidence.slice(1)]) {
+    const result = filterCoverLetter(data, { ...answer, evidence }, "copy");
+    expect(result?.data[1]).toMatch(/^In this role, I /);
+    expect(result?.data[0]).toContain("at Example Software Pvt Ltd");
+  }
+});

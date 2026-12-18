@@ -227,3 +227,11 @@ it("keeps the separate email column out of ATS and both AI inputs", () => {
   expect(resumeAnalysisTask.prompt({ resume: row })).toEqual(resumeAnalysisTask.prompt({ resume }));
   expect(resumeTailoringTask.prompt({ resume: row, extraction })).toEqual(resumeTailoringTask.prompt({ resume, extraction }));
 });
+
+it("omits the matching location suffix from both email prompt representations", () => {
+  const copy = structuredClone(resume);
+  Object.assign(copy.experience[0]!, { organization: "Example Systems Bengaluru", location: "Bengaluru" });
+  const prompt = applicationEmailTask.prompt({ ...input, resume: copy });
+  expect(prompt).not.toContain("Example Systems Bengaluru");
+  expect(prompt.match(/"organization":"Example Systems"/g)).toHaveLength(2);
+});

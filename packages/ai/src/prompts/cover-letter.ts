@@ -1,13 +1,12 @@
 import {
   activityChanges, corpusHas, corpusNumbers, corpusOf, coverLetterEvidence, coverLetterTemplate, cutUnverifiedOutcomes,
-  EMAIL_DROP_REASONS, filterEmailLines, hasUnsupportedCompanyPraise, inventedFindings, joinNumberUnits, protectedTerms,
+  evidenceLead, EMAIL_DROP_REASONS, filterEmailLines, hasUnsupportedCompanyPraise, inventedFindings, joinNumberUnits, protectedTerms,
   responsibilityLeaks, resumeCorpus, tenseChange, textHasTerm, toolsNotInEntry, unsupportedInflation, unsupportedOwnership,
   untrusted, untrustedDataRule, type JobExtraction, type Resume,
 } from "@jobtechuko/shared";
 import { z } from "zod";
 import { defineTask } from "../task";
-import { candidateForEmail, jobForEmail } from "./application-email";
-import { slimResumeForAi } from "./resume-analysis";
+import { candidateForEmail, jobForEmail, resumeForApplication } from "./application-email";
 
 type Input = { resume: Resume; extraction: JobExtraction };
 const output = z.object({
@@ -29,7 +28,7 @@ function serialize(value: unknown, { personal }: Resume) {
 }
 
 export const coverLetterTask = defineTask<Input, Answer>({
-  name: "cover-letter", version: 2, feature: "cover_letter", schema: output,
+  name: "cover-letter", version: 3, feature: "cover_letter", schema: output,
   strictSchema: true, maxOutputTokens: 1200, fakeDelayMs: 1500,
   instructions: [
     "Draft the middle paragraphs of a professional cover letter in plain first-person English. The whole letter, with the app's introduction and closing, should be 180–300 words when the resume supports it. Never pad: a short honest letter beats a long one.",
@@ -39,7 +38,7 @@ export const coverLetterTask = defineTask<Input, Answer>({
     "Fit: write one or two short sentences linking skills the resume shows to this role, e.g. \"My work with React and Jest fits this role's focus on tested UI components.\" or \"I would like to apply my Node.js experience to this role.\" Start with I, My, This or The. No new past work, no company praise, mission or values, no skills the resume doesn't show.",
   ].join("\n"),
   prompt: ({ resume, extraction }) => [
-    untrusted("resume", serialize(slimResumeForAi(resume), resume), 60000),
+    untrusted("resume", serialize(resumeForApplication(resume), resume), 60000),
     untrusted("job", serialize(jobForEmail(resume, extraction, null), resume), 8000),
     untrusted("candidate", serialize(candidateForEmail(resume), resume), 4000),
     untrusted("evidence", serialize(coverLetterEvidence(resume, extraction), resume), 6000),
@@ -141,9 +140,7 @@ export function checkCoverLetter({ resume, extraction }: Input, answer: Answer, 
   const examples = [...kept.keys()].sort((a, b) => a - b).map((index, position, order) => {
     const source = sources[index]!;
     const prior = position ? sources[order[position - 1]!] : undefined;
-    const lead = prior?.label === source.label && prior.prefix === source.prefix
-      ? "" : source.prefix + " " + source.label + ", ";
-    return lead + kept.get(index);
+    return evidenceLead(source, prior) + kept.get(index);
   }).join(" ");
   if (!fit.length) filled.push("fit");
   // The template's role-fit paragraph is its second-last one (a letter with evidence has four).

@@ -1,4 +1,5 @@
 import {
+  employerName,
   isExperienced,
   MODEL_LINES,
   newestFirst,
@@ -34,6 +35,17 @@ import { jobForAi } from "./resume-tailoring";
  * Metered as `cover_letter` ("Application drafts"), one call at a time per copy.
  */
 
+function withEmployerNames(resume: Resume): Resume {
+  return {
+    ...resume,
+    experience: resume.experience.map(entry => ({ ...entry, organization: employerName(entry) })),
+  };
+}
+
+export function resumeForApplication(resume: Resume) {
+  return slimResumeForAi(withEmployerNames(resume));
+}
+
 export type ApplicationEmailInput = {
   resume: Resume;
   extraction: JobExtraction;
@@ -48,7 +60,7 @@ export type ApplicationEmailOutput = z.infer<typeof ApplicationEmailOutputSchema
 
 /** The job as the model sees it: no responsibilities (an email must not claim the job's duties). */
 export function jobForEmail(resume: Resume, extraction: JobExtraction, company: string | null) {
-  const job = jobForAi(resume, extraction);
+  const job = jobForAi(withEmployerNames(resume), extraction);
   return {
     role: extraction.role,
     company: extraction.company ?? company,
@@ -70,7 +82,7 @@ export function candidateForEmail(resume: Resume) {
     yearsStated: statedYears(resume),
     rolesNewestFirst: newestFirst(resume.experience).map((e) => ({
       role: e.role,
-      organization: e.organization,
+      organization: employerName(e),
       type: e.type,
       current: Boolean(e.dates?.current),
     })),
@@ -104,7 +116,7 @@ export function fakeApplicationEmail({ resume, extraction, company }: Applicatio
 export const applicationEmailTask = defineTask<ApplicationEmailInput, ApplicationEmailOutput>({
   name: "application-email",
   // v2: no subject (always code). v3: experienced candidates (years as stated, latest role first), <candidate>.
-  version: 3,
+  version: 4,
   feature: "cover_letter",
   schema: ApplicationEmailOutputSchema,
   strictSchema: true,
@@ -112,7 +124,7 @@ export const applicationEmailTask = defineTask<ApplicationEmailInput, Applicatio
   instructions: APPLICATION_EMAIL_INSTRUCTIONS,
   prompt: ({ resume, extraction, company }) =>
     [
-      untrusted("resume", JSON.stringify(slimResumeForAi(resume)), 60_000),
+      untrusted("resume", JSON.stringify(resumeForApplication(resume)), 60_000),
       untrusted("job", JSON.stringify(jobForEmail(resume, extraction, company)), 8_000),
       untrusted("candidate", JSON.stringify(candidateForEmail(resume)), 4_000),
     ].join("\n"),
