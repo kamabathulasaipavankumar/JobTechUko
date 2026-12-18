@@ -44,4 +44,7 @@ export {
   type ApplicationEmailInput,
   type ApplicationEmailOutput,
 } from "./prompts/application-email";
-export { coverLetterTask, filterCoverLetter } from "./prompts/cover-letter";
+export {
+  checkCoverLetter, COVER_LETTER_DROP_REASONS, coverLetterTask, filterCoverLetter,
+  type CoverLetterDrop, type CoverLetterDropReason,
+} from "./prompts/cover-letter";

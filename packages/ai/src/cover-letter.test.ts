@@ -1,6 +1,6 @@
 import { ResumeSchema, sampleResume, UI_ENGINEER_RESUME, UI_ENGINEER_EXTRACTION, type JobExtraction } from "@jobtechuko/shared";
 import { expect, it } from "vitest";
-import { coverLetterTask, filterCoverLetter } from "./prompts/cover-letter";
+import { checkCoverLetter, coverLetterTask, filterCoverLetter } from "./prompts/cover-letter";
 
 const resume = ResumeSchema.parse(sampleResume);
 const extraction: JobExtraction = {
@@ -57,4 +57,21 @@ it.each(["2.5+ years", null])("preserves the current role and stated tenure (%s)
   expect(result?.data[0]).toContain("currently a Software Engineer at Example Software Pvt Ltd");
   if (years) expect(result?.data[0]).toContain(years);
   else expect(result?.data.join(" ")).not.toMatch(/years?|B\.Tech|college/i);
+});
+
+it("records the first failing check for every dropped sentence", () => {
+  const first = answer.evidence[0]!;
+  const checked = checkCoverLetter(input, {
+    evidence: [first, first, { index: 9, sentence: "I built it." }, { index: 1, sentence: "I built 3000 services." },
+      { index: 1, sentence: answer.evidence[1]!.sentence + " Then more." }, { index: 1, sentence: "I built something else entirely." }],
+    fit: [...answer.fit, ...answer.fit, "I would like to admire Example Systems.", "Excited to join.", "I would like to help!",
+      "I would like to apply my skills quickly.", "I am interested in learning more about this role.", "I would like to work with the team."],
+  }, "copy");
+  expect(checked.drops.map(d => `${d.part}:${d.reason}`)).toEqual([
+    "evidence:duplicate", "evidence:unknownSource", "evidence:neverInvent", "evidence:format", "evidence:changedWording",
+    "fit:duplicate", "fit:companyPraise", "fit:fitOpening", "fit:fitShape", "fit:fitVocabulary", "fit:overLimit",
+  ]);
+  expect(checked.letter?.droppedSuggestions).toBe(checked.drops.length);
+  expect(checked.missing).toEqual([]);
+  expect(checkCoverLetter(input, { evidence: [], fit: [] }, "copy")).toMatchObject({ letter: null, missing: ["firstEvidence", "fit"] });
 });

@@ -1,5 +1,5 @@
 import {
-  coverLetterEvidence, coverLetterTemplate, filterEmailLines, hasUnsupportedCompanyPraise,
+  coverLetterEvidence, coverLetterTemplate, EMAIL_DROP_REASONS, filterEmailLines, hasUnsupportedCompanyPraise,
   untrusted, untrustedDataRule, type JobExtraction, type Resume,
 } from "@jobtechuko/shared";
 import { z } from "zod";
@@ -53,30 +53,61 @@ export const coverLetterTask = defineTask<Input, Answer>({
 
 const words = (s: string) => s.toLowerCase().match(/[\p{L}\d+#]+/gu) ?? [];
 
+export const COVER_LETTER_DROP_REASONS = [
+  "unknownSource", // an evidence index the app didn't offer
+  "duplicate",
+  "companyPraise", // admiration or praise the extraction can't support
+  "format", // a line break, an address sign or more than one sentence
+  ...EMAIL_DROP_REASONS, // the application email's per-sentence checks
+  "outcomeCut", // the email filter had to cut an unstated outcome clause
+  "changedWording", // evidence that isn't "I " + its source bullet, word for word
+  "fitOpening", // fit not starting "I would like to" / "I am interested in"
+  "fitShape", // fit not one plain sentence ending in a full stop
+  "fitVocabulary", // fit with a word outside the vocabulary and the kept evidence's matches
+  "overLimit", // a third fit sentence
+] as const;
+export type CoverLetterDropReason = (typeof COVER_LETTER_DROP_REASONS)[number];
+export type CoverLetterDrop = { part: "evidence" | "fit"; reason: CoverLetterDropReason; text: string };
+
 // Check one sentence at a time to avoid the email's whole-draft line cap.
 // Job duties never supply evidence. Preserve source attribution and polarity.
-export function filterCoverLetter({ resume, extraction }: Input, answer: Answer, copyId: string) {
+// Every dropped sentence is recorded with the first check that fails (the eval reports them).
+export function checkCoverLetter({ resume, extraction }: Input, answer: Answer, copyId: string) {
   const sources = coverLetterEvidence(resume, extraction);
-  const safe = (text: string) => {
-    if (hasUnsupportedCompanyPraise(text) || /[\r\n@]|[.!?]\s+\p{Lu}/u.test(text)) return false;
+  const drops: CoverLetterDrop[] = [];
+  const unsafe = (text: string): CoverLetterDropReason | null => {
+    if (hasUnsupportedCompanyPraise(text)) return "companyPraise";
+    if (/[\r\n@]|[.!?]\s+\p{Lu}/u.test(text)) return "format";
     const checked = filterEmailLines(resume, [text], extraction);
-    return checked.lines.length === 1 && !checked.cut;
+    if (checked.dropped[0]) return checked.dropped[0].reason;
+    if (checked.lines.length !== 1) return "format";
+    return checked.cut ? "outcomeCut" : null;
   };
   const kept = new Map<number, string>();
   const allowed = new Set(words(fitWords));
   for (const { index, sentence } of answer.evidence) {
     const source = sources[index];
-    if (!source || kept.has(index) || !safe(sentence)) continue;
+    const drop = (reason: CoverLetterDropReason) => drops.push({ part: "evidence", reason, text: sentence });
+    if (!source) { drop("unknownSource"); continue; }
+    if (kept.has(index)) { drop("duplicate"); continue; }
+    const reason = unsafe(sentence);
+    if (reason) { drop(reason); continue; }
     const expected = "I " + source.text;
-    if (sentence.trim() !== expected) continue;
+    if (sentence.trim() !== expected) { drop("changedWording"); continue; }
     kept.set(index, expected);
     for (const term of source.matches) for (const word of words(term)) allowed.add(word);
   }
-  const fit = [...new Set(answer.fit.filter(line =>
-    /^(I would like to |I am interested in )/.test(line) && safe(line)
-    && /^[^!?]+\.$/.test(line) && words(line).every(word => allowed.has(word))
-  ))].slice(0, 2);
-  if (!fit.length || !kept.has(0)) return null;
+  const fit: string[] = [];
+  for (const line of answer.fit) {
+    const reason = !/^(I would like to |I am interested in )/.test(line) ? "fitOpening"
+      : unsafe(line) ?? (!/^[^!?]+\.$/.test(line) ? "fitShape"
+        : !words(line).every(word => allowed.has(word)) ? "fitVocabulary"
+        : fit.includes(line) ? "duplicate" : fit.length >= 2 ? "overLimit" : null);
+    if (reason) drops.push({ part: "fit", reason, text: line });
+    else fit.push(line);
+  }
+  const missing = [...(kept.has(0) ? [] : ["firstEvidence" as const]), ...(fit.length ? [] : ["fit" as const])];
+  if (missing.length) return { letter: null, drops, missing };
   const template = coverLetterTemplate(resume, extraction, copyId);
   const examples = [...kept.keys()].sort((a, b) => a - b).map((index, position, order) => {
     const source = sources[index]!;
@@ -86,7 +117,11 @@ export function filterCoverLetter({ resume, extraction }: Input, answer: Answer,
     return lead + kept.get(index);
   }).join(" ");
   return {
-    data: [template[0]!, examples, fit.join(" "), template.at(-1)!],
-    droppedSuggestions: answer.evidence.length + answer.fit.length - kept.size - fit.length,
+    letter: { data: [template[0]!, examples, fit.join(" "), template.at(-1)!], droppedSuggestions: drops.length },
+    drops, missing,
   };
+}
+
+export function filterCoverLetter(input: Input, answer: Answer, copyId: string) {
+  return checkCoverLetter(input, answer, copyId).letter;
 }
