@@ -46,3 +46,19 @@ it("blocks stale and oversized letters and never returns private exceptions", as
   expect(await overflow.text()).toContain("Too long for one page");
   expect(await (await get()).text()).not.toContain("Private evidence");
 });
+
+it("protects Word downloads and allows editing an oversized letter in Word", async () => {
+  const { GET: word } = await import("../docx/route");
+  const download = (query = "") => word(new Request("https://example.org/docx" + query), { params: Promise.resolve({ id }) });
+  auth.mockResolvedValueOnce(null);
+  expect((await download()).status).toBe(401);
+  db.respond({ data: null }, { data: row }, { data: row });
+  expect((await download()).status).toBe(404);
+  expect(db.queries[0]?.ops).toContainEqual(["eq", "user_id", "owner"]);
+  expect((await download("?version=old")).status).toBe(409);
+  render.mockResolvedValueOnce(null);
+  const response = await download();
+  expect(response.headers.get("content-disposition")).toContain("Ananya_Iyer_Cover_Letter_A_B_Dev.docx");
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(response.headers.get("content-type")).toContain("wordprocessingml.document");
+});

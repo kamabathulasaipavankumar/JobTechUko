@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
     // Every resume font (TTF) and its licence; a request registers only the one it uses.
     "/api/resume/[id]/pdf": ["../../packages/templates/fonts/**/*.ttf", "../../packages/templates/fonts/**/OFL.txt"],
     "/api/resume/[id]/cover-letter/pdf": ["../../packages/templates/fonts/**/*.ttf", "../../packages/templates/fonts/**/OFL.txt"],
+    "/api/resume/[id]/cover-letter/docx": ["../../packages/templates/fonts/**/*.ttf", "../../packages/templates/fonts/**/OFL.txt"],
   },
   partialPrefetching: true,
   turbopack: {
