@@ -18,12 +18,12 @@ With two uses left, email and letter can run together and spend one each. With o
 
 ## 3. Letter content and safety
 
-Target 250–350 words for AI drafts only. Aim for 170–250 words in the free template when the evidence supports it. Use three or four short paragraphs. Never pad a short letter or invent experience to reach a word count.
+Target 250–350 words for AI drafts only. Aim for 100–250 words in the free template when the evidence supports it. Use three or four short paragraphs. Never pad a short letter or invent experience to reach a word count.
 
-1. Open with the target role and company when known. For freshers use the education end date or Present to choose completed or pursuing. Keep status neutral when dates are missing or inconclusive. For experienced applicants give the current or latest role and only stated years. Never calculate tenure from dates.
+1. Open with the target role and company when known. For freshers use the education end date or Present to choose completed or pursuing. For year-only dates use pursuing through the end year and completed thereafter. Keep status neutral when dates are missing or inconclusive. For experienced applicants give the current or latest role and only stated years. Never calculate tenure from dates.
 2. Use up to three first-person evidence sentences from real bullets. Prioritize current then older jobs, with internships only if space remains. Include relevant projects. Preserve source, action, tense and result. Skip fragments and quoted text.
 3. Explain interest using only facts in the stored extraction. If company context is missing, describe role fit. Filter company praise and unsupported “I admire <Company>” claims out of generated text and count them as hard failures in evaluation. A name alone supplies no company context. Never present requested duties as past work.
-4. Vary role-fit wording by a stable hash of the copy ID. Close the free template with “I would welcome the chance to discuss how I can contribute.”
+4. Vary role-fit wording by a stable hash of the copy ID. Close the free template with “I would welcome the chance to discuss how I can contribute. Thank you for your time and consideration.”
 
 Send only the contact-free resume and allowlisted stored extraction through the email prompt helpers. Never send the raw JD, email draft or other letters. Request grouped body sentences only. Reuse candidate classification, never-invent, contact, cliché, inflation and unsupported-outcome checks per sentence, without the email's short sentence-count cap. Check evidence against its source bullet and detect JD duty leakage. If filtering loses required evidence or structure, refund and use the deterministic free template.
 

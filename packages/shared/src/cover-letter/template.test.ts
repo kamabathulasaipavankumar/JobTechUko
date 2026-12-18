@@ -106,7 +106,8 @@ it.each([
   [{ current: false, end: "2027" }, "I am pursuing"],
   [{ current: false, end: "2026-12-19" }, "I am pursuing"],
   [{ current: false, end: "2026-11" }, "I completed"],
-  [{ current: false, end: "2026" }, "My studies include"],
+  [{ current: false, end: "2026" }, "I am pursuing"],
+  [{ current: false, end: "2025" }, "I completed"],
   [undefined, "My studies include"],
 ] as const)("uses only supported education status for %j", (dates, expected) => {
   const resume = ResumeSchema.parse(sampleResume);
@@ -124,10 +125,16 @@ it("uses past tense for a former job and omits an unknown company and unstated y
 
 it("varies only the fit paragraph by copy and closes with one sentence", () => {
   const variants = ["1", "2", "3"].map(suffix => coverLetterTemplate(fresher, job, copyId.slice(0, -1) + suffix, today));
-  expect(new Set(variants.map(p => p[2])).size).toBe(3);
+  expect(variants.map(p => p[2])).toEqual(expect.arrayContaining([
+    "This role calls for Node.js and PostgreSQL, which matches the work I have been doing.",
+    "I am interested in this role because it would let me build on my work with Node.js and PostgreSQL.",
+    "The focus on Node.js and PostgreSQL matches the work I have been doing, and I would like to continue it.",
+  ]));
   expect(new Set(variants.map(p => p.slice(0, 2).join(" "))).size).toBe(1);
   for (const paragraphs of variants) {
     expect(paragraphs[2]).toContain("Node.js and PostgreSQL");
-    expect(paragraphs[3]).toBe("I would welcome the chance to discuss how I can contribute.");
+    expect(composeCoverLetter({ paragraphs }, fresher).text.endsWith(
+      "I would welcome the chance to discuss how I can contribute. Thank you for your time and consideration.\n\nSincerely,\nAnanya Iyer",
+    )).toBe(true);
   }
 });

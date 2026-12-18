@@ -34,9 +34,9 @@ function background(resume: Resume, now: Date): string {
   const school = letterField(edu?.institution);
   if (!course || !degree) return "";
   const end = edu?.dates?.end;
-  // Compare only at the precision supplied. A year alone cannot prove completion this year.
+  // Compare only at the precision supplied. A year-only course stays ongoing through its final year.
   const today = india.format(now).slice(0, end?.length);
-  const status = edu?.dates?.current || (end && end > today) ? "I am pursuing"
+  const status = edu?.dates?.current || (end && (end > today || (end.length === 4 && end === today))) ? "I am pursuing"
     : end && (end < today || end.length === 10) ? "I completed" : null;
   const institution = school ? " at " + school : "";
   return sentence(status ? `${status} ${article(course)} ${course}${institution}` : `My studies include ${course}${institution}`);
@@ -95,9 +95,9 @@ function example({ label, prefix, text }: ReturnType<typeof evidence>[number], i
 function roleFit(skills: string[], copyId: string) {
   const focus = skills.join(" and ");
   const variants = focus ? [
-    `This role calls for ${focus}. That matches the work I have been doing.`,
+    `This role calls for ${focus}, which matches the work I have been doing.`,
     `I am interested in this role because it would let me build on my work with ${focus}.`,
-    `The focus on ${focus} matches the work I have been doing and would like to continue.`,
+    `The focus on ${focus} matches the work I have been doing, and I would like to continue it.`,
   ] : [
     "I would like to learn more about the priorities for this role.",
     "I am interested in how my background fits the needs of this team.",
@@ -121,7 +121,7 @@ export function coverLetterTemplate(resume: Resume, job: JobExtraction, copyId: 
     [opening, intro].filter(Boolean).join(" "),
     examples.map(example).join(" "),
     roleFit(skills, copyId),
-    "I would welcome the chance to discuss how I can contribute.",
+    "I would welcome the chance to discuss how I can contribute. Thank you for your time and consideration.",
   ];
   return CoverLetterParagraphsSchema.parse(paragraphs.filter(Boolean));
 }
