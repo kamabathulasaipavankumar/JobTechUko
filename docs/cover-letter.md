@@ -1,6 +1,6 @@
 # Cover letters · F14 implementation plan
 
-**Approved v1** — Offer one editable letter per saved tailored copy. In Tailoring, place **Cover letter** immediately after **Application email**. The student downloads a separate PDF or copies the text. Nothing is sent automatically. Reuse the [application email](application-email.md) workflow, with the decisions below.
+**Approved v1** — Offer one editable letter per saved tailored copy. In Tailoring, place **Cover letter** immediately after **Application email**. The student downloads a separate PDF or editable Word document or copies the text. Nothing is sent automatically. Reuse the [application email](application-email.md) workflow, with the decisions below.
 
 ## 1. Storage and lifecycle
 
@@ -18,10 +18,10 @@ With two uses left, email and letter can run together and spend one each. With o
 
 ## 3. Letter content and safety
 
-Target 180–300 body words for AI drafts only (prompt v2; was 250–350, which the evidence of a fresher resume rarely supports). Aim for 100–250 words in the free template when the evidence supports it. Use three or four short paragraphs. Never pad a short letter or invent experience to reach a word count.
+Target 250–350 body words for AI drafts and about 100–250 for the free template. Use three or four short paragraphs. Never pad a short letter or invent experience to reach a word count.
 
 1. Open with the target role and company when known. For freshers use the education end date or Present to choose completed or pursuing. For year-only dates use pursuing through the end year and completed thereafter. Keep status neutral when dates are missing or inconclusive. For experienced applicants give the current or latest role and only stated years. Never calculate tenure from dates.
-2. Use up to three first-person evidence sentences from real bullets. Prioritize current then older jobs, with internships only if space remains. Include relevant projects. Preserve source, action, tense and result. Skip fragments and quoted text.
+2. Use up to four AI or three free-template first-person evidence sentences from real bullets. Prioritize current then older jobs, with internships only if space remains. Include relevant projects. Preserve source, action, tense and result. Skip fragments and quoted text. Emphasize enterprise applications, performance or end-to-end delivery only with supporting bullet evidence. State learning, familiarity or certification only as recorded in the resume.
 3. Explain interest using only facts in the stored extraction. If company context is missing, describe role fit. Filter company praise and unsupported “I admire <Company>” claims out of generated text and count them as hard failures in evaluation. A name alone supplies no company context. Never present requested duties as past work.
 4. Vary role-fit wording by a stable hash of the copy ID. Close the free template with “I would welcome the chance to discuss how I can contribute. Thank you for your time and consideration.”
 
@@ -30,9 +30,9 @@ Send only the contact-free resume and allowlisted stored extraction through the 
 ## 4. Editing and export
 
 - Collapsible card with role · company. Offer **Use free template** (unlimited) and **Draft with AI** (1 AI draft · N left). Reuse current consent, progress AppDialog, Cancel and re-read after cancellation. Early cancellation refunds. A completed save remains charged. Show source and fallback reason (AI off, quota, filtered or provider error). Keep conflicts and consent prompts separate.
-- Show the exact resume header before export with name, phone, email and selected link when present. At each download or copy, format today in Asia/Kolkata as “18 December 2026”. Never store the letter date. When the company is known, follow the date with “Hiring Manager” and the company on separate lines. Omit both lines otherwise. Generate “Dear Hiring Manager,” and “Sincerely,” plus name in code. Application email keeps “Regards,”. Edit each paragraph in a labelled textarea. Show Saving/Saved/Retry and warn after resume changes. More offers both replacement methods and Delete. Flush valid edits first, stop on failure and confirm every replacement or deletion in an alert AppDialog.
-- **Download PDF** and **Copy text** use the same assembled letter. In `packages/templates`, reuse `getResumeSpec`, bundled fonts, accent, header alignment and contact formatting. Export selectable A4 text as `FullName_Cover_Letter_Company_Role.pdf`. Sanitize path characters and omit missing parts.
-- **One-page guarantee:** Measure the complete letter including wrapped contacts with the PDF fonts. Tighten spacing, then font size within the existing 8 pt / 1.2 floors. Render with wrapping enabled and verify one page and no out-of-bounds text before serving. If it still overflows, keep edits and Copy available, explain what to shorten and block PDF export. Never clip or silently rewrite. Word count alone cannot guarantee fit.
+- Show the letter header with name, then email | phone | LinkedIn | location in resume display format, omitting missing fields. At each download or copy, format today in Asia/Kolkata as “18 December 2026”. Never store the letter date. Follow the date with “Hiring Manager”, the company when known, and a bold 11 pt “Subject: Application for <Job Title>”. Use “the advertised position” for an unavailable or unsafe title. Generate “Dear Hiring Manager,” and “Sincerely,” plus name in code. Application email keeps “Regards,”. Edit each paragraph in a labelled textarea. Show Saving/Saved/Retry and warn after resume changes. More offers both replacement methods and Delete. Flush valid edits first, stop on failure and confirm every replacement or deletion in an alert AppDialog.
+- **Download PDF**, **Download Word (.docx)** and **Copy text** share one composition. Use a fixed A4 layout independent of the resume preset, 0.75 inch margins, left-aligned black on white, 18 pt bold name, 11 pt body, 1.15 line spacing and 8 pt between paragraph groups. Keep contact items together and wrap at separators. No rules, icons, tables, columns or text boxes. Use bundled Carlito with Arimo fallback for selectable PDF text and Calibri for editable Word paragraphs. Sanitize `FullName_Cover_Letter_Company_Role.pdf` or `.docx`, omitting missing parts.
+- **PDF fit** — Check the rendered page count, text order and bounds at 11, 10.5 and 10 pt in order. Keep the name and subject sizes fixed. If none fits, block PDF with “Too long for one page — shorten a paragraph”. Preserve edits, Word and Copy. Word uses the fitted body size when available, otherwise 11 pt. Word processors may repaginate.
 
 ## 5. Delivery and acceptance
 
@@ -41,7 +41,7 @@ Send only the contact-free resume and allowlisted stored extraction through the 
 | 1 · Shared | Schema, template, composition and resource derivation. Unit-test sparse, fresher, experienced ± stated years, missing contacts, unsafe claims and stable distinct UUIDs. |
 | 2 · Database | **Only migration.** New additive migration, frozen history. Test malformed/oversize JSON, cross-owner denial, unchanged timestamps, independent email/letter writes, simultaneous reservations, last use, top-ups and refunds on local CI Supabase. Show the owner full SQL and `supabase db push --dry-run`. The dry run must list only the new migration. Stop for review. Only the owner applies it remotely, before dependent code merges. Refresh generated types afterward. |
 | 3 · Server | Fake-provider route tests for ownership, missing job, consent, cancel before/after completion, duplicate 409, quota, fallbacks and stale writes. Verify one charge or the expected refund and no raw JD or contacts in prompts. |
-| 4 · UI and PDF | Component tests for keyboard focus, confirmations, Retry, reload and independent save indicators. Across all presets and original layout test long contacts, one-page bounds, extracted text order, Copy parity and overflow rejection. |
+| 4 · UI, PDF and Word | Component tests for keyboard focus, confirmations, Retry, reload and independent save indicators. Across all presets and original layout test long contacts, one-page bounds, extracted text order, Word and Copy parity and overflow rejection. |
 | 5 · Release | CI browser flow from tailored save through edit, reload, export and delete. Check concurrent email/letter creation and isolation. Review screenshots at 375, 1280 and 1920 px. Run the evals below. |
 
 Use synthetic fixtures only. CI runs `pnpm eval:cover-letter:fake`. Manual `pnpm eval:cover-letter` uses Groq outside CI with fixed stored extractions, one pass by default and configurable `EVAL_RUNS`. Hard-fail invented claims, wrong seniority or years, missing current role, company praise or ungrounded admiration, copied duties, injection, contact leakage in body, missing evidence, malformed structure or unsafe PDF output. Report case, failed check and text, totals, word counts, fallback reasons and drops per filter. Review short drafts and fallback rates separately.
@@ -50,7 +50,7 @@ Use synthetic fixtures only. CI runs `pnpm eval:cover-letter:fake`. Manual `pnpm
 
 ## Approved boundaries and privacy review
 
-Use the single column and copy-only access for v1. Defer dashboard access and DOCX. Preserve edits when blocking oversized PDFs.
+Use the single column and copy-only access for v1. Defer dashboard access. Preserve edits when blocking oversized PDFs.
 
 **Privacy draft for owner approval only**
 
@@ -62,12 +62,12 @@ The contact header in your cover letter comes from your resume. If you choose Dr
 - `apps/web/app/api/resume/[id]/cover-letter/route.ts` stores the latest letter on the tailored resume. In `apps/web/app/(app)/resume/[id]/cover-letter-actions.ts`, deletion sets only `cover_letter` to null. In `apps/web/app/(app)/dashboard/actions.ts`, deleting a resume removes its row. Deleting the job alone keeps the saved letter. These statements describe application storage and make no claims about backups or provider retention.
 - Verification used code inspection and synthetic fake-provider tests. Public wording still needs owner approval.
 
-### Phase 4 · Editor and PDF
+### Phase 4 · Editor and exports
 
 POST `/api/resume/[id]/cover-letter` with `mode` set to `template` or `ai`. For replacement send both `previousCreatedAt` and `previousEditedAt` from the last saved letter, including the latest successful autosave. Omitted timestamps mean no draft. Handle `409 replaced` with Reload, `409 in_progress` by waiting, and `403 quota:consent_required` with the consent prompt. After Cancel call `readCoverLetter`.
 
-The Cover letter card follows Application email in Tailoring. A partially filled AI letter displays “Drafted with AI · some parts from the free template”. Edit one paragraph per field. Before replacement, deletion or download, wait for pending edits to save. A deleted job still permits editing, Copy and PDF export.
+The Cover letter card follows Application email in Tailoring. A partially filled AI letter displays “Drafted with AI · some parts from the free template”. Edit one paragraph per field. Before replacement, deletion or download, wait for pending edits to save. A deleted job still permits editing, Copy, Word and PDF export.
 
-Copy and the owner-only `GET /api/resume/[id]/cover-letter/pdf` use `letterForResume` with the template contact order and separator. The card sends the latest saved version to prevent downloading a newer letter from another tab. Each export uses the current date in India. The PDF starts at 11 pt or the template body size, whichever is larger. It tightens spacing before reducing type to the 8 pt floor. Check the rendered page count, text order and bounds before responding. A letter that cannot fit stays editable and copyable.
+Copy and the owner-only GET routes `/api/resume/[id]/cover-letter/pdf` and `/api/resume/[id]/cover-letter/docx` use `letterForResume`. The card sends the latest saved version to prevent downloading a newer letter from another tab. Each export uses the current date in India.
 
 The CI screens project captures six states at 375 and 1280 px using simulated draft and overflow responses. Full browser verification with the real routes and fake provider belongs to Phase 5.

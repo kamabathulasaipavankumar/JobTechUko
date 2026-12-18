@@ -51,6 +51,7 @@ it("collapses, shows the shared cost and generates a free draft with the exact h
   fetchMock.mockResolvedValue(json({ ok: true, draft: { ...initial, source: "template", templateReason: "chosen", filled: undefined } }));
   await click(button("Use free template"));
   expect(screen.getByText("Free template")).toBeTruthy();
+  expect(screen.getByText("Subject: Application for Developer")).toBeTruthy();
   expect(screen.getByText("Hiring Manager")).toBeTruthy();
   expect(screen.getByText(letterForResume(doc, initial).date)).toBeTruthy();
   expect(screen.getAllByRole("textbox")).toHaveLength(3);
@@ -63,7 +64,7 @@ it("shows the partial source, outdated notice and exact copy including edits", a
   expect(screen.getByText(/Your resume changed after this letter/)).toBeTruthy();
   edit("Revised.");
   await click(button("Copy text"));
-  expect(writeText).toHaveBeenCalledWith(letterForResume(doc, { paragraphs: ["Opening.", "Revised.", "Closing."] }, "Example").text);
+  expect(writeText).toHaveBeenCalledWith(letterForResume(doc, { paragraphs: ["Opening.", "Revised.", "Closing."] }, "Example", undefined, "Developer").text);
 });
 
 it.each(["ai_off", "quota", "filtered", "error"] as const)("explains %s without charging", reason => {
@@ -121,6 +122,9 @@ it("keeps editing and copying available after job deletion and PDF overflow", as
   await click(button("Download PDF"));
   expect(screen.getByText(LETTER_OVERFLOW)).toBeTruthy();
   expect(paragraph().value).toBe("Long draft.");
+  fetchMock.mockResolvedValue(json({ error: "Reload." }, 409));
+  await click(button("Download Word (.docx)"));
+  expect(fetchMock.mock.calls.at(-1)?.[0]).toContain("/docx?version=" + encodeURIComponent(savedAt));
   await click(button("Copy text"));
   expect(writeText).toHaveBeenCalledOnce();
   fireEvent.keyDown(button("More cover letter actions"), { key: "ArrowDown" });

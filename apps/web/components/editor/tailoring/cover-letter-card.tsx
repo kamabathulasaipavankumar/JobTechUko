@@ -21,7 +21,7 @@ import { DraftButtons } from "./draft-buttons";
 import { aiCost, CANCELLED, FALLBACK, FALLBACK_TAIL, GENERIC, JOB_GONE, NETWORK, SAVED_ANYWAY, SOURCE_LABEL } from "./email-messages";
 import { EmailProgress } from "./email-progress";
 
-type Action = "template" | "ai" | "delete" | "download";
+type Action = "template" | "ai" | "delete" | "download" | "word";
 type Edit = Pick<CoverLetter, "createdAt" | "paragraphs">;
 
 export function CoverLetterCard({ resumeId, doc, email, initial, resumeSavedAt, flushAndWait }: {
@@ -37,7 +37,7 @@ export function CoverLetterCard({ resumeId, doc, email, initial, resumeSavedAt, 
   const [expanded, setExpanded] = useState(true);
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState<Action | null>(null);
-  const [confirm, setConfirm] = useState<Exclude<Action, "download"> | null>(null);
+  const [confirm, setConfirm] = useState<Exclude<Action, "download" | "word"> | null>(null);
   const [progress, setProgress] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +55,7 @@ export function CoverLetterCard({ resumeId, doc, email, initial, resumeSavedAt, 
   const cost = aiCost(email.usage);
   const disabled = !!busy || !email.jobAvailable;
   const updated = resumeSavedAt && Date.parse(resumeSavedAt) > Date.parse(email.updatedAt) ? resumeSavedAt : email.updatedAt;
-  const preview = draft && letterForResume(doc, draft, email.company);
+  const preview = draft && letterForResume(doc, draft, email.company, undefined, email.role);
   const fallback = draft?.source === "template" && draft.templateReason !== "chosen" ? draft.templateReason : null;
   const valid = !draft || CoverLetterEditSchema.safeParse({ paragraphs: draft.paragraphs }).success;
   const url = `/api/resume/${resumeId}/cover-letter`;
@@ -78,22 +78,22 @@ export function CoverLetterCard({ resumeId, doc, email, initial, resumeSavedAt, 
     if (!draft) return;
     try {
       const paragraphs = draft.paragraphs.map(p => p.trim());
-      await navigator.clipboard.writeText(letterForResume(doc, { paragraphs }, email.company).text);
+      await navigator.clipboard.writeText(letterForResume(doc, { paragraphs }, email.company, undefined, email.role).text);
       toast.success("Cover letter copied.");
     } catch {
       setError("Couldn't copy the letter. Check clipboard permissions.");
     }
   }
 
-  async function download(version: string) {
-    const response = await fetch(url + "/pdf?version=" + encodeURIComponent(version));
+  async function download(version: string, format: "pdf" | "docx") {
+    const response = await fetch(url + "/" + format + "?version=" + encodeURIComponent(version));
     if (!response.ok) {
       const json = await response.json().catch(() => null);
-      return setError(json?.error ?? "Couldn't download the PDF. Try again.");
+      return setError(json?.error ?? "Couldn't download the letter. Try again.");
     }
     const link = document.createElement("a");
     link.href = URL.createObjectURL(await response.blob());
-    link.download = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "Cover_Letter.pdf";
+    link.download = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "Cover_Letter." + format;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
@@ -118,8 +118,8 @@ export function CoverLetterCard({ resumeId, doc, email, initial, resumeSavedAt, 
         return;
       }
       if (!(await flushAndWait())) return setError("Couldn't save your resume. Try again before continuing.");
-      if (action === "download") {
-        if (draft) await download(editedAt.current ?? draft.createdAt);
+      if (action === "download" || action === "word") {
+        if (draft) await download(editedAt.current ?? draft.createdAt, action === "word" ? "docx" : "pdf");
         return;
       }
       if (action === "ai") setProgress(true);
@@ -192,9 +192,10 @@ export function CoverLetterCard({ resumeId, doc, email, initial, resumeSavedAt, 
           {draftIsOutdated(draft, updated) && <p role="note" className="rounded-lg bg-highlight p-3 text-highlight-foreground">Your resume changed after this letter was made. Check the details before using it.</p>}
           <div className="border-y py-4 leading-relaxed">
             <p className="text-base font-semibold">{preview.header.fullName}</p>
-            <p className="whitespace-pre-wrap text-muted-foreground">{preview.text.split("\n")[1]}</p>
+            <p className="whitespace-pre-wrap text-muted-foreground">{preview.header.contacts.join(" | ")}</p>
             <p className="mt-3">{preview.date}</p>
             {preview.recipient.map((line, i) => <p key={i}>{line}</p>)}
+            <p className="mt-3 font-bold">{preview.subject}</p>
             <p className="mt-3">{preview.greeting}</p>
           </div>
           {draft.paragraphs.map((paragraph, i) => (
@@ -211,6 +212,7 @@ export function CoverLetterCard({ resumeId, doc, email, initial, resumeSavedAt, 
           <div className="flex flex-wrap items-center gap-2 border-t pt-3">
             <h3 className="w-full font-semibold">Ready to use</h3>
             <Button disabled={!!busy} onClick={() => void run("download")}><DownloadIcon />{busy === "download" ? "Preparing PDF…" : "Download PDF"}</Button>
+            <Button variant="outline" disabled={!!busy} onClick={() => void run("word")}><DownloadIcon />{busy === "word" ? "Preparing Word…" : "Download Word (.docx)"}</Button>
             <Button variant="outline" onClick={() => void copy()}><CopyIcon />Copy text</Button>
           </div>
         </> : <DraftButtons ids={ids} request={mode => void run(mode)} busy={busy} disabled={disabled} aiButton={opener} cost={cost} />}

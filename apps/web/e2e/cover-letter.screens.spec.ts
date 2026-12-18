@@ -56,6 +56,8 @@ test.describe("cover letter review screenshots", () => {
     } } }));
     await card.getByRole("button", { name: "Draft with AI" }).click();
     await expect(card.getByText("Drafted with AI", { exact: true })).toBeVisible();
+    await expect(card.getByText(/^Subject: Application for /)).toBeVisible();
+    await expect(card.getByRole("button", { name: "Download Word (.docx)" })).toBeVisible();
     await shoot("ai");
     for (const width of [375, 1280]) {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
@@ -77,6 +79,7 @@ test.describe("cover letter review screenshots", () => {
     await page.route("**" + api + "/pdf?*", route => route.fulfill({ status: 422, json: { error: "Too long for one page — shorten a paragraph" } }));
     await card.getByRole("button", { name: "Download PDF" }).click();
     await expect(card.getByRole("alert")).toContainText("Too long for one page");
+    await expect(card.getByRole("button", { name: "Download Word (.docx)" })).toBeEnabled();
     await shoot("overflow");
   });
 });

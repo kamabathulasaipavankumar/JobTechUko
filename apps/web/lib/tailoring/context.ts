@@ -6,6 +6,7 @@ import {
   ResumeTailoringSchema,
   TAILORED_COPIES_SELECT,
   hashResumeContent,
+  jobRole,
   parseStoredResume,
   type JobExtraction,
   type Resume,
@@ -147,7 +148,7 @@ export async function loadTailoringContext(
     email: emailContext({
       stored: stored?.application_email,
       updatedAt: row.updated_at,
-      job: job.ok ? { description: job.description, company: job.job.company, extraction: job.extraction } : null,
+      job: job.ok ? { description: job.description, company: job.job.company, extraction: { ...job.extraction, role: job.extraction.role ?? jobRole(job.job) } } : null,
       ownEmail: options.ownEmail ?? null,
       usage: options.emailUsage ?? null,
     }),
