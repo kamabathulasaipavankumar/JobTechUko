@@ -81,7 +81,7 @@ export function coverLetterEvidence(resume: Resume, job: JobExtraction) {
       const matches = terms.map(t => termAsWritten(text, t)).filter((s): s is string => !!s);
       if (prefix === "On" && !matches.length) return [];
       seen.add(text);
-      return [{ label, prefix, text, matches }];
+      return [{ label, prefix, text, matches, current }];
     }).sort((a, b) => b.matches.length - a.matches.length);
   }).slice(0, 3);
 }

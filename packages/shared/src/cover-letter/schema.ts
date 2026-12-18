@@ -18,13 +18,17 @@ const fields = {
   editedAt: z.iso.datetime().nullable(),
 };
 
+/** Paragraphs of an AI draft that came from the free template because the model's sentences failed the checks. */
+export const FILLED_PARAGRAPHS = ["evidence", "fit"] as const;
+
 export const CoverLetterSchema = z.discriminatedUnion("source", [
-  z.strictObject({ ...fields, source: z.literal("ai") }),
+  z.strictObject({ ...fields, source: z.literal("ai"), filled: z.array(z.enum(FILLED_PARAGRAPHS)).min(1).max(2).optional() }),
   z.strictObject({ ...fields, source: z.literal("template"), templateReason: z.enum(TEMPLATE_REASONS) }),
 ]).refine(letter => {
   // jsonb::text adds one space per colon and comma in this flat object and its array.
   const keys = Object.keys(letter).length;
-  return jsonByteLength(letter) + keys * 2 - 1 + letter.paragraphs.length - 1 <= COVER_LETTER_MAX_BYTES;
+  const filled = "filled" in letter && letter.filled ? letter.filled.length - 1 : 0;
+  return jsonByteLength(letter) + keys * 2 - 1 + letter.paragraphs.length - 1 + filled <= COVER_LETTER_MAX_BYTES;
 }, "Cover letter exceeds 16 KiB");
 export type CoverLetter = z.infer<typeof CoverLetterSchema>;
 
