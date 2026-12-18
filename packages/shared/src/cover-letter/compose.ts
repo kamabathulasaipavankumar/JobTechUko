@@ -1,3 +1,4 @@
+import type { ContactItem } from "../schemas/style";
 import { letterField } from "./safety";
 import { GREETING } from "../application-email/compose";
 import { formatPhone } from "../format/contact";
@@ -9,10 +10,11 @@ const indianDate = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric",
 });
 
-export function coverLetterHeader(resume: Resume, linkId?: string | null) {
+export function coverLetterHeader(resume: Resume, linkId?: string | null, order: readonly ContactItem[] = ["phone", "email", "links"]) {
   const { fullName, phone, email, links } = resume.personal;
   const link = links.find(l => /^https?:\/\//i.test(l.url) && (linkId === undefined || l.id === linkId));
-  const contacts = [phone && (importedPhone(resume) ?? formatPhone(phone)), email, link?.url]
+  const items = { phone: phone && (importedPhone(resume) ?? formatPhone(phone)), email, links: link?.url, location: null };
+  const contacts = order.map(key => items[key])
     .filter((value): value is string => Boolean(value));
   return { fullName, contacts };
 }
@@ -21,15 +23,15 @@ export function coverLetterHeader(resume: Resume, linkId?: string | null) {
 export function composeCoverLetter(
   letter: Pick<CoverLetter, "paragraphs">,
   resume: Resume,
-  { company, linkId, now = new Date() }: { company?: string | null; linkId?: string | null; now?: Date } = {},
+  { company, linkId, order, separator = " | ", now = new Date() }: { company?: string | null; linkId?: string | null; order?: readonly ContactItem[]; separator?: string; now?: Date } = {},
 ) {
-  const header = coverLetterHeader(resume, linkId);
+  const header = coverLetterHeader(resume, linkId, order);
   const date = indianDate.format(now);
   const employer = letterField(company);
   const recipient = employer ? ["Hiring Manager", employer] : [];
   const signOff = ["Sincerely,", header.fullName];
   const text = [
-    [header.fullName, header.contacts.join(" | ")].filter(Boolean).join("\n"),
+    [header.fullName, header.contacts.join(separator)].filter(Boolean).join("\n"),
     [date, ...recipient].join("\n"),
     GREETING,
     ...letter.paragraphs,

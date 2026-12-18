@@ -6,6 +6,7 @@
   "description": "Resume templates: one layout per spec, rendered as HTML (web preview) and PDF (react-pdf). Not for React Native.",
   "exports": {
     ".": "./src/index.tsx",
+    "./cover-letter-pdf": "./src/cover-letter-pdf.tsx",
     "./pdf": "./src/pdf.tsx"
   },
   "scripts": {
@@ -15,6 +16,7 @@
   },
   "dependencies": {
     "@react-pdf/renderer": "4.9.2",
+    "unpdf": "^2.2.3",
     "@jobtechuko/shared": "workspace:*"
   },
   "peerDependencies": {
@@ -26,7 +28,6 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "typescript": "^5.9.3",
-    "unpdf": "^2.2.3",
     "vitest": "^5.1.2",
     "@types/node": "^20"
   }
