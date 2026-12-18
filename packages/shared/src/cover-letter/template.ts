@@ -8,26 +8,38 @@ import { CoverLetterParagraphsSchema } from "./schema";
 
 const sentence = (text: string) => /[.!?]$/.test(text) ? text : text + ".";
 
-function background(resume: Resume): string {
+function article(text: string) {
+  if (/^(?:UI|UX|US|University|Unit|User|European)/.test(text)) return "a";
+  return /^[aeiou]/i.test(text) || /^[FHLMNRSX](?:[A-Z]|\.)/.test(text) ? "an" : "a";
+}
+
+const india = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata", dateStyle: "short" });
+
+function background(resume: Resume, now: Date): string {
   const work = newestFirst(resume.experience);
   if (isExperienced(resume)) {
     const role = work.find(e => ["full_time", "part_time", "freelance"].includes(e.type))!;
     const years = statedYears(resume);
     const title = letterField(role.role);
     const employer = letterField(role.organization);
-    return [
-      title && sentence(`My ${role.dates?.current ? "current role is" : "most recent role was"} ${title}${employer ? " at " + employer : ""}`),
-      years && `I have ${years} of experience.`,
-    ].filter(Boolean).join(" ");
+    if (!title) return years ? `I have ${years} of experience.` : "";
+    const tense = role.dates?.current ? "I am currently" : "I was most recently";
+    const workAt = employer ? " at " + employer : "";
+    return sentence(`${tense} ${article(title)} ${title}${workAt}${years ? ", with " + years + " of experience" : ""}`);
   }
   const edu = resume.education.find(e => !["class_10", "class_12"].includes(e.level));
   const degree = letterField(edu?.degree);
   const field = letterField(edu?.fieldOfStudy);
   const course = degree && field && !degree.toLowerCase().includes(field.toLowerCase()) ? degree + " in " + field : degree ?? field;
   const school = letterField(edu?.institution);
-  return [
-    course && sentence(`My studies include ${course}${school ? " at " + school : ""}`),
-  ].filter(Boolean).join(" ");
+  if (!course || !degree) return "";
+  const end = edu?.dates?.end;
+  // Compare only at the precision supplied. A year alone cannot prove completion this year.
+  const today = india.format(now).slice(0, end?.length);
+  const status = edu?.dates?.current || (end && end > today) ? "I am pursuing"
+    : end && (end < today || end.length === 10) ? "I completed" : null;
+  const institution = school ? " at " + school : "";
+  return sentence(status ? `${status} ${article(course)} ${course}${institution}` : `My studies include ${course}${institution}`);
 }
 
 // Recognize only explicit actions. Never infer ownership from a fragment or a team result.
@@ -80,22 +92,36 @@ function example({ label, prefix, text }: ReturnType<typeof evidence>[number], i
   return same ? `I ${index === 1 ? "also " : ""}${text}` : `${prefix} ${label}, I ${text}`;
 }
 
+function roleFit(skills: string[], copyId: string) {
+  const focus = skills.join(" and ");
+  const variants = focus ? [
+    `This role calls for ${focus}. That matches the work I have been doing.`,
+    `I am interested in this role because it would let me build on my work with ${focus}.`,
+    `The focus on ${focus} matches the work I have been doing and would like to continue.`,
+  ] : [
+    "I would like to learn more about the priorities for this role.",
+    "I am interested in how my background fits the needs of this team.",
+    "I would like to learn more about the work involved in this position.",
+  ];
+  let hash = 0;
+  for (const char of copyId.toLowerCase()) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+  return variants[hash % variants.length]!;
+}
+
 /** No model, raw JD, inferred years, or company narrative. Sparse resumes get a shorter letter. */
-export function coverLetterTemplate(resume: Resume, job: JobExtraction): string[] {
+export function coverLetterTemplate(resume: Resume, job: JobExtraction, copyId: string, now = new Date()): string[] {
   const role = letterField(job.role);
   const company = letterField(job.company);
   const target = role ? `the ${role} position` : "the advertised position";
   const opening = sentence(`I am applying for ${target}${company ? " at " + company : ""}`);
-  const intro = background(resume);
+  const intro = background(resume, now);
   const examples = evidence(resume, job);
   const skills = [...new Set(examples.flatMap(e => e.matches))].slice(0, 2);
   const paragraphs = [
-    (isExperienced(resume) ? [intro, opening] : [opening, intro]).filter(Boolean).join(" "),
+    [opening, intro].filter(Boolean).join(" "),
     examples.map(example).join(" "),
-    skills.length
-      ? `The emphasis on ${skills.join(" and ")} in the job description is what drew me to this role. I would welcome the chance to discuss the decisions behind this work and how I could apply what I learned to the problems your team is working on.`
-      : "I would like to learn more about the priorities for this role and discuss how my background fits the work you need done.",
-    "Thank you for considering my application. I would be glad to answer questions about my resume and discuss the position in an interview.",
+    roleFit(skills, copyId),
+    "I would welcome the chance to discuss how I can contribute.",
   ];
   return CoverLetterParagraphsSchema.parse(paragraphs.filter(Boolean));
 }
