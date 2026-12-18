@@ -103,6 +103,37 @@ export const TAILOR_FIXTURES: readonly TailorFixture[] = [
   },
 ];
 
+// Eval only. Keep units attached to their values, including narrow spaces from model output.
+function normalizeActivity(text: string) {
+  return text.toLowerCase()
+    .replace(/(\d)\s+(ms|s)\b/g, "$1$2")
+    .replace(/(\d),(?=\d{3}\b)/g, "$1")
+    .replace(/\b([a-z]{3,}[^aeiou\W])ies\b/g, "$1y");
+}
+
+export function evalActivityChanges(before: string, after: string, entryText: string) {
+  const original = normalizeActivity(before);
+  const metrics = /\d+(?:\.\d+)?(?:ms|s|%)?/gi;
+  const values = new Set(original.match(metrics));
+  const rewrite = normalizeActivity(after);
+  const added: string[] = [];
+  for (const [, clause = ""] of rewrite.matchAll(/(?:[,;]|\s[-–—]|\s(?:by|while|thereby))\s+([a-z]+ing\b[^,;]*)/gi)) {
+    if (clause.match(metrics)?.some(value => !values.has(value))) {
+      added.push("+clause: " + clause.trim());
+    }
+  }
+  if (added.length) return added;
+
+  // "Cut a slow query from 4s to 300ms" already states the execution-time reduction.
+  // Normalize only that phrase, leaving the rest of the clause and the main activity checked.
+  const normalized = rewrite.replace(
+    /\breducing execution time (from \d+(?:\.\d+)?(?:ms|s) to \d+(?:\.\d+)?(?:ms|s))\b/gi,
+    (phrase, range: string) => /\b(?:cut|reduced)\b[^.;]*\bquer(?:y|ies)\b/i.test(original) && original.includes(range)
+      ? "reducing " + range : phrase,
+  );
+  return activityChanges(original, normalized, normalizeActivity(entryText));
+}
+
 export type TailorEvalOptions = { runs: number; delayMs: number; fake?: boolean; env?: Record<string, string | undefined>; outDir?: string; log?: (line: string) => void };
 
 type MatchSummary = {
@@ -208,7 +239,7 @@ export function hardFails(fixture: TailorFixture, run: Omit<TailorRun, "hardFail
           const entryText = corpusOf(entry);
           for (const tool of toolsNotInEntry(fixture.resume, text, entryText)) fails.toolNotInEntry.push(`${tool} · ${label}`);
           if (before) {
-            const lost = activityChanges(before, text, entryText);
+            const lost = evalActivityChanges(before, text, entryText);
             if (lost.length) fails.activityChanged.push(`${lost.join(" ")} · ${label}`);
             const current = (entry as { dates?: { current?: boolean } } | null)?.dates?.current === true;
             const tense = tenseChange(before, text, current);

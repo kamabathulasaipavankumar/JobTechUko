@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { hardFailCount, hardFails, runTailorEval, TAILOR_FIXTURES, type TailorRun } from "./tailor";
+import { evalActivityChanges, hardFailCount, hardFails, runTailorEval, TAILOR_FIXTURES, type TailorRun } from "./tailor";
 
 // The tailoring harness end to end on the fake provider: no key, no network.
 describe("tailoring eval harness (fake provider)", () => {
@@ -75,5 +75,31 @@ describe("hard checks audit every kept proposal (eval strings)", () => {
     expect(fails.ownershipInflated.map((f) => f.split(" · ")[0])).toEqual(["designed", "worked on ->"]);
     expect(fails.tenseChanged).toHaveLength(1);
     expect(fails.activityChanged.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("tailoring eval activity changes", () => {
+  const before = "Cut a slow report query from 4s to 300ms by adding PostgreSQL indexes.";
+  const check = (after: string) => evalActivityChanges(before, after, before);
+
+  it.each([
+    "Improved report query performance by adding indexes, reducing execution time from 4 s to 300 ms in PostgreSQL.",
+    "Optimised report query by adding PostgreSQL indexes, reducing execution time from 4 s to 300 ms.",
+    "Optimised report queries by adding PostgreSQL indexes, reducing execution time from 4 s to 300 ms.",
+  ])("recognizes the same query timings in %s", after => {
+    expect(check(after)).toEqual([]);
+  });
+
+  it("compares clause words without case, plural or time-unit spacing differences", () => {
+    expect(check("Cut a slow report query from 4s to 300ms by adding a PostgreSQL index, reducing REPORT queries from 4 S to 300 MS.")).toEqual([]);
+  });
+
+  it.each([
+    "serving 10,000 users",
+    "reducing execution time from 4 s to 200 ms",
+    "reducing execution time from 300 ms to 4 s", "reducing execution time from 4 s to 300 ms in production",
+    "adding 12 PostgreSQL indexes",
+  ])("keeps new or changed facts flagged: %s", clause => {
+    expect(check("Optimised report query by adding PostgreSQL indexes, " + clause + ".")).not.toEqual([]);
   });
 });
