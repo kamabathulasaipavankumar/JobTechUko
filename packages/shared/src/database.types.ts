@@ -253,6 +253,7 @@ export type Database = {
           base_resume_id: string | null
           card: Json | null
           content_hash: string | null
+          cover_letter: Json | null
           created_at: string
           data: NonNullable<Json>
           id: string
@@ -274,6 +275,7 @@ export type Database = {
           base_resume_id?: string | null
           card?: Json | null
           content_hash?: string | null
+          cover_letter?: Json | null
           created_at?: string
           data: NonNullable<Json>
           id?: string
@@ -294,6 +296,7 @@ export type Database = {
           base_resume_id?: string | null
           card?: Json | null
           content_hash?: string | null
+          cover_letter?: Json | null
           created_at?: string
           data?: NonNullable<Json>
           id?: string

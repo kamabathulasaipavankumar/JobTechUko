@@ -50,11 +50,18 @@ Use synthetic fixtures only. CI runs `pnpm eval:cover-letter:fake`. Manual `pnpm
 
 Use the single column and copy-only access for v1. Defer dashboard access and DOCX. Preserve edits when blocking oversized PDFs.
 
-**Privacy draft for owner approval only.** The contact header in your cover letter comes from your resume.
+**Privacy draft for owner approval only**
 
-**Proposed additions pending verification before publication**
+The contact header in your cover letter comes from your resume. If you choose Draft with AI, we send resume content and selected job details to our AI provider to draft the letter. Your letter is saved with your tailored resume until you delete the letter or that resume.
 
-- Phase 3 must confirm the actual provider payload before adding “If you choose Draft with AI, we send resume content and selected job details to our AI provider to draft the letter.”
-- Phases 2 and 3 must verify storage and both deletion paths before adding “Your letter is saved with your tailored resume until you delete the letter or that resume.”
+### Phase 3 verification
 
-Phase 1 only assembles letters. Neither provider transmission nor persistence is implemented for cover letters yet. Review the final wording before any privacy-page change.
+- `packages/ai/src/prompts/cover-letter.ts` builds the provider prompt from the slim resume, candidate context, selected evidence and allowlisted job terms. `packages/ai/src/generate.ts` passes that prompt to the configured provider. The raw job description is used locally for grounding. Neither draft column is part of the prompt. The free template runs locally on the server without a model call.
+- `apps/web/app/api/resume/[id]/cover-letter/route.ts` stores the latest letter on the tailored resume. In `apps/web/app/(app)/resume/[id]/cover-letter-actions.ts`, deletion sets only `cover_letter` to null. In `apps/web/app/(app)/dashboard/actions.ts`, deleting a resume removes its row. Deleting the job alone keeps the saved letter. These statements describe application storage and make no claims about backups or provider retention.
+- Verification used code inspection and synthetic fake-provider tests. Public wording still needs owner approval.
+
+### Phase 4 handoff
+
+POST `/api/resume/[id]/cover-letter` with `mode` set to `template` or `ai`. For replacement send both `previousCreatedAt` and `previousEditedAt` from the last saved letter, including the latest successful autosave. Omitted timestamps mean no draft. Handle `409 replaced` with Reload, `409 in_progress` by waiting, and `403 quota:consent_required` with the consent prompt. After Cancel call `readCoverLetter`.
+
+The app supplies the opening and closing. The model selects indexed first-person evidence and writes the role-fit paragraph using matched terms and a limited vocabulary. The first example must survive with its original wording. Missing evidence or fit triggers a refunded template fallback. This conservative choice can produce shorter letters or more fallbacks. Measure both in Phase 5.
