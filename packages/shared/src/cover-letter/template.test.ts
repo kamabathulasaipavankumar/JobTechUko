@@ -85,7 +85,7 @@ it("orders current then older jobs before a stronger internship match and skips 
     { ...current!, bullets: ["React Redux TypeScript JavaScript", "Develop React components."] },
   ];
   const text = coverLetterTemplate(resume, UI_ENGINEER_EXTRACTION, copyId, today)[1]!;
-  expect(text).toBe("At Example Software Pvt Ltd, I develop React components. At Previous Labs, I co-led a React migration. During my internship at Example Labs, I built responsive landing pages with HTML5, CSS3 and JavaScript.");
+  expect(text).toBe("In this role, I develop React components. At Previous Labs, I co-led a React migration. During my internship at Example Labs, I built responsive landing pages with HTML5, CSS3 and JavaScript.");
 });
 
 it("keeps compound actions and skips quotations, fragments and internships when work fills all slots", () => {
@@ -138,4 +138,23 @@ it("varies only the fit paragraph by copy and closes with one sentence", () => {
       "I would welcome the chance to discuss how I can contribute. Thank you for your time and consideration.\n\nSincerely,\nAnanya Iyer",
     )).toBe(true);
   }
+});
+
+it("names the employer once, preserving the company suffix and the stored entry", () => {
+  const resume = ResumeSchema.parse(UI_ENGINEER_RESUME);
+  const role = resume.experience[0]!;
+  Object.assign(role, { role: "R&D Software Engineer", organization: "Example Pvt. Ltd. Bengaluru", location: "Bengaluru" });
+  const paragraphs = coverLetterTemplate(resume, UI_ENGINEER_EXTRACTION, copyId, today);
+  expect(paragraphs[0]).toContain("currently an R&D Software Engineer at Example Pvt. Ltd.");
+  expect(paragraphs[1]).toMatch(/^In this role, I /);
+  expect(paragraphs.join(" ")).not.toContain("Bengaluru");
+  expect(role.organization).toBe("Example Pvt. Ltd. Bengaluru");
+});
+
+it("names an older employer when the current role has no usable evidence", () => {
+  const resume = ResumeSchema.parse(UI_ENGINEER_RESUME);
+  const latest = resume.experience[0]!;
+  resume.experience = [{ ...latest, bullets: [] }, { ...latest, id: "prior", organization: "Previous Labs",
+    dates: { current: false, end: "2022" }, bullets: ["Developed React components."] }];
+  expect(coverLetterTemplate(resume, UI_ENGINEER_EXTRACTION, copyId, today)[1]).toMatch(/^At Previous Labs, I /);
 });
