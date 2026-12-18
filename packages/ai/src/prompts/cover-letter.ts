@@ -42,13 +42,13 @@ function learningLines(resume: Resume, job: JobExtraction) {
 }
 
 export const coverLetterTask = defineTask<Input, Answer>({
-  name: "cover-letter", version: 4, feature: "cover_letter", schema: output,
+  name: "cover-letter", version: 5, feature: "cover_letter", schema: output,
   strictSchema: true, maxOutputTokens: 1200, fakeDelayMs: 1500,
   instructions: [
     "Draft the middle paragraphs of a professional cover letter in plain first-person English. The body, with the app's introduction and closing, should be 250–350 words when the resume supports it. Never pad: a short honest letter beats a long one.",
     untrustedDataRule(["resume", "job", "candidate", "evidence", "learning"]),
     "The app supplies the target, current role or education, stated years, greeting and closing. No contacts, name, dates, tenure, praise, clichés or invented results.",
-    "Evidence: write one sentence for each item in <evidence>, in order (up to four, current then previous work). Return its zero-based index and a single sentence starting with I. Same facts, not the same words: keep every number, tool and the activity, in the same tense; you may reword it. You may end it with a short clause linking it to this role's needs after a comma, using only skills the resume shows (e.g. \", the kind of API work this role involves\"). Never add a number, tool, result, team size, scope or a stronger verb (led, designed, owned) the item doesn't have. The app adds the employer or project name.",
+    "Evidence: write one sentence for each item in <evidence>, in order (up to four, current then previous work). Return its zero-based index and a single sentence starting with I. Same facts, not the same words: keep every number, tool and the activity, in the same tense; you may reword it. State only what I did. Do not append a role link, interpretation or filler clause. Put role fit only in the fit paragraph. Never add a number, tool, result, team size, scope or a stronger verb (led, designed, owned) the item doesn't have. The app adds the employer or project name.",
     "For fit you may use an exact sentence from <learning> when relevant. Otherwise mention learning, familiarity or certification only if explicitly stated in the cited bullet. Never infer ongoing study. Emphasise enterprise applications, performance or end-to-end delivery only in evidence where that bullet supports it.",
     "Fit: explain motivation through role fit. Match skills to the supplied job terms. Write one or two short sentences linking skills the resume shows to this role, e.g. \"My work with React and Jest fits this role's focus on tested UI components.\" or \"I would like to apply my Node.js experience to this role.\" Start with I, My, This or The. No new past work, no company praise, mission or values, no skills the resume doesn't show.",
   ].join("\n"),
@@ -88,7 +88,9 @@ export type CoverLetterDrop = { part: "evidence" | "fit"; reason: CoverLetterDro
 /** Paragraphs taken from the free template because none of the model's sentences for them passed. */
 export type FilledParagraph = "evidence" | "fit";
 
-// "…, the kind of API work this role involves": a link to the role, checked like a fit sentence.
+// Strip model commentary before validating the remaining claim against its bullet.
+const COMMENTARY = /,\s+(?:the kind of\b|aligning with\b|reinforcing\b|which (?:aligns with|matches|fits)\b).*/i;
+// Other role links still go through the existing safety checks before removal.
 const ROLE_LINK = /,\s+(?=[^,]*\b(?:role|position|job|team)\b)[^,]+$/i;
 const PAST_CLAIM = /\b(?:I|I've)\s+(?:have\s+|had\s+)?(?!been\b)(?:[a-z]+ed|built|wrote|led|made|ran|did|drove|took|grew|won|taught|set up|began|held|kept|found|got|gave|sold|spent|brought|thought|understood)\b/i;
 const numbersOf = (text: string) => corpusNumbers(corpusOf(joinNumberUnits(text)));
@@ -135,7 +137,7 @@ export function checkCoverLetter({ resume, extraction }: Input, answer: Answer, 
   };
   const kept = new Map<number, string>();
   for (const { index, sentence: raw } of answer.evidence) {
-    const sentence = raw.trim();
+    const sentence = raw.trim().replace(COMMENTARY, ".");
     const source = sources[index];
     const drop = (reason: CoverLetterDropReason) => drops.push({ part: "evidence", reason, text: raw });
     if (!source) { drop("unknownSource"); continue; }
@@ -144,7 +146,8 @@ export function checkCoverLetter({ resume, extraction }: Input, answer: Answer, 
     const reason = unfaithful(sentence, source) ?? unsafe(sentence)
       ?? (unsupportedEmphasis(sentence, source.text) ? "evidenceActivity" : null);
     if (reason) { drop(reason); continue; }
-    kept.set(index, sentence);
+    const link = ROLE_LINK.exec(sentence)?.[0];
+    kept.set(index, link && !source.text.endsWith(link) ? sentence.slice(0, -link.length) + "." : sentence);
   }
   const learning = learningLines(resume, extraction);
   const fit: string[] = [];

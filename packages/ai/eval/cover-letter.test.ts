@@ -149,6 +149,17 @@ describe("filter on real model sentences", () => {
     const c = byName(name);
     return checkCoverLetter({ resume: c.resume, extraction: c.extraction }, { evidence, fit }, c.copyId);
   };
+  it.each([
+    "the kind of backend work this role involves",
+    "aligning with the needs of this role",
+    "reinforcing my fit for the position",
+  ])("keeps the evidence without the trailing clause %s", clause => {
+    const core = "I built 6 REST endpoints with Node.js/Express for a UPI reconciliation dashboard";
+    const result = run("fresher", [{ index: 0, sentence: core + ", " + clause + "." }], ["I would like to apply my skills in this role."]);
+    expect(result.letter?.data[1]).toContain(core + ".");
+    expect(result.letter?.data.join(" ")).not.toContain(clause);
+  });
+
   const fitDrop = (name: string, sentence: string) => {
     const c = byName(name);
     const first = coverLetterTask.fake({ resume: c.resume, extraction: c.extraction }).evidence.slice(0, 1);
