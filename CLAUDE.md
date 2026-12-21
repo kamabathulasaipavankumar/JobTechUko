@@ -89,7 +89,7 @@ cd apps/web && pnpm dlx shadcn@latest add <component>   # add a shadcn/ui compon
 
 ## Auth (apps/web)
 
-Email and password sign-in through Supabase Auth with `@supabase/ssr`. Google OAuth is not added yet; it will reuse `/auth/callback`.
+Email and password sign-in through Supabase Auth with `@supabase/ssr`. Optional Google sign-in reuses `/auth/callback`. The server-only flag `GOOGLE_AUTH_ENABLED` defaults to `false`. Enable only on canonical Production or localhost, never Vercel Preview. See [rollout and rollback](docs/google-sign-in.md#rollout-and-rollback).
 
 - **Env:** `apps/web/.env.local`; copy it from `.env.example`. It holds `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL`, validated in `lib/env.ts`. Only public values go in `NEXT_PUBLIC_*`. Never put the secret key or the `service_role` key there.
 - **Clients:** `lib/supabase/server.ts` (`createClient()`, one per request) and `lib/supabase/proxy.ts` (`updateSession`). There's no browser client yet; auth runs through Server Actions in `app/(auth)/actions.ts`.

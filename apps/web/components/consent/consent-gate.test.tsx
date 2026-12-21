@@ -4,6 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { requestConsent } from "./request-consent";
 
+const enabled = vi.fn(() => false);
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "app.example.test" }) }));
+vi.mock("@/lib/google-auth", () => ({ googleEnabled: enabled }));
 const state = vi.fn();
 const agree = vi.fn();
 const refresh = vi.fn();
@@ -50,4 +53,16 @@ it("keeps the gate until the server confirms acceptance and allows retry", async
   act(() => { requestConsent("consent_required"); });
   expect(refresh).toHaveBeenCalledOnce();
   expect(await screen.findByRole("alertdialog")).toBeTruthy();
+});
+
+it.each([true, false])("shows the optional sign-in explanation on deletion when enabled=%s", async active => {
+  enabled.mockReturnValueOnce(active);
+  state.mockResolvedValue({ state: "needed", user });
+  render(await ConsentGate({}));
+  expect(enabled).toHaveBeenCalledWith("app.example.test");
+  fireEvent.click(await screen.findByRole("button", { name: "Delete account" }));
+  const dialog = await screen.findByRole("alertdialog", { name: "Delete account?" });
+  expect(dialog.textContent).toContain("You cannot undo this.");
+  expect(dialog.textContent?.includes("Your Google account is not affected.")).toBe(active);
+  expect(dialog.textContent?.includes("however you sign in, with email or Google.")).toBe(active);
 });

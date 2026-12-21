@@ -1,6 +1,6 @@
 # Google sign-in · F1 release plan
 
-**Status — approved plan, implementation pending.** The owner reports Google Cloud is published with basic scopes and the hosted Supabase Google provider is enabled. Hosted settings and sign-in remain unverified. Keep Google off in local `supabase/config.jsonc`. Never run `supabase config push`. No migration is expected in any phase.
+**Status — Phases 1-3 merged; flag off until the live checklist passes.** The owner reports Google Cloud is published with basic scopes and the hosted Supabase Google provider is enabled. Hosted settings and sign-in remain unverified. Keep Google off in local `supabase/config.jsonc`. Never run `supabase config push`. No migration is expected in any phase.
 
 ## Release phases
 
@@ -11,6 +11,15 @@
 Require both an explicit flag and either Vercel Production on the canonical host or local development/testing on localhost. Always hide the button and reject Google starts and returns on Vercel previews, even with the flag set. Preview URLs are absent from the Supabase redirect allowlist, so Supabase would fall back to the production Site URL. Test all combinations.
 
 [Site configuration](../apps/web/lib/env.ts#L6) validates `NEXT_PUBLIC_SITE_URL` as a URL. Both the local web environment and its example set it to `http://localhost:3000`.
+
+## Rollout and rollback
+
+Keep `GOOGLE_AUTH_ENABLED` unset or `false` by default. Never set it for Preview.
+For the live check, the owner sets `GOOGLE_AUTH_ENABLED=true` in Vercel Production only,
+redeploys and runs section 7 immediately. This makes the option visible to all production users.
+Leave it enabled only if the checklist passes. To roll back, remove the variable or set it to
+`false` in Production and redeploy. Verify the button and conditional hints disappear,
+email login still works and the public privacy section remains visible.
 
 ## 1. Entry points and return destination
 
@@ -28,7 +37,7 @@ References include [Supabase Google setup](https://supabase.com/docs/guides/auth
 
 Reuse `on_auth_user_created` in `20261130102524_profiles_and_resumes.sql` and `handle_new_user` in `20261203062740_ai_plans_and_usage.sql`. The trigger inserts one profile keyed by Auth UUID, reads `new.raw_user_meta_data ->> 'full_name'` (line 471) from the name Supabase supplies for Google when available and leaves consent and its timestamp null when metadata lacks a version. Do not insert a second profile, overwrite an edited name or pass consent metadata on Google sign-in. Handle missing names with the existing neutral fallback. If the profile cannot be read, block access and offer Retry or Log out.
 
-**Require explicit acceptance before access.** Google permission does not accept our Terms or Privacy Policy. The current `ConsentGate` streams beside protected content in `apps/web/app/(app)/layout.tsx`. Block on the server in the (app) layout before rendering any protected children. Keep acceptance, logout, account deletion, `/privacy` and `/terms` reachable without current consent.
+**Require explicit acceptance before access.** Google permission does not accept our Terms or Privacy Policy. The server gate in `apps/web/app/(app)/layout.tsx` and the page loaders check consent before rendering protected content. Keep acceptance, logout, account deletion, `/privacy` and `/terms` reachable without current consent.
 
 - Use one `requireCurrentConsent()` helper only on endpoints and actions that create or change data, plus exports. Cover resume creation, upload, import, save, tailoring, application email, cover letter and all exports, including GET downloads. Check before side effects. Reads of the user's own data retain authentication and ownership checks without this helper.
 - Compare null and older versions with `CURRENT_CONSENT_VERSION` (`2026-12-14`) using `needsConsent`. Render only the existing non-dismissible consent dialog on the requested route while consent is missing. Show links to both policies and explicit **I agree** and **Log out** choices plus a **Delete account** link opening the existing confirmation flow. Delay the tour, data loads and editor until accepted.
@@ -60,9 +69,9 @@ Keep the existing [Delete account action](../apps/web/app/(app)/delete-account.t
 
 Keep Forgot password’s generic response and cooldown for every address. Tell users who joined with Google they can continue with Google. A verified recovery link may let them set an app password for the same account through Supabase’s [password flow](https://supabase.com/docs/guides/auth/passwords). It cannot reset their Google password. Verify actual Google-only delivery on the hosted project before promising it. Never look up or disclose providers on the public form.
 
-## 6. Privacy wording for owner approval only
+## 6. Approved privacy wording
 
-**DRAFT — owner approval required.** Field list — verify with a test account in Phase 3.
+Always visible on `/privacy`. The optional sign-in method adds no new data use, so the consent version remains `2026-12-14`. Verify the field list with a test account during rollout.
 
 > Signing in with Google. If you choose Continue with Google, Google sends us, through our sign-in provider Supabase, your email address, your Google account ID, your name and a link to your profile picture. We use these only to sign you in and to fill in your profile name. We don't show or download your profile picture, and we don't send these details to our AI provider. We ask Google only for basic sign-in information — never access to your Gmail, Google Drive or contacts. Deleting your JobTechUko account removes them from our sign-in records; your Google account is not affected.
 
@@ -78,7 +87,7 @@ Keep Forgot password’s generic response and cooldown for every address. Tell u
 
 - [ ] Verify both callback URLs, canonical site URL, basic scopes, enabled provider and the expected app branding. Use disposable accounts and synthetic resumes.
 - [ ] Start from signup on desktop and login on a phone. Confirm Google returns to the correct dashboard action or protected editor link. Check cancel, deny, Back, retry and email fallback.
-- [ ] With a fresh Google account, verify one Auth user and one profile. Verify the draft field list and profile name mapping. Log out from the consent dialog, return and accept. Check the version and timestamp, refresh, sign out and return without a second prompt.
+- [ ] With a fresh Google account, verify one Auth user and one profile. Verify the approved field list and profile name mapping. Log out from the consent dialog, return and accept. Check the version and timestamp, refresh, sign out and return without a second prompt.
 - [ ] With a verified password account, record its UUID, resume count and usage. Sign in with the same Google email. Confirm the same UUID, two identities, unchanged profile and data, then verify password login still works.
 - [ ] Test Google-only recovery and linked-account recovery. Delete a disposable Google-only app account and verify logout, data removal and continued access to Google.
 - [ ] Check clean destination URLs and application logging without recording any codes or tokens. Disable the app entry point if linking, consent or redirects fail. Keep email authentication available.

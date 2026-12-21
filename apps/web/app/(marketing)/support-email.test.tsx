@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import Contact from "./contact/page";
@@ -9,4 +10,15 @@ it.each([Contact, Privacy, Terms])("renders the support address and mail link on
   expect(html).toContain('href="mailto:jobtechuko.support@gmail.com"');
   expect(html).toContain(">jobtechuko.support@gmail.com<");
   expect(html).not.toContain("not available yet");
+});
+
+it("always renders the owner-approved Google disclosure immediately after account collection", () => {
+  const approved = readFileSync("../../docs/google-sign-in.md", "utf8")
+    .split("\n").find(line => line.startsWith("> Signing in with Google. "))?.slice(2);
+  const html = renderToStaticMarkup(<Privacy />);
+  const headings = Array.from(html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g), match => match[1]);
+  expect(headings.slice(0, 2)).toEqual(["What we collect", "Signing in with Google"]);
+  const paragraph = html.split("Signing in with Google</h2>")[1].split("</p>")[0]
+    .replace(/<[^>]+>/g, "").replaceAll("&#x27;", "'").trim();
+  expect("Signing in with Google. " + paragraph).toBe(approved);
 });

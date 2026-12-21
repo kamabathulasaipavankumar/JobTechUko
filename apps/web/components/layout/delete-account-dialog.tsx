@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_NAME } from "@jobtechuko/shared";
 import { useState, useTransition } from "react";
 import { deleteAccount } from "@/app/(app)/delete-account";
 import { Field } from "@/components/forms/field";
@@ -9,7 +10,8 @@ import {
 } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 
-export function DeleteAccountDialog({ userId, email, close }: {
+export function DeleteAccountDialog({ userId, email, showGoogle, close }: {
+  showGoogle: boolean;
   userId: string;
   email: string | null;
   close: () => void;
@@ -47,6 +49,12 @@ export function DeleteAccountDialog({ userId, email, close }: {
           <AlertDialogDescription className="break-words">
             This permanently deletes {email || "your account"}, your profile, all resumes and tailored copies, saved jobs,
             analyses, usage records and feedback. You cannot undo this.
+            {showGoogle && (
+              <span className="mt-3 block">
+                This deletes your {PRODUCT_NAME} account and its data however you sign in, with email or Google.
+                Your Google account is not affected.
+              </span>
+            )}
           </AlertDialogDescription>
 
           <Field

@@ -46,7 +46,7 @@ describe("account menu", () => {
   it("shows the first name and its initial", () => {
     expect(firstName("  Priya Sharma ")).toBe("Priya");
     expect(initial("priya")).toBe("P");
-    const html = renderToStaticMarkup(<UserMenu userId="test" name="Priya Sharma" email={null} />);
+    const html = renderToStaticMarkup(<UserMenu showGoogle={false} userId="test" name="Priya Sharma" email={null} />);
     expect(html).toContain('aria-label="Account menu for Priya Sharma"');
     expect(html).toContain('data-tour="account-menu"');
     expect(html).toContain(">Priya<");

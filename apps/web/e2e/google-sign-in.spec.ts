@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
-import { expect, test } from "./fixtures";
+import { PRODUCT_NAME } from "@jobtechuko/shared";
+import { chooseMenuItem, expect, hasCredentials, login, skipTourIfShown, test } from "./fixtures";
 
+const hint = "Signed up with Google? Use Continue with Google on the log in page.";
 const label = "Continue with Google";
 const stack = process.env.E2E_LOCAL_URL;
 const localStack = stack && ["localhost", "127.0.0.1"].includes(new URL(stack).hostname);
@@ -62,7 +64,15 @@ test.describe("Google entry point", () => {
     });
   }
 
-  test("flag off hides both buttons on the same build", async ({ page }) => {
+  test("the recovery hint is visible before entering an address", async ({ page }) => {
+    await page.goto("/forgot-password");
+    await expect(page.getByText(hint, { exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Email" })).toHaveValue("");
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { name: "Signing in with Google" })).toBeVisible();
+  });
+
+  test("flag off hides Google controls and hints but keeps the policy", async ({ page }) => {
     // Separate Next process, no test bypass in application code.
     const server = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "3101"], {
       env: { ...process.env, GOOGLE_AUTH_ENABLED: "false", AI_PROVIDER: "fake", GROQ_API_KEY: "", GEMINI_API_KEY: "" },
@@ -77,6 +87,28 @@ test.describe("Google entry point", () => {
         await page.goto("http://127.0.0.1:3101/" + screen);
         await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
         await expect(page.getByText(label)).toHaveCount(0);
+      }
+      await page.goto("http://127.0.0.1:3101/forgot-password");
+      await expect(page.getByRole("button", { name: "Send reset link" })).toBeVisible();
+      await expect(page.getByText(hint)).toHaveCount(0);
+      await page.goto("http://127.0.0.1:3101/privacy");
+      await expect(page.getByRole("heading", { name: "Signing in with Google" })).toBeVisible();
+
+      // The CI email account shares its localhost session across both ports.
+      if (hasCredentials) {
+        await login(page);
+        for (const enabled of [true, false]) {
+          if (!enabled) await page.goto("http://localhost:3101/dashboard");
+          await skipTourIfShown(page);
+          await chooseMenuItem(page.getByRole("button", { name: /Account menu for/ }), "Delete account");
+          const dialog = page.getByRole("alertdialog", { name: "Delete account?" });
+          await expect(dialog).toBeVisible();
+          const note = `This deletes your ${PRODUCT_NAME} account and its data however you sign in, with email or Google. Your Google account is not affected.`;
+          if (enabled) await expect(dialog).toContainText(note);
+          else await expect(dialog).not.toContainText("Your Google account");
+          await dialog.getByRole("button", { name: "Cancel" }).click();
+          await expect(dialog).toBeHidden();
+        }
       }
     } finally {
       server.kill();
