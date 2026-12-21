@@ -26,7 +26,7 @@ export function initial(name: string) {
   return (name.trim()[0] ?? "?").toUpperCase();
 }
 
-export function UserMenu({ userId, name, email }: { userId: string; name: string; email: string | null }) {
+export function UserMenu({ userId, name, email, showGoogle }: { showGoogle: boolean; userId: string; name: string; email: string | null }) {
   const [deleting, setDeleting] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -77,7 +77,7 @@ export function UserMenu({ userId, name, email }: { userId: string; name: string
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {deleting && <DeleteAccountDialog userId={userId} email={email} close={() => setDeleting(false)} />}
+      {deleting && <DeleteAccountDialog showGoogle={showGoogle} userId={userId} email={email} close={() => setDeleting(false)} />}
     </>
   );
 }

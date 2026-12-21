@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { googleEnabled } from "@/lib/google-auth";
 import { PRODUCT_NAME } from "@jobtechuko/shared";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -47,7 +49,7 @@ async function HeaderAccount() {
   return (
     <div className="flex items-center gap-2 sm:gap-3">
       <UsageMenu usage={usage} />
-      <UserMenu userId={user.id} name={name} email={user.email} />
+      <UserMenu showGoogle={googleEnabled((await headers()).get("host"))} userId={user.id} name={name} email={user.email} />
     </div>
   );
 }

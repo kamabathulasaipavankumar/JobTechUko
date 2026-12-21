@@ -53,6 +53,7 @@ You need Node.js and pnpm (the version is pinned in `package.json`), and a Supab
 
 2. Copy [`apps/web/.env.example`](apps/web/.env.example) to `apps/web/.env.local` and fill in:
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`
+   - `GOOGLE_AUTH_ENABLED` (server only, default `false`). See [rollout and rollback](docs/google-sign-in.md#rollout-and-rollback). Never set it for Vercel Preview.
    - `SUPABASE_SECRET_KEY` (server only, required for Delete account and AI metering)
    - `AI_ENABLED`, `AI_PROVIDER` (`groq` or `fake`), `GROQ_API_KEY`, `GROQ_MODEL_MAIN`, `GROQ_MODEL_FALLBACK`
    - optional: `GEMINI_ENABLED`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_GLOBAL_DAILY_CAP`, `AI_HEALTHCHECK_USER_IDS`, `NEXT_PUBLIC_SHOW_SOCIAL_PROOF`

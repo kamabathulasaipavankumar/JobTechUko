@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { googleEnabled } from "@/lib/google-auth";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { resetWait } from "@/lib/recovery-cooldown";
@@ -25,5 +27,15 @@ export default function Page() {
 async function RecoveryRequest() {
   // The cooldown reads the current time, which must not run during route prefetch.
   await connection();
-  return <RequestResetForm initialWait={await resetWait()} />;
+  const enabled = googleEnabled((await headers()).get("host"));
+  return (
+    <>
+      <RequestResetForm initialWait={await resetWait()} />
+      {enabled && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Signed up with Google? Use Continue with Google on the log in page.
+        </p>
+      )}
+    </>
+  );
 }

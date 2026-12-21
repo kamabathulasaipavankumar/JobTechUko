@@ -2,6 +2,8 @@
 
 The owner confirmed end-to-end recovery on 15 December 2026. Supabase sends recovery emails through Gmail using custom SMTP. The Reset Password template must use `{{ .RedirectTo }}#token_hash={{ .TokenHash }}`. Keep the existing signup confirmation template and callback intact.
 
+The recovery page shows a Google sign-in hint only when the server enables `GOOGLE_AUTH_ENABLED` for the request host. The flag defaults to off. The hint never depends on an email lookup. See [rollout and rollback](google-sign-in.md#rollout-and-rollback).
+
 1. Under Authentication → URL Configuration, confirm Site URL is the canonical deployed origin and matches NEXT_PUBLIC_SITE_URL for that environment. Add the exact production URL ending in `/reset-password` to Redirect URLs. For a separate development project using port 3000, add `http://localhost:3000/reset-password`. Keep only trusted destinations. See [redirect configuration](https://supabase.com/docs/guides/auth/redirect-urls).
 2. Under Authentication → Email Templates → Reset Password, use this link in the HTML body. The action supplies the full reset page URL as RedirectTo. The fragment keeps the token out of HTTP request URLs. The reset form requires JavaScript and verifies the token only on submit. The standard confirmation URL alone will not supply this fragment. See [template variables](https://supabase.com/docs/guides/auth/auth-email-templates).
 

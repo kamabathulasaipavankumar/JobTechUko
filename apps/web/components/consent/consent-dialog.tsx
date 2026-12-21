@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
  * the notice changes). It requires acceptance, logout or account deletion. AI features
  * also refuse server-side without consent (reserve_usage -> consent_required).
  */
-export function ConsentDialog({ needed, user }: { needed: boolean; user: CurrentUser }) {
+export function ConsentDialog({ needed, user, showGoogle }: { needed: boolean; user: CurrentUser; showGoogle: boolean }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
   const [open, setOpen] = useState(needed);
@@ -49,7 +49,7 @@ export function ConsentDialog({ needed, user }: { needed: boolean; user: Current
   }
 
   if (deleting) {
-    return <DeleteAccountDialog userId={user.id} email={user.email} close={() => setDeleting(false)} />;
+    return <DeleteAccountDialog showGoogle={showGoogle} userId={user.id} email={user.email} close={() => setDeleting(false)} />;
   }
 
   return (

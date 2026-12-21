@@ -24,6 +24,18 @@ export default function Page() {
           ),
         },
         {
+          heading: "Signing in with Google",
+          body: (
+            <p>
+              If you choose Continue with Google, Google sends us, through our sign-in provider Supabase, your email address,
+              your Google account ID, your name and a link to your profile picture. We use these only to sign you in and to
+              fill in your profile name. We don&apos;t show or download your profile picture, and we don&apos;t send these details to our AI
+              provider. We ask Google only for basic sign-in information — never access to your Gmail, Google Drive or contacts.
+              Deleting your {PRODUCT_NAME} account removes them from our sign-in records; your Google account is not affected.
+            </p>
+          ),
+        },
+        {
           heading: "How we use it",
           body: (
             <ul>
