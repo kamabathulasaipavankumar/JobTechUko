@@ -1,6 +1,19 @@
 # Google sign-in · F1 release plan
 
-**Status — Phases 1-3 merged; flag off until the live checklist passes.** The owner reports Google Cloud is published with basic scopes and the hosted Supabase Google provider is enabled. Hosted settings and sign-in remain unverified. Keep Google off in local `supabase/config.jsonc`. Never run `supabase config push`. No migration is expected in any phase.
+**Status — Shipped. GOOGLE_AUTH_ENABLED=true in Vercel Production.**
+
+Google Cloud is published with basic scopes and the hosted Supabase Google provider is enabled. Keep Google off in local `supabase/config.jsonc`. Never run `supabase config push`. No migration was needed.
+
+## Live verification (2026-12-21)
+
+The owner verified the following in production.
+
+- Signing in with Google linked an existing email account to one user with both `email` and `google` providers. Both sign-in methods worked.
+- A new Google user saw only the consent gate. The user chose **Log out**, signed in again and chose **I agree**. The single profile row recorded consent version `2026-12-14`.
+- The delete-account confirmation explained that deleting the app account leaves the Google account unaffected. The throwaway app account was deleted.
+- Cancellation at Google worked. On a phone, signing in preserved the dashboard intent.
+
+The confirmed Google identity fields were `iss`, `sub`/`provider_id`, `name`/`full_name`, `email`, `email_verified`, `picture`/`avatar_url` and `phone_verified`. They match the published privacy wording in section 6.
 
 ## Release phases
 
@@ -15,6 +28,7 @@ Require both an explicit flag and either Vercel Production on the canonical host
 ## Rollout and rollback
 
 Keep `GOOGLE_AUTH_ENABLED` unset or `false` by default. Never set it for Preview.
+Choose **Config** for this flag in Vercel so its value can be checked. **Secret** hides the value. Redeploy after any environment variable change.
 For the live check, the owner sets `GOOGLE_AUTH_ENABLED=true` in Vercel Production only,
 redeploys and runs section 7 immediately. This makes the option visible to all production users.
 Leave it enabled only if the checklist passes. To roll back, remove the variable or set it to
@@ -71,7 +85,7 @@ Keep Forgot password’s generic response and cooldown for every address. Tell u
 
 ## 6. Approved privacy wording
 
-Always visible on `/privacy`. The optional sign-in method adds no new data use, so the consent version remains `2026-12-14`. Verify the field list with a test account during rollout.
+Always visible on `/privacy`. The optional sign-in method adds no new data use, so the consent version remains `2026-12-14`. The live verification above records the confirmed fields.
 
 > Signing in with Google. If you choose Continue with Google, Google sends us, through our sign-in provider Supabase, your email address, your Google account ID, your name and a link to your profile picture. We use these only to sign you in and to fill in your profile name. We don't show or download your profile picture, and we don't send these details to our AI provider. We ask Google only for basic sign-in information — never access to your Gmail, Google Drive or contacts. Deleting your JobTechUko account removes them from our sign-in records; your Google account is not affected.
 
@@ -83,7 +97,7 @@ Always visible on `/privacy`. The optional sign-in method adds no new data use, 
 - In Playwright, enable the button only in an isolated test configuration. Intercept the outbound provider navigation and assert the redirect contract without contacting Google. Test disabled, retry, keyboard and mobile states. Mock exchange in route tests. Never add a production callback bypass.
 - Seed disposable local Auth users with Google-shaped name metadata and missing, old or current consent. Use a test session to verify single profile creation, blocked direct navigation and writes, refusal, retry, one-time acceptance, reload, preserved intent and deletion. Simulated sessions cannot prove hosted identity linking.
 
-**Owner checklist on the live site**
+**Reusable owner checklist for live releases**
 
 - [ ] Verify both callback URLs, canonical site URL, basic scopes, enabled provider and the expected app branding. Use disposable accounts and synthetic resumes.
 - [ ] Start from signup on desktop and login on a phone. Confirm Google returns to the correct dashboard action or protected editor link. Check cancel, deny, Back, retry and email fallback.
