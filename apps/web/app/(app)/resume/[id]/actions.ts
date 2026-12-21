@@ -3,6 +3,7 @@
 import { ResumeIdSchema, ResumeSchema, parseStoredResume } from "@jobtechuko/shared";
 import { layoutKey } from "@jobtechuko/templates";
 import { getCurrentUser } from "@/lib/auth";
+import { actionConsent, type ConsentRequired } from "@/lib/consent";
 import { resumeMetadata, storedPageBreaks } from "@/lib/resume-card";
 import { renameResumeForCurrentUser, type RenameResult } from "@/lib/resumes";
 import { createClient } from "@/lib/supabase/server";
@@ -20,8 +21,10 @@ export type SaveResult = { ok: true; savedAt: string } | { ok: false; error: str
  *
  * No refresh(): re-rendering the page would disturb the form mid-typing.
  */
-export async function saveResumeData(id: string, data: unknown, breaks?: unknown): Promise<SaveResult> {
+export async function saveResumeData(id: string, data: unknown, breaks?: unknown): Promise<SaveResult | ConsentRequired> {
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
 
   const parsedId = ResumeIdSchema.safeParse(id);
   if (!parsedId.success) return { ok: false, error: "Resume not found." };
@@ -63,8 +66,10 @@ export async function saveResumeData(id: string, data: unknown, breaks?: unknown
  * is still the saved row's layout, so a newer save never gets older breaks.
  * Best effort: returns false instead of an error message.
  */
-export async function savePageBreaks(id: string, key: string, breaks: unknown): Promise<boolean> {
+export async function savePageBreaks(id: string, key: string, breaks: unknown): Promise<boolean | ConsentRequired> {
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   const parsedId = ResumeIdSchema.safeParse(id);
   if (!parsedId.success || typeof key !== "string") return false;
 
@@ -98,6 +103,9 @@ export async function savePageBreaks(id: string, key: string, breaks: unknown): 
  * Inline rename in the editor's top bar. No refresh(): the editor keeps the
  * new title in its own state (a re-render would disturb the forms).
  */
-export async function renameResumeTitle(id: string, title: string): Promise<RenameResult> {
+export async function renameResumeTitle(id: string, title: string): Promise<RenameResult | ConsentRequired> {
+  const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   return renameResumeForCurrentUser({ id, title });
 }

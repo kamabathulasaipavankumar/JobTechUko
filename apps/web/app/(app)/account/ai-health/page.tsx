@@ -5,7 +5,8 @@ import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { aiStatusSummary, isHealthCheckUser } from "@/lib/ai/health";
-import { getCurrentUser } from "@/lib/auth";
+import { consentGateState } from "@/lib/consent";
+import { ConsentGate } from "@/components/consent/consent-gate";
 import { HealthCheckPanel } from "./health-check-panel";
 
 export const metadata: Metadata = { title: "AI health check" };
@@ -22,7 +23,9 @@ export default function AiHealthPage() {
 }
 
 async function AiHealth() {
-  const user = await getCurrentUser();
+  const gate = await consentGateState();
+  if (gate.state !== "given") return <ConsentGate />;
+  const { user } = gate;
   if (!isHealthCheckUser(user.id)) notFound();
   const s = aiStatusSummary();
 

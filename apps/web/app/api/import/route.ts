@@ -13,6 +13,7 @@ import {
   type ImportErrorCode,
   type ImportResponse,
 } from "@jobtechuko/shared";
+import { consentResponse, routeConsent } from "@/lib/consent";
 import { getApiUser } from "@/lib/auth";
 import { isSameOrigin } from "@/lib/http";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
@@ -77,6 +78,8 @@ export async function POST(request: Request) {
   if (!isSameOrigin(request)) return fail("forbidden");
   const user = await getApiUser();
   if (!user) return fail("unauthorized");
+  const denial = await routeConsent(user.id);
+  if (denial) return denial;
   if (Number(request.headers.get("content-length") ?? 0) > BODY_LIMIT) return fail("too_large");
 
   const input = await readInput(request);
@@ -137,7 +140,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("import: AI failed", aiErrorCode(error), aiErrorAttempts(error));
     if (aiErrorCode(error) === "quota:consent_required") {
-      return reply({ ok: false, code: "consent_required", error: aiErrorMessage(error) }, 403);
+      return consentResponse();
     }
     const status = (error as { name?: string })?.name === "QuotaError" ? 429 : 503;
     return fail("ai", aiErrorMessage(error, nextMonthlyReset(new Date())), status);

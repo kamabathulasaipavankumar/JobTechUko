@@ -17,6 +17,7 @@ import { z } from "zod";
 import { loadResumeForAnalysis } from "@/lib/ai/analysis-run";
 import { rejectReview, saveReviewed } from "@/lib/ai/ledger";
 import { getCurrentUser } from "@/lib/auth";
+import { actionConsent, type ConsentRequired } from "@/lib/consent";
 import { resumeMetadata } from "@/lib/resume-card";
 import { createClient } from "@/lib/supabase/server";
 import { loadJob } from "@/lib/tailoring/run";
@@ -43,8 +44,10 @@ export type CreateTailoredResult = { ok: true; id: string } | { ok: false; error
  * the client's numbers. No AI call: the tailoring was counted when the
  * proposals were made. Counts toward the 200 tailored copies (a trigger).
  */
-export async function createTailoredResume(input: unknown): Promise<CreateTailoredResult> {
+export async function createTailoredResume(input: unknown): Promise<CreateTailoredResult | ConsentRequired> {
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   const parsed = CreateTailoredSchema.safeParse(input);
   if (!parsed.success) {
     await rejectReview(user.id, "tailoring", input);

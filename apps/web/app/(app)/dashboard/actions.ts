@@ -10,6 +10,7 @@ import {
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser, getProfile } from "@/lib/auth";
+import { actionConsent, type ConsentRequired } from "@/lib/consent";
 import { resumeMetadata } from "@/lib/resume-card";
 import { renameResumeForCurrentUser } from "@/lib/resumes";
 import { createClient } from "@/lib/supabase/server";
@@ -21,8 +22,10 @@ export type ResumeActionResult =
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 const NOT_FOUND = "Resume not found. It may have been deleted.";
 
-export async function createResume(): Promise<ResumeActionResult> {
+export async function createResume(): Promise<ResumeActionResult | ConsentRequired> {
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   const profile = await getProfile();
   const email = user.email ?? "";
   const fullName = profile.fullName?.trim() || email.split("@")[0] || "Your name";
@@ -50,18 +53,23 @@ export async function createResume(): Promise<ResumeActionResult> {
 }
 
 /** Inline rename on a dashboard card (the same rules as the editor's: 1-200 characters). */
-export async function renameResume(id: string, title: string): Promise<ResumeActionResult> {
+export async function renameResume(id: string, title: string): Promise<ResumeActionResult | ConsentRequired> {
+  const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   const result = await renameResumeForCurrentUser({ id, title });
   if (!result.ok) return { ok: false, error: result.error ?? result.fieldErrors?.title?.[0] ?? GENERIC_ERROR };
   refresh();
   return { ok: true };
 }
 
-export async function duplicateResume(id: string): Promise<ResumeActionResult> {
+export async function duplicateResume(id: string): Promise<ResumeActionResult | ConsentRequired> {
   const parsedId = ResumeIdSchema.safeParse(id);
   if (!parsedId.success) return { ok: false, error: NOT_FOUND };
 
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   const supabase = await createClient();
   const { data: source, error: readError } = await supabase
     .from("resumes")
@@ -108,11 +116,13 @@ export async function duplicateResume(id: string): Promise<ResumeActionResult> {
  * straight away (`{ refresh: false }`) when the student navigates elsewhere
  * in the app meanwhile, where refreshing the old page would be wasted.
  */
-export async function deleteResume(id: string, options?: { refresh?: boolean }): Promise<ResumeActionResult> {
+export async function deleteResume(id: string, options?: { refresh?: boolean }): Promise<ResumeActionResult | ConsentRequired> {
   const parsedId = ResumeIdSchema.safeParse(id);
   if (!parsedId.success) return { ok: false, error: NOT_FOUND };
 
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("resumes")
@@ -155,8 +165,10 @@ async function deleteJobIfUnused(userId: string, jobId: string) {
 }
 
 /** Hides the "Getting started" strip for good (stored on the profile, so every device agrees). */
-export async function dismissGettingStarted(): Promise<ResumeActionResult> {
+export async function dismissGettingStarted(): Promise<ResumeActionResult | ConsentRequired> {
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")

@@ -7,6 +7,7 @@ import {
 import { aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
 import { runAi } from "@/lib/ai/run";
 import { templateReasonFor } from "@/lib/application-email/run";
+import { consentResponse, routeConsent } from "@/lib/consent";
 import { getApiUser } from "@/lib/auth";
 import { isSameOrigin } from "@/lib/http";
 import { createClient } from "@/lib/supabase/server";
@@ -23,6 +24,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/resume/[id]
   if (!isSameOrigin(request)) return fail(403, "This request isn't allowed.");
   const user = await getApiUser();
   if (!user) return fail(401, "Please sign in again.");
+  const denial = await routeConsent(user.id);
+  if (denial) return denial;
   const id = ResumeIdSchema.safeParse((await ctx.params).id).data;
   if (!id) return fail(404, "Resume not found.");
   if (Number(request.headers.get("content-length")) > 4096) return fail(413, "Request too large.");
@@ -108,7 +111,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/resume/[id]
     if (reason) return template(reason);
     const code = aiErrorCode(error);
     if (code === "quota:in_progress") return fail(409, "A cover letter is already being drafted for this copy.", "in_progress");
-    const status = code === "quota:consent_required" ? 403 : code === "quota:no_profile" ? 401 : code === "ai:cancelled" ? 499 : 500;
+    if (code === "quota:consent_required") return consentResponse(code);
+    const status = code === "quota:no_profile" ? 401 : code === "ai:cancelled" ? 499 : 500;
     return fail(status, aiErrorMessage(error), code);
   }
 }

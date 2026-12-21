@@ -1,6 +1,7 @@
 import { CoverLetterSchema, jobRole, parseStoredResume, ResumeIdSchema } from "@jobtechuko/shared";
 import { LETTER_OVERFLOW, letterFilename, letterForResume } from "@jobtechuko/templates";
 import { renderCoverLetterPdf } from "@jobtechuko/templates/cover-letter-pdf";
+import { routeConsent } from "@/lib/consent";
 import { getApiUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { loadJob } from "@/lib/tailoring/run";
@@ -11,6 +12,8 @@ const fail = (status: number, error: string) => Response.json({ error }, { statu
 export async function downloadLetter(request: Request, ctx: { params: Promise<{ id: string }> }, format: "pdf" | "docx") {
   const user = await getApiUser();
   if (!user) return fail(401, "Please sign in again.");
+  const denial = await routeConsent(user.id);
+  if (denial) return denial;
   const id = ResumeIdSchema.safeParse((await ctx.params).id).data;
   if (!id) return fail(404, "Letter not found.");
   const db = await createClient();

@@ -9,7 +9,11 @@ const runAi = vi.fn(async () => ({ data: {} }));
 vi.mock("@jobtechuko/ai", () => ({ resumeImportTask: {} }));
 vi.mock("@/lib/ai/run", () => ({ runAi }));
 
-vi.mock("@/lib/auth", () => ({ getApiUser: async () => ({ id: "student" }) }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/auth", async () => ({
+  readProfile: (await import("@/test/current-profile")).currentProfile,
+  getApiUser: async () => ({ id: "student" }),
+}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client }));
 const { POST } = await import("./route");
 
@@ -66,4 +70,22 @@ it("keeps two-column text import and rejects scans before metering", async () =>
   expect(await upload(twoColumnPdf())).toMatchObject({ ok: true, layoutSkipReason: "two_column", resume: draft });
   expect(await upload(scannedPdf())).toMatchObject({ ok: false, code: "scanned" });
   expect(runAi).toHaveBeenCalledTimes(1);
+});
+
+it("denies an old notice before reading the upload, checking limits or spending quota", async () => {
+  const auth = await import("@/lib/auth");
+  const profile = vi.spyOn(auth, "readProfile").mockResolvedValueOnce({
+    consentVersion: "2026-12-03", fullName: null, gettingStartedDismissedAt: null,
+  });
+  try {
+    const request = new Request("https://example.org/api/import", { method: "POST", body: "unread" });
+    const response = await POST(request);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ reason: "consent_required" });
+    expect(request.bodyUsed).toBe(false);
+    expect(fake.queries).toHaveLength(0);
+    expect(runAi).not.toHaveBeenCalled();
+  } finally {
+    profile.mockRestore();
+  }
 });

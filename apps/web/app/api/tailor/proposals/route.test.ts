@@ -3,7 +3,10 @@ import { expect, it, vi } from "vitest";
 
 const runTailoringProposals = vi.fn();
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/auth", () => ({ getApiUser: async () => ({ id: "user" }) }));
+vi.mock("@/lib/auth", async () => ({
+  readProfile: (await import("@/test/current-profile")).currentProfile,
+  getApiUser: async () => ({ id: "user" }),
+}));
 vi.mock("@/lib/ai/analysis-run", () => ({
   loadResumeForAnalysis: async () => ({ ok: true, resume: ResumeSchema.parse(sampleResume) }),
 }));

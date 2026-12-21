@@ -3,6 +3,7 @@
 import { type ApplicationEmail, ApplicationEmailEditSchema, ApplicationEmailSchema, ResumeIdSchema } from "@jobtechuko/shared";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
+import { actionConsent, type ConsentRequired } from "@/lib/consent";
 import { dbErrorSummary } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
 
@@ -28,8 +29,10 @@ const CreatedAtSchema = z.iso.datetime();
 /** The draft's `createdAt` as stored: `application_email->>createdAt` compares it as text. */
 const DRAFT_CREATED = "application_email->>createdAt";
 
-export async function saveApplicationEmail(id: string, createdAt: string, edit: unknown): Promise<EmailSaveResult> {
+export async function saveApplicationEmail(id: string, createdAt: string, edit: unknown): Promise<EmailSaveResult | ConsentRequired> {
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   const parsedId = ResumeIdSchema.safeParse(id);
   if (!parsedId.success) return { ok: false, error: NOT_FOUND };
   if (!CreatedAtSchema.safeParse(createdAt).success) return { ok: false, error: DRAFT_REPLACED, code: "replaced" };
@@ -77,8 +80,10 @@ export async function saveApplicationEmail(id: string, createdAt: string, edit: 
 }
 
 /** Delete draft: clears the column only. The copy, its resume data and its job are unchanged. */
-export async function deleteApplicationEmail(id: string, createdAt: string): Promise<EmailDeleteResult> {
+export async function deleteApplicationEmail(id: string, createdAt: string): Promise<EmailDeleteResult | ConsentRequired> {
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   const parsedId = ResumeIdSchema.safeParse(id);
   if (!parsedId.success) return { ok: false, error: NOT_FOUND };
   if (!CreatedAtSchema.safeParse(createdAt).success) return { ok: false, error: DRAFT_REPLACED, code: "replaced" };

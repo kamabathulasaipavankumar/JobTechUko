@@ -51,6 +51,7 @@ export function ReportBugDialog({ open, onOpenChange }: { open: boolean; onOpenC
         pagePath: feedbackPagePath(window.location.pathname, window.location.search),
       });
       if (!result.ok) {
+        if ("reason" in result) return; // The action refreshes the consent gate.
         setError(result.fieldError ?? null);
         if (!result.fieldError) toast.error(result.error);
         return;

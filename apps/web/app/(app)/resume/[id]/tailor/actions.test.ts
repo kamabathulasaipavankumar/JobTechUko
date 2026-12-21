@@ -7,7 +7,10 @@ const rpc = vi.fn(async () => ({ data: true, error: null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: "user-1", email: "asha@example.com" }) }));
+vi.mock("@/lib/auth", async () => ({
+  readProfile: (await import("@/test/current-profile")).currentProfile,
+  getCurrentUser: async () => ({ id: "user-1", email: "asha@example.com" }),
+}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client }));
 
 const BASE = "7d3f5a8e-1c2b-4f6a-9e8d-0a1b2c3d4e5f";

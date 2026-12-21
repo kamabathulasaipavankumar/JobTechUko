@@ -5,7 +5,11 @@ let user: { id: string } | null = { id: "user-1" };
 const loadCopyForEmail = vi.fn();
 const draftApplicationEmail = vi.fn();
 
-vi.mock("@/lib/auth", () => ({ getApiUser: async () => user }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/auth", async () => ({
+  readProfile: (await import("@/test/current-profile")).currentProfile,
+  getApiUser: async () => user,
+}));
 vi.mock("@/lib/application-email/run", () => ({
   loadCopyForEmail: (...args: unknown[]) => loadCopyForEmail(...args),
   draftApplicationEmail: (...args: unknown[]) => draftApplicationEmail(...args),

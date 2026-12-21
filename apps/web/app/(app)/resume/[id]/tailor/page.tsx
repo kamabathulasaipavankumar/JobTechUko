@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { getCurrentUser } from "@/lib/auth";
+import { consentGateState } from "@/lib/consent";
+import { ConsentGate } from "@/components/consent/consent-gate";
 import { getResume } from "@/lib/resumes";
 import { tailorHref } from "@/lib/tailor-href";
 
@@ -21,9 +22,10 @@ export default function TailorRedirect(props: PageProps<"/resume/[id]/tailor">) 
   );
 }
 
-async function Redirect({ params, searchParams }: PageProps<"/resume/[id]/tailor">): Promise<never> {
+async function Redirect({ params, searchParams }: PageProps<"/resume/[id]/tailor">) {
+  const gate = await consentGateState();
+  if (gate.state !== "given") return <ConsentGate />;
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  await getCurrentUser();
   const row = await getResume(id); // 404s if missing or not yours
   const asked = typeof query.job === "string" && UUID.test(query.job) ? query.job : null;
   if (row.base_resume_id) redirect(tailorHref(row.base_resume_id, asked ?? row.job_id));

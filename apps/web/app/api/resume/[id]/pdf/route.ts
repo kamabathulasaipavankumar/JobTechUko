@@ -1,6 +1,7 @@
 import { currentPageBreaks, findResumePlaceholders, parseStoredResume, resumePdfFileName } from "@jobtechuko/shared";
 import { layoutKey, parsePageBreaks } from "@jobtechuko/templates";
 import { renderResumePdfChecked } from "@jobtechuko/templates/pdf";
+import { routeConsent } from "@/lib/consent";
 import { getCurrentUser } from "@/lib/auth";
 import { getResume } from "@/lib/resumes";
 import { loadJobLabel } from "@/lib/tailoring/run";
@@ -25,6 +26,8 @@ import { loadJobLabel } from "@/lib/tailoring/run";
 export async function GET(request: Request, ctx: RouteContext<"/api/resume/[id]/pdf">) {
   // Redirects to /login without a valid session (proxy.ts is not the security boundary).
   const user = await getCurrentUser();
+  const denial = await routeConsent(user.id);
+  if (denial) return denial;
   const { id } = await ctx.params;
   // Validates the id and filters by user_id on top of RLS; 404 for a missing or foreign resume.
   const row = await getResume(id);

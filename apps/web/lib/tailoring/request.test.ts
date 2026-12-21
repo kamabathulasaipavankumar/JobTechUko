@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const getApiUser = vi.fn(async (): Promise<{ id: string; email: string } | null> => ({ id: "user-1", email: "a@example.com" }));
-vi.mock("@/lib/auth", () => ({ getApiUser: () => getApiUser() }));
+vi.mock("@/lib/auth", async () => ({
+  readProfile: (await import("@/test/current-profile")).currentProfile,
+  getApiUser: () => getApiUser(),
+}));
 const loadResume = vi.fn(async (): Promise<{ ok: true; id: string; resume: Resume }> => ({ ok: true, id: ID, resume: ResumeSchema.parse(sampleResume) }));
 vi.mock("@/lib/ai/analysis-run", () => ({ loadResumeForAnalysis: () => loadResume() }));
 

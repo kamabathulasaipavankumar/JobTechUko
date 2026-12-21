@@ -51,3 +51,29 @@ it("loads an existing profile with its consent and dashboard preferences", async
     fullName: "Student", consentVersion: "2026-12-14", gettingStartedDismissedAt: null,
   });
 });
+
+const { requireCurrentConsent, routeConsent, consentGateState } = await import("./consent");
+const { CURRENT_CONSENT_VERSION } = await import("@jobtechuko/shared");
+
+it.each([null, "2026-12-03"])("blocks consent version %s before loading the app", async (version) => {
+  fake.respond({ data: { consent_version: version } });
+  expect(await requireCurrentConsent("student")).toMatchObject({ ok: false, reason: "consent_required" });
+  fake.respond({ data: { consent_version: version } });
+  expect((await consentGateState()).state).toBe("needed");
+});
+
+it("allows the current notice", async () => {
+  fake.respond({ data: { consent_version: CURRENT_CONSENT_VERSION } });
+  expect(await requireCurrentConsent("student")).toBeNull();
+});
+
+it("fails closed on a profile error and distinguishes retry from accepting consent", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const failure = { error: { code: "42501", message: "private" } };
+  fake.respond(failure);
+  expect((await consentGateState()).state).toBe("unavailable");
+  fake.respond(failure);
+  const response = await routeConsent("student");
+  expect(response?.status).toBe(403);
+  expect(await response?.json()).toMatchObject({ reason: "consent_required" });
+});

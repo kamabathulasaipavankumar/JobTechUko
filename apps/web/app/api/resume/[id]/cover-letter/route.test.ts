@@ -12,7 +12,8 @@ let provider: "ok" | "filtered" | "error" = "ok";
 let answered: () => void;
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/lib/auth", async () => ({
+  readProfile: (await import("@/test/current-profile")).currentProfile,
   getApiUser: async () => signedIn ? { id: "owner" } : null,
   getCurrentUser: async () => ({ id: "owner" }),
 }));

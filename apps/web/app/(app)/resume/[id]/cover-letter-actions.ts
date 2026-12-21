@@ -3,6 +3,7 @@
 import { type CoverLetter, CoverLetterEditSchema, CoverLetterSchema, ResumeIdSchema } from "@jobtechuko/shared";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
+import { actionConsent, type ConsentRequired } from "@/lib/consent";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -27,8 +28,10 @@ const CreatedAtSchema = z.iso.datetime();
 /** The draft's `createdAt` as stored: `cover_letter->>createdAt` compares it as text. */
 const DRAFT_CREATED = "cover_letter->>createdAt";
 
-export async function saveCoverLetter(id: string, createdAt: string, edit: unknown): Promise<LetterSaveResult> {
+export async function saveCoverLetter(id: string, createdAt: string, edit: unknown): Promise<LetterSaveResult | ConsentRequired> {
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   const parsedId = ResumeIdSchema.safeParse(id);
   if (!parsedId.success) return { ok: false, error: NOT_FOUND };
   if (!CreatedAtSchema.safeParse(createdAt).success) return { ok: false, error: DRAFT_REPLACED, code: "replaced" };
@@ -71,8 +74,10 @@ export async function saveCoverLetter(id: string, createdAt: string, edit: unkno
 }
 
 /** Delete draft: clears the column only. The copy, its resume data and its job are unchanged. */
-export async function deleteCoverLetter(id: string, createdAt: string): Promise<LetterDeleteResult> {
+export async function deleteCoverLetter(id: string, createdAt: string): Promise<LetterDeleteResult | ConsentRequired> {
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   const parsedId = ResumeIdSchema.safeParse(id);
   if (!parsedId.success) return { ok: false, error: NOT_FOUND };
   if (!CreatedAtSchema.safeParse(createdAt).success) return { ok: false, error: DRAFT_REPLACED, code: "replaced" };

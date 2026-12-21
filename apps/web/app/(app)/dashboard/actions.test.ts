@@ -15,9 +15,10 @@ vi.mock("next/navigation", () => ({
     throw new Error("notFound");
   },
 }));
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/lib/auth", async () => ({
+  readProfile: (await import("@/test/current-profile")).currentProfile,
   getCurrentUser: async () => ({ id: "user-1", email: "asha@example.com" }),
-  getProfile: async () => ({ fullName: "Asha Rao", consentVersion: "1", gettingStartedDismissedAt: null }),
+  getProfile: (await import("@/test/current-profile")).currentProfile,
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client }));
 
@@ -145,4 +146,18 @@ describe("deleteResume", () => {
     expect(await deleteResume(ID)).toEqual({ ok: true });
     expect(fake.queries).toHaveLength(1);
   });
+});
+
+it("refreshes the gate and does no database work when consent is missing", async () => {
+  const auth = await import("@/lib/auth");
+  const profile = vi.spyOn(auth, "readProfile").mockResolvedValueOnce({
+    consentVersion: null, fullName: null, gettingStartedDismissedAt: null,
+  });
+  try {
+    expect(await duplicateResume(ID)).toMatchObject({ ok: false, reason: "consent_required" });
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(fake.queries).toHaveLength(0);
+  } finally {
+    profile.mockRestore();
+  }
 });
