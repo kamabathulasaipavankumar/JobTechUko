@@ -303,10 +303,10 @@ export function GettingStarted({ stats }: { stats: DashboardStats }) {
 
 export function Recommendations({ items }: { items: DashboardItem[] }) {
   const insights = dashboardInsights(items);
-  const coming = [
-    { icon: MailIcon, title: "Cover letters", body: "Written from your resume and the job." },
-    { icon: BriefcaseBusinessIcon, title: "Job tracker", body: "Your applications and follow-ups in one place." },
-  ];
+  const copy = items.find(item => item.tailored);
+  const base = items[0];
+  const letterHref = copy ? editorHref(copy.id, { view: "tailoring" }) + "#cover-letter"
+    : base ? tailorHref(base.id) : "/dashboard";
   return (
     <section aria-labelledby="reco-heading" className="flex flex-col gap-4">
       <h2 id="reco-heading" className="font-heading text-lg font-semibold sm:text-xl">
@@ -347,23 +347,26 @@ export function Recommendations({ items }: { items: DashboardItem[] }) {
         <div className={cn(SURFACE, "min-w-0 p-5")}>
           <h3 className="flex items-center gap-2 font-heading font-semibold">
             <ArrowRightIcon className="size-4 text-primary" aria-hidden />
-            Coming next
+            Application tools
           </h3>
           <ul className="mt-3 flex flex-col gap-1">
-            {coming.map((item) => (
-              <li key={item.title} className="flex items-start gap-3 rounded-lg px-2 py-2.5">
-                <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                  <item.icon className="size-4" aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                    {item.title}
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">Coming soon</span>
-                  </span>
-                  <span className="block text-sm text-muted-foreground">{item.body}</span>
-                </span>
-              </li>
-            ))}
+            <li className="flex items-start gap-3 px-2 py-2.5">
+              <MailIcon className="mt-1 size-5 shrink-0 text-primary" aria-hidden />
+              <div className="min-w-0 text-sm">
+                <h4 className="font-medium">Cover letters</h4>
+                <p className="text-muted-foreground">Open a tailored copy in Tailoring. Find Cover letter below Application email.</p>
+                <Link href={letterHref} className="inline-flex min-h-11 max-w-full items-center font-semibold text-primary hover:underline [overflow-wrap:anywhere]">
+                  {copy ? `Open cover letter for ${copy.title}` : base ? "Tailor a resume first" : "View all resumes"}
+                </Link>
+              </div>
+            </li>
+            <li className="flex items-start gap-3 px-2 py-2.5">
+              <BriefcaseBusinessIcon className="mt-1 size-5 shrink-0 text-muted-foreground" aria-hidden />
+              <div className="text-sm">
+                <h4 className="font-medium">Job tracker <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Coming soon</span></h4>
+                <p className="text-muted-foreground">Your applications and follow-ups in one place.</p>
+              </div>
+            </li>
           </ul>
         </div>
       </div>

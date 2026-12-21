@@ -37,7 +37,8 @@ What this means for the product:
 | F1 password recovery | Request, resend, reset and login path implemented | Mocked unit tests passed. Hosted email and browser flow unverified | Pending setup and deployment per [recovery guide](password-recovery.md) |
 | F1 onboarding and consent, F8 capacity, F6 and F11–12 labels | Implemented on fix-ba-review | Unit suite and build passed. Browser and database checks unverified | Branch changes pending deployment |
 | F11 matching and F12 tailoring | Editor flow implemented | Release confirmed by owner. No live retest | Released |
-| F13 Chat, F14 cover letters, F15 tracker | Planned | Unverified | Unavailable |
+| F14 Cover letters | Implemented on tailored copies | Unit tests passed, CI browser verification pending | Shipped in code |
+| F13 Chat, F15 tracker | Planned | Unverified | Unavailable |
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
@@ -54,7 +55,7 @@ What this means for the product:
 | F11 | Jobs: save a JD (title, company, link, text) | Matching released, Jobs pages planned | `jobs` table built: a JD is saved (with its extraction) when the student checks a match. No Jobs pages yet. The same table backs the tracker (F15). |
 | F12 | JD tailoring with keyword handling and clarifying questions | Tailoring released (2.5) | Metered. See §2.1. The editor's Tailoring mode: free job match (You have / Missing, computed in code), 1 tailoring for proposals (never-invent and never-drop filtered, plus reorders computed in code), accept / edit / decline with the tailored copy in the preview, "Save as new resume" (a new row; the base is never written). Instead of clarifying questions, "I know this" on a Missing skill lets the student add it in their own words (Familiar / Working knowledge, Skills only or an entry with their line), shown as "Added by you"; also "Use the job's wording" (same-skill spellings), a low-match notice and a repair round for rejected proposals. |
 | F13 | AI chat assistant in the editor that proposes structured edits as accept / decline / edit cards | Planned (2.6) | Daily message limit. |
-| F14 | Cover letters (from a resume + job, editable, PDF/DOCX) | Planned (2.7) | Metered. |
+| F14 | Cover letters (from a resume + job, editable, PDF/DOCX) | Shipped (2.7) | Free template or one shared AI draft. |
 | F15 | Job tracker: Saved → Applied → Interview → Offer / Rejected | Planned (2.8) | Free, no AI. |
 | F16 | Plans and quotas: Free plan with monthly per-feature quotas, daily chat limit, usage display | Done (2.2); paid plans later (F17) | `plans`, `ai_usage`, server-only `reserve_usage`/`complete_usage`/`refund_usage`, header usage menu. |
 | F17 | Paid plans and credit top-ups | Later | Needs real legal pages and a payment provider first. |
@@ -286,14 +287,14 @@ This section records the original planning baseline. Use §2 for current release
 |---|---|---|
 | **Resume editor** (F2) | 11 section forms (`components/editor/section-forms/`), `ListSection`, autosave contract, invalid set, URL-synced section, preview. | <ul><li>B1 (document → form).</li><li>Section order/visibility UI (schema already has `meta.sectionOrder`; nothing in `apps/web` reads or writes it).</li><li>Target role field (`meta.targetRole`, unused).</li><li>An "AI" entry point in the editor bar (`resume-editor.tsx`, next to Download PDF) opening the chat panel.</li></ul> |
 | **Templates + customization** (F4, F5) | Three specs, `ResumeDocument`, HTML/PDF adapters, picker (`template-picker.tsx`), ATS tests. | B9. A "Customize" panel under the picker (accent swatches, font size, spacing, sections). |
-| **PDF export** (F6) | `GET /api/resume/[id]/pdf`, `downloadResumePdf`, editor + dashboard menu. | Apply `resolveSpec` (B9). Cover-letter PDF reuses the same primitives with a letter layout (a second document component is fine here: different document type, same primitives and spec typography). |
+| **PDF export** (F6) | `GET /api/resume/[id]/pdf`, `downloadResumePdf`, editor + dashboard menu. | Apply `resolveSpec` (B9). Cover letters use a fixed corporate layout independent of the resume preset. |
 | **DOCX export** (F7) | None. | B10. Add "Download DOCX" next to PDF. Test: the DOCX text (via `mammoth` in tests) contains the name, email and section titles. |
 | **Upload and parse** (F8) | Landing `FileDropZone` (PDF/DOCX, 5 MB, browser-only), `hero-tool-card.tsx` paste box; `?intent=…&source=upload\|paste` flows to `IntentBanner` (`app/(app)/dashboard/intent-banner.tsx`, says "coming soon"). | <ul><li>B6.</li><li>Server-side text extraction in the import route: PDF via `unpdf` (already a web dev dependency for tests; move to dependencies), DOCX via `mammoth`, pasted text as-is, in memory; the file is never stored.</li><li>AI parse into `ResumeSchema` with `id`s generated server-side.</li><li>A **review screen** before saving (low-confidence fields highlighted).</li><li>A new resume row (B8 rule).</li><li>Metered as `import`.</li><li>Update `IntentBanner` copy and the dashboard "New resume" button (`new-resume-button.tsx`) to offer "Import".</li><li>The landing card keeps its promise: nothing is uploaded before sign-up. The user re-selects the file after sign-up (or a client-only `sessionStorage` hand-off of pasted text).</li></ul> |
 | **Rule-based ATS score** (F9) | Building blocks: `isSectionEmpty`, `orderedSections`, `SECTION_TITLE` (`packages/shared/src/format/resume-format.ts`); `paginate` / `measureBlocks` (`packages/templates`, real page breaks); `weakSampleResume` and `sampleResume` fixtures. | Pure `scoreResume(resume, job?)` in `packages/shared/src/ats/` with weighted, explainable checks: contact complete, education detail (score, dates), bullet count/length, action verbs, numbers in bullets, skills count, section titles, one page (page count passed in), keyword coverage when a job is given. Unit tests: `weakSampleResume` scores clearly lower than `sampleResume`. Shown in the editor as a score + checklist that links to sections. |
 | **AI analysis** (F10) | None. | `AnalysisResultSchema`; `runAiTask("analysis")`. Results shown as issues + proposal cards (needs B1, B2). The latest result is stored per resume with a content hash (`resumes.analysis`, `analysis_hash`, §5.5) and shown as **outdated** when the content changes. |
 | **Jobs + tailoring** (F11, F12) | Matching stores the JD and extraction. Tailoring saves a separate copy. | Dedicated Jobs pages and application tracking remain future work. |
 | **AI chat assistant** (F13) | None. | <ul><li>A chat panel in the editor (side panel at xl, bottom sheet on mobile, lazy-loaded) and a streaming Route Handler (`app/api/resume/[id]/chat/route.ts`).</li><li>Tool-style output: text + `ResumeEdit[]` cards (accept / decline / edit inline).</li><li>The daily limit is shown in the panel.</li><li>History: **in the browser only** (no table; cleared with site data). The server gets the recent messages with each request and keeps nothing.</li><li>Depends on B1, B2, B5.</li></ul> |
-| **Cover letters** (F14) | None. | `cover_letters` table, `CoverLetterSchema`, generator (resume + job + tone), editor (paragraph text areas with autosave reusing `useAutosave`), PDF/DOCX export, dashboard section or tab. |
+| **Cover letters** (F14) | One autosaved letter per tailored copy in `resumes.cover_letter`. PDF, Word and Copy text. | [Release checks and known items](cover-letter.md) |
 | **Job tracker** (F15) | None. | Board on `jobs.status` (columns on desktop; on mobile, a grouped list with a status select instead of drag), dates, notes, links to the tailored resume and cover letter. No AI, unmetered. |
 | **Plans and quotas** (F16, F17) | `profiles.credits` + badge (B3). | §3 and B3/B4. A usage page (`/account/usage` or in the user menu), upgrade prompts at the point of use ("You've used 5/5 tailorings this month. Resets on 1 Jan"). Payments later, with `getUser()` (not `getClaims()`) for anything paid, as the `CLAUDE.md` security notes already say. |
 | **Privacy** (NFR) | Landing promise "nothing is uploaded"; RLS; size caps; no Storage buckets. | B11, a real privacy notice, account deletion and data export, the AI provider choice (no training on user data), no logging of personal data. |
@@ -379,12 +380,9 @@ Two merges to `main`; the user approves each.
 
 ### 2.7 Cover letters
 
-F20 creates an email message to accompany a tailored resume. F14 remains a separate planned cover letter document with PDF/DOCX export. Both share the monthly AI draft allowance. JobTechUko never sends an email or attaches a file on the user's behalf.
+F14 is available in a tailored copy’s Tailoring view below Application email. The dashboard links to that view. Students can edit and autosave a letter, download PDF or Word, or copy the text. F14 and F20 share the monthly AI draft allowance and have separate free templates. JobTechUko never sends an email or attaches a file on the user's behalf.
 
-- **Feature:** `cover_letters` table + schema, generate from resume + job, editor with autosave, PDF (and DOCX after 2.9), list on the dashboard or the job page.
-- **Tests:**
-  - **Unit:** schema; PDF text contains the name and company.
-  - **E2E (mock):** generate, edit, reload, download.
+See [Cover letters](cover-letter.md) for the storage, content safeguards, export rules and release tests.
 
 ### 2.8 Job tracker
 

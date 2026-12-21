@@ -1,3 +1,4 @@
+import { oversizedParagraph } from "@/test/letter-overflow";
 import { sampleResume } from "@jobtechuko/shared";
 import { beforeEach, expect, it, vi } from "vitest";
 import { createFakeSupabase } from "@/test/fake-supabase";
@@ -61,4 +62,17 @@ it("protects Word downloads and allows editing an oversized letter in Word", asy
   expect(response.headers.get("content-disposition")).toContain("Ananya_Iyer_Cover_Letter_A_B_Dev.docx");
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(response.headers.get("content-type")).toContain("wordprocessingml.document");
+});
+
+it("rejects the browser overflow fixture even with minimal surrounding text", async () => {
+  const { renderCoverLetterPdf } = await vi.importActual<typeof import("@jobtechuko/templates/cover-letter-pdf")>(
+    "@jobtechuko/templates/cover-letter-pdf",
+  );
+  render.mockImplementationOnce(renderCoverLetterPdf);
+  const letter = { ...row.cover_letter, paragraphs: ["A", oversizedParagraph, "B"] };
+  db.respond({ data: { ...row, cover_letter: letter } });
+  const response = await get("?version=" + encodeURIComponent(letter.createdAt));
+  expect(render).toHaveBeenCalledOnce();
+  expect(response.status).toBe(422);
+  expect(await response.json()).toEqual({ error: "Too long for one page — shorten a paragraph" });
 });
