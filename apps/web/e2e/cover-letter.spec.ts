@@ -1,3 +1,4 @@
+import { letterMarker as marker, oversizedParagraph } from "../test/letter-overflow";
 import { readFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
 import { coverLetterResourceId, type Database } from "@jobtechuko/shared";
@@ -10,7 +11,6 @@ import {
 } from "./fixtures";
 
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
-const marker = "Application position Software platform Testing time files flow office staff letter efficient outfit.";
 
 // CI writes the throwaway stack into .env.local. Use only the publishable key
 // and the test student's own RLS visibility, including for usage assertions.
@@ -129,12 +129,14 @@ test.describe("cover letter release", () => {
     });
 
     await test.step("oversized letter keeps edits and Word and Copy available", async () => {
-      const long = (marker + " ").repeat(45).trim();
+      const long = oversizedParagraph;
       await edit(long);
       expectClientError(422, api + "/cover-letter/pdf");
       const blocked = page.waitForResponse(response => new URL(response.url()).pathname === api + "/cover-letter/pdf");
       await button("Download PDF").click();
-      expect((await blocked).status()).toBe(422);
+      const response = await blocked;
+      expect(response.status()).toBe(422);
+      expect(await response.json()).toEqual({ error: "Too long for one page — shorten a paragraph" });
       await expect(card.getByRole("alert")).toContainText("Too long for one page");
       await expect(paragraph).toHaveValue(long);
       const text = await copy(long);
