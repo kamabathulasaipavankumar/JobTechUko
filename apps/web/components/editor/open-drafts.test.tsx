@@ -15,6 +15,7 @@ import type { TailoringContext } from "@/lib/tailoring/context";
 const router = { push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), prefetch: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/resume/x", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/app/(app)/resume/[id]/actions", () => ({ saveResumeData: vi.fn(), savePageBreaks: vi.fn(), renameResumeTitle: vi.fn() }));
+vi.mock("@/app/(app)/resume/[id]/cover-letter-actions", () => ({ saveCoverLetter: vi.fn(), deleteCoverLetter: vi.fn(), readCoverLetter: vi.fn() }));
 vi.mock("@/app/(app)/resume/[id]/email-actions", () => ({
   saveApplicationEmail: vi.fn(),
   deleteApplicationEmail: vi.fn(),

@@ -1,7 +1,7 @@
 "use client";
 
 import { ApplicationEmailEditSchema, type ApplicationEmail, type ApplicationEmailResponse, type Resume } from "@jobtechuko/shared";
-import { ChevronDownIcon, FileTextIcon, LoaderCircleIcon, MailIcon, SparklesIcon } from "lucide-react";
+import { ChevronDownIcon, MailIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -34,6 +34,7 @@ import {
   RESUME_NOT_SAVED,
   SAVED_ANYWAY,
 } from "./email-messages";
+import { DraftButtons } from "./draft-buttons";
 import { EmailProgress } from "./email-progress";
 
 type Mode = "template" | "ai";
@@ -276,36 +277,7 @@ export function ApplicationDrafts({
       {error ? <ErrorNote message={error} /> : null}
 
       {!draft && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Button variant="outline" disabled={disabled} onClick={() => request("template")} aria-describedby={`${ids}-free`}>
-              {busy === "template" ? (
-                <LoaderCircleIcon className="animate-spin motion-reduce:animate-none" aria-hidden />
-              ) : (
-                <FileTextIcon data-icon="inline-start" aria-hidden />
-              )}
-              Use free template
-            </Button>
-            <p id={`${ids}-free`} className="text-xs text-muted-foreground">
-              Unlimited
-            </p>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Button
-              ref={aiButton}
-              variant="outline"
-              disabled={disabled || cost.none}
-              onClick={() => request("ai")}
-              aria-describedby={`${ids}-cost`}
-            >
-              <SparklesIcon data-icon="inline-start" aria-hidden />
-              Draft with AI
-            </Button>
-            <p id={`${ids}-cost`} className="text-xs text-muted-foreground">
-              {cost.text}
-            </p>
-          </div>
-        </div>
+        <DraftButtons ids={ids} busy={busy} disabled={disabled} request={request} aiButton={aiButton} cost={cost} />
       )}
         {!email.jobAvailable ? <p className="text-sm text-muted-foreground">{JOB_GONE}</p> : null}
       </div>

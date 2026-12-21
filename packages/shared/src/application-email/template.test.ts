@@ -3,7 +3,7 @@ import { sampleResume } from "../fixtures/sample-resume";
 import { ResumeSchema, type ResumeInput } from "../schemas/resume";
 import type { JobExtraction } from "../tailoring/job";
 import { filterEmailLines } from "./filter";
-import { isExperienced, newestFirst, statedYears, templateLines } from "./template";
+import { employerName, indefiniteArticle, isExperienced, newestFirst, statedYears, templateLines } from "./template";
 
 const NOW = new Date("2026-12-17T10:00:00.000Z");
 const fresher = ResumeSchema.parse(sampleResume);
@@ -126,4 +126,32 @@ describe("templateLines: an experienced candidate", () => {
     ]).map((e) => e.id);
     expect(order).toEqual(["exp-current", "exp-junior", "exp-intern", "undated"]);
   });
+});
+
+it.each([
+  ["R&D Software Engineer", "an"], ["SDE", "an"], ["MBA", "an"], ["M.Tech", "an"],
+  ["UI engineer", "a"], ["UX designer", "a"], ["HR manager", "an"], ["University graduate", "a"],
+  ["Engineering Manager", "an"], ["Software Engineer", "a"], ["European analyst", "a"],
+])("chooses the spoken article for %s", (title, expected) => {
+  expect(indefiniteArticle(title)).toBe(expected);
+});
+
+it.each([
+  ["Example Pvt. Ltd. Bengaluru", "Bengaluru", "Example Pvt. Ltd."],
+  ["Example, Bengaluru", "bengaluru", "Example"],
+  ["Example Bengaluru", "Delhi", "Example Bengaluru"],
+  ["Example Bengaluru", "", "Example Bengaluru"],
+  ["Bengaluru", "Bengaluru", "Bengaluru"],
+  ["Newtown", "town", "Newtown"],
+])("only drops a separate matching suffix in %s", (organization, location, expected) => {
+  expect(employerName({ organization, location })).toBe(expected);
+});
+
+it("uses the spoken initial and removes the duplicate city throughout email text", () => {
+  const resume = ResumeSchema.parse(experiencedInput);
+  Object.assign(resume.experience[2]!, { role: "R&D Software Engineer", organization: "Example Digital Pvt. Ltd. Bengaluru", location: "Bengaluru" });
+  const text = templateLines(resume, apple, NOW).join(" ");
+  expect(text).toContain("I am an R&D Software Engineer");
+  expect(text).toContain("at Example Digital Pvt. Ltd.");
+  expect(text).not.toContain("Bengaluru");
 });

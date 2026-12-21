@@ -1,9 +1,12 @@
 import "server-only";
 
 import {
+  CoverLetterSchema,
+  type CoverLetter,
   ResumeTailoringSchema,
   TAILORED_COPIES_SELECT,
   hashResumeContent,
+  jobRole,
   parseStoredResume,
   type JobExtraction,
   type Resume,
@@ -38,6 +41,7 @@ export type TailoredCopy = {
 export type TailoringContext =
   | {
       kind: "base";
+      letter?: CoverLetter | null;
       copies: TailoredCopy[];
       initialJob: InitialJob | null;
       usage: TailorUsage | null;
@@ -46,6 +50,7 @@ export type TailoringContext =
     }
   | {
       kind: "copy";
+      letter?: CoverLetter | null;
       /** The "Application drafts" card. */
       email: EmailContext;
       job: { job: TailorJob; extraction: JobExtraction } | null;
@@ -76,11 +81,11 @@ export async function loadTailoringContext(
         .limit(MAX_COPIES),
       jobId ? loadJob(userId, jobId) : Promise.resolve(null),
       // A copy whose job was deleted (job_id emptied) keeps its email draft.
-      row.base_resume_id ? readStoredEmail(userId, row.id) : Promise.resolve(null),
+      row.base_resume_id || row.tailoring ? readDrafts(userId, row.id) : Promise.resolve(null),
     ]);
     if (error) console.error("tailored copies read failed", dbErrorSummary(error));
     const detachedDraft = stored
-      ? emailContext({ stored, updatedAt: row.updated_at, job: null, ownEmail: null, usage: options.emailUsage ?? null })
+      ? emailContext({ stored: stored.application_email, updatedAt: row.updated_at, job: null, ownEmail: null, usage: options.emailUsage ?? null })
       : null;
     return {
       kind: "base",
@@ -94,7 +99,8 @@ export async function loadTailoringContext(
           }
         : null,
       usage: options.usage ?? null,
-      email: detachedDraft?.draft ? detachedDraft : null,
+      letter: stored?.letter,
+      email: detachedDraft?.draft || stored?.letter ? detachedDraft : null,
       copies: (data ?? []).map((copy) => ({
         id: copy.id,
         title: copy.title,
@@ -116,7 +122,7 @@ export async function loadTailoringContext(
           .eq("user_id", userId)
           .maybeSingle()
       : Promise.resolve(null),
-    readStoredEmail(userId, row.id),
+    readDrafts(userId, row.id),
   ]);
   if (base?.error) console.error("base resume read failed", dbErrorSummary(base.error));
 
@@ -138,20 +144,21 @@ export async function loadTailoringContext(
     job: job.ok ? { job: job.job, extraction: job.extraction } : null,
     tailoring,
     base: baseInfo,
+    letter: stored?.letter,
     email: emailContext({
-      stored,
+      stored: stored?.application_email,
       updatedAt: row.updated_at,
-      job: job.ok ? { description: job.description, company: job.job.company, extraction: job.extraction } : null,
+      job: job.ok ? { description: job.description, company: job.job.company, extraction: { ...job.extraction, role: job.extraction.role ?? jobRole(job.job) } } : null,
       ownEmail: options.ownEmail ?? null,
       usage: options.emailUsage ?? null,
     }),
   };
 }
 
-/** The copy's `application_email` column only (metadata; never `data`). Null when unreadable. */
-async function readStoredEmail(userId: string, id: string): Promise<unknown> {
+/** Only draft columns (metadata; never `data`). Null when unreadable. */
+async function readDrafts(userId: string, id: string) {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("resumes").select("application_email").eq("id", id).eq("user_id", userId).maybeSingle();
-  if (error) console.error("application email read failed", dbErrorSummary(error));
-  return data?.application_email ?? null;
+  const { data, error } = await supabase.from("resumes").select("application_email, cover_letter").eq("id", id).eq("user_id", userId).maybeSingle();
+  if (error) console.error("draft read failed", error.code);
+  return data ? { application_email: data.application_email, letter: CoverLetterSchema.safeParse(data.cover_letter).data ?? null } : null;
 }

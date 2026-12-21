@@ -1,4 +1,5 @@
-import { isExperienced, newestFirst, statedYears } from "../application-email/template";
+import { limitJobTitle } from "../application-email/compose";
+import { employerName, indefiniteArticle, isExperienced, newestFirst, statedYears } from "../application-email/template";
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "../tailoring/job";
 import { jobTerms } from "../tailoring/match";
@@ -8,11 +9,6 @@ import { CoverLetterParagraphsSchema } from "./schema";
 
 const sentence = (text: string) => /[.!?]$/.test(text) ? text : text + ".";
 
-function article(text: string) {
-  if (/^(?:UI|UX|US|University|Unit|User|European)/.test(text)) return "a";
-  return /^[aeiou]/i.test(text) || /^[FHLMNRSX](?:[A-Z]|\.)/.test(text) ? "an" : "a";
-}
-
 const india = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata", dateStyle: "short" });
 
 function background(resume: Resume, now: Date): string {
@@ -21,11 +17,11 @@ function background(resume: Resume, now: Date): string {
     const role = work.find(e => ["full_time", "part_time", "freelance"].includes(e.type))!;
     const years = statedYears(resume);
     const title = letterField(role.role);
-    const employer = letterField(role.organization);
+    const employer = letterField(employerName(role));
     if (!title) return years ? `I have ${years} of experience.` : "";
     const tense = role.dates?.current ? "I am currently" : "I was most recently";
     const workAt = employer ? " at " + employer : "";
-    return sentence(`${tense} ${article(title)} ${title}${workAt}${years ? ", with " + years + " of experience" : ""}`);
+    return sentence(`${tense} ${indefiniteArticle(title)} ${title}${workAt}${years ? ", with " + years + " of experience" : ""}`);
   }
   const edu = resume.education.find(e => !["class_10", "class_12"].includes(e.level));
   const degree = letterField(edu?.degree);
@@ -39,7 +35,7 @@ function background(resume: Resume, now: Date): string {
   const status = edu?.dates?.current || (end && (end > today || (end.length === 4 && end === today))) ? "I am pursuing"
     : end && (end < today || end.length === 10) ? "I completed" : null;
   const institution = school ? " at " + school : "";
-  return sentence(`${status ?? "My education includes"} ${article(course)} ${course}${institution}`);
+  return sentence(`${status ?? "My education includes"} ${indefiniteArticle(course)} ${course}${institution}`);
 }
 
 // Recognize only explicit actions. Never infer ownership from a fragment or a team result.
@@ -54,17 +50,18 @@ function action(raw: string, current: boolean) {
   return sentence(verb[0].toLowerCase() + text.slice(verb[0].length));
 }
 
-export function coverLetterEvidence(resume: Resume, job: JobExtraction) {
+export function coverLetterEvidence(resume: Resume, job: JobExtraction, limit: 3 | 4 = 3) {
   const terms = jobTerms(job).scorable;
   const work = newestFirst(resume.experience);
   const jobs = work.filter(e => ["full_time", "part_time", "freelance"].includes(e.type));
   const internships = work.filter(e => e.type === "internship");
   const employment = (entry: Resume["experience"][number]) => ({
-    label: letterField(entry.organization), bullets: entry.bullets, current: !!entry.dates?.current,
+    label: letterField(employerName(entry)), bullets: entry.bullets, current: !!entry.dates?.current,
+    introduced: entry === jobs[0] && !!letterField(entry.role),
     prefix: entry.type === "internship" ? "During my internship at" : "At",
   });
   const projects = resume.projects.map(p => ({
-    label: letterField(p.name), bullets: p.bullets, current: !!p.dates?.current, prefix: "On",
+    label: letterField(p.name), bullets: p.bullets, current: !!p.dates?.current, prefix: "On", introduced: false,
   }));
   const entries = [
     ...jobs.map(employment),
@@ -73,7 +70,7 @@ export function coverLetterEvidence(resume: Resume, job: JobExtraction) {
     ...(jobs.length ? [] : projects),
   ];
   const seen = new Set<string>();
-  return entries.flatMap(({ label, bullets, current, prefix }) => {
+  const candidates = entries.flatMap(({ label, bullets, current, prefix, introduced }) => {
     if (!label) return [];
     return bullets.flatMap(raw => {
       const text = action(raw, current);
@@ -81,15 +78,29 @@ export function coverLetterEvidence(resume: Resume, job: JobExtraction) {
       const matches = terms.map(t => termAsWritten(text, t)).filter((s): s is string => !!s);
       if (prefix === "On" && !matches.length) return [];
       seen.add(text);
-      return [{ label, prefix, text, matches, current }];
+      return [{ label, prefix, text, matches, current, introduced }];
     }).sort((a, b) => b.matches.length - a.matches.length);
-  }).slice(0, 3);
+  });
+  const selected = candidates.slice(0, limit);
+  // Reserve one AI example for earlier work when the current job fills every slot.
+  if (limit === 4 && selected.length === limit && selected.every(e => e.introduced)) {
+    const older = candidates.find(e => !e.introduced && e.prefix === "At");
+    if (older) selected[limit - 1] = older;
+  }
+  return selected;
 }
 
-function example({ label, prefix, text }: ReturnType<typeof coverLetterEvidence>[number], index: number, entries: ReturnType<typeof coverLetterEvidence>) {
-  const previous = entries[index - 1];
-  const same = previous?.label === label && previous.prefix === prefix;
-  return same ? `I ${index === 1 ? "also " : ""}${text}` : `${prefix} ${label}, I ${text}`;
+type Evidence = ReturnType<typeof coverLetterEvidence>[number];
+
+export function evidenceLead(source: Evidence, previous?: Evidence) {
+  if (!previous && source.introduced) return "In this role, ";
+  if (previous?.label === source.label && previous.prefix === source.prefix) return "";
+  return `${source.prefix} ${source.label}, `;
+}
+
+function example(source: Evidence, index: number, entries: Evidence[]) {
+  const lead = evidenceLead(source, entries[index - 1]);
+  return `${lead}I ${!lead && index === 1 ? "also " : ""}${source.text}`;
 }
 
 function roleFit(skills: string[], copyId: string) {
@@ -123,5 +134,5 @@ export function coverLetterTemplate(resume: Resume, job: JobExtraction, copyId: 
     roleFit(skills, copyId),
     "I would welcome the chance to discuss how I can contribute. Thank you for your time and consideration.",
   ];
-  return CoverLetterParagraphsSchema.parse(paragraphs.filter(Boolean));
+  return CoverLetterParagraphsSchema.parse(limitJobTitle(paragraphs.filter(Boolean), role));
 }

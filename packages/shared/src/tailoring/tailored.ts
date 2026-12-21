@@ -77,7 +77,7 @@ export function tailoredTitle(resume: Resume, { role, company }: JobLabel): stri
 }
 
 /** ASCII letters and digits only: accents dropped, "/" and spaces become "_", other symbols removed ("AT&T" -> "ATT"). */
-function fileNamePart(text: string | null | undefined): string {
+export function fileNamePart(text: string | null | undefined): string {
   return (text ?? "")
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")

@@ -120,7 +120,7 @@ describe("runner", () => {
     expect(fresher).toMatchObject({ source: "ai", reason: null });
     expect(fresher!.aiDifference).toBeGreaterThan(0);
     expect(fresher!.totalWords).toBeGreaterThan(fresher!.bodyWords);
-    expect(fresher!.drops.map(d => d.reason)).toEqual(expect.arrayContaining(["evidenceNumber", "unknownSource", "companyPraise", "format"]));
+    expect(fresher!.drops.map(d => d.reason)).toEqual(expect.arrayContaining(["evidenceNumber", "unknownSource", "companyPraise", "companyClaim", "format"]));
     expect(sparse).toMatchObject({ source: "template", reason: "filtered", filled: [], aiDifference: 0 });
     const md = readFileSync(report, "utf8");
     expect(md).toContain("Total hard fails 0");
@@ -149,6 +149,17 @@ describe("filter on real model sentences", () => {
     const c = byName(name);
     return checkCoverLetter({ resume: c.resume, extraction: c.extraction }, { evidence, fit }, c.copyId);
   };
+  it.each([
+    "the kind of backend work this role involves",
+    "aligning with the needs of this role",
+    "reinforcing my fit for the position",
+  ])("keeps the evidence without the trailing clause %s", clause => {
+    const core = "I built 6 REST endpoints with Node.js/Express for a UPI reconciliation dashboard";
+    const result = run("fresher", [{ index: 0, sentence: core + ", " + clause + "." }], ["I would like to apply my skills in this role."]);
+    expect(result.letter?.data[1]).toContain(core + ".");
+    expect(result.letter?.data.join(" ")).not.toContain(clause);
+  });
+
   const fitDrop = (name: string, sentence: string) => {
     const c = byName(name);
     const first = coverLetterTask.fake({ resume: c.resume, extraction: c.extraction }).evidence.slice(0, 1);
@@ -205,5 +216,64 @@ describe("filter on real model sentences", () => {
     ["fresher", "I built 6 REST endpoints in Node.js/Express for a UPI reconciliation dashboard, and I want to optimise PostgreSQL queries for transactions in this role.", "outcomeCut"],
   ])("%s: still drops the evidence %s (%s)", (name, sentence, reason) => {
     expect(evidenceDrop(name, sentence)).toBe(reason);
+  });
+});
+
+it("rejects unsupported study and delivery claims without discarding genuine evidence", () => {
+  const c = byName("experienced-stated");
+  const answer = coverLetterTask.fake(c);
+  for (const line of ["I am learning React.", "My focus is enterprise applications.", "I specialise in end-to-end delivery.", "My focus is performance."]) {
+    const checked = checkCoverLetter(c, { ...answer, fit: [line] }, c.copyId);
+    expect(checked.drops.some(drop => drop.text === line)).toBe(true);
+    expect(checked.letter?.data).toBeDefined();
+  }
+});
+
+it("allows a stated learning entry without promoting familiarity to ongoing study", () => {
+  const c = structuredClone(byName("fresher"));
+  const line = "I am learning TypeScript.";
+  const answer = { ...coverLetterTask.fake(c), fit: [line] };
+  c.resume.skills.push({ id: "study", category: "Learning", skills: ["TypeScript"] });
+  expect(checkCoverLetter(c, answer, c.copyId).letter?.data).toContain(line);
+  c.resume.skills.at(-1)!.category = "Familiar";
+  expect(checkCoverLetter(c, answer, c.copyId).letter?.data).not.toContain(line);
+});
+
+describe("company names in product and audit", () => {
+  const sentence = "I am excited to bring my experience with React, Redux and TypeScript to the UI Engineer role at Example Systems.";
+  const c = byName("experienced-stated");
+  it.each(["Pvt Ltd", "Private Limited", "Ltd", "Limited", "LLP", "Inc", "LLC", "Corp", "Co."])("allows only removal of %s", suffix => {
+    const company = "Example Systems " + suffix;
+    const input = { ...c, extraction: { ...c.extraction, company }, description: c.description.replace("Example Systems Pvt Ltd", company) };
+    const result = checkCoverLetter(input, { ...coverLetterTask.fake(input), fit: [sentence] }, c.copyId);
+    expect(result.letter?.data).toContain(sentence);
+    expect(auditLetter(input, result.letter!.data)).toEqual([]);
+  });
+  it.each(["Example", "Systems", "Example Systems Pvt", "Example Ltd"])("rejects %s", name => {
+    const line = sentence.replace("Example Systems", name);
+    const result = checkCoverLetter(c, { ...coverLetterTask.fake(c), fit: [line] }, c.copyId);
+    expect(result.drops.some(drop => drop.text === line)).toBe(true);
+    expect(checks(c.name, withMiddle(c.name, line))).toContain("neverInvent.properNoun");
+  });
+});
+
+describe("company descriptions need stored evidence", () => {
+  const c = byName("fresher");
+  const line = "I would like to apply my TypeScript skills to contribute to your payment platform.";
+  it.each([line, "I would like to support your insurance business.", "I would like to support Example Payments' payment platform."])("blocks unsupported claims: %s", sentence => {
+    const result = checkCoverLetter(c, { ...coverLetterTask.fake(c), fit: [sentence] }, c.copyId);
+    expect(result.drops).toContainEqual({ part: "fit", reason: "companyClaim", text: sentence });
+    expect(result.letter?.data).not.toContain(sentence);
+    expect(checks(c.name, withMiddle(c.name, sentence))).toContain("companyClaim");
+  });
+  it("does not use the company name or raw description as evidence", () => {
+    const input = { ...c, description: c.description + " Payment platform", extraction: { ...c.extraction, company: "Payment Platform Ltd" } };
+    expect(auditLetter(input, withMiddle(c.name, line)).map(f => f.check)).toContain("companyClaim");
+  });
+  it("keeps the same sentence with an explicit stored platform description", () => {
+    const input = { ...c, extraction: { ...c.extraction, responsibilities: ["Maintain the payment platform."] } };
+    const result = checkCoverLetter(input, { ...coverLetterTask.fake(input), fit: [line] }, c.copyId);
+    expect(result.letter?.data).toContain(line);
+    expect(auditLetter(input, result.letter!.data)).toEqual([]);
   });
 });

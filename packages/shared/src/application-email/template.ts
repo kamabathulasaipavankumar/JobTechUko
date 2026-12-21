@@ -15,7 +15,25 @@ type TemplateJob = Pick<JobExtraction, "role" | "company"> & Partial<Pick<JobExt
 
 /** "Example Pvt. Ltd." + "." -> one full stop. */
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
-const article = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
+
+/** Letter names have their own sounds (an S, a U). Prefer spoken-word exceptions first. */
+export function indefiniteArticle(title: string) {
+  const word = title.trimStart();
+  if (/^(?:honest|honou?r|hour|heir)/i.test(word)) return "an";
+  if (/^(?:uni(?:v|t|f|on)|user|use|euro|one\b|NASA\b|NATO\b|SaaS\b)/i.test(word)) return "a";
+  if (/^[A-Z](?:[A-Z]|[.&-]|\s|$)/.test(word)) return /^[AEFHILMNORSX]/.test(word) ? "an" : "a";
+  return /^[aeiou]/i.test(word) ? "an" : "a";
+}
+
+/** Imported headings can include the location twice. Only strip a separate, matching suffix. */
+export function employerName({ organization, location }: Pick<Experience, "organization" | "location">): string {
+  const name = organization.trim();
+  const place = location?.trim();
+  if (!place || name.slice(-place.length).toLowerCase() !== place.toLowerCase()) return name;
+  const prefix = name.slice(0, -place.length);
+  if (!/[\s,|–—]$/.test(prefix)) return name;
+  return prefix.replace(/(?:\s+-|[,|–—])?\s*$/, "").trimEnd() || name;
+}
 
 /** Has work that isn't only internships (full-time, part-time or freelance). */
 export function isExperienced(resume: Resume): boolean {
@@ -96,7 +114,7 @@ export function templateLines(resume: Resume, extraction: TemplateJob | null, no
 
   const job = resume.experience[0];
   const project = resume.projects[0];
-  if (job) lines.push(sentence(`${job.dates?.current ? "I work" : "I worked"} as ${job.role} at ${job.organization}`));
+  if (job) lines.push(sentence(`${job.dates?.current ? "I work" : "I worked"} as ${job.role} at ${employerName(job)}`));
   else if (project) lines.push(`One of my projects is ${project.name}.`);
 
   lines.push("I would be glad to discuss how my skills match this role.");
@@ -111,16 +129,16 @@ function experiencedLines(resume: Resume, extraction: TemplateJob | null, applyi
 
   const lines = [
     years
-      ? `I am ${article(latest.role)} ${latest.role} with ${years} of experience, and I am applying for ${applying}.`
+      ? `I am ${indefiniteArticle(latest.role)} ${latest.role} with ${years} of experience, and I am applying for ${applying}.`
       : `I am applying for ${applying}.`,
   ];
 
   // The current or latest role always; a second slot for the next role, else an internship if there's room.
   const [second] = [...work.slice(1), ...all.filter((e) => e.type === "internship")];
   const first = latest.dates?.current
-    ? `I currently work as ${latest.role} at ${latest.organization}`
-    : `Most recently, I worked as ${latest.role} at ${latest.organization}`;
-  lines.push(sentence(second ? `${first}, and before that as ${second.role} at ${second.organization}` : first));
+    ? `I currently work as ${latest.role} at ${employerName(latest)}`
+    : `Most recently, I worked as ${latest.role} at ${employerName(latest)}`;
+  lines.push(sentence(second ? `${first}, and before that as ${second.role} at ${employerName(second)}` : first));
 
   // 1-2 of the job's terms per sentence, each from one real bullet (as the bullet writes them).
   const terms = extraction ? jobTerms({ mustHave: [], niceToHave: [], keywords: [], ...extraction } as JobExtraction).scorable : [];
@@ -137,7 +155,7 @@ function experiencedLines(resume: Resume, extraction: TemplateJob | null, applyi
       if (named.length === 0) continue;
       for (const t of named) used.add(t.key);
       const what = named.map((t) => t.text).join(" and ");
-      lines.push(sentence(`At ${entry.organization}, I worked with ${what}`));
+      lines.push(sentence(`At ${employerName(entry)}, I worked with ${what}`));
       break; // one sentence per entry
     }
   }

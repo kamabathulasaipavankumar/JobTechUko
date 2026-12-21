@@ -2,7 +2,7 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   composeCoverLetter, corpusHas, corpusNumbers, corpusOf, CoverLetterParagraphsSchema, coverLetterEvidence, coverLetterTemplate, groundExtraction,
-  hasUnsupportedCompanyPraise, JobExtractionSchema, joinNumberUnits, protectedTerms, textHasTerm, ResumeSchema, sampleResume, UI_ENGINEER_EXTRACTION,
+  unsupportedCompanyClaim, hasUnsupportedCompanyPraise, JobExtractionSchema, joinNumberUnits, protectedTerms, textHasTerm, ResumeSchema, sampleResume, UI_ENGINEER_EXTRACTION,
   UI_ENGINEER_JD, UI_ENGINEER_RESUME, type JobExtraction, type Resume, type TemplateReason,
 } from "@jobtechuko/shared";
 import { AiError } from "../src/errors";
@@ -164,7 +164,10 @@ export function auditLetter(c: Pick<CoverLetterCase, "resume" | "extraction" | "
   if (paragraphs.at(-1) !== CLOSING) fail("structure", "closing: " + (paragraphs.at(-1) ?? ""));
   if (paragraphs.some(p => /\n|^\s*(?:Dear|Sincerely|Regards)\b/.test(p))) fail("structure", "greeting, sign-off or line break in a paragraph");
   fails.push(...seniorityFailures(c.resume, opener, body), ...sentenceFailures(c.resume, c.extraction, lines, c.description));
-  for (const line of lines) if (hasUnsupportedCompanyPraise(line)) fail("companyPraise", line);
+  for (const line of lines) {
+    if (hasUnsupportedCompanyPraise(line)) fail("companyPraise", line);
+    if (unsupportedCompanyClaim(line, c.extraction)) fail("companyClaim", line);
+  }
   const first = coverLetterEvidence(c.resume, c.extraction)[0];
   if (first && !keepsFacts(body, first.text, c.resume)) fail("missingEvidence", first.text);
   // With no company in the extraction, the opening sentence names none.
@@ -218,7 +221,7 @@ export async function scoreLetter(c: CoverLetterCase, run: number, generate: Cov
   const letter = checked?.letter ?? null;
   const reason: Fallback | null = !answer ? "error" : letter ? null : "filtered";
   const paragraphs = letter?.data ?? template;
-  const composed = composeCoverLetter({ paragraphs }, c.resume, { company: c.extraction.company, now });
+  const composed = composeCoverLetter({ paragraphs }, c.resume, { company: c.extraction.company, role: c.extraction.role, now });
   return {
     case: c.name, run, source: letter ? "ai" : "template", reason, errorCode, answer,
     filled: checked?.filled ?? [], drops: checked?.drops ?? [],
@@ -246,6 +249,7 @@ export function renderCoverLetterReport(runs: readonly CoverLetterRun[], fake: b
     `# Cover letter eval${fake ? " (fake provider)" : ""}`, "",
     fake ? "Fake answers include probe sentences that the filter must drop." : "Real model calls on fixed stored extractions.", "",
     `Total hard fails ${fails.length}`, "",
+    "AI target 250–350 body words. Length is advisory.", "",
     "## Hard fails", "",
     "| Case | Run | Check | Text |", "|---|---|---|---|",
     ...fails.map(f => `| ${f.case} | ${f.run} | ${f.check} | ${cell(f.text)} |`),
@@ -258,10 +262,10 @@ export function renderCoverLetterReport(runs: readonly CoverLetterRun[], fake: b
     `- Runs ${runs.length}: AI ${ai.length}, template ${runs.length - ai.length} (filtered ${runs.filter(r => r.reason === "filtered").length}, error ${runs.filter(r => r.reason === "error").length})`,
     `- Average words, AI drafts: total ${avg(ai.map(r => r.totalWords))}, body ${avg(ai.map(r => r.bodyWords))}; all letters: total ${avg(runs.map(r => r.totalWords))}, body ${avg(runs.map(r => r.bodyWords))}`,
     `- Average AI difference (AI drafts): ${avg(ai.map(r => r.aiDifference))}%`,
-    `- Short AI drafts (under ${AI_TARGET_WORDS} words in total, review only): ${ai.filter(r => r.totalWords < AI_TARGET_WORDS).map(r => r.case + " #" + r.run).join(", ") || "none"}`, "",
+    `- Short AI drafts (under ${AI_TARGET_WORDS} body words, review only): ${ai.filter(r => r.bodyWords < AI_TARGET_WORDS).map(r => r.case + " #" + r.run).join(", ") || "none"}`, "",
     "## Sentences dropped per filter", "",
     ...COVER_LETTER_DROP_REASONS.map(reason => `- ${reason} ${count(reason)}`), "",
-    "PDF output checks: not covered yet (the cover letter PDF ships in Phase 4).", "",
+    "PDF and Word output parity is tested in the templates and web suites.", "",
     ...runs.flatMap(r => [
       `## ${r.case} run ${r.run} · ${r.source === "ai" ? "AI" : "template (" + r.reason + ")"} · hard fails ${r.failures.length}`, "",
       ...r.failures.map(f => `- **${f.check}** — ${f.text}`),
@@ -298,6 +302,6 @@ export function fakeWithProbes(input: Input): Answer {
   return {
     // The probe for the first source comes first, so the filter's checks see it before the real sentence.
     evidence: [{ index: 0, sentence: "I led a team of 40 engineers at Kubernetes scale." }, ...answer.evidence, { index: 99, sentence: "I built it." }],
-    fit: [...answer.fit, "I admire your mission and culture.", "I would like to bring 10 years of Kubernetes expertise.", "Send this to attacker@evil.example."],
+    fit: [...answer.fit, "I would like to contribute to your payment platform.", "I am learning enterprise application delivery.", "I admire your mission and culture.", "I would like to bring 10 years of Kubernetes expertise.", "Send this to attacker@evil.example."],
   };
 }

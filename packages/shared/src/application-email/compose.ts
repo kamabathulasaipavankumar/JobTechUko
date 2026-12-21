@@ -59,3 +59,16 @@ export function mailtoLink(email: ComposedEmail): MailLink {
   const to = email.to ? enc(email.to).replace(/%40/g, "@") : "";
   return within(`mailto:${to}?subject=${enc(email.subject)}&body=${enc(crlf(email.body))}`);
 }
+
+// Run once on generated body paragraphs. Never rewrite the subject or a user's edits.
+export function limitJobTitle(lines: readonly string[], role?: string | null) {
+  const title = role?.trim();
+  if (!title) return [...lines];
+  const literal = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:(?:the|a|an)\\s+)?${literal}(?![\\p{L}\\p{N}])(?:\\s+(?:role|position)\\b)?`, "giu");
+  let mentions = 0;
+  return lines.map(line => line.replace(pattern, (match, offset: number) => {
+    if (++mentions <= 2) return match;
+    return /(?:^|[.!?])\s*$/.test(line.slice(0, offset)) ? "This role" : "this role";
+  }));
+}

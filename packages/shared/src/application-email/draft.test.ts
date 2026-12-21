@@ -111,3 +111,13 @@ describe("ApplicationEmailRequestSchema", () => {
     },
   );
 });
+
+it("counts two job title mentions across paragraphs independently of the subject", () => {
+  const result = draft(JD_NO_EMAIL, { lines: [
+    "I am applying for the Backend Developer position.", "I am a Backend Developer.",
+    "The backend developer role interests me.", "I would like to discuss the Backend Developer position.",
+  ] });
+  expect(result.subject).toContain("Backend Developer");
+  expect(result.body.match(/backend developer/gi)).toHaveLength(2);
+  expect(result.body).toContain("This role interests me. I would like to discuss this role.");
+});

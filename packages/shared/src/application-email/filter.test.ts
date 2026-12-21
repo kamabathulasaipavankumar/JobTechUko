@@ -119,3 +119,20 @@ describe("the free template", () => {
     expect(templateLines(resume, job, now)[1]).toBe("I completed B.Tech in Computer Science and Engineering at PSG College of Technology.");
   });
 });
+
+it.each([
+  "I have extensive experience with Java.",
+  "I regularly use Java.",
+  "I have deep knowledge of Java.",
+  "I have strong Java skills.",
+  "I am an expert in Java.",
+  "I am highly skilled in Java.",
+])("only accepts the stated intensity for that item: %s", line => {
+  expect(one(line).lines).toEqual([]);
+  expect(one(line, { ...resume, summary: line.replace("Java", "SQL") }).lines).toEqual([]);
+  expect(one(line, { ...resume, summary: line }).lines).toEqual([line]);
+});
+
+it("checks the object even when an adverb follows it", () => {
+  expect(one("I use Java regularly at work.", { ...resume, summary: "I use SQL regularly at work." }).lines).toEqual([]);
+});

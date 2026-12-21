@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Resume } from "../schemas/resume";
 import type { JobExtraction } from "../tailoring/job";
-import { bodyFromLines } from "./compose";
+import { bodyFromLines, limitJobTitle } from "./compose";
 import { recipientChoice, recipientForDraft } from "./recipient";
 import { APPLICATION_EMAIL_VERSION, ApplicationEmailSchema, type ApplicationEmail, type TemplateReason } from "./schema";
 import { defaultSubject, findSubjectInstruction, subjectFromJobPost } from "./subject";
@@ -66,7 +66,7 @@ export function buildDraft({
     jobId: job.id,
     to: recipientForDraft(to, choice),
     subject,
-    body: bodyFromLines(lines),
+    body: bodyFromLines(limitJobTitle(lines, role)),
     includePhone,
     source: source.kind,
     ...(source.kind === "template" ? { templateReason: source.reason } : {}),

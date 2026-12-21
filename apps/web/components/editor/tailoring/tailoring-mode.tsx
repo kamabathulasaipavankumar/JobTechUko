@@ -22,6 +22,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { tailorHref } from "@/lib/tailor-href";
 import type { TailoringContext } from "@/lib/tailoring/context";
 import { cn } from "@/lib/utils";
+import { CoverLetterCard } from "./cover-letter-card";
 import { ApplicationDrafts } from "./application-drafts";
 import { BaseTailoring, type BaseTailoringProps } from "./base-tailoring";
 
@@ -47,14 +48,18 @@ export function TailoringMode({
   onDownloadPdf: () => void;
 }) {
   const drafts = (email: NonNullable<Extract<TailoringContext, { kind: "base" }>["email"]>) => (
-    <ApplicationDrafts
-      resumeId={props.resumeId}
-      doc={props.doc}
-      email={email}
-      resumeSavedAt={resumeSavedAt}
-      flushAndWait={props.flushAndWait}
-      onDownloadPdf={onDownloadPdf}
-    />
+    <>
+      <ApplicationDrafts
+        resumeId={props.resumeId}
+        doc={props.doc}
+        email={email}
+        resumeSavedAt={resumeSavedAt}
+        flushAndWait={props.flushAndWait}
+        onDownloadPdf={onDownloadPdf}
+      />
+      <CoverLetterCard resumeId={props.resumeId} doc={props.doc} email={email} initial={context.letter ?? null}
+        resumeSavedAt={resumeSavedAt} flushAndWait={props.flushAndWait} />
+    </>
   );
   if (context.kind === "base") {
     // A copy whose job was deleted reads as a base; its saved draft still shows (drafting again is off).

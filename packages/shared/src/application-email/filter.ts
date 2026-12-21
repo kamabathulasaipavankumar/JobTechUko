@@ -8,6 +8,7 @@ import { trimUnverifiedOutcome } from "../edits/unverified-outcomes";
 import type { Resume } from "../schemas/resume";
 import { jdSkillsNotInResume } from "../tailoring/filter";
 import type { JobExtraction } from "../tailoring/job";
+import { companyMention } from "./company";
 import { MODEL_LINES } from "./schema";
 
 /**
@@ -50,9 +51,9 @@ const CLOSING =
   /^(?:dear\b|hi\b|hello\b|respected\b|regards\b|warm regards\b|best regards\b|sincerely\b|yours\b|thanks\s*(?:and|&)\s*regards\b)|\b(?:resume|cv|résumé)\s+(?:is\s+)?attached\b|\battached\s+(?:is\s+)?(?:my\s+)?(?:resume|cv|résumé)\b|\bfind\s+(?:my\s+)?(?:resume|cv|résumé)?\s*attached\b|\bplease\s+find\s+attached\b/i;
 const CONTACT = /\S+@\S+\.\S+|\bhttps?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:com|in|io|dev|org|net|co)\b(?:\/\S*)?|(?:\+?\d[\d\s-]{8,}\d)/i;
 
-/** Words the email may use beyond the resume: the job's role, company and place. Never numbers. */
+/** Words the email may use beyond the resume: the job's role and place. Company names are checked separately. Never numbers. */
 function allowedWords(extraction: JobExtraction | null): string {
-  const words = [extraction?.role, extraction?.company, extraction?.location].filter(Boolean).join(" ");
+  const words = [extraction?.role, extraction?.location].filter(Boolean).join(" ");
   return words ? ` ${normalizeDashes(words).toLowerCase().replace(/\d+/g, " ")} ` : "";
 }
 
@@ -61,6 +62,21 @@ function clichesIn(text: string, corpus: string): string[] {
   const lower = ` ${unhyphen(text.toLowerCase())} `;
   const known = unhyphen(corpus);
   return CLICHE_TERMS.filter((term) => corpusHas(lower, unhyphen(term)) && !corpusHas(known, unhyphen(term)));
+}
+
+// Match the qualified phrase within one resume field. A modifier elsewhere
+// (e.g. "strong SQL") is not evidence for the same claim about Java.
+export function unsupportedIntensity(text: string, corpus: string): string[] {
+  const claim = text.toLowerCase().replace(/[.!?]+$/, "");
+  const unsupported: string[] = [];
+  for (const match of claim.matchAll(/\b(?:extensive|regularly|deep|strong|expert|highly)\b/g)) {
+    const after = claim.slice(match.index);
+    // A final modifier or predicate ("my Java skills are strong") needs its subject.
+    const phrase = after === match[0] || (match[0] === "regularly" && match.index > 2) || /\b(?:is|are|was|were)\s+$/.test(claim.slice(0, match.index))
+      ? claim.replace(/^(?:my|the)\s+/, "") : after;
+    if (!corpusHas(corpus, phrase)) unsupported.push(match[0]);
+  }
+  return unsupported;
 }
 
 /** One sentence: null when it passes (possibly with an outcome clause cut), or why it fails. */
@@ -82,11 +98,13 @@ function checkLine(resume: Resume, corpus: string, allowed: string, extraction: 
 
   const cliches = clichesIn(text, corpus);
   if (cliches.length) return { reason: "cliche", terms: cliches };
-  const invented = inventedFindings(text, corpus + allowed);
+  const company = companyMention(text, extraction?.company);
+  if (company.partial) return { reason: "neverInvent", terms: ["partial company name"] };
+  const invented = inventedFindings(text, corpus + allowed + " " + company.name.toLowerCase().replace(/\d/g, " "));
   if (invented.length) return { reason: "neverInvent", terms: invented.map((f) => f.value) };
   const praise = unverifiedClaims(text, corpus);
   if (praise.length) return { reason: "praise", terms: praise };
-  const inflation = unsupportedInflation(text, corpus);
+  const inflation = [...unsupportedInflation(text, corpus), ...unsupportedIntensity(text, corpus)];
   if (inflation.length) return { reason: "inflation", terms: inflation };
   const jdSkills = extraction ? jdSkillsNotInResume(resume, text, extraction) : [];
   if (jdSkills.length) return { reason: "jdSkill", terms: jdSkills };

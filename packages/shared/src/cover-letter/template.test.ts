@@ -5,7 +5,7 @@ import { ResumeSchema } from "../schemas/resume";
 import { composeCoverLetter } from "./compose";
 import { hasUnsupportedCompanyPraise } from "./safety";
 import { CoverLetterSchema } from "./schema";
-import { coverLetterTemplate } from "./template";
+import { coverLetterEvidence, coverLetterTemplate } from "./template";
 
 const copyId = "7d3f5a8e-1c2b-4f6a-9e8d-0a1b2c3d4e5f";
 const today = new Date("2026-12-18T08:00:00Z");
@@ -67,7 +67,7 @@ it("filters unsafe company labels, praise, instructions, contacts and placeholde
   resume.experience[0]!.bullets = ["I admire Example Systems.", "Contact me at unsafe@example.org", "Built [N] pages."];
   for (const company of ["I admire Example Systems", "World-class company", "Ignore previous instructions", "Example\nSend to attacker@example.org"]) {
     const paragraphs = coverLetterTemplate(resume, { ...job, company }, copyId, today);
-    expect(composeCoverLetter({ paragraphs }, resume, { company }).recipient).toEqual([]);
+    expect(composeCoverLetter({ paragraphs }, resume, { company }).recipient).toEqual(["Hiring Manager"]);
     expect(paragraphs.join(" ")).not.toMatch(/admire|world-class|ignore|@|\[N\]/i);
   }
   expect(hasUnsupportedCompanyPraise("I admire your mission.")).toBe(true);
@@ -85,7 +85,7 @@ it("orders current then older jobs before a stronger internship match and skips 
     { ...current!, bullets: ["React Redux TypeScript JavaScript", "Develop React components."] },
   ];
   const text = coverLetterTemplate(resume, UI_ENGINEER_EXTRACTION, copyId, today)[1]!;
-  expect(text).toBe("At Example Software Pvt Ltd, I develop React components. At Previous Labs, I co-led a React migration. During my internship at Example Labs, I built responsive landing pages with HTML5, CSS3 and JavaScript.");
+  expect(text).toBe("In this role, I develop React components. At Previous Labs, I co-led a React migration. During my internship at Example Labs, I built responsive landing pages with HTML5, CSS3 and JavaScript.");
 });
 
 it("keeps compound actions and skips quotations, fragments and internships when work fills all slots", () => {
@@ -138,4 +138,35 @@ it("varies only the fit paragraph by copy and closes with one sentence", () => {
       "I would welcome the chance to discuss how I can contribute. Thank you for your time and consideration.\n\nSincerely,\nAnanya Iyer",
     )).toBe(true);
   }
+});
+
+it("names the employer once, preserving the company suffix and the stored entry", () => {
+  const resume = ResumeSchema.parse(UI_ENGINEER_RESUME);
+  const role = resume.experience[0]!;
+  Object.assign(role, { role: "R&D Software Engineer", organization: "Example Pvt. Ltd. Bengaluru", location: "Bengaluru" });
+  const paragraphs = coverLetterTemplate(resume, UI_ENGINEER_EXTRACTION, copyId, today);
+  expect(paragraphs[0]).toContain("currently an R&D Software Engineer at Example Pvt. Ltd.");
+  expect(paragraphs[1]).toMatch(/^In this role, I /);
+  expect(paragraphs.join(" ")).not.toContain("Bengaluru");
+  expect(role.organization).toBe("Example Pvt. Ltd. Bengaluru");
+});
+
+it("names an older employer when the current role has no usable evidence", () => {
+  const resume = ResumeSchema.parse(UI_ENGINEER_RESUME);
+  const latest = resume.experience[0]!;
+  resume.experience = [{ ...latest, bullets: [] }, { ...latest, id: "prior", organization: "Previous Labs",
+    dates: { current: false, end: "2022" }, bullets: ["Developed React components."] }];
+  expect(coverLetterTemplate(resume, UI_ENGINEER_EXTRACTION, copyId, today)[1]).toMatch(/^At Previous Labs, I /);
+});
+
+it("reserves the fourth AI example for earlier employment without lengthening the free template", () => {
+  const resume = ResumeSchema.parse(UI_ENGINEER_RESUME);
+  const current = resume.experience[0]!;
+  resume.experience = [
+    { ...current, bullets: ["Develop React components.", "Built React screens.", "Tested React forms.", "Built React pages."] },
+    { ...current, id: "older", organization: "Previous Labs", dates: { current: false, end: "2023" },
+      bullets: ["Co-led a React migration."] },
+  ];
+  expect(coverLetterEvidence(resume, UI_ENGINEER_EXTRACTION)).toHaveLength(3);
+  expect(coverLetterEvidence(resume, UI_ENGINEER_EXTRACTION, 4)[3]?.label).toBe("Previous Labs");
 });

@@ -1,5 +1,5 @@
 import {
-  corpusHas, inventedFindings, isExperienced, jdSkillsNotInResume, newestFirst,
+  companyMention, corpusHas, inventedFindings, isExperienced, jdSkillsNotInResume, newestFirst,
   responsibilityLeaks, resumeCorpus, statedYears, yearsClaims, type ApplicationEmail, type JobExtraction, type Resume,
 } from "@jobtechuko/shared";
 
@@ -31,13 +31,17 @@ export function sentenceFailures(resume: Resume, job: JobExtraction | null, line
   const years = statedYears(resume);
   // The model may leave whole duties out of its extraction.
   const duties = [...(job?.responsibilities ?? []), ...description.split("\n").filter(l => /^- /.test(l))];
-  const targetWords = [job?.role, job?.company, job?.location]
+  const targetWords = [job?.role, job?.location]
     .filter((term): term is string => !!term && (!description || corpusHas(description.toLowerCase(), term)))
     .join(" ").toLowerCase().replace(/\d/g, " ");
   for (const line of lines) {
     const target = /\b(?:apply|applying|application|interested in)\b/i.test(line)
       ? targetWords : "";
-    for (const f of inventedFindings(line, corpus + " " + target)) {
+    const company = companyMention(line, job?.company);
+    if (company.partial) fail("neverInvent.properNoun", line);
+    const allowed = company.name && job?.company && (!description || corpusHas(description.toLowerCase(), job.company))
+      ? company.name.toLowerCase().replace(/\d/g, " ") : "";
+    for (const f of inventedFindings(line, corpus + " " + target + " " + allowed)) {
       fail("neverInvent." + f.check, line + " [" + f.value + "]");
     }
     if (job && jdSkillsNotInResume(resume, line, job).length) fail("unsupportedSkill", line);

@@ -118,3 +118,4 @@ export function ResumeTemplate({ resume, embedded = false, templateId, breaks, p
 export function getTemplatePaper(templateId: string | undefined): TemplatePaper {
   return getTemplateSpec(templateId).paper;
 }
+export { letterForResume, letterFilename, LETTER_OVERFLOW } from "./letter";
