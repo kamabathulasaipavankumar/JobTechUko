@@ -26,6 +26,11 @@ for (const [key, value] of Object.entries(E2E_AI_ENV)) {
   }
 }
 
+// Only the throwaway local stack may exercise the Google entry point.
+// The browser spec intercepts authorization before it reaches Supabase.
+const localStack = process.env.E2E_LOCAL_URL;
+const testGoogle = localStack && ["localhost", "127.0.0.1"].includes(new URL(localStack).hostname);
+
 const PORT = 3100; // separate from `pnpm dev` (3000), so both can run at once
 
 export default defineConfig({
@@ -58,7 +63,7 @@ export default defineConfig({
     // Production build: catches what users would hit (not dev-only behaviour).
     command: `pnpm exec next build && pnpm exec next start -p ${PORT}`,
     url: `http://localhost:${PORT}`,
-    env: { ...E2E_AI_ENV },
+    env: { ...E2E_AI_ENV, GOOGLE_AUTH_ENABLED: testGoogle ? "true" : "false" },
     // Always start our own server: a server started elsewhere on this port
     // could have real AI keys. (Each run rebuilds; that's the price of the guarantee.)
     reuseExistingServer: false,

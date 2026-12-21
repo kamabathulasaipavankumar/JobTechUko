@@ -1,3 +1,9 @@
+import { ClearLoginFragment, GoogleButton } from "@/components/auth/google-button";
+import { googleMessage } from "@/lib/google-errors";
+import { Skeleton } from "@/components/ui/skeleton";
+import { headers } from "next/headers";
+import { authDestination, authLink } from "@/lib/auth-destination";
+import { googleEnabled } from "@/lib/google-auth";
 import { PRODUCT_NAME } from "@jobtechuko/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -25,6 +31,7 @@ const ERRORS: Record<string, string> = {
 export default function LoginPage(props: PageProps<"/login">) {
   return (
     <Card className="shadow-md">
+      <ClearLoginFragment />
       <CardHeader>
         <CardTitle className="text-xl">
           <h1>Log in</h1>
@@ -33,15 +40,15 @@ export default function LoginPage(props: PageProps<"/login">) {
       </CardHeader>
       <CardContent>
         {/* searchParams is request-time data, so it streams in behind Suspense. */}
-        <Suspense fallback={<LoginForm />}>
+        <Suspense fallback={<Skeleton className="h-72 w-full" aria-hidden />}>
           <LoginFormWithParams searchParams={props.searchParams} />
         </Suspense>
       </CardContent>
       <CardFooter className="text-sm text-muted-foreground">
         New here?&nbsp;
-        <Link href="/signup" className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4">
-          Create an account
-        </Link>
+        <Suspense fallback={null}>
+          <SignupLink searchParams={props.searchParams} />
+        </Suspense>
       </CardFooter>
     </Card>
   );
@@ -49,7 +56,23 @@ export default function LoginPage(props: PageProps<"/login">) {
 
 async function LoginFormWithParams({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
   const params = await searchParams;
-  const next = typeof params.next === "string" ? params.next : undefined;
-  const error = typeof params.error === "string" ? ERRORS[params.error] : undefined;
-  return <LoginForm next={next} initialError={error} />;
+  const next = authDestination(params);
+  const enabled = googleEnabled((await headers()).get("host"));
+  const error = googleMessage(params.auth_error);
+  return (
+    <>
+      {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
+      {enabled && <GoogleButton screen="login" next={next} />}
+      <LoginForm next={next} initialError={params.error === "confirmation_failed" ? ERRORS.confirmation_failed : undefined} />
+    </>
+  );
+}
+
+async function SignupLink({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
+  return (
+    <Link href={authLink("signup", authDestination(await searchParams))}
+      className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4">
+      Create an account
+    </Link>
+  );
 }
