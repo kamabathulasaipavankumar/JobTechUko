@@ -51,6 +51,7 @@ test.describe("server consent gate", () => {
           expect(html).not.toContain(secret);
           await expect(page.locator("body")).not.toContainText(secret);
         }
+        // Direct document load: even an inert app shell must be absent behind the modal.
         await expect(page.locator("main, [data-onboarding]")).toHaveCount(0);
         await expect(dialog.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
         await expect(dialog.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
@@ -78,11 +79,13 @@ test.describe("server consent gate", () => {
       await expect(page.locator('[data-consent="given"]')).toBeAttached();
       await expect(page).toHaveURL(original);
       expect(await version()).toBe(CURRENT_CONSENT_VERSION);
-      await expect(page.locator("main")).toContainText(title);
+      await skipTourIfShown(page);
+      await expect(page.getByRole("main")).toContainText(title);
       await page.reload();
       await expect(page.locator('[data-consent="given"]')).toBeAttached();
       await expect(dialog).toHaveCount(0);
-      await expect(page.locator("main")).toContainText(title);
+      await skipTourIfShown(page);
+      await expect(page.getByRole("main")).toContainText(title);
     });
   }
 
@@ -90,7 +93,11 @@ test.describe("server consent gate", () => {
     await login(page);
     await expect(page.locator('[data-consent="given"]')).toBeAttached();
     await skipTourIfShown(page);
-    await expect(page.locator("main")).toBeVisible();
+    // Next can retain the previous login route in a hidden Activity.
+    const main = page.getByRole("main");
+    await expect(main).toBeVisible();
+    await expect(main.getByRole("heading", { level: 1, name: /^Welcome/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log in", exact: true })).toHaveCount(0);
     await expect(page.getByRole("alertdialog", { name: "Your privacy, in short" })).toHaveCount(0);
   });
 });
