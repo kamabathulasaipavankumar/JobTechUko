@@ -3,11 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: &docs
-      - '**/*.md'
-      - 'docs/**'
   pull_request:
-    paths-ignore: *docs
   workflow_dispatch:
 
 # Unique groups also protect pending main runs from replacement.
