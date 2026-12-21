@@ -1,10 +1,12 @@
-# Cover letters · F14 implementation plan
+# Cover letters · F14
 
-**Approved v1** — Offer one editable letter per saved tailored copy. In Tailoring, place **Cover letter** immediately after **Application email**. The student downloads a separate PDF or editable Word document or copies the text. Nothing is sent automatically. Reuse the [application email](application-email.md) workflow, with the decisions below.
+**Status — shipped**
+
+The editor offers one editable letter per saved tailored copy. In Tailoring, place **Cover letter** immediately after **Application email**. The student downloads a separate PDF or editable Word document or copies the text. Nothing is sent automatically. Reuse the [application email](application-email.md) workflow, with the decisions below.
 
 ## 1. Storage and lifecycle
 
-Add nullable `resumes.cover_letter jsonb`. One owner, one copy and one current letter fit the existing resume RLS and deletion lifecycle. A generic drafts table adds joins, policies and cleanup. Reconsider it for multiple versions or independent letters.
+The nullable `resumes.cover_letter jsonb` column stores the current draft. One owner, one copy and one current letter fit the existing resume RLS and deletion lifecycle. A generic drafts table adds joins, policies and cleanup. Reconsider it for multiple versions or independent letters.
 
 - Allow SQL null or a JSON object of at most 16 KiB measured as UTF-8 JSON text. Require numeric `v = 1` and an array of 3–4 paragraphs. Reject missing keys. Validate nonempty plain text, job ID, source, optional fallback reason, `createdAt` and nullable `editedAt` in shared schemas.
 - Write only this column. Preserve resume `updated_at`, email, content and score. Exclude letters from resume autosave, duplication, resume PDF, analysis and tailoring inputs. Deleting a letter keeps the copy and job. Deleting the job leaves the letter editable and exportable, with both generation actions disabled and explained.
@@ -48,11 +50,13 @@ Use synthetic fixtures only. CI runs `pnpm eval:cover-letter:fake`. Manual `pnpm
 
 **Built** (`packages/ai/eval/cover-letter.ts`): six cases (`fresher`, `experienced-stated`, `experienced-no-years`, `company-unknown`, `injection`, `sparse`), each a synthetic resume with a fixed extraction grounded in its JD. `checkCoverLetter` records the first failing check for every dropped sentence. The audit runs on the letter the student would get, AI or template. Each run reports total and body words, AI or template (with the reason, or the paragraphs filled from the template), drops per filter, and the AI difference: the % of body sentences not in the free template's letter for the same input. Reports (`cover-letter-report.md` and `.json`, which keeps the raw answer) are rewritten after each run. `missingEvidence` accepts the first example reworded with every number and protected term and most of its words. The fake run adds probe sentences that must be dropped. PDF checks run in the templates and web unit suites.
 
-## Approved boundaries and privacy review
+## Final decisions and privacy
 
-Use the single column and copy-only access for v1. Defer dashboard access. Preserve edits when blocking oversized PDFs.
+Each tailored copy holds one letter. The dashboard links to the Cover letter card in Tailoring for a visible tailored copy. If the visible resumes are all base resumes, it links to Tailoring to create a copy first. There is no independent letter library.
 
-**Privacy draft for owner approval only**
+Use the same assembled text for Copy, PDF and Word. Keep ligatures disabled in PDF to preserve individual characters for text extraction. Keep the subject separate from the two job-title mentions allowed in generated body text. Preserve the student’s edits when blocking oversized PDFs.
+
+**Approved wording on the privacy page under AI features**
 
 The contact header in your cover letter comes from your resume. If you choose Draft with AI, we send resume content and selected job details to our AI provider to draft the letter. Your letter is saved with your tailored resume until you delete the letter or that resume.
 
@@ -70,4 +74,14 @@ The Cover letter card follows Application email in Tailoring. A partially filled
 
 Copy and the owner-only GET routes `/api/resume/[id]/cover-letter/pdf` and `/api/resume/[id]/cover-letter/docx` use `letterForResume`. The card sends the latest saved version to prevent downloading a newer letter from another tab. Each export uses the current date in India.
 
-The CI screens project captures six states at 375 and 1280 px using simulated draft and overflow responses. Full browser verification with the real routes and fake provider belongs to Phase 5.
+### Phase 5 · Release checks
+
+`apps/web/e2e/cover-letter.spec.ts` runs against the local CI stack with fake AI. It checks a tailored save, template and autosave, reload, dashboard navigation, confirmed replacement, cancellation and refund, PDF/Word/Copy parity, overflow and isolated deletion. It verifies saved drafts and charges for concurrent email and letter requests and the 409 response for a duplicate letter. The test reads records with the student’s own permissions.
+
+The CI screens project captures the empty card, AI letter, partially filled letter, More menu, replacement confirmation and overflow at 375, 1280 and 1920 px. Screenshot responses are simulated. The release spec exercises the real routes.
+
+### Known items
+
+- Short resumes can yield letters below the target length. Use supported evidence and avoid padding.
+- The company-claim detector uses phrase matching against stored extraction fields. It can miss paraphrases or reject a valid alternative wording. The company name alone supplies no product facts.
+- DOCX pagination can differ between editors and installed fonts. Only PDF enforces the one-page limit.
