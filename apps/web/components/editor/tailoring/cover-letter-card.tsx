@@ -4,7 +4,7 @@ import { CoverLetterParagraphsSchema, CoverLetterEditSchema, draftIsOutdated, ty
 import { letterForResume } from "@jobtechuko/templates";
 import { ChevronDownIcon, CopyIcon, DownloadIcon, EllipsisIcon, FileTextIcon, SparklesIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { deleteCoverLetter, readCoverLetter, saveCoverLetter } from "@/app/(app)/resume/[id]/cover-letter-actions";
 import { requestConsent } from "@/components/consent/request-consent";
@@ -42,6 +42,12 @@ export function CoverLetterCard({ resumeId, doc, email, initial, resumeSavedAt, 
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (window.location.hash === "#cover-letter") {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.closest("section")?.scrollIntoView({ block: "start" });
+    }
+  }, []);
   const opener = useRef<HTMLButtonElement>(null);
   const controller = useRef<AbortController | null>(null);
   // A flush can finish in this same event, before React commits another render.
@@ -152,7 +158,7 @@ export function CoverLetterCard({ resumeId, doc, email, initial, resumeSavedAt, 
   }
 
   return (
-    <section aria-labelledby={ids + "-title"} className="min-w-0 scroll-mt-4 rounded-xl border bg-card p-4 shadow-sm [overflow-wrap:anywhere] sm:p-5 [&_button]:min-h-11 [&_button]:min-w-11">
+    <section id="cover-letter" aria-labelledby={ids + "-title"} className="min-w-0 scroll-mt-4 rounded-xl border bg-card p-4 shadow-sm [overflow-wrap:anywhere] sm:p-5 [&_button]:min-h-11 [&_button]:min-w-11">
       <div className="flex items-center gap-2">
         <FileTextIcon aria-hidden className="size-5 shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
