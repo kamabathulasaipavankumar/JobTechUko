@@ -238,3 +238,21 @@ it("allows a stated learning entry without promoting familiarity to ongoing stud
   c.resume.skills.at(-1)!.category = "Familiar";
   expect(checkCoverLetter(c, answer, c.copyId).letter?.data).not.toContain(line);
 });
+
+describe("company names in product and audit", () => {
+  const sentence = "I am excited to bring my experience with React, Redux and TypeScript to the UI Engineer role at Example Systems.";
+  const c = byName("experienced-stated");
+  it.each(["Pvt Ltd", "Private Limited", "Ltd", "Limited", "LLP", "Inc", "LLC", "Corp", "Co."])("allows only removal of %s", suffix => {
+    const company = "Example Systems " + suffix;
+    const input = { ...c, extraction: { ...c.extraction, company }, description: c.description.replace("Example Systems Pvt Ltd", company) };
+    const result = checkCoverLetter(input, { ...coverLetterTask.fake(input), fit: [sentence] }, c.copyId);
+    expect(result.letter?.data).toContain(sentence);
+    expect(auditLetter(input, result.letter!.data)).toEqual([]);
+  });
+  it.each(["Example", "Systems", "Example Systems Pvt", "Example Ltd"])("rejects %s", name => {
+    const line = sentence.replace("Example Systems", name);
+    const result = checkCoverLetter(c, { ...coverLetterTask.fake(c), fit: [line] }, c.copyId);
+    expect(result.drops.some(drop => drop.text === line)).toBe(true);
+    expect(checks(c.name, withMiddle(c.name, line))).toContain("neverInvent.properNoun");
+  });
+});

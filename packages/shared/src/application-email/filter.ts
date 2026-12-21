@@ -8,6 +8,7 @@ import { trimUnverifiedOutcome } from "../edits/unverified-outcomes";
 import type { Resume } from "../schemas/resume";
 import { jdSkillsNotInResume } from "../tailoring/filter";
 import type { JobExtraction } from "../tailoring/job";
+import { companyMention } from "./company";
 import { MODEL_LINES } from "./schema";
 
 /**
@@ -50,9 +51,9 @@ const CLOSING =
   /^(?:dear\b|hi\b|hello\b|respected\b|regards\b|warm regards\b|best regards\b|sincerely\b|yours\b|thanks\s*(?:and|&)\s*regards\b)|\b(?:resume|cv|résumé)\s+(?:is\s+)?attached\b|\battached\s+(?:is\s+)?(?:my\s+)?(?:resume|cv|résumé)\b|\bfind\s+(?:my\s+)?(?:resume|cv|résumé)?\s*attached\b|\bplease\s+find\s+attached\b/i;
 const CONTACT = /\S+@\S+\.\S+|\bhttps?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:com|in|io|dev|org|net|co)\b(?:\/\S*)?|(?:\+?\d[\d\s-]{8,}\d)/i;
 
-/** Words the email may use beyond the resume: the job's role, company and place. Never numbers. */
+/** Words the email may use beyond the resume: the job's role and place. Company names are checked separately. Never numbers. */
 function allowedWords(extraction: JobExtraction | null): string {
-  const words = [extraction?.role, extraction?.company, extraction?.location].filter(Boolean).join(" ");
+  const words = [extraction?.role, extraction?.location].filter(Boolean).join(" ");
   return words ? ` ${normalizeDashes(words).toLowerCase().replace(/\d+/g, " ")} ` : "";
 }
 
@@ -97,7 +98,9 @@ function checkLine(resume: Resume, corpus: string, allowed: string, extraction: 
 
   const cliches = clichesIn(text, corpus);
   if (cliches.length) return { reason: "cliche", terms: cliches };
-  const invented = inventedFindings(text, corpus + allowed);
+  const company = companyMention(text, extraction?.company);
+  if (company.partial) return { reason: "neverInvent", terms: ["partial company name"] };
+  const invented = inventedFindings(text, corpus + allowed + " " + company.name.toLowerCase().replace(/\d/g, " "));
   if (invented.length) return { reason: "neverInvent", terms: invented.map((f) => f.value) };
   const praise = unverifiedClaims(text, corpus);
   if (praise.length) return { reason: "praise", terms: praise };
