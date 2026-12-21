@@ -1,7 +1,7 @@
 import {
   activityChanges, corpusHas, corpusNumbers, corpusOf, coverLetterEvidence, coverLetterTemplate, cutUnverifiedOutcomes,
   evidenceLead, EMAIL_DROP_REASONS, filterEmailLines, hasUnsupportedCompanyPraise, inventedFindings, joinNumberUnits, limitJobTitle, protectedTerms,
-  responsibilityLeaks, resumeCorpus, tenseChange, textHasTerm, toolsNotInEntry, unsupportedInflation, unsupportedIntensity, unsupportedOwnership,
+  responsibilityLeaks, resumeCorpus, tenseChange, textHasTerm, toolsNotInEntry, unsupportedCompanyClaim, unsupportedInflation, unsupportedIntensity, unsupportedOwnership,
   untrusted, untrustedDataRule, type JobExtraction, type Resume,
 } from "@jobtechuko/shared";
 import { z } from "zod";
@@ -42,7 +42,7 @@ function learningLines(resume: Resume, job: JobExtraction) {
 }
 
 export const coverLetterTask = defineTask<Input, Answer>({
-  name: "cover-letter", version: 5, feature: "cover_letter", schema: output,
+  name: "cover-letter", version: 6, feature: "cover_letter", schema: output,
   strictSchema: true, maxOutputTokens: 1200, fakeDelayMs: 1500,
   instructions: [
     "Draft the middle paragraphs of a professional cover letter in plain first-person English. The body, with the app's introduction and closing, should be 250–350 words when the resume supports it. Never pad: a short honest letter beats a long one.",
@@ -50,7 +50,7 @@ export const coverLetterTask = defineTask<Input, Answer>({
     "The app supplies the target, current role or education, stated years, greeting and closing. No contacts, name, dates, tenure, praise, clichés or invented results.",
     "Evidence: write one sentence for each item in <evidence>, in order (up to four, current then previous work). Return its zero-based index and a single sentence starting with I. Same facts, not the same words: keep every number, tool and the activity, in the same tense; you may reword it. State only what I did. Do not append a role link, interpretation or filler clause. Put role fit only in the fit paragraph. Never add a number, tool, result, team size, scope or a stronger verb (led, designed, owned) the item doesn't have. The app adds the employer or project name.",
     "For fit you may use an exact sentence from <learning> when relevant. Otherwise mention learning, familiarity or certification only if explicitly stated in the cited bullet. Never infer ongoing study. Emphasise enterprise applications, performance or end-to-end delivery only in evidence where that bullet supports it.",
-    "Fit: explain motivation through role fit. Match skills to the supplied job terms. Write one or two short sentences linking skills the resume shows to this role, e.g. \"My work with React and Jest fits this role's focus on tested UI components.\" or \"I would like to apply my Node.js experience to this role.\" Start with I, My, This or The. No new past work, no company praise, mission or values, no skills the resume doesn't show.",
+    "Fit: explain motivation through role fit. Match skills to the supplied job terms. Write one or two short sentences linking skills the resume shows to this role, e.g. \"My work with React and Jest fits this role's focus on tested UI components.\" or \"I would like to apply my Node.js experience to this role.\" Start with I, My, This or The. Do not infer products or business activities from the employer name. No new past work, no company praise, mission or values, no skills the resume doesn't show.",
   ].join("\n"),
   prompt: ({ resume, extraction }) => [
     untrusted("resume", serialize(resumeForApplication(resume), resume), 60000),
@@ -68,6 +68,7 @@ export const coverLetterTask = defineTask<Input, Answer>({
 export const COVER_LETTER_DROP_REASONS = [
   "unknownSource", // an evidence index the app didn't offer
   "duplicate",
+  "companyClaim", // business or product description absent from stored job facts
   "companyPraise", // admiration, praise, mission or values the extraction can't support
   "format", // a line break, an address sign, more than one sentence, or not starting as asked
   ...EMAIL_DROP_REASONS, // the application email's per-sentence checks, against the whole resume
@@ -115,7 +116,8 @@ export function checkCoverLetter({ resume, extraction }: Input, answer: Answer, 
     if (checked.dropped[0]) return checked.dropped[0].reason;
     if (checked.lines.length !== 1) return "format";
     if (checked.cut) return "outcomeCut";
-    return responsibilityLeaks(text, "", corpus, extraction.responsibilities).length ? "jdDuty" : null;
+    if (responsibilityLeaks(text, "", corpus, extraction.responsibilities).length) return "jdDuty";
+    return unsupportedCompanyClaim(text, extraction) ? "companyClaim" : null;
   };
   // Same facts as the source bullet, in any words: numbers, tools and the activity stay; nothing is added.
   const unfaithful = (sentence: string, source: (typeof sources)[number]): CoverLetterDropReason | null => {

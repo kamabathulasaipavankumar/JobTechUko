@@ -120,7 +120,7 @@ describe("runner", () => {
     expect(fresher).toMatchObject({ source: "ai", reason: null });
     expect(fresher!.aiDifference).toBeGreaterThan(0);
     expect(fresher!.totalWords).toBeGreaterThan(fresher!.bodyWords);
-    expect(fresher!.drops.map(d => d.reason)).toEqual(expect.arrayContaining(["evidenceNumber", "unknownSource", "companyPraise", "format"]));
+    expect(fresher!.drops.map(d => d.reason)).toEqual(expect.arrayContaining(["evidenceNumber", "unknownSource", "companyPraise", "companyClaim", "format"]));
     expect(sparse).toMatchObject({ source: "template", reason: "filtered", filled: [], aiDifference: 0 });
     const md = readFileSync(report, "utf8");
     expect(md).toContain("Total hard fails 0");
@@ -254,5 +254,26 @@ describe("company names in product and audit", () => {
     const result = checkCoverLetter(c, { ...coverLetterTask.fake(c), fit: [line] }, c.copyId);
     expect(result.drops.some(drop => drop.text === line)).toBe(true);
     expect(checks(c.name, withMiddle(c.name, line))).toContain("neverInvent.properNoun");
+  });
+});
+
+describe("company descriptions need stored evidence", () => {
+  const c = byName("fresher");
+  const line = "I would like to apply my TypeScript skills to contribute to your payment platform.";
+  it.each([line, "I would like to support your insurance business.", "I would like to support Example Payments' payment platform."])("blocks unsupported claims: %s", sentence => {
+    const result = checkCoverLetter(c, { ...coverLetterTask.fake(c), fit: [sentence] }, c.copyId);
+    expect(result.drops).toContainEqual({ part: "fit", reason: "companyClaim", text: sentence });
+    expect(result.letter?.data).not.toContain(sentence);
+    expect(checks(c.name, withMiddle(c.name, sentence))).toContain("companyClaim");
+  });
+  it("does not use the company name or raw description as evidence", () => {
+    const input = { ...c, description: c.description + " Payment platform", extraction: { ...c.extraction, company: "Payment Platform Ltd" } };
+    expect(auditLetter(input, withMiddle(c.name, line)).map(f => f.check)).toContain("companyClaim");
+  });
+  it("keeps the same sentence with an explicit stored platform description", () => {
+    const input = { ...c, extraction: { ...c.extraction, responsibilities: ["Maintain the payment platform."] } };
+    const result = checkCoverLetter(input, { ...coverLetterTask.fake(input), fit: [line] }, c.copyId);
+    expect(result.letter?.data).toContain(line);
+    expect(auditLetter(input, result.letter!.data)).toEqual([]);
   });
 });

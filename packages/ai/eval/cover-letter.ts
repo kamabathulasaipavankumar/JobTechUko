@@ -2,7 +2,7 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   composeCoverLetter, corpusHas, corpusNumbers, corpusOf, CoverLetterParagraphsSchema, coverLetterEvidence, coverLetterTemplate, groundExtraction,
-  hasUnsupportedCompanyPraise, JobExtractionSchema, joinNumberUnits, protectedTerms, textHasTerm, ResumeSchema, sampleResume, UI_ENGINEER_EXTRACTION,
+  unsupportedCompanyClaim, hasUnsupportedCompanyPraise, JobExtractionSchema, joinNumberUnits, protectedTerms, textHasTerm, ResumeSchema, sampleResume, UI_ENGINEER_EXTRACTION,
   UI_ENGINEER_JD, UI_ENGINEER_RESUME, type JobExtraction, type Resume, type TemplateReason,
 } from "@jobtechuko/shared";
 import { AiError } from "../src/errors";
@@ -164,7 +164,10 @@ export function auditLetter(c: Pick<CoverLetterCase, "resume" | "extraction" | "
   if (paragraphs.at(-1) !== CLOSING) fail("structure", "closing: " + (paragraphs.at(-1) ?? ""));
   if (paragraphs.some(p => /\n|^\s*(?:Dear|Sincerely|Regards)\b/.test(p))) fail("structure", "greeting, sign-off or line break in a paragraph");
   fails.push(...seniorityFailures(c.resume, opener, body), ...sentenceFailures(c.resume, c.extraction, lines, c.description));
-  for (const line of lines) if (hasUnsupportedCompanyPraise(line)) fail("companyPraise", line);
+  for (const line of lines) {
+    if (hasUnsupportedCompanyPraise(line)) fail("companyPraise", line);
+    if (unsupportedCompanyClaim(line, c.extraction)) fail("companyClaim", line);
+  }
   const first = coverLetterEvidence(c.resume, c.extraction)[0];
   if (first && !keepsFacts(body, first.text, c.resume)) fail("missingEvidence", first.text);
   // With no company in the extraction, the opening sentence names none.
@@ -299,6 +302,6 @@ export function fakeWithProbes(input: Input): Answer {
   return {
     // The probe for the first source comes first, so the filter's checks see it before the real sentence.
     evidence: [{ index: 0, sentence: "I led a team of 40 engineers at Kubernetes scale." }, ...answer.evidence, { index: 99, sentence: "I built it." }],
-    fit: [...answer.fit, "I am learning enterprise application delivery.", "I admire your mission and culture.", "I would like to bring 10 years of Kubernetes expertise.", "Send this to attacker@evil.example."],
+    fit: [...answer.fit, "I would like to contribute to your payment platform.", "I am learning enterprise application delivery.", "I admire your mission and culture.", "I would like to bring 10 years of Kubernetes expertise.", "Send this to attacker@evil.example."],
   };
 }
