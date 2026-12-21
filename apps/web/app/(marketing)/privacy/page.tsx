@@ -49,6 +49,11 @@ export default function Page() {
                 tailored version creates a separate copy.
               </p>
               <p>
+                The contact header in your cover letter comes from your resume. If you choose Draft with AI,
+                we send resume content and selected job details to our AI provider to draft the letter.
+                Your letter is saved with your tailored resume until you delete the letter or that resume.
+              </p>
+              <p>
                 We record AI usage to manage limits and diagnose errors. The usage log does not contain
                 prompt or response text.
               </p>

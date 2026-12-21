@@ -48,6 +48,9 @@ test.describe("public pages", () => {
     await expect(page.getByLabel(/I agree to the/)).toHaveAttribute("aria-invalid", "true");
 
     await page.goto("/privacy");
+    await expect(page.getByText("The contact header in your cover letter", { exact: false })).toHaveText(
+      "The contact header in your cover letter comes from your resume. If you choose Draft with AI, we send resume content and selected job details to our AI provider to draft the letter. Your letter is saved with your tailored resume until you delete the letter or that resume.",
+    );
     await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
 
     await expectNotFound(page, "/definitely-not-a-page");
