@@ -3,6 +3,7 @@
 import { healthCheckTask } from "@jobtechuko/ai";
 import { randomUUID } from "node:crypto";
 import { getCurrentUser } from "@/lib/auth";
+import { actionConsent, type ConsentRequired } from "@/lib/consent";
 import { isHealthCheckUser } from "@/lib/ai/health";
 import { aiErrorAttempts, aiErrorCode, aiErrorMessage } from "@/lib/ai/messages";
 import { runAi } from "@/lib/ai/run";
@@ -25,8 +26,10 @@ export type HealthCheckResult =
  * for allow-listed accounts only. `simulateMainFailure` makes the main model
  * fail without a request, so the Groq fallback model answers.
  */
-export async function runHealthCheck(simulateMainFailure: boolean): Promise<HealthCheckResult> {
+export async function runHealthCheck(simulateMainFailure: boolean): Promise<HealthCheckResult | ConsentRequired> {
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   if (!isHealthCheckUser(user.id)) return { ok: false, error: "Not available.", code: "forbidden" };
 
   const nonce = randomUUID().slice(0, 8);

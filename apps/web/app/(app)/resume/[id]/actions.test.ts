@@ -7,7 +7,10 @@ const fake = createFakeSupabase();
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("notFound"); } }));
-vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: "user-1", email: null }) }));
+vi.mock("@/lib/auth", async () => ({
+  readProfile: (await import("@/test/current-profile")).currentProfile,
+  getCurrentUser: async () => ({ id: "user-1", email: null }),
+}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client }));
 
 const { savePageBreaks, saveResumeData } = await import("./actions");

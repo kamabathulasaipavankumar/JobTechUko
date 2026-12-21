@@ -2,6 +2,7 @@
 
 import { FeedbackSchema } from "@jobtechuko/shared";
 import { getCurrentUser } from "@/lib/auth";
+import { actionConsent, type ConsentRequired } from "@/lib/consent";
 import { createClient } from "@/lib/supabase/server";
 
 export type FeedbackResult = { ok: true } | { ok: false; error: string; fieldError?: string };
@@ -12,8 +13,10 @@ export type FeedbackResult = { ok: true } | { ok: false; error: string; fieldErr
  * `.select()` here). The database caps it at 20 reports per India day.
  * Logs carry the error code only, never the message text.
  */
-export async function submitFeedback(input: { message: string; pagePath?: string }): Promise<FeedbackResult> {
-  await getCurrentUser();
+export async function submitFeedback(input: { message: string; pagePath?: string }): Promise<FeedbackResult | ConsentRequired> {
+  const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
 
   const parsed = FeedbackSchema.safeParse(input);
   if (!parsed.success) {

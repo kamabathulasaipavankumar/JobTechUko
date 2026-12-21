@@ -6,7 +6,11 @@ import { createFakeSupabase } from "@/test/fake-supabase";
 const db = createFakeSupabase();
 const render = vi.fn();
 const auth = vi.fn();
-vi.mock("@/lib/auth", () => ({ getApiUser: auth }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/auth", async () => ({
+  readProfile: (await import("@/test/current-profile")).currentProfile,
+  getApiUser: auth,
+}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.client }));
 vi.mock("@/lib/tailoring/run", () => ({ loadJob: async () => ({ ok: true, extraction: { role: "Dev", company: "A/B" } }) }));
 vi.mock("@jobtechuko/templates/cover-letter-pdf", () => ({ renderCoverLetterPdf: render }));

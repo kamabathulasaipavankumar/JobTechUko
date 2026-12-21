@@ -1,3 +1,4 @@
+import { requestConsent } from "@/components/consent/request-consent";
 import { formatPageBreaks } from "@jobtechuko/templates";
 
 /**
@@ -26,6 +27,9 @@ export async function downloadResumePdf(
 
   const type = response.headers.get("Content-Type") ?? "";
   if (!response.ok || !type.startsWith("application/pdf")) {
+    if (response.status === 403 && requestConsent((await response.json().catch(() => null))?.reason)) {
+      throw new Error("Please review the Privacy Policy and Terms before downloading.");
+    }
     // Redirected to /login (session expired) or a plain-text error from the route.
     if (response.redirected && new URL(response.url).pathname === "/login") {
       throw new Error("Your session has expired. Log in again to download.");

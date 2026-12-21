@@ -106,13 +106,13 @@ export async function expectUrl(page: Page, path: string, params: Record<string,
     .toEqual({ path, ...params });
 }
 
-export async function login(page: Page) {
+export async function login(page: Page, account = credentials) {
   await page.goto("/login");
   // Fill and submit once React has hydrated the form (data-hydrated), so the
   // client-side submit path (pending state, inline errors) is the one tested.
   await expect(page.locator('form[data-hydrated="true"]')).toBeAttached();
-  await page.getByLabel("Email").fill(credentials.email);
-  await page.getByLabel("Password", { exact: true }).fill(credentials.password);
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Password", { exact: true }).fill(account.password);
   await page.getByRole("button", { name: "Log in" }).click();
   // The form's own error ("Too many attempts…", "Wrong email or password") or an error toast.
   await navigateOrFail(page, "**/dashboard**", page.locator("form").getByRole("alert").or(errorToast(page)), "Log in");
@@ -145,7 +145,7 @@ export async function navigateOrFail(page: Page, url: string | RegExp, errors: L
 /**
  * Accounts without the current consent see the privacy prompt first; then the
  * first dashboard visit in a fresh browser shows the onboarding modal. Accept
- * the one and skip the other. Both stream in AFTER the page heading, so never
+ * the one and skip the other. The server gate precedes the dashboard. Never
  * decide from what is visible: wait for the markers that say each is decided
  * (`data-consent` from ConsentGate, `data-onboarding` from the dashboard's
  * tour once hydrated). Otherwise a modal opens after we looked and blocks the

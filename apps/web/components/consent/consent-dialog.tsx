@@ -1,6 +1,9 @@
 "use client";
 
 import { ShieldCheckIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import type { CurrentUser } from "@/lib/auth";
+import { DeleteAccountDialog } from "@/components/layout/delete-account-dialog";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { listenForConsent } from "./request-consent";
@@ -18,22 +21,35 @@ import { Button } from "@/components/ui/button";
 /**
  * One-time consent prompt for signed-in users who haven't accepted the current
  * Privacy Policy and Terms (accounts created before consent existed, or after
- * the notice changes). It can't be dismissed: agree, or log out. AI features
+ * the notice changes). It requires acceptance, logout or account deletion. AI features
  * also refuse server-side without consent (reserve_usage -> consent_required).
  */
-export function ConsentDialog({ needed }: { needed: boolean }) {
+export function ConsentDialog({ needed, user }: { needed: boolean; user: CurrentUser }) {
+  const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
   const [open, setOpen] = useState(needed);
-  useEffect(() => listenForConsent(() => setOpen(true)), []);
+  useEffect(() => listenForConsent(() => {
+    setOpen(true);
+    router.refresh();
+  }), [router]);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function agree() {
     setError(null);
     startTransition(async () => {
-      const result = await acceptConsent();
-      if (result.ok) setOpen(false);
-      else setError(result.error);
+      try {
+        const result = await acceptConsent();
+        if (!result.ok) setError(result.error);
+        else if (!needed) setOpen(false); // the server gate otherwise unmounts us on refresh
+      } catch {
+        setError("Couldn’t save your choice. Check your connection and retry.");
+      }
     });
+  }
+
+  if (deleting) {
+    return <DeleteAccountDialog userId={user.id} email={user.email} close={() => setDeleting(false)} />;
   }
 
   return (
@@ -46,17 +62,20 @@ export function ConsentDialog({ needed }: { needed: boolean }) {
       <AppDialogBody>
         <AlertDialogDescription className="text-left">
           We store your resume details to build and export your resumes. When you use an AI feature, the text you choose is
-          sent to our AI provider to produce suggestions. We never sell your data. Please read and accept our{" "}
-          <Link href="/privacy" target="_blank" className="font-medium text-primary underline underline-offset-4">
-            Privacy Policy
-          </Link>{" "}
-          and{" "}
-          <Link href="/terms" target="_blank" className="font-medium text-primary underline underline-offset-4">
-            Terms
-          </Link>{" "}
-          to continue.
+          sent to our AI provider to produce suggestions. We never sell your data. Please read and accept both policies to continue.
+          <span className="flex flex-wrap gap-x-4">
+            <Link href="/privacy" target="_blank" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" target="_blank" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">
+              Terms
+            </Link>
+          </span>
         </AlertDialogDescription>
 
+        <Button variant="link" className="min-h-11 self-start px-0" disabled={isPending} onClick={() => setDeleting(true)}>
+          Delete account
+        </Button>
         {error ? (
           <p role="alert" className="text-sm font-medium text-destructive">
             {error}
@@ -68,8 +87,26 @@ export function ConsentDialog({ needed }: { needed: boolean }) {
           Log out
         </Button>
         <Button disabled={isPending} onClick={agree}>
-          {isPending ? "Saving…" : "I agree"}
+          {isPending ? "Saving…" : error ? "Retry" : "I agree"}
         </Button>
+      </AppDialogFooter>
+    </AppDialog>
+  );
+}
+
+export function ProfileRetry() {
+  const router = useRouter();
+  return (
+    <AppDialog alert required open onOpenChange={() => {}}>
+      <AppDialogHeader>
+        <AlertDialogTitle>We couldn’t load your profile</AlertDialogTitle>
+      </AppDialogHeader>
+      <AppDialogBody>
+        <AlertDialogDescription>Check your connection and try again.</AlertDialogDescription>
+      </AppDialogBody>
+      <AppDialogFooter>
+        <form action={logout}><Button variant="outline" type="submit">Log out</Button></form>
+        <Button onClick={() => router.refresh()}>Retry</Button>
       </AppDialogFooter>
     </AppDialog>
   );

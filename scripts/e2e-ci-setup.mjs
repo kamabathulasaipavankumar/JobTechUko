@@ -9,6 +9,7 @@
 //    apps/web/.env.test.local (E2E_EMAIL / E2E_PASSWORD), both gitignored.
 // The AI settings are not written: playwright.config.ts forces the fake provider.
 // Never run this against a real project; it can't, because of the localhost check.
+import { CURRENT_CONSENT_VERSION } from "../packages/shared/src/schemas/consent.ts";
 import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
@@ -33,7 +34,7 @@ if (host !== "127.0.0.1" && host !== "localhost") throw new Error(`e2e-ci-setup 
 const admin = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const email = `e2e-${randomUUID()}@example.test`;
 const password = `pw-${randomUUID()}`;
-const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: "E2E Student" } });
+const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: "E2E Student", consent_version: CURRENT_CONSENT_VERSION } });
 if (error || !data.user) throw error ?? new Error("createUser failed");
 
 const { error: planError } = await admin.from("profiles").update({ plan_id: "internal" }).eq("id", data.user.id);
@@ -48,6 +49,19 @@ const disposable = await admin.auth.admin.createUser({
 });
 if (disposable.error || !disposable.data.user) throw new Error("Disposable account setup failed");
 
+// Separate from the shared and deletion accounts so acceptance cannot depend on test order.
+const consentEnv = [`E2E_LOCAL_URL=${url}`, `E2E_LOCAL_KEY=${publishableKey}`];
+for (const kind of ["NULL", "OLD"]) {
+  const address = `gate-${randomUUID()}@example.test`;
+  const pass = `pw-${randomUUID()}`;
+  const seeded = await admin.auth.admin.createUser({
+    email: address, password: pass, email_confirm: true,
+    user_metadata: { full_name: "Consent Student", consent_version: kind === "OLD" ? "2026-12-03" : null },
+  });
+  if (seeded.error || !seeded.data.user) throw new Error("Consent account setup failed");
+  consentEnv.push(`E2E_${kind}_EMAIL=${address}`, `E2E_${kind}_PASSWORD=${pass}`);
+}
+
 writeFileSync(
   path.join(web, ".env.local"),
   [
@@ -60,5 +74,5 @@ writeFileSync(
     "",
   ].join("\n"),
 );
-writeFileSync(path.join(web, ".env.test.local"), `E2E_EMAIL=${email}\nE2E_PASSWORD=${password}\nE2E_DELETE_EMAIL=${disposableEmail}\nE2E_DELETE_PASSWORD=${disposablePassword}\n`);
+writeFileSync(path.join(web, ".env.test.local"), `E2E_EMAIL=${email}\nE2E_PASSWORD=${password}\nE2E_DELETE_EMAIL=${disposableEmail}\nE2E_DELETE_PASSWORD=${disposablePassword}\n${consentEnv.join("\n")}\n`);
 console.log("e2e user created on the local stack (internal plan); wrote apps/web/.env.local and .env.test.local");

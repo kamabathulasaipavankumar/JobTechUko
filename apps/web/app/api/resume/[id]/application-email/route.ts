@@ -1,5 +1,6 @@
 import { ApplicationEmailRequestSchema, type ApplicationEmailResponse } from "@jobtechuko/shared";
 import { draftApplicationEmail, loadCopyForEmail } from "@/lib/application-email/run";
+import { consentResponse, routeConsent } from "@/lib/consent";
 import { getApiUser } from "@/lib/auth";
 import { isSameOrigin } from "@/lib/http";
 
@@ -31,6 +32,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/resume/[id]
   if (!isSameOrigin(request)) return answer(403, { ok: false, error: "This request isn't allowed." });
   const user = await getApiUser();
   if (!user) return answer(401, { ok: false, error: "Your session has ended. Please sign in again." });
+  const denial = await routeConsent(user.id);
+  if (denial) return denial;
 
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
     return answer(413, { ok: false, error: "This request couldn't be read. Please try again." });
@@ -67,6 +70,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/resume/[id]
     request: parsed.data,
     signal: request.signal,
   });
+  if (!result.ok && result.code === "quota:consent_required") return consentResponse(result.code);
   return result.ok
     ? answer(200, { ok: true, draft: result.draft })
     : answer(result.status, { ok: false, error: result.error, code: result.code });

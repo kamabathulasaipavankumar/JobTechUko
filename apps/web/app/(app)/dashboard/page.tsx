@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { OnboardingTour } from "@/components/onboarding/onboarding-tour";
 import { PageContainer } from "@/components/layout/page-container";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCurrentUser, getProfile } from "@/lib/auth";
+import { consentGateState } from "@/lib/consent";
+import { ConsentGate } from "@/components/consent/consent-gate";
 import { formatUpdatedAt, getDashboardStats, listResumes } from "@/lib/resumes";
 import { getMyUsage } from "@/lib/usage";
 import { cn } from "@/lib/utils";
@@ -32,7 +33,10 @@ export default function DashboardPage(props: PageProps<"/dashboard">) {
 }
 
 async function DashboardContent({ searchParams }: Pick<PageProps<"/dashboard">, "searchParams">) {
-  const [user, profile, params] = await Promise.all([getCurrentUser(), getProfile(), searchParams]);
+  const gate = await consentGateState();
+  if (gate.state !== "given") return <ConsentGate />;
+  const { user, profile } = gate;
+  const params = await searchParams;
   const query = parseDashboardQuery(params);
   // The list first: it rebuilds missing or outdated cards, which the stats then count.
   const list = await listResumes(query);

@@ -9,7 +9,8 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { PageContainer } from "@/components/layout/page-container";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCurrentUser } from "@/lib/auth";
+import { consentGateState } from "@/lib/consent";
+import { ConsentGate } from "@/components/consent/consent-gate";
 import { getResume } from "@/lib/resumes";
 import { loadTailoringContext } from "@/lib/tailoring/context";
 import { getMyUsage } from "@/lib/usage";
@@ -26,8 +27,11 @@ export default function ResumePage(props: PageProps<"/resume/[id]">) {
 }
 
 async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">) {
+  const gate = await consentGateState();
+  if (gate.state !== "given") return <ConsentGate />;
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const [user, row, usage] = await Promise.all([getCurrentUser(), getResume(id), getMyUsage()]); // getResume 404s if missing, invalid or not yours
+  const { user } = gate;
+  const [row, usage] = await Promise.all([getResume(id), getMyUsage()]); // getResume 404s if missing, invalid or not yours
   // Upgrades older stored versions (e.g. v1) before validating.
   const parsed = parseStoredResume(row.data);
   const tailoring = await loadTailoringContext(user.id, row, {

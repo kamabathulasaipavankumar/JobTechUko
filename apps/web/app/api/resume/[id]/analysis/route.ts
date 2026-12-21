@@ -1,5 +1,6 @@
 import type { AnalysisStreamEvent } from "@jobtechuko/shared";
 import { loadResumeForAnalysis, runResumeAnalysis } from "@/lib/ai/analysis-run";
+import { routeConsent } from "@/lib/consent";
 import { getApiUser } from "@/lib/auth";
 import { isSameOrigin } from "@/lib/http";
 
@@ -43,6 +44,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/resume/[id]
   if (!isSameOrigin(request)) return fail(403, "This request isn't allowed.");
   const user = await getApiUser();
   if (!user) return fail(401, "Your session has ended. Please sign in again.");
+  const denial = await routeConsent(user.id);
+  if (denial) return denial;
 
   const { id } = await ctx.params;
   const loaded = await loadResumeForAnalysis(user.id, id);

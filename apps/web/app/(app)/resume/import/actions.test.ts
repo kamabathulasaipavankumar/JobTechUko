@@ -10,7 +10,10 @@ vi.mock("next/navigation", () => ({
     throw new Error(`redirect:${to}`);
   },
 }));
-vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: "user-1", email: "asha@example.com" }) }));
+vi.mock("@/lib/auth", async () => ({
+  readProfile: (await import("@/test/current-profile")).currentProfile,
+  getCurrentUser: async () => ({ id: "user-1", email: "asha@example.com" }),
+}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client }));
 vi.mock("@/lib/ai/ledger", () => ({
   saveReviewed: (_u: string, _f: string, _id: string | undefined, insert: () => unknown) => insert(),

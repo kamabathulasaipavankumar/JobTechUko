@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rejectReview, saveReviewed } from "@/lib/ai/ledger";
 import { getCurrentUser } from "@/lib/auth";
+import { actionConsent, type ConsentRequired } from "@/lib/consent";
 import { resumeMetadata } from "@/lib/resume-card";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,8 +25,10 @@ export type CreateImportedResult = { ok: false; error: string };
  * rows). Counts toward the 50-resume cap (enforced by a database trigger).
  * No AI call here: the import was already counted when the file was read.
  */
-export async function createImportedResume(input: unknown): Promise<CreateImportedResult> {
+export async function createImportedResume(input: unknown): Promise<CreateImportedResult | ConsentRequired> {
   const user = await getCurrentUser();
+  const denial = await actionConsent(user.id);
+  if (denial) return denial;
   const parsed = CreateImportedSchema.safeParse(input);
   if (!parsed.success) {
     await rejectReview(user.id, "import", input);

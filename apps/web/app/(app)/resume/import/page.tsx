@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { ImportFlow } from "@/components/import/import-flow";
 import { PageContainer } from "@/components/layout/page-container";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCurrentUser } from "@/lib/auth";
+import { consentGateState } from "@/lib/consent";
+import { ConsentGate } from "@/components/consent/consent-gate";
 import { getMyUsage } from "@/lib/usage";
 
 export const metadata: Metadata = { title: "Import resume" };
@@ -20,7 +21,10 @@ export default function ImportPage(props: PageProps<"/resume/import">) {
 }
 
 async function ImportLoader({ searchParams }: Pick<PageProps<"/resume/import">, "searchParams">) {
-  const [user, usage, params] = await Promise.all([getCurrentUser(), getMyUsage(), searchParams]);
+  const gate = await consentGateState();
+  if (gate.state !== "given") return <ConsentGate />;
+  const { user } = gate;
+  const [usage, params] = await Promise.all([getMyUsage(), searchParams]);
   return (
     <ImportFlow
       userId={user.id}

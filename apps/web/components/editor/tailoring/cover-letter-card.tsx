@@ -95,6 +95,7 @@ export function CoverLetterCard({ resumeId, doc, email, initial, resumeSavedAt, 
     const response = await fetch(url + "/" + format + "?version=" + encodeURIComponent(version));
     if (!response.ok) {
       const json = await response.json().catch(() => null);
+      if (requestConsent(json?.reason)) return;
       return setError(json?.error ?? "Couldn't download the letter. Try again.");
     }
     const link = document.createElement("a");

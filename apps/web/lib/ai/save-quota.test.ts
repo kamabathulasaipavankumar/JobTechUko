@@ -12,7 +12,10 @@ const rpc = vi.fn(async (name: string, args: unknown) => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
-vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: "user" }) }));
+vi.mock("@/lib/auth", async () => ({
+  readProfile: (await import("@/test/current-profile")).currentProfile,
+  getCurrentUser: async () => ({ id: "user" }),
+}));
 vi.mock("@/lib/env.server", () => ({ getAiConfig: () => parseAiConfig({ AI_ENABLED: "true", AI_PROVIDER: "fake" }) }));
 
 const { runResumeAnalysis } = await import("./analysis-run");

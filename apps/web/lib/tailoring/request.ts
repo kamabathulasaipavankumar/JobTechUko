@@ -2,6 +2,7 @@ import "server-only";
 import { tailoringReadiness, type Resume } from "@jobtechuko/shared";
 import type { z } from "zod";
 import { loadResumeForAnalysis } from "@/lib/ai/analysis-run";
+import { routeConsent } from "@/lib/consent";
 import { getApiUser } from "@/lib/auth";
 import { isSameOrigin } from "@/lib/http";
 import { jsonError } from "@/lib/ndjson";
@@ -24,6 +25,8 @@ export async function readTailorRequest<S extends z.ZodType<{ resumeId: string }
   if (!isSameOrigin(request)) return refuse(403, "This request isn't allowed.");
   const user = await getApiUser();
   if (!user) return refuse(401, "Your session has ended. Please sign in again.");
+  const denial = await routeConsent(user.id);
+  if (denial) return { ok: false, response: denial };
 
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return refuse(413, "That's too much text. Paste only the job description.");
   let json: unknown;
