@@ -1,4 +1,8 @@
-import { landingChoiceQuery, parseLandingChoice, type LandingChoice } from "@jobtechuko/shared";
+import { GoogleButton } from "@/components/auth/google-button";
+import { headers } from "next/headers";
+import { authDestination, authLink } from "@/lib/auth-destination";
+import { googleEnabled } from "@/lib/google-auth";
+import { parseLandingChoice, type LandingChoice } from "@jobtechuko/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -74,13 +78,19 @@ async function ChoiceDescription({ searchParams }: Params) {
 }
 
 async function SignUpFormWithChoice({ searchParams }: Params) {
-  const choice = parseLandingChoice(await searchParams);
-  return <SignUpForm choice={choice} />;
+  const next = authDestination(await searchParams);
+  const choice = parseLandingChoice(new URL(next, "https://app.invalid").searchParams);
+  const enabled = googleEnabled((await headers()).get("host"));
+  return (
+    <>
+      {enabled && <GoogleButton screen="signup" next={next} />}
+      <SignUpForm choice={choice} />
+    </>
+  );
 }
 
 async function LoginLink({ searchParams }: Params) {
-  const query = landingChoiceQuery(parseLandingChoice(await searchParams));
-  const href = query ? `/login?next=${encodeURIComponent(`/dashboard?${query}`)}` : "/login";
+  const href = authLink("login", authDestination(await searchParams));
   return (
     <Link href={href} className={LINK_CLASS}>
       Log in

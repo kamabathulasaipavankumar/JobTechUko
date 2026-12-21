@@ -1,4 +1,5 @@
 import { landingChoiceQuery, parseLandingChoice } from "@jobtechuko/shared";
+import { googleMessage } from "@/lib/google-errors";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@jobtechuko/shared";
@@ -59,6 +60,9 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (isSignedIn && matchesPrefix(pathname, AUTH_PAGES)) {
+    // A failed attempt may leave an existing session intact. Show the fixed
+    // message once instead of swallowing it with the usual auth redirect.
+    if (pathname === "/login" && googleMessage(request.nextUrl.searchParams.get("auth_error"))) return response;
     // Keep the landing-page choice (validated whitelist only) for the dashboard banner.
     const query = landingChoiceQuery(parseLandingChoice(request.nextUrl.searchParams));
     return redirectTo(query ? `/dashboard?${query}` : "/dashboard");
