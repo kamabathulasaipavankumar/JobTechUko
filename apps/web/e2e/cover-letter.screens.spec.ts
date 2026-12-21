@@ -1,7 +1,8 @@
-import { expectClientError, TAILOR_JD, deleteAllResumes, expect, field, hasCredentials, login, seedTailorResume, skipTourIfShown, test } from "./fixtures";
+import { saveCopyForLetter } from "./cover-letter-flow";
+import { expectClientError, deleteAllResumes, expect, hasCredentials, login, skipTourIfShown, test } from "./fixtures";
 
 const DIR = process.env.SCREENSHOTS_DIR;
-const JD = TAILOR_JD;
+const widths = [375, 1280, 1920];
 
 test.describe("cover letter review screenshots", () => {
   test.skip(!hasCredentials || !DIR, "Needs the CI screenshot project and local test credentials.");
@@ -12,24 +13,10 @@ test.describe("cover letter review screenshots", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await login(page);
     await skipTourIfShown(page);
-    const baseId = await seedTailorResume(page);
-
-    // A tailored copy: match, tailor, accept one change, save.
-    await page.goto(`/resume/${baseId}?view=tailoring`);
-    await field(page, "Job description").fill(JD);
-    await field(page, "Job title (optional)").fill("Frontend Developer");
-    await field(page, "Company (optional)").fill("Example Tech");
-    await page.getByRole("button", { name: "Check my match" }).click();
-    await page.getByRole("button", { name: "Tailor my resume" }).click({ timeout: 30_000 });
-    await expect(page.getByRole("heading", { level: 2, name: "Suggested changes" })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("group", { name: "Suggested change: Summary" }).getByRole("button", { name: /^Accept: / }).click();
-    await page.getByRole("button", { name: "Save as new resume" }).click();
-    await page.getByRole("button", { name: "Save tailored resume" }).click();
-    await page.waitForURL((url) => /\/resume\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.includes(baseId), { timeout: 30_000 });
-    await page.getByRole("button", { name: "Next: draft an application email" }).click();
+    await saveCopyForLetter(page);
     const card = page.getByRole("region", { name: "Cover letter" });
     const shoot = async (name: string) => {
-      for (const width of [375, 1280]) {
+      for (const width of widths) {
         await page.setViewportSize({ width, height: 2400 });
         await card.scrollIntoViewIfNeeded();
         await expect.poll(() => card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -59,8 +46,8 @@ test.describe("cover letter review screenshots", () => {
     await expect(card.getByText(/^Subject: Application for /)).toBeVisible();
     await expect(card.getByRole("button", { name: "Download Word (.docx)" })).toBeVisible();
     await shoot("ai");
-    for (const width of [375, 1280]) {
-      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : width === 1920 ? 1080 : 900 });
       await card.getByRole("button", { name: "More cover letter actions" }).click();
       const replace = page.getByRole("menuitem", { name: /Regenerate with AI/ });
       await expect(replace).toBeVisible();
@@ -69,7 +56,7 @@ test.describe("cover letter review screenshots", () => {
       const dialog = page.getByRole("alertdialog", { name: "Replace this cover letter?" });
       await expect(dialog).toBeVisible();
       await page.screenshot({ path: `${DIR}/letter-replace-${width}.png` });
-      partial = width === 1280;
+      partial = width === widths.at(-1);
       await dialog.getByRole("button", { name: partial ? "Replace it" : "Keep my letter" }).click();
       await expect(dialog).toBeHidden();
     }
