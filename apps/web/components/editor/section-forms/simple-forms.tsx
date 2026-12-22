@@ -309,6 +309,10 @@ export function SummaryForm({
 
   // Document -> form path (B1).
   useRegisterSection("summary", {
+    raw: () => form.getValues(),
+    writeText: (field, value) => {
+      if (field === "summary") form.setValue(field, value, { shouldDirty: true, shouldValidate: true });
+    },
     read: () => {
       const result = SummaryFormSchema.safeParse(cleanObject(form.getValues()));
       return result.success ? { valid: true, value: result.data.summary } : { valid: false };

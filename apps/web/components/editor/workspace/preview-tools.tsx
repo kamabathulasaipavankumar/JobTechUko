@@ -65,7 +65,11 @@ export function PreviewTools({
 }) {
   const percent = Math.round(zoom * 100);
   return (
-    <div className="flex flex-wrap items-center gap-1" data-tour="preview-tools">
+    <div className="flex flex-wrap items-center gap-1" data-tour="preview-tools"
+      onMouseDown={e => {
+        // Keep the caret in the active editor during a history or zoom click.
+        if (document.activeElement?.matches("[data-inline-input]")) e.preventDefault();
+      }}>
       <div role="group" aria-label="History" className="flex items-center">
         <Button variant="ghost" size="icon-sm" aria-label="Undo" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={onUndo}>
           <Undo2Icon aria-hidden />

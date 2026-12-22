@@ -79,6 +79,15 @@ export function useEditorDocument({
     setHistoryState({ canUndo: next.past.length > 0, canRedo: next.future.length > 0 });
   }, []);
 
+  // Reset notifications are silent, but the next real input ends suppression
+  // for just this form, even if it arrives in the same 400 ms window.
+  const userInput = useCallback((key: EditorSectionKey) => {
+    if (!echo.current.keys.has(key)) return;
+    const keys = new Set(echo.current.keys);
+    keys.delete(key);
+    echo.current = { ...echo.current, keys };
+  }, []);
+
   const update = useCallback(
     (patch: Partial<Resume>, options: UpdateOptions = {}) => {
       const current = docRef.current;
@@ -212,6 +221,7 @@ export function useEditorDocument({
     docRef,
     invalid,
     registry,
+    userInput,
     update,
     setValidity,
     applyEdits,

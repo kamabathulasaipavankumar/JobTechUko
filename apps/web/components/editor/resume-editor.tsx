@@ -21,6 +21,7 @@ import {
 } from "@jobtechuko/shared";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { inlineFields, type InlineField } from "./inline-text";
 import { parseField, resolveField } from "./find-field";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -142,7 +143,7 @@ export function ResumeEditor({
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const savedAt = autosave.status.kind === "saved" ? autosave.status.at : null;
   if (savedAt && savedAt !== lastSavedAt) setLastSavedAt(savedAt); // kept while the next save is pending
-  const { doc, docRef, invalid, registry, update, setValidity, applyEdits, undo, redo, canUndo, canRedo } = useEditorDocument({
+  const { doc, docRef, invalid, registry, userInput, update, setValidity, applyEdits, undo, redo, canUndo, canRedo } = useEditorDocument({
     initialData,
     schedule,
   });
@@ -630,10 +631,25 @@ export function ResumeEditor({
     if (!copyOf.base) return selectView("tailoring");
     router.push(tailorHref(copyOf.base.id, copyOf.job?.job.id));
   }, [copyOf, router, selectView]);
+  // A failed inline edit may be in a different section from the visible form.
+  const invalidInline = useRef(new Set<InlineField>());
+  const reportInvalid = useCallback((field: InlineField, failed: boolean) => {
+    if (failed) invalidInline.current.add(field);
+    else invalidInline.current.delete(field);
+  }, []);
   const requestDownload = useCallback(() => {
+    for (const field of invalidInline.current) {
+      const { section, label } = inlineFields[field];
+      if (!registry.get(section)?.read().valid) {
+        toast.error("Fix your " + label + " before downloading.");
+        goTo({ section, field });
+        return;
+      }
+      invalidInline.current.delete(field);
+    }
     if (findResumePlaceholders(docRef.current).length > 0) setPlaceholderWarning(true);
     else void downloadPdf();
-  }, [docRef, downloadPdf]);
+  }, [docRef, downloadPdf, goTo, registry]);
 
   const current = getEditorSection(section);
   const order = editorOrder(doc.meta.sectionOrder);
@@ -643,7 +659,7 @@ export function ResumeEditor({
   const prevSection = sections[sectionIndex - 1];
   const nextSection = sections[sectionIndex + 1];
   const formPanel = (key: EditorSectionKey, children: React.ReactNode) => (
-    <div key={key} hidden={section !== key}>
+    <div key={key} hidden={section !== key} onInputCapture={() => userInput(key)}>
       {children}
     </div>
   );
@@ -826,6 +842,7 @@ export function ResumeEditor({
             )}
           >
             <ResumePreviewPane
+              inline={view === "edit" && !draft && !highlightKeys ? { registry, userInput, reportInvalid, undo: doUndo, redo: doRedo } : undefined}
               onFind={(view === "edit" || (view === "preview" && previewOf === "edit")) && !draft && !highlightKeys ? findInForm : undefined}
               resume={showTailored ? tailorPreview.resume : previewDoc}
               zoom={zoom}

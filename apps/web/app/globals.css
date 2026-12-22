@@ -361,3 +361,7 @@
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+
+[data-inline-enabled] :is([data-find="personal::fullName"], [data-find="personal::headline"], [data-find="summary::summary"]) {
+  cursor: text;
+}

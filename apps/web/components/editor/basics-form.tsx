@@ -49,6 +49,9 @@ export function BasicsForm({
   // Document -> form path (B1): the editor reads, resets and reveals this form.
   useRegisterSection("personal", {
     raw: () => form.getValues(),
+    writeText: (field, value) => {
+      if (field !== "summary") form.setValue(field, value, { shouldDirty: true, shouldValidate: true });
+    },
     read: () => {
       const result = PersonalInfoSchema.safeParse(clean(form.getValues()));
       return result.success ? { valid: true, value: result.data } : { valid: false };
