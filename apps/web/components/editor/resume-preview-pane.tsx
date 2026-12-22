@@ -2,12 +2,38 @@
 
 import type { Resume } from "@jobtechuko/shared";
 import { ResumeTemplate, getResumeSpec, measureBlocks, pageCapacity, paginate } from "@jobtechuko/templates";
-import { CheckIcon, FileTextIcon, TriangleAlertIcon } from "lucide-react";
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { CheckIcon, FileTextIcon, PencilIcon, TriangleAlertIcon } from "lucide-react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useSyncExternalStore, useRef, useState, type ReactNode } from "react";
 import { useResumeFont } from "@/components/resume/resume-font";
 import { ScaledPage } from "@/components/resume/scaled-page";
+import { useMediaQuery } from "@/lib/use-media-query";
+import { InlineEditor } from "./inline-editor";
+import { inlineField, inlineFields, type InlineField, type InlineBridge } from "./inline-text";
 import { fieldLabel } from "./find-field";
 import { cn } from "@/lib/utils";
+
+const preference = "jobtechuko:edit-on-page";
+let memoryPreference: boolean | undefined;
+function readPreference() {
+  if (memoryPreference !== undefined) return memoryPreference;
+  try { return localStorage.getItem(preference) === "true"; }
+  catch { return false; }
+}
+function subscribePreference(notify: () => void) {
+  window.addEventListener("storage", notify);
+  window.addEventListener(preference, notify);
+  return () => {
+    window.removeEventListener("storage", notify);
+    window.removeEventListener(preference, notify);
+  };
+}
+function writePreference(enabled: boolean) {
+  try {
+    localStorage.setItem(preference, String(enabled));
+    memoryPreference = undefined;
+  } catch { memoryPreference = enabled; }
+  window.dispatchEvent(new Event(preference));
+}
 
 /**
  * The page breaks the preview shows, and the resume they were measured for.
@@ -33,6 +59,7 @@ export function ResumePreviewPane({
   highlight,
   draftTargets,
   showDraft = true,
+  inline,
   onFind,
   onDraftClick,
   onHighlightElement,
@@ -56,6 +83,7 @@ export function ResumePreviewPane({
   /** false: hide the draft marks ("Hide changes"), to see the clean result. */
   showDraft?: boolean;
   /** A click on a draft change in the page (its index in `draftTargets`): the editor opens its card's editor. */
+  inline?: InlineBridge;
   onFind?: (key: string, printed: Resume) => void;
   onDraftClick?: (index: number) => void;
   /** The highlighted element (or null), for the connector line. */
@@ -65,10 +93,27 @@ export function ResumePreviewPane({
   className?: string;
 }) {
   // Keeps typing smooth: the page re-renders at lower priority than the form.
-  const deferred = useDeferredValue(resume);
+  const wide = useMediaQuery("(min-width: 64rem)");
+  const available = !!inline && !!onFind && wide;
+  const enabled = useSyncExternalStore(subscribePreference, readPreference, () => false);
+  const [active, setActive] = useState<InlineField | null>(null);
+  const editing = available && enabled && active;
+  const delayed = useDeferredValue(resume);
+  // While typing on the paper, align the control and the printed block in
+  // the same commit. An empty optional value needs a temporary line until
+  // blur. Never publish that measurement as an exportable page break.
+  const emptyLine = (editing === "headline" && !resume.personal.headline) || (editing === "summary" && !resume.summary);
+  const deferred = useMemo(() => {
+    if (!editing) return delayed;
+    if (!emptyLine) return resume;
+    return editing === "headline"
+      ? { ...resume, personal: { ...resume.personal, headline: "\u200b" } }
+      : { ...resume, summary: "\u200b" };
+  }, [editing, emptyLine, resume, delayed]);
   const spec = getResumeSpec(deferred);
   // The chosen font (lazily loaded); measurements before it loads aren't final.
-  const { ready: fontReady } = useResumeFont(spec.font.family);
+  const { ready } = useResumeFont(spec.font.family);
+  const fontReady = ready && !emptyLine;
   const capacity = pageCapacity(spec);
   const [pagination, setPagination] = useState<PreviewPagination>({ resume: deferred, breaks: [], final: false });
   const regionRef = useRef<HTMLDivElement>(null);
@@ -162,13 +207,62 @@ export function ResumePreviewPane({
     if (!field) return;
     field.dataset.findCurrent = "";
     field.scrollIntoView({ block: "nearest", inline: "nearest" });
-    setAnnouncement(fieldLabel(field.dataset.find!, deferred));
+    const key = field.dataset.find!;
+    const editable = available && enabled && inline ? inlineField(key, deferred, inline) : undefined;
+    setAnnouncement(editable ? "Edit " + inlineFields[editable].label + " on the page" : fieldLabel(key, deferred));
   }
+
+  function activate(key: string) {
+    const field = available && enabled && inline ? inlineField(key, deferred, inline) : undefined;
+    if (field) setActive(field);
+    else onFind?.(key, deferred);
+  }
+
+  function finish(direction?: number) {
+    setActive(null);
+    const root = pagesRef.current;
+    if (direction === undefined || !active || !root) return;
+    const key = inlineFields[active].section + "::" + active;
+    const leaves = Array.from(root.querySelectorAll<HTMLElement>("[data-find]"));
+    const index = leaves.findIndex(leaf => leaf.dataset.find === key);
+    const next = leaves[index + direction];
+    if (direction && next?.dataset.find) {
+      activate(next.dataset.find);
+    } else {
+      root.focus({ preventScroll: true });
+      pointTo(next ?? leaves[index]);
+    }
+  }
+
+  useEffect(() => {
+    if (active && (!available || !enabled)) {
+      const frame = requestAnimationFrame(() => {
+        setActive(null);
+        if (!wide && inline && onFind) onFind(inlineFields[active].section + "::" + active, resume);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [available, enabled, active, inline, onFind, resume, wide]);
 
   const pageCount = pagination.breaks.length + 1;
 
   return (
-    <div ref={regionRef} role="region" aria-label="Resume preview" data-tour="live-preview" className={cn("flex flex-col gap-3", className)}>
+    <div ref={regionRef} role="region" aria-label="Resume preview" data-tour="live-preview" className={cn("relative flex flex-col gap-3", className)}>
+      {available && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          onClick={() => writePreference(!enabled)}
+          className="flex min-h-11 w-fit items-center gap-2 rounded-lg text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <PencilIcon aria-hidden className="size-4 text-muted-foreground" />
+          Edit on the page
+          <span aria-hidden className={cn("flex h-5 w-9 items-center rounded-full px-0.5", enabled ? "bg-primary" : "bg-muted-foreground")}>
+            <span className={cn("size-4 rounded-full bg-white shadow-sm motion-safe:transition-transform", enabled && "translate-x-4")} />
+          </span>
+        </button>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="font-heading text-sm font-semibold">Live preview</p>
@@ -183,9 +277,10 @@ export function ResumePreviewPane({
       <div
         ref={pagesRef}
         data-preview-page
+        data-inline-enabled={available && enabled || undefined}
         role={onFind ? "group" : undefined}
         tabIndex={onFind ? 0 : undefined}
-        aria-label={onFind ? "Find in form. Use arrow keys to choose a field and Enter to find it." : undefined}
+        aria-label={available && enabled ? "Edit on the page. Use arrows to choose a field and Enter to edit or find it." : onFind ? "Find in form. Use arrow keys to choose a field and Enter to find it." : undefined}
         onFocus={onFind ? e => e.currentTarget.matches(":focus-visible") && pointTo(e.currentTarget.querySelector<HTMLElement>("[data-find]") ?? undefined) : undefined}
         onBlur={onFind ? () => pointTo() : undefined}
         onKeyDown={onFind ? e => {
@@ -195,7 +290,7 @@ export function ResumePreviewPane({
           if (e.key === "Enter") {
             e.preventDefault();
             const key = fields[i]?.dataset.find;
-            if (key) onFind(key, deferred);
+            if (key) activate(key);
             return;
           }
           const step = ["ArrowRight", "ArrowDown"].includes(e.key) ? 1 : ["ArrowLeft", "ArrowUp"].includes(e.key) ? -1 : 0;
@@ -209,7 +304,7 @@ export function ResumePreviewPane({
         onClick={(e) => {
           if (onFind) {
             const key = (e.target as HTMLElement).closest<HTMLElement>("[data-find]")?.dataset.find;
-            if (key && !window.getSelection()?.toString()) onFind(key, deferred);
+            if (key && !window.getSelection()?.toString()) activate(key);
             return;
           }
           const mark = (e.target as HTMLElement).closest<HTMLElement>("[data-draft-index]");
@@ -236,6 +331,18 @@ export function ResumePreviewPane({
           )}
         />
       </div>
+      {editing && inline && (
+        <div className="pointer-events-none absolute inset-0 overflow-clip">
+          <InlineEditor
+            key={editing}
+            pages={pagesRef}
+            bridge={inline}
+            field={editing}
+            value={(editing === "summary" ? resume.summary : resume.personal[editing]) ?? ""}
+            finish={finish}
+          />
+        </div>
+      )}
     </div>
   );
 }
