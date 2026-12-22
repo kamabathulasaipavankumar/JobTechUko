@@ -217,7 +217,7 @@ function Unit({ r, block, index, margin }: { r: Renderer; block: Block; index: n
   return (
     <p.Box keepTogether block={{ index, gap: block.gap }} style={{ marginTop: margin, rowGap: spec.gap.entry }}>
       <SectionHeading spec={spec} p={p}>
-        {block.heading}
+        {leaves(p, block.path[0]!.target).leaf("heading", block.heading)}
       </SectionHeading>
       {block.path.length > 1 ? inner : <p.Box style={block.style}>{block.content}</p.Box>}
     </p.Box>
@@ -226,6 +226,27 @@ function Unit({ r, block, index, margin }: { r: Renderer; block: Block; index: n
 
 const PERSONAL = (field: string) => targetKey({ section: "personal", field });
 
+// Only the interactive DOM adapter wraps leaves. Keep the original single
+// string runs for PDF shaping, thumbnails and every other renderer.
+function leaves(p: Primitives, section: string, id = "") {
+  const prefix = section + ":" + encodeURIComponent(id) + ":";
+  function leaf(field: string, value: string, index?: number) {
+    return p.find ? p.find(prefix + field + (index === undefined ? "" : ":" + index), value) : value;
+  }
+  function parts(separator: string, ...values: [string, string | false | undefined][]) {
+    const present = values.filter(([, value]) => value);
+    if (!present.length) return undefined;
+    if (!p.find) return present.map(([, value]) => value).join(separator);
+    return present.map(([key, value], i) => (
+      <Fragment key={key}>{i ? separator : ""}{leaf(key, value as string)}</Fragment>
+    ));
+  }
+  function list(field: string, values: readonly string[]) {
+    return p.find ? values.map((v, i) => <Fragment key={i}>{i ? ", " : ""}{leaf(field, v, i)}</Fragment>) : values.join(", ");
+  }
+  return { leaf, parts, list };
+}
+
 function Header({ resume, spec, p }: Ctx): ReactNode {
   const { paper, header, page } = spec;
   const { personal } = resume;
@@ -233,19 +254,20 @@ function Header({ resume, spec, p }: Ctx): ReactNode {
   const ink = band ? (paper.bandInk ?? paper.paper) : paper.ink;
   const muted = band ? ink : paper.muted;
   const linkColor = band ? ink : paper.accent;
-  const location = [personal.city, personal.state].filter(Boolean).join(", ");
+  const { leaf, parts } = leaves(p, "personal");
+  const location = parts(", ", ["city", personal.city], ["state", personal.state]);
 
   // Each contact item's nodes; drawn in the spec's order (`contactOrder`), each once.
   const byItem: Record<ContactItem, ReactNode[]> = {
     email: [
       <p.Link key="email" target={PERSONAL("email")} href={`mailto:${personal.email}`} style={{ color: muted }}>
-        {personal.email}
+        {leaf("email", personal.email)}
       </p.Link>,
     ],
     phone: personal.phone
       ? [
           <p.Link key="phone" target={PERSONAL("phone")} href={`tel:${personal.phone}`} style={{ color: muted }}>
-            {importedPhone(resume) ?? formatPhone(personal.phone)}
+            {leaf("phone", importedPhone(resume) ?? formatPhone(personal.phone))}
           </p.Link>,
         ]
       : [],
@@ -263,7 +285,7 @@ function Header({ resume, spec, p }: Ctx): ReactNode {
         href={link.url}
         style={{ color: linkColor }}
       >
-        {displayUrl(link.url)}
+        {leaf("links", displayUrl(link.url), i)}
       </p.Link>
     )),
   };
@@ -314,11 +336,11 @@ function Header({ resume, spec, p }: Ctx): ReactNode {
           textAlign: header.align,
         }}
       >
-        {personal.fullName}
+        {leaf("fullName", personal.fullName)}
       </p.Text>
       {personal.headline ? (
         <p.Text target={PERSONAL("headline")} style={{ fontSize: header.headlineSize, color: muted, textAlign: header.align }}>
-          {personal.headline}
+          {leaf("headline", personal.headline)}
         </p.Text>
       ) : null}
       <p.Box
@@ -336,7 +358,7 @@ function Header({ resume, spec, p }: Ctx): ReactNode {
   );
 }
 
-function SectionHeading({ spec, p, children }: { spec: TemplateSpec; p: Primitives; children: string }) {
+function SectionHeading({ spec, p, children }: { spec: TemplateSpec; p: Primitives; children: ReactNode }) {
   const { heading, paper } = spec;
   // Upper case is drawn by the renderer (textTransform): the text an ATS extracts stays as written.
   const text: Style = {
@@ -374,7 +396,7 @@ const titled = (a: string, b?: string) => (b ? `${a} — ${b}` : a);
 const BULLET_ROW: Style = Object.freeze({ flexDirection: "row", columnGap: 4 });
 
 /** A bullet's glyph and text (the row inside its list item). */
-function BulletText({ spec, p, text }: { spec: TemplateSpec; p: Primitives; text: string }) {
+function BulletText({ spec, p, text }: { spec: TemplateSpec; p: Primitives; text: ReactNode }) {
   return (
     <>
       <p.Text decorative style={{ color: spec.paper.muted, width: 6, flexShrink: 0 }}>
@@ -389,21 +411,21 @@ function BulletText({ spec, p, text }: { spec: TemplateSpec; p: Primitives; text
 type EntryParts = {
   /** "section:itemId". */
   target: string;
-  title: string;
+  title: ReactNode;
   /** Drawn inside the title, after it (a project's inline tech stack). */
   titleExtra?: ReactNode;
   /** Right-aligned on the title row, before the date (a company's location, a project's organization). */
-  right?: string;
+  right?: ReactNode;
   /** A second title row (company-first: the italic role); the date goes on it instead. */
-  second?: { title: string };
-  date?: string;
+  second?: { title: ReactNode };
+  date?: ReactNode;
   details?: ReactNode;
   /** Set when `details` is one editable field (e.g. a description). */
   detailsTarget?: string;
   /** A paragraph under the details (project description). */
   body?: ReactNode;
   /** The list field ("section:itemId:field") and its items. */
-  bullets?: { target: string; items: readonly string[] };
+  bullets?: { render: (text: string, index: number) => ReactNode; target: string; items: readonly string[] };
   /** Drawn after the bullets (project links). */
   footer?: ReactNode;
 };
@@ -416,6 +438,9 @@ type EntryParts = {
 function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
   const { resume, spec, p } = ctx;
   const accent = { color: spec.paper.accent };
+  const forItem = (item: { id: string }) => leaves(p, section, item.id);
+  const dateLeaf = (item: {id: string}, field: string, value?: string) =>
+    value ? forItem(item).leaf(field, value) : undefined;
   const entries = (parts: EntryParts[]) => parts.flatMap((e) => entryBlocks(ctx, wrap, e));
   const single = (key: string, content: ReactNode, style?: Style): Block[] => [
     { key, path: [wrap], gap: spec.gap.entry, style, content },
@@ -423,36 +448,46 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
 
   switch (section) {
     case "summary":
-      return single("summary", <p.Text target={targetKey({ section: "summary", field: "summary" })}>{resume.summary}</p.Text>);
+      return single("summary", <p.Text target={targetKey({ section: "summary", field: "summary" })}>{leaves(p, section).leaf("summary", resume.summary ?? "")}</p.Text>);
 
     case "education":
       return entries(
         resume.education.map((edu) => ({
           target: targetKey({ section: "education", itemId: edu.id }),
-          title: titled(educationTitle(edu), edu.institution),
-          date: importedDate(resume, edu) ?? formatDateRange(edu.dates, spec.dateFormat),
-          details: join(
-            edu.boardOrUniversity?.trim().toLowerCase() === edu.institution.trim().toLowerCase()
-              ? undefined : edu.boardOrUniversity,
-            formatScore(edu.score),
+          title: p.find ? (
+            <>
+              {edu.level === "class_10" || edu.level === "class_12" || !(edu.degree || edu.fieldOfStudy)
+                ? forItem(edu).leaf("level", educationTitle(edu))
+                : forItem(edu).parts(", ", ["degree", edu.degree], ["fieldOfStudy", edu.fieldOfStudy])}
+              {" — "}{forItem(edu).leaf("institution", edu.institution)}
+            </>
+          ) : titled(educationTitle(edu), edu.institution),
+          date: dateLeaf(edu, "dates", importedDate(resume, edu) ?? formatDateRange(edu.dates, spec.dateFormat)),
+          details: forItem(edu).parts(" · ",
+            ["boardOrUniversity", edu.boardOrUniversity?.trim().toLowerCase() === edu.institution.trim().toLowerCase()
+              ? undefined : edu.boardOrUniversity],
+            ["score", formatScore(edu.score)],
           ) || undefined,
-          bullets: { target: targetKey({ section: "education", itemId: edu.id, field: "highlights" }), items: edu.highlights },
+          bullets: { target: targetKey({ section: "education", itemId: edu.id, field: "highlights" }), items: edu.highlights, render: (text, i) => forItem(edu).leaf("highlights", text, i) },
         })),
       );
 
     case "experience":
       return entries(
         resume.experience.map((exp) => {
-          const base = {
+          const base: Pick<EntryParts, "target" | "date" | "bullets"> = {
             target: targetKey({ section: "experience", itemId: exp.id }),
-            date: importedDate(resume, exp) ?? formatDateRange(exp.dates, spec.dateFormat),
-            bullets: { target: targetKey({ section: "experience", itemId: exp.id, field: "bullets" }), items: exp.bullets },
+            date: dateLeaf(exp, "dates", importedDate(resume, exp) ?? formatDateRange(exp.dates, spec.dateFormat)),
+            bullets: { target: targetKey({ section: "experience", itemId: exp.id, field: "bullets" }), items: exp.bullets, render: (text, i) => forItem(exp).leaf("bullets", text, i) },
           };
           const type = exp.type !== "full_time" && EXPERIENCE_TYPE_LABEL[exp.type];
+          const { parts, leaf } = forItem(exp);
+          const location = ["location", exp.location] as [string, string | undefined];
+          const remote = ["remote", exp.remote && "Remote"] as [string, string | false];
           // Company-first: "Company … Location", then "Role · Internship … dates" in italics.
           return spec.entry.layout === "company-first"
-            ? { ...base, title: exp.organization, right: join(exp.location, exp.remote && "Remote") || undefined, second: { title: join(exp.role, type) } }
-            : { ...base, title: titled(exp.role, exp.organization), details: join(type, exp.location, exp.remote && "Remote") || undefined };
+            ? { ...base, title: leaf("organization", exp.organization), right: parts(" · ", location, remote), second: { title: parts(" · ", ["role", exp.role], ["type", type]) } }
+            : { ...base, title: parts(" — ", ["role", exp.role], ["organization", exp.organization]), details: parts(" · ", ["type", type], location, remote) };
         }),
       );
 
@@ -462,31 +497,36 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
           target: targetKey({ section: "projects", itemId: proj.id }),
           // "Name · Organization — Role": the same string in the HTML preview and the PDF
           // (or the organization right-aligned: `projects.org`).
-          title: titled(proj.organization && spec.projects.org === "title" ? `${proj.name} · ${proj.organization}` : proj.name, proj.role),
-          right: spec.projects.org === "right" ? proj.organization : undefined,
-          date: importedDate(resume, proj) ?? formatDateRange(proj.dates, spec.dateFormat),
+          title: p.find ? (
+            <>
+              {forItem(proj).parts(" · ", ["name", proj.name], ["organization", spec.projects.org === "title" && proj.organization])}
+              {proj.role && <> — {forItem(proj).leaf("role", proj.role)}</>}
+            </>
+          ) : titled(proj.organization && spec.projects.org === "title" ? `${proj.name} · ${proj.organization}` : proj.name, proj.role),
+          right: spec.projects.org === "right" && proj.organization ? forItem(proj).leaf("organization", proj.organization) : undefined,
+          date: dateLeaf(proj, "dates", importedDate(resume, proj) ?? formatDateRange(proj.dates, spec.dateFormat)),
           // "Tech: …" on its own line, or "Name | tech, tech" with the tech in italics (`projects.tech`).
           titleExtra:
             spec.projects.tech === "inline" && proj.techStack.length > 0 ? (
               <>
                 <p.Span style={{ fontWeight: 400, color: spec.paper.muted }}>{" | "}</p.Span>
                 <p.Span target={targetKey({ section: "projects", itemId: proj.id, field: "techStack" })} style={{ fontWeight: 400, fontStyle: "italic" }}>
-                  {proj.techStack.join(", ")}
+                  {forItem(proj).list("techStack", proj.techStack)}
                 </p.Span>
               </>
             ) : undefined,
-          details: spec.projects.tech === "line" && proj.techStack.length > 0 ? `Tech: ${proj.techStack.join(", ")}` : undefined,
+          details: spec.projects.tech === "line" && proj.techStack.length > 0 ? p.find ? <>Tech: {forItem(proj).list("techStack", proj.techStack)}</> : `Tech: ${proj.techStack.join(", ")}` : undefined,
           detailsTarget: targetKey({ section: "projects", itemId: proj.id, field: "techStack" }),
           body: proj.description ? (
-            <p.Text target={targetKey({ section: "projects", itemId: proj.id, field: "description" })}>{proj.description}</p.Text>
+            <p.Text target={targetKey({ section: "projects", itemId: proj.id, field: "description" })}>{forItem(proj).leaf("description", proj.description)}</p.Text>
           ) : undefined,
-          bullets: { target: targetKey({ section: "projects", itemId: proj.id, field: "bullets" }), items: proj.bullets },
+          bullets: { target: targetKey({ section: "projects", itemId: proj.id, field: "bullets" }), items: proj.bullets, render: (text, i) => forItem(proj).leaf("bullets", text, i) },
           footer:
             proj.links.length > 0 ? (
               <p.Box style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 7.5 }}>
                 {proj.links.map((l, i) => (
                   <p.Link key={`${i}-${l.url}`} href={l.url} style={accent}>
-                    {`${l.label}: ${displayUrl(l.url)}`}
+                    {forItem(proj).leaf("links", `${l.label}: ${displayUrl(l.url)}`, i)}
                   </p.Link>
                 ))}
               </p.Box>
@@ -506,8 +546,8 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
               {groups.map((g, i) => (
                 <p.Span key={g.id} target={targetKey({ section: "skills", itemId: g.id, field: "skills" })}>
                   {i > 0 ? "  |  " : ""}
-                  <p.Span style={{ fontWeight: 600 }}>{`${g.category}: `}</p.Span>
-                  {g.skills.join(", ")}
+                  <p.Span style={{ fontWeight: 600 }}>{forItem(g).leaf("category", `${g.category}: `)}</p.Span>
+                  {forItem(g).list("skills", g.skills)}
                 </p.Span>
               ))}
             </p.Text>
@@ -525,7 +565,7 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
               {groups.map((g, i) => (
                 <p.Span key={g.id} target={targetKey({ section: "skills", itemId: g.id, field: "skills" })}>
                   {i > 0 ? ", " : ""}
-                  {g.skills.join(", ")}
+                  {forItem(g).list("skills", g.skills)}
                 </p.Span>
               ))}
             </p.Text>
@@ -539,8 +579,8 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
         gap: i === 0 ? spec.gap.entry : SKILLS_GAP,
         content: (
           <p.Text target={targetKey({ section: "skills", itemId: g.id, field: "skills" })}>
-            <p.Span style={{ fontWeight: 600 }}>{`${g.category}: `}</p.Span>
-            {g.skills.join(", ")}
+            <p.Span style={{ fontWeight: 600 }}>{forItem(g).leaf("category", `${g.category}: `)}</p.Span>
+            {forItem(g).list("skills", g.skills)}
           </p.Text>
         ),
       }));
@@ -549,11 +589,11 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
       return entries(
         resume.certifications.map((c) => ({
           target: targetKey({ section: "certifications", itemId: c.id }),
-          title: titled(c.name, c.issuer),
-          date: importedDate(resume, c) ?? formatPartialDate(c.date, spec.dateFormat),
+          title: forItem(c).parts(" — ", ["name", c.name], ["issuer", c.issuer]),
+          date: dateLeaf(c, "date", importedDate(resume, c) ?? formatPartialDate(c.date, spec.dateFormat)),
           details: c.credentialUrl ? (
             <p.Link href={c.credentialUrl} style={accent}>
-              {displayUrl(c.credentialUrl)}
+              {forItem(c).leaf("credentialUrl", displayUrl(c.credentialUrl))}
             </p.Link>
           ) : undefined,
         })),
@@ -565,23 +605,26 @@ function sectionBlocks(ctx: Ctx, section: SectionKey, wrap: Wrap): Block[] {
       return entries(
         (resume[section] as readonly Highlight[]).map((h) => ({
           target: targetKey({ section, itemId: h.id }),
-          title: titled(h.title, h.organization),
-          date: importedDate(resume, h) ?? formatPartialDate(h.date, spec.dateFormat),
-          details: h.description,
+          title: forItem(h).parts(" — ", ["title", h.title], ["organization", h.organization]),
+          date: dateLeaf(h, "date", importedDate(resume, h) ?? formatPartialDate(h.date, spec.dateFormat)),
+          details: h.description && forItem(h).leaf("description", h.description),
           detailsTarget: targetKey({ section, itemId: h.id, field: "description" }),
         })),
       );
 
     case "languages": {
-      const names = resume.languages.map((l) =>
-        l.proficiency ? `${l.name} (${l.proficiency[0]!.toUpperCase()}${l.proficiency.slice(1)})` : l.name,
-      );
+      const names = resume.languages.map((l) => ({ l, text:
+        l.proficiency ? `${l.name} (${l.proficiency[0]!.toUpperCase()}${l.proficiency.slice(1)})` : l.name }));
       // One line of text; a very long one splits between languages.
-      return chunkByLength(names, (n) => n.length + 3).map((chunk, c) => ({
+      return chunkByLength(names, (n) => n.text.length + 3).map((chunk, c) => ({
         key: `languages:${c}`,
         path: [wrap],
         gap: c === 0 ? spec.gap.entry : SKILLS_GAP,
-        content: <p.Text target="languages">{chunk.join(" · ")}</p.Text>,
+        content: <p.Text target="languages">{p.find ? chunk.map(({ l, text }, i) => (
+          <Fragment key={l.id}>{i ? " · " : ""}{forItem(l).leaf("name", l.name)}
+            {l.proficiency && forItem(l).leaf("proficiency", text.slice(l.name.length))}
+          </Fragment>
+        )) : chunk.map(n => n.text).join(" · ")}</p.Text>,
       }));
     }
   }
@@ -629,21 +672,23 @@ function TitleRow({
 }: {
   spec: TemplateSpec;
   p: Primitives;
-  title: string;
+  title: ReactNode;
   extra?: ReactNode;
-  right?: string;
-  date?: string;
+  right?: ReactNode;
+  date?: ReactNode;
   italic?: boolean;
 }) {
   const muted = spec.paper.muted;
   const inline = spec.entry.date === "inline" && !!date;
-  const side = join(right, inline ? undefined : date);
+  const side = p.find
+    ? right && !inline && date ? <>{right} · {date}</> : right || (!inline && date)
+    : join(right as string, inline ? undefined : date as string);
   return (
     <p.Box style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", columnGap: 9 }}>
       <p.Text style={italic ? { fontStyle: "italic", flexGrow: 1, flexShrink: 1, flexBasis: 0 } : { fontWeight: 600, flexGrow: 1, flexShrink: 1, flexBasis: 0 }}>
         {title}
         {extra}
-        {inline ? <p.Span style={{ fontWeight: 400, fontStyle: "normal", color: muted, fontSize: spec.font.meta }}>{` · ${date}`}</p.Span> : null}
+        {inline ? <p.Span style={{ fontWeight: 400, fontStyle: "normal", color: muted, fontSize: spec.font.meta }}>{p.find ? <> · {date}</> : ` · ${date}`}</p.Span> : null}
       </p.Text>
       {side ? <p.Text style={{ color: muted, flexShrink: 0, fontSize: spec.font.meta }}>{side}</p.Text> : null}
     </p.Box>
@@ -674,7 +719,7 @@ function entryBlocks({ spec, p }: Ctx, section: Wrap, e: EntryParts): Block[] {
         {list && items.length > 0 ? (
           <p.List target={list.target}>
             <p.ListItem target={`${list.target}:0`} style={BULLET_ROW}>
-              <BulletText spec={spec} p={p} text={items[0]!} />
+              <BulletText spec={spec} p={p} text={e.bullets!.render(items[0]!, 0)} />
             </p.ListItem>
           </p.List>
         ) : null}
@@ -687,7 +732,7 @@ function entryBlocks({ spec, p }: Ctx, section: Wrap, e: EntryParts): Block[] {
         path: [section, entry, list],
         gap: BULLET_GAP,
         item: { target: `${list.target}:${i + 1}` },
-        content: <BulletText spec={spec} p={p} text={text} />,
+        content: <BulletText spec={spec} p={p} text={e.bullets!.render(text, i + 1)} />,
       }))
     : [];
   const footer: Block[] = e.footer ? [{ key: `${e.target}:footer`, path: [section, entry], gap: spec.gap.line, content: e.footer }] : [];

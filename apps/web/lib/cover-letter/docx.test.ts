@@ -21,6 +21,8 @@ it("exports identical ordered text to Word, PDF and Copy with wrapped contacts",
   const word = await extractRawText({ buffer });
   const pdf = await extractText(new Uint8Array(result!.pdf), { mergePages: true });
   const normalize = (s: string) => s.replace(/\s+/g, " ").trim();
+  expect(word.value).not.toContain("data-find");
+  expect(pdf.text).not.toContain("data-find");
   expect(normalize(word.value)).toBe(normalize(copy));
   expect(normalize(pdf.text)).toBe(normalize(copy));
   expect(copy).toContain("Subject: Application for R&D Engineer");

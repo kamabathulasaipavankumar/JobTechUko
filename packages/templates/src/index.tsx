@@ -1,5 +1,5 @@
 import { TEMPLATE_IDS, hashResumeLayout, type Resume, type TemplateId } from "@jobtechuko/shared";
-import { DOM_PRIMITIVES, DOM_PRIMITIVES_EMBEDDED } from "./dom";
+import { DOM_PRIMITIVES, DOM_PRIMITIVES_EMBEDDED, DOM_PRIMITIVES_FIND } from "./dom";
 import { ResumeDocument, blockCount, pageCapacity, pageSlack, type PageBreaks, type PageFrame } from "./document";
 import { A4, MAX_PAGE_BREAKS, formatPageBreaks, measureBlocks, paginate, parsePageBreaks, type BlockSize } from "./page";
 import {
@@ -82,6 +82,7 @@ export type TemplateProps = {
    * section titles are <h3> and links are plain text. Standalone: h1/h2 and <a>.
    */
   embedded?: boolean;
+  findFields?: boolean;
   /** Render with this template instead of `resume.meta.templateId` (picker thumbnails, landing switcher). */
   templateId?: TemplateId;
   /**
@@ -101,12 +102,12 @@ export type TemplateProps = {
  * resume's `meta.style` applied. The host loads the chosen font (`fontFaceCss`).
  * Pure, no hooks.
  */
-export function ResumeTemplate({ resume, embedded = false, templateId, breaks, page, frame }: TemplateProps) {
+export function ResumeTemplate({ resume, embedded = false, findFields = false, templateId, breaks, page, frame }: TemplateProps) {
   return (
     <ResumeDocument
       resume={resume}
       spec={getResumeSpec(resume, templateId)}
-      p={embedded ? DOM_PRIMITIVES_EMBEDDED : DOM_PRIMITIVES}
+      p={embedded && findFields ? DOM_PRIMITIVES_FIND : embedded ? DOM_PRIMITIVES_EMBEDDED : DOM_PRIMITIVES}
       breaks={breaks}
       page={page}
       frame={frame}

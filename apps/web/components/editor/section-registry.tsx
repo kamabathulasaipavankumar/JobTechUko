@@ -15,6 +15,7 @@ import type { EditorSectionKey } from "./sections";
  */
 export type SectionFormHandle = {
   /** Current form values, cleaned and validated like autosave does. */
+  raw?: () => unknown;
   read: () => { valid: true; value: unknown } | { valid: false };
   /** Replace the form's values (and clear its errors) with this section value. */
   reset: (value: unknown) => void;
@@ -56,6 +57,7 @@ export function useRegisterSection(key: EditorSectionKey | null, handle: Section
   useEffect(() => {
     if (!registry || !key) return;
     return registry.register(key, {
+      raw: () => latest.current.raw?.(),
       read: () => latest.current.read(),
       reset: (value) => latest.current.reset(value),
       reveal: (target) => latest.current.reveal(target),
@@ -77,12 +79,12 @@ export function focusFieldById(id: string): boolean {
  * `idPrefix` (e.g. "projects-items-1-bullets-0", "basics-phone"), falling back
  * to the first field in `root`. Returns whether something got focus.
  */
-export function focusWithin(root: HTMLElement | null, idPrefix: string): boolean {
+export function focusWithin(root: HTMLElement | null, idPrefix: string, fallbackPrefix?: string): boolean {
   if (!root) return false;
   const fields = "input:not([type=hidden]), select, textarea";
   const match =
     root.querySelector<HTMLElement>(`input[id^="${idPrefix}"]:not([type=hidden]), select[id^="${idPrefix}"], textarea[id^="${idPrefix}"]`) ??
-    root.querySelector<HTMLElement>(fields);
+    (fallbackPrefix ? root.querySelector<HTMLElement>(`input[id^="${fallbackPrefix}"]:not([type=hidden]), select[id^="${fallbackPrefix}"], textarea[id^="${fallbackPrefix}"]`) : root.querySelector<HTMLElement>(fields));
   if (!match) return false;
   match.scrollIntoView({ block: "center", behavior: "auto" });
   match.focus({ preventScroll: true });

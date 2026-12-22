@@ -21,6 +21,7 @@ import {
 } from "@jobtechuko/shared";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { parseField, resolveField } from "./find-field";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -293,6 +294,32 @@ export function ResumeEditor({
     setAnnouncement("");
     requestAnimationFrame(() => setAnnouncement(text));
   }, []);
+
+  function findInForm(key: string, printed: Resume) {
+    const target = parseField(key);
+    if (!target) return;
+    const handle = registry.get(target.section);
+    const resolved = resolveField(target, printed, handle?.raw?.());
+    flushSync(() => {
+      setView("edit");
+      setSection(target.section);
+      setPinned(null);
+    });
+    syncUrl(target.section, "edit");
+    if (!resolved || !handle) {
+      document.getElementById("editor-section-heading")?.focus();
+      announce("This field has changed. Check the section in the form.");
+      return;
+    }
+    handle.reveal(resolved);
+    const control = document.activeElement;
+    if (control instanceof HTMLElement && control.matches("input, textarea, select")) {
+      control.getAnimations().filter(a => a.id === "find-field").forEach(a => a.cancel());
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      control.animate([{backgroundColor: "var(--accent)"}, {backgroundColor: "var(--accent)", offset: reduce ? 1 : 0.6}, {}],
+        { id: "find-field", duration: 1400 });
+    }
+  }
 
   const doUndo = useCallback(() => {
     const label = undo();
@@ -799,6 +826,7 @@ export function ResumeEditor({
             )}
           >
             <ResumePreviewPane
+              onFind={(view === "edit" || (view === "preview" && previewOf === "edit")) && !draft && !highlightKeys ? findInForm : undefined}
               resume={showTailored ? tailorPreview.resume : previewDoc}
               zoom={zoom}
               className="mx-auto w-full max-w-[52rem]"
