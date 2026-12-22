@@ -16,6 +16,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { withSectionTitle } from "../section-title";
 import { Segmented } from "./segmented";
 
 export type LayoutField = keyof ResumeLayout;
@@ -275,12 +276,7 @@ function SectionTitles({
           section={key}
           defaultTitle={getDefaultSpec(resume).titles?.[key] ?? SECTION_TITLE[key]}
           saved={titles[key]}
-          onCommit={(value) => {
-            const next = { ...titles };
-            if (value === undefined) delete next[key];
-            else next[key] = value;
-            onChange(Object.keys(next).length > 0 ? next : undefined);
-          }}
+          onCommit={(value) => onChange(withSectionTitle(titles, key, value))}
         />
       ))}
     </fieldset>

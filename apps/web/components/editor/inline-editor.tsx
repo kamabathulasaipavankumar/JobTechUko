@@ -2,21 +2,24 @@
 
 import { A4 } from "@jobtechuko/templates";
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { inlineError, inlineFields, insertPlainText, type InlineBridge, type InlineField } from "./inline-text";
+import { inlineError, describe, insertPlainText, type InlineBridge, type InlineField } from "./inline-text";
 
 type Props = {
   pages: RefObject<HTMLDivElement | null>;
   field: InlineField;
   value: string;
   bridge: InlineBridge;
+  stale?: () => void;
   finish: (direction?: number) => void;
 };
 
 /** A single control in the preview region, independent of page and block keys.
- * Even a one-line field can wrap on paper, so all three use a textarea. */
-export function InlineEditor({ pages, field, value, bridge, finish }: Props) {
-  const { section, label } = inlineFields[field];
-  const key = section + "::" + field;
+ * Even a one-line field can wrap on paper, so each uses a textarea. */
+export function InlineEditor({ pages, field, value, bridge, finish, stale }: Props) {
+  const { section, label, key, field: name } = describe(field);
+  const entry = typeof field !== "string" && "itemId" in field;
+  const multiline = name === "summary" || name === "description";
+  const heading = typeof field !== "string" && !entry;
   const input = useRef<HTMLTextAreaElement>(null);
   const note = useRef<HTMLDivElement>(null);
   const composing = useRef(false);
@@ -33,24 +36,32 @@ export function InlineEditor({ pages, field, value, bridge, finish }: Props) {
       setPending(next);
       return;
     }
-    if (field !== "summary" && /[\r\n]/.test(next)) {
+    if (!multiline && /[\r\n]/.test(next)) {
       setRejection("Use one line for this field.");
       return;
     }
     // Invalid edits remain in RHF and are excluded from document saves
     // by the same resolver as direct form input.
     const invalid = !!inlineError(field, next);
-    setPending(invalid ? next : null);
+    if (heading) {
+      setPending(invalid || next !== next.trim() ? next : null);
+      if (!invalid) bridge.title?.(field.section, next.trim());
+      return;
+    }
+    setPending(invalid || (entry && !next.trim() && !!next) ? next : null);
     bridge.reportInvalid?.(field, invalid);
     bridge.userInput(section);
-    bridge.registry.get(section)?.writeText?.(field, next);
+    const handle = bridge.registry.get(section);
+    if (entry) {
+      if (!handle?.writeEntry?.(field, next)) stale?.();
+    } else handle?.writeText?.(field, next);
   }
 
   function insert(plain: string) {
     const el = input.current;
     if (!el || !plain || composing.current) return;
     const next = insertPlainText(text, el.selectionStart, el.selectionEnd, plain);
-    if (field === "summary" || !next.value.includes("\n")) caret.current = next.caret;
+    if (multiline || !next.value.includes("\n")) caret.current = next.caret;
     change(next.value);
   }
 
@@ -61,9 +72,13 @@ export function InlineEditor({ pages, field, value, bridge, finish }: Props) {
     const box = el?.parentElement;
     const region = box?.offsetParent;
     const anchor = root?.querySelector<HTMLElement>(`[data-find="${key}"]`);
-    const line = anchor?.parentElement;
+    const line = entry ? anchor : anchor?.parentElement;
     const page = anchor?.closest("article");
     if (!root || !el || !box || !region || !anchor || !line || !page) return;
+    // Only reserve the edited fragment. Its siblings and separators stay printed.
+    if (entry) Object.assign(anchor.style, {
+      display: "inline-block", maxWidth: "100%", minWidth: "1ch", verticalAlign: "top",
+    });
     anchor.setAttribute("aria-hidden", "true");
     anchor.style.visibility = "hidden";
     // Preserve line breaks and trailing newlines while editing multiline
@@ -84,7 +99,7 @@ export function InlineEditor({ pages, field, value, bridge, finish }: Props) {
       Object.assign(el.style, {
         fontFamily: css.fontFamily, fontSize: css.fontSize, fontWeight: css.fontWeight,
         fontStyle: css.fontStyle, letterSpacing: css.letterSpacing, lineHeight: css.lineHeight,
-        textAlign: css.textAlign, color: css.color, height: rect.height / scale + "px",
+        textTransform: css.textTransform, textAlign: css.textAlign, color: css.color, height: rect.height / scale + "px",
       });
       if (el.scrollHeight > el.clientHeight) el.style.height = el.scrollHeight + "px";
       if (note.current) Object.assign(note.current.style, {
@@ -110,6 +125,7 @@ export function InlineEditor({ pages, field, value, bridge, finish }: Props) {
     return () => {
       observer.disconnect();
       root.removeEventListener("scroll", align, true);
+      if (entry) for (const prop of ["display","max-width","min-width","vertical-align"]) anchor.style.removeProperty(prop);
       anchor.removeAttribute("aria-hidden");
       anchor.style.removeProperty("visibility");
       anchor.style.removeProperty("white-space");
@@ -128,7 +144,7 @@ export function InlineEditor({ pages, field, value, bridge, finish }: Props) {
         <textarea
           ref={input}
           id={description + "-input"}
-          data-inline-input={field}
+          data-inline-input={name}
           aria-label={"Edit " + label + " on the page"}
           aria-invalid={!!error}
           aria-describedby={description}
@@ -146,6 +162,7 @@ export function InlineEditor({ pages, field, value, bridge, finish }: Props) {
           onDragOver={e => e.preventDefault()}
           onDrop={e => { e.preventDefault(); insert(e.dataTransfer.getData("text/plain")); }}
           onBlur={e => {
+            if (note.current?.contains(e.relatedTarget)) return;
             if (composing.current) {
               composing.current = false;
               change(e.currentTarget.value);
@@ -154,27 +171,39 @@ export function InlineEditor({ pages, field, value, bridge, finish }: Props) {
           }}
           onKeyDown={e => {
             if (composing.current || e.nativeEvent.isComposing || e.keyCode === 229) return;
+            if (heading && e.altKey && e.key === "ArrowUp") {
+              e.preventDefault();
+              note.current?.querySelector("button")?.focus();
+              return;
+            }
             const modifier = e.ctrlKey || e.metaKey;
             const k = e.key.toLowerCase();
             if (modifier && (k === "z" || k === "y")) {
               e.preventDefault();
               setRejection("");
-              if (pending !== null) change(value);
+              if (pending !== null && heading) setPending(null);
+              else if (pending !== null) change(value);
               else if (k === "y" || e.shiftKey) bridge.redo();
               else bridge.undo();
             } else if (e.key === "Escape") {
               e.preventDefault();
-              if (pending !== null) change(value);
+              if (pending !== null && heading) setPending(null);
+              else if (pending !== null) change(value);
               finish(0);
-            } else if (e.key === "Tab" || (e.key === "Enter" && (field !== "summary" || modifier))) {
+            } else if (e.key === "Tab" || (e.key === "Enter" && (!multiline || modifier))) {
               e.preventDefault();
               if (!error) finish(e.key === "Tab" ? (e.shiftKey ? -1 : 1) : 0);
             }
           }}
         />
       </div>
-      <div ref={note} id={description} className={error ? "absolute z-20 -translate-y-full rounded-md border border-destructive bg-background px-2 py-1 text-sm text-destructive shadow-sm" : "sr-only"}>
-        {error ? <span role="alert">{error}</span> : "Escape returns to preview. Use Undo to revert."}
+      <div ref={note} id={description} className={heading && !error ? "absolute z-20 -translate-y-full" : error ? "absolute z-20 -translate-y-full rounded-md border border-destructive bg-background px-2 py-1 text-sm text-destructive shadow-sm" : "sr-only"}>
+        {heading && <span className="sr-only">Alt+Up for Use default</span>}
+        {heading && <button type="button" className="pointer-events-auto rounded-md border bg-background px-2 py-1 text-sm shadow-sm"
+          onMouseDown={event => event.preventDefault()}
+          onBlur={event => { if (event.relatedTarget !== input.current) finish(); }}
+          onClick={() => { bridge.title?.(field.section); finish(0); }}>Use default</button>}
+        {error ? <span role="alert">{error}</span> : heading ? null : "Escape returns to preview. Use Undo to revert."}
       </div>
     </>
   );

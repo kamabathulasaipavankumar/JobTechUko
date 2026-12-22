@@ -15,9 +15,9 @@ it("hydrates saved rows with matching panel IDs and keeps focus after moving and
   const ui = (
     <ListSection
       section="education"
-      itemSchema={z.object({ name: z.string() })}
-      defaultItems={["Alpha", "Beta", "Gamma"].map(name => ({ name }))}
-      newItem={() => ({ name: "" })}
+      itemSchema={z.object({ id: z.string(), name: z.string() })}
+      defaultItems={["Alpha", "Beta", "Gamma"].map(name => ({ id: name, name }))}
+      newItem={() => ({ id: "new", name: "" })}
       summary={item => String(item.name)}
       noun="qualification"
       icon={GraduationCapIcon}
@@ -41,5 +41,6 @@ it("hydrates saved rows with matching panel IDs and keeps focus after moving and
   const id = button("Gamma").getAttribute("aria-controls")!;
   const panel = document.getElementById(id);
   expect(panel?.hidden).toBe(false);
+  expect(document.getElementById(button("Beta").getAttribute("aria-controls")!)?.hidden).toBe(true);
   expect(panel?.closest("li")).toBe(button("Gamma").closest("li"));
 });

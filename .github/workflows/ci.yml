@@ -208,7 +208,7 @@ jobs:
       # still decides pass/fail on its own.
       - name: Review screenshots
         id: screens
-        if: always() && contains(fromJSON('["feat-edit-on-page-inline","feat-edit-on-page-find","feat-tailoring","feat-renderer-layout-options","feat-import-original-template","feat-application-email-ui"]'), github.head_ref || github.ref_name)
+        if: always() && contains(fromJSON('["feat-edit-on-page-entries","feat-edit-on-page-inline","feat-edit-on-page-find","feat-tailoring","feat-renderer-layout-options","feat-import-original-template","feat-application-email-ui"]'), github.head_ref || github.ref_name)
         continue-on-error: true
         env:
           SCREENSHOTS_DIR: test-results/screens

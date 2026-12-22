@@ -13,6 +13,7 @@ import {
   resumeCard,
   seedTailorResume,
   skipTourIfShown,
+  waitForSaved,
   test,
 } from "./fixtures";
 
@@ -198,6 +199,20 @@ test.describe("tailoring", () => {
       await expect(field(page, "Professional summary")).toHaveValue(TAILOR_RESUME.summary);
       await openSection(page, "Projects");
       await expect(field(page, "Bullet 2")).toHaveValue(TAILOR_RESUME.bullets[1]!);
+    });
+    await test.step("an inline change persists only on the saved copy", async () => {
+      await page.goto(`/resume/${copyId}?view=edit`);
+      await page.getByRole("switch", {name:"Edit on the page"}).click();
+      const project = page.locator('[data-find^="projects:"][data-find$=":name"]').first();
+      await project.click();
+      const input = page.locator("[data-inline-input]");
+      await input.fill("Copy only project");
+      await input.press("Enter");
+      await waitForSaved(page);
+      await page.reload();
+      await expect(project).toHaveText("Copy only project");
+      await page.goto(`/resume/${baseId}?view=edit`);
+      await expect(project).toHaveText(TAILOR_RESUME.project);
     });
   });
   test("I know this: a Missing skill added by the student; the base changes only when asked", async ({ page }, info) => {

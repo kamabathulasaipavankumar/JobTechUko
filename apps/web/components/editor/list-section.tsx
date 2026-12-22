@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { cleanItems } from "./clean";
 import { cleanedResolver } from "./cleaned-resolver";
 import { FieldIdPrefix } from "./fields/field-utils";
+import { entryIndex } from "./inline-text";
 import { focusWithin, useRegisterSection, useValidateOnMount } from "./section-registry";
 import type { EditorSectionKey } from "./sections";
 
@@ -92,9 +93,10 @@ export function ListSection<T extends Item>({
   const items = (useWatch({ control, name: "items" }) as Item[] | undefined) ?? [];
   const { errors } = useFormState({ control });
 
+  // Undo regenerates RHF row keys. Keep collapse state by persisted identity.
   // Track *collapsed* rows: new rows are open by default; with 3+ saved items they start collapsed.
   const [collapsed, setCollapsed] = useState<Set<string>>(
-    () => new Set(defaultItems.length > 2 ? fields.fields.map((f) => f.rowKey) : []),
+    () => new Set(defaultItems.length > 2 ? defaultItems.map((item) => String(item.id)) : []),
   );
   const [announcement, setAnnouncement] = useState("");
   const pendingFocus = useRef<{ key: string | "last"; target: "up" | "down" | "first-field" | "toggle" } | null>(null);
@@ -105,21 +107,36 @@ export function ListSection<T extends Item>({
   // Document -> form path (B1): read the latest values, reset to a new list, reveal an item.
   useRegisterSection(section as EditorSectionKey, {
     raw: () => getValues("items"),
+    writeEntry: (target, value) => {
+      const at = entryIndex(getValues("items"), target);
+      if (section !== target.section || at < 0) return false;
+      form.setValue(`items.${at}.${target.field}`, value, { shouldDirty: true, shouldValidate: true });
+      return true;
+    },
     read: () => {
       const result = z.array(itemSchema).safeParse(cleanItems(getValues("items") as Item[]));
       return result.success ? { valid: true, value: result.data } : { valid: false };
     },
     reset: (value) => form.reset({ items: (value as Item[]).map((i) => ({ ...i })) }),
     reveal: ({ itemId, field, index }) => {
+      const rows = getValues("items");
+      const parsed = z.array(itemSchema).safeParse(cleanItems(rows));
+      const path = parsed.error?.issues[0]?.path;
+      if (path && typeof path[0] === "number") {
+        itemId = String(rows[path[0]]?.id);
+        field = typeof path[1] === "string" ? path[1] : undefined;
+        index = typeof path[2] === "number" ? path[2] : undefined;
+        void form.trigger();
+      }
       const at = (getValues("items") as Item[]).findIndex((item) => item.id === itemId);
       const row = at >= 0 ? fields.fields[at] : undefined;
       if (row) {
         // Open the card synchronously so the field is focusable right away.
         flushSync(() =>
           setCollapsed((prev) => {
-            if (!prev.has(row.rowKey)) return prev;
+            if (!prev.has(String(itemId))) return prev;
             const next = new Set(prev);
-            next.delete(row.rowKey);
+            next.delete(String(itemId));
             return next;
           }),
         );
@@ -240,7 +257,8 @@ export function ListSection<T extends Item>({
               {fields.fields.map((field, index) => {
                 const hasError = Boolean(get(errors, `items.${index}`));
                 // Rows with errors are always shown, so problems never hide in a collapsed card.
-                const isOpen = hasError || !collapsed.has(field.rowKey);
+                const id = String(items[index]?.id);
+                const isOpen = hasError || !collapsed.has(id);
                 const panelId = `${headingId}-item-${index}`;
                 const title = label(index);
                 return (
@@ -257,7 +275,7 @@ export function ListSection<T extends Item>({
                         data-action="toggle"
                         aria-expanded={isOpen}
                         aria-controls={panelId}
-                        onClick={() => toggle(field.rowKey)}
+                        onClick={() => toggle(id)}
                         className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg px-2 text-left hover:bg-muted"
                       >
                         <ChevronRightIcon

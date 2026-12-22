@@ -1,4 +1,4 @@
-import { deleteAllResumes, expect, field, hasCredentials, login, openMode, seedTailorResume, skipTourIfShown, test } from "./fixtures";
+import { deleteAllResumes, expect, field, hasCredentials, login, openMode, openSection, seedTailorResume, skipTourIfShown, test } from "./fixtures";
 
 const dir = process.env.SCREENSHOTS_DIR;
 test.describe("Click to find screenshots", () => {
@@ -39,6 +39,25 @@ test.describe("Click to find screenshots", () => {
     await expect(editor).toHaveAttribute("aria-invalid","true");
     await shot("1280-inline-error");
     await editor.press("Escape");
+    await paper.locator('[data-find="projects::heading"]').click();
+    await editor.fill("Selected projects");
+    await shot("1280-heading");
+    await editor.press("Enter");
+    await paper.locator('[data-find^="projects:"][data-find$=":name"]').first().click();
+    await editor.fill("Campus portal");
+    await shot("1280-entry");
+    await editor.fill("");
+    await expect(editor).toHaveAttribute("aria-invalid","true");
+    await shot("1280-entry-validation");
+    await editor.press("Escape");
+    await openSection(page, "Education");
+    await page.getByRole("button", {name:"Add education"}).click();
+    await field(page,"College / institution").fill("Example College");
+    await field(page,"Degree").fill("B.Sc. (Computer Science)");
+    await paper.locator('[data-find$=":degree"]').click();
+    await expect(field(page,"Degree")).toBeFocused();
+    await expect(editor).toHaveCount(0);
+    await shot("1280-composite-form");
     await page.setViewportSize({width:375,height:812});
     await openMode(page,"Preview");
     await name.tap();

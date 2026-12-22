@@ -1,5 +1,5 @@
 import {
-  deleteAllResumes, downloadedPdfText, downloadPdfFromEditor, expect, field, hasCredentials,
+  chooseTemplate, deleteAllResumes, downloadedPdfText, downloadPdfFromEditor, expect, field, hasCredentials,
   login, newResume, openMode, openSection, skipTourIfShown, test, waitForSaved,
 } from "./fixtures";
 
@@ -98,6 +98,67 @@ test.describe("Click to find", () => {
     await name.tap();
     await expect(input).toHaveCount(0);
     await expect(field(page,"Full name")).toBeFocused();
+  });
+
+  test("heading overrides and reordered roles survive switching templates, reload and PDF", async ({page}) => {
+    await login(page);
+    await skipTourIfShown(page);
+    await newResume(page);
+    await field(page, "Full name").fill("Kavya Reddy");
+    await openSection(page, "Experience");
+    for (const role of ["Analyst", "Developer"]) {
+      await page.getByRole("button", {name:"Add experience"}).click();
+      await field(page, "Role").last().fill(role);
+      await field(page, "Organization").last().fill(role + " Studio");
+    }
+    await waitForSaved(page);
+    await page.getByRole("switch", {name:"Edit on the page"}).click();
+    const heading = page.locator('[data-find="experience::heading"]');
+    const input = page.locator("[data-inline-input]");
+    const original = await heading.textContent();
+    await heading.click();
+    await input.fill("[Invalid]");
+    await expect(input).toHaveAttribute("aria-invalid","true");
+    await input.fill("Work history");
+    await input.press("Enter");
+    await expect(heading).toHaveText("Work history");
+    await heading.click();
+    await expect(input).toHaveValue("Work history");
+    await page.getByRole("button",{name:"Use default",exact:true}).click();
+    await expect(heading).toHaveText(original!);
+    await page.getByRole("button",{name:/Move .*Developer.* up/}).click();
+    const roles = page.locator('[data-find^="experience:"][data-find$=":role"]');
+    await expect(roles.first()).toHaveText("Developer");
+    const sibling = page.locator('[data-action="toggle"]').filter({hasText:"Analyst Studio"});
+    await sibling.click();
+    await roles.first().click();
+    await input.fill("Platform engineer");
+    await expect(field(page,"Role").first()).toHaveValue("Platform engineer");
+    await input.press("Control+z");
+    await expect(input).toHaveValue("Developer");
+    await input.press("Control+y");
+    await expect(input).toHaveValue("Platform engineer");
+    await expect(sibling).toHaveAttribute("aria-expanded","false");
+    await chooseTemplate(page,"Modern");
+    await expect(input).toHaveCount(0);
+    await waitForSaved(page);
+    await page.reload();
+    await expect(roles).toHaveText(["Platform engineer","Analyst"]);
+    const {text} = await downloadedPdfText(await downloadPdfFromEditor(page), test.info().outputPath("role.pdf"));
+    expect(text).toContain("Platform engineer");
+    expect(text).toContain("Developer Studio");
+
+    await openSection(page, "Experience");
+    const invalid = field(page, "Organization").last();
+    await invalid.fill("");
+    await roles.first().click();
+    await expect(input).toHaveCount(0);
+    await expect(invalid).toBeFocused();
+    await expect(invalid).toHaveValue("");
+    await invalid.fill("Analyst Lab");
+    await waitForSaved(page);
+    await page.reload();
+    await expect(page.locator('[data-find^="experience:"][data-find$=":organization"]').last()).toHaveText("Analyst Lab");
   });
 
   test("jump to exact fields without changing history or PDF text", async ({page}) => {

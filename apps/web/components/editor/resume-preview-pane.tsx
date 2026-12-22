@@ -8,7 +8,7 @@ import { useResumeFont } from "@/components/resume/resume-font";
 import { ScaledPage } from "@/components/resume/scaled-page";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { InlineEditor } from "./inline-editor";
-import { inlineField, inlineFields, type InlineField, type InlineBridge } from "./inline-text";
+import { inlineField, describe, inlineValue, type InlineField, type InlineBridge } from "./inline-text";
 import { fieldLabel } from "./find-field";
 import { cn } from "@/lib/utils";
 
@@ -102,10 +102,15 @@ export function ResumePreviewPane({
   // While typing on the paper, align the control and the printed block in
   // the same commit. An empty optional value needs a temporary line until
   // blur. Never publish that measurement as an exportable page break.
-  const emptyLine = (editing === "headline" && !resume.personal.headline) || (editing === "summary" && !resume.summary);
+  const emptyEntry = editing && typeof editing !== "string" && "itemId" in editing && !inlineValue(editing, resume);
+  const emptyLine = emptyEntry || (editing === "headline" && !resume.personal.headline) || (editing === "summary" && !resume.summary);
   const deferred = useMemo(() => {
     if (!editing) return delayed;
     if (!emptyLine) return resume;
+    if (typeof editing !== "string" && "itemId" in editing) {
+      const { section, itemId, field } = editing;
+      return { ...resume, [section]: resume[section].map(row => row.id === itemId ? { ...row, [field]: "\u200b" } : row) };
+    }
     return editing === "headline"
       ? { ...resume, personal: { ...resume.personal, headline: "\u200b" } }
       : { ...resume, summary: "\u200b" };
@@ -209,7 +214,7 @@ export function ResumePreviewPane({
     field.scrollIntoView({ block: "nearest", inline: "nearest" });
     const key = field.dataset.find!;
     const editable = available && enabled && inline ? inlineField(key, deferred, inline) : undefined;
-    setAnnouncement(editable ? "Edit " + inlineFields[editable].label + " on the page" : fieldLabel(key, deferred));
+    setAnnouncement(editable ? "Edit " + describe(editable).label + " on the page" : fieldLabel(key, deferred));
   }
 
   function activate(key: string) {
@@ -222,7 +227,7 @@ export function ResumePreviewPane({
     setActive(null);
     const root = pagesRef.current;
     if (direction === undefined || !active || !root) return;
-    const key = inlineFields[active].section + "::" + active;
+    const key = describe(active).key;
     const leaves = Array.from(root.querySelectorAll<HTMLElement>("[data-find]"));
     const index = leaves.findIndex(leaf => leaf.dataset.find === key);
     const next = leaves[index + direction];
@@ -235,10 +240,18 @@ export function ResumePreviewPane({
   }
 
   useEffect(() => {
+    if (active && typeof active === "object" && "itemId" in active &&
+        JSON.stringify(resume[active.section].map(row => row.id)) !== active.order) {
+      const frame = requestAnimationFrame(() => {
+        setActive(null);
+        onFind?.(active.key, resume);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     if (active && (!available || !enabled)) {
       const frame = requestAnimationFrame(() => {
         setActive(null);
-        if (!wide && inline && onFind) onFind(inlineFields[active].section + "::" + active, resume);
+        if (!wide && inline && onFind) onFind(describe(active).key, resume);
       });
       return () => cancelAnimationFrame(frame);
     }
@@ -334,11 +347,12 @@ export function ResumePreviewPane({
       {editing && inline && (
         <div className="pointer-events-none absolute inset-0 overflow-clip">
           <InlineEditor
-            key={editing}
+            key={describe(editing).key}
             pages={pagesRef}
             bridge={inline}
             field={editing}
-            value={(editing === "summary" ? resume.summary : resume.personal[editing]) ?? ""}
+            value={inlineValue(editing, resume)}
+            stale={() => { finish(); onFind?.(describe(editing).key, resume); }}
             finish={finish}
           />
         </div>
