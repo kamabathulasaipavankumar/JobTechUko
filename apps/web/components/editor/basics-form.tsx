@@ -48,12 +48,13 @@ export function BasicsForm({
 
   // Document -> form path (B1): the editor reads, resets and reveals this form.
   useRegisterSection("personal", {
+    raw: () => form.getValues(),
     read: () => {
       const result = PersonalInfoSchema.safeParse(clean(form.getValues()));
       return result.success ? { valid: true, value: result.data } : { valid: false };
     },
     reset: (value) => form.reset(forDisplay(value as PersonalInfo)),
-    reveal: ({ field }) => focusWithin(formRef.current, field ? `basics-${field}` : "basics-"),
+    reveal: ({ field, index }) => focusWithin(formRef.current, field === "links" && index !== undefined ? `basics-links-${index}-url` : field ? `basics-${field}` : "basics-"),
   });
 
   const report = useCallback(

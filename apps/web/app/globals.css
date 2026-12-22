@@ -348,3 +348,16 @@
     overflow: clip;
   }
 }
+
+/* Inline outlines leave the measured A4 line and block boxes untouched. */
+[data-preview-page] [data-find] {
+  cursor: pointer;
+}
+[data-preview-page] [data-find]:hover {
+  outline: 1px solid currentColor;
+  outline-offset: 1px;
+}
+[data-preview-page]:focus-visible [data-find-current] {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

@@ -104,6 +104,7 @@ export function ListSection<T extends Item>({
 
   // Document -> form path (B1): read the latest values, reset to a new list, reveal an item.
   useRegisterSection(section as EditorSectionKey, {
+    raw: () => getValues("items"),
     read: () => {
       const result = z.array(itemSchema).safeParse(cleanItems(getValues("items") as Item[]));
       return result.success ? { valid: true, value: result.data } : { valid: false };
@@ -127,7 +128,8 @@ export function ListSection<T extends Item>({
         at < 0
           ? `${section}-items-`
           : `${section}-items-${at}-${field ?? ""}${field && index !== undefined ? `-${index}` : ""}`;
-      if (!focusWithin(listRef.current, prefix) && at >= 0) focusWithin(listRef.current, `${section}-items-${at}-`);
+      const control = field === "links" && index !== undefined ? prefix + "-url" : prefix;
+      if (at >= 0) focusWithin(listRef.current, control, `${section}-items-${at}-`);
       if (at < 0) addRef.current?.focus();
     },
   });

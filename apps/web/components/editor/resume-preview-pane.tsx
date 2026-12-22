@@ -6,6 +6,7 @@ import { CheckIcon, FileTextIcon, TriangleAlertIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useResumeFont } from "@/components/resume/resume-font";
 import { ScaledPage } from "@/components/resume/scaled-page";
+import { fieldLabel } from "./find-field";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,6 +33,7 @@ export function ResumePreviewPane({
   highlight,
   draftTargets,
   showDraft = true,
+  onFind,
   onDraftClick,
   onHighlightElement,
   onPagination,
@@ -54,6 +56,7 @@ export function ResumePreviewPane({
   /** false: hide the draft marks ("Hide changes"), to see the clean result. */
   showDraft?: boolean;
   /** A click on a draft change in the page (its index in `draftTargets`): the editor opens its card's editor. */
+  onFind?: (key: string, printed: Resume) => void;
   onDraftClick?: (index: number) => void;
   /** The highlighted element (or null), for the connector line. */
   onHighlightElement?: (element: HTMLElement | null) => void;
@@ -150,6 +153,18 @@ export function ResumePreviewPane({
     onPaginationRef.current?.(pagination);
   }, [pagination]);
 
+  // One keyboard stop for the entire paper. Only enumerate fields during
+  // navigation, never on typing or a background pagination pass.
+  const [announcement, setAnnouncement] = useState("");
+  function pointTo(field?: HTMLElement) {
+    const pages = pagesRef.current;
+    pages?.querySelector("[data-find-current]")?.removeAttribute("data-find-current");
+    if (!field) return;
+    field.dataset.findCurrent = "";
+    field.scrollIntoView({ block: "nearest", inline: "nearest" });
+    setAnnouncement(fieldLabel(field.dataset.find!, deferred));
+  }
+
   const pageCount = pagination.breaks.length + 1;
 
   return (
@@ -163,14 +178,40 @@ export function ResumePreviewPane({
       </div>
       {banner}
 
+      {onFind && <span className="sr-only" role="status">{announcement}</span>}
       {/* data-preview-page: the pages the highlight and draft marks apply to (thumbnails don't have it). */}
       <div
         ref={pagesRef}
         data-preview-page
+        role={onFind ? "group" : undefined}
+        tabIndex={onFind ? 0 : undefined}
+        aria-label={onFind ? "Find in form. Use arrow keys to choose a field and Enter to find it." : undefined}
+        onFocus={onFind ? e => e.currentTarget.matches(":focus-visible") && pointTo(e.currentTarget.querySelector<HTMLElement>("[data-find]") ?? undefined) : undefined}
+        onBlur={onFind ? () => pointTo() : undefined}
+        onKeyDown={onFind ? e => {
+          if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+          const fields = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-find]"));
+          const i = fields.findIndex(f => f.hasAttribute("data-find-current"));
+          if (e.key === "Enter") {
+            e.preventDefault();
+            const key = fields[i]?.dataset.find;
+            if (key) onFind(key, deferred);
+            return;
+          }
+          const step = ["ArrowRight", "ArrowDown"].includes(e.key) ? 1 : ["ArrowLeft", "ArrowUp"].includes(e.key) ? -1 : 0;
+          if (!step || !fields.length) return;
+          e.preventDefault();
+          pointTo(fields[(i + step + fields.length) % fields.length]);
+        } : undefined}
         data-show-draft={showDraft || undefined}
         data-page-count={pageCount}
         // Mouse shortcut only: each draft's card has the same "Edit" as a button.
         onClick={(e) => {
+          if (onFind) {
+            const key = (e.target as HTMLElement).closest<HTMLElement>("[data-find]")?.dataset.find;
+            if (key && !window.getSelection()?.toString()) onFind(key, deferred);
+            return;
+          }
           const mark = (e.target as HTMLElement).closest<HTMLElement>("[data-draft-index]");
           if (mark && showDraft && onDraftClick) onDraftClick(Number(mark.dataset.draftIndex));
         }}
@@ -179,6 +220,7 @@ export function ResumePreviewPane({
         <ResumeTemplate
           resume={deferred}
           embedded
+          findFields={!!onFind}
           breaks={pagination.breaks}
           frame={(node, index, count) => (
             <div className="flex flex-col gap-2">

@@ -66,6 +66,8 @@ type Unbreakable = { keepTogether?: boolean; block?: BlockMark };
  * (dom.tsx) and the PDF (pdf.tsx) render the same tree.
  */
 export type Primitives = {
+  /** Only the interactive HTML preview decorates printed field values. */
+  find?: (key: string, value: string) => ReactNode;
   /**
    * One A4 page. The PDF adds more pages when content overflows. `pageNumber`
    * is set when the document is split into pages (1-based).

@@ -117,3 +117,8 @@ function make(embedded: boolean): Primitives {
 /** HTML primitives. Frozen: passed whole AND read by property (minifier rule in CLAUDE.md). */
 export const DOM_PRIMITIVES = Object.freeze(make(false));
 export const DOM_PRIMITIVES_EMBEDDED = Object.freeze(make(true));
+
+export const DOM_PRIMITIVES_FIND: Primitives = Object.freeze({
+  ...DOM_PRIMITIVES_EMBEDDED,
+  find: (key: string, value: string) => <span data-find={key}>{value}</span>,
+});
