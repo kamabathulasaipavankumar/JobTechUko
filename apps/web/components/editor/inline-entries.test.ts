@@ -42,7 +42,12 @@ it("resolves only individual text leaves, with their schema limits", () => {
       expect(inlineError(target,"x".repeat(max))).toBe("");
       expect(inlineError(target,"x".repeat(max+1))).toBeTruthy();
     }
-    for (const name of ["dates","score","links:0","bullets:0","id"]) expect(resolve([section,row.id,name].join(":"))).toBeUndefined();
+    const list = section === "education" ? "highlights" : "bullets";
+    Object.assign(row,{[list]:["First","Second"]});
+    const line = resolve([section,row.id,list,1].join(":"))!;
+    expect(line).toMatchObject({itemId:row.id,index:1,snapshot:["First","Second"]});
+    expect(inlineValue(line,doc)).toBe("Second");
+    for (const name of ["dates","score","links:0","bullets:99","id"]) expect(resolve([section,row.id,name].join(":"))).toBeUndefined();
   }
   const row = doc.education[0]!;
   row.degree = "B.Sc. (Mathematics and Computer Science)";

@@ -41,6 +41,7 @@ function Editor({ save, field = "fullName" }: { save: (doc: Resume) => Promise<S
       <SummaryForm defaultValue="" {...handlers.summary} />
       <div ref={pages}>{value}</div>
       <InlineEditor bridge={editor} field={field} pages={pages} value={value ?? ""} finish={vi.fn()} />
+      <output>{autosave.status.kind}</output>
       <button onClick={autosave.retry} disabled={autosave.status.kind !== "error"}>Retry</button>
     </SectionRegistryProvider>
   );
@@ -119,4 +120,20 @@ it("a form keystroke after inline Undo survives the reset echo window", () => {
   expect(control().value).toBe("Form");
   fireEvent.keyDown(control(), {key:"z",ctrlKey:true});
   expect(name.value).toBe("Demo Student");
+});
+
+it("keeps Saving until the newest edit finishes, including typing during a slow save", async () => {
+  const complete: ((result: SaveResult) => void)[] = [];
+  const save = vi.fn<(doc: Resume) => Promise<SaveResult>>(() => new Promise<SaveResult>(resolve => complete.push(resolve)));
+  render(<Editor save={save} />);
+  fireEvent.change(control(), {target:{value:"First edit"}});
+  await screen.findByText("saving");
+  fireEvent.change(control(), {target:{value:"Newest edit"}});
+  expect(screen.getByText("saving")).toBeTruthy();
+  complete[0]!(await success());
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(save.mock.calls[1]![0].personal.fullName).toBe("Newest edit");
+  expect(screen.getByText("saving")).toBeTruthy();
+  complete[1]!(await success());
+  await screen.findByText("saved");
 });

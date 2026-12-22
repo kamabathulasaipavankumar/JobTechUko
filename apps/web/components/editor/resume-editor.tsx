@@ -144,7 +144,7 @@ export function ResumeEditor({
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const savedAt = autosave.status.kind === "saved" ? autosave.status.at : null;
   if (savedAt && savedAt !== lastSavedAt) setLastSavedAt(savedAt); // kept while the next save is pending
-  const { doc, docRef, invalid, registry, userInput, update, setValidity, applyEdits, undo, redo, canUndo, canRedo } = useEditorDocument({
+  const { doc, docRef, invalid, registry, userInput, bulletAction, update, setValidity, applyEdits, undo, redo, canUndo, canRedo } = useEditorDocument({
     initialData,
     schedule,
   });
@@ -843,7 +843,7 @@ export function ResumeEditor({
             )}
           >
             <ResumePreviewPane
-              inline={view === "edit" && !draft && !highlightKeys ? { registry, userInput, reportInvalid, undo: doUndo, redo: doRedo,
+              inline={view === "edit" && !draft && !highlightKeys ? { registry, userInput, bulletAction, reportInvalid, undo: doUndo, redo: doRedo,
                 title: (key, value) => {
                   const titles = withSectionTitle(docRef.current.meta.style?.layout?.sectionTitles, key, value);
                   setLayout("sectionTitles", titles,

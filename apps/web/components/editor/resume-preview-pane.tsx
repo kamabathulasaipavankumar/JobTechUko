@@ -7,6 +7,7 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import { useResumeFont } from "@/components/resume/resume-font";
 import { ScaledPage } from "@/components/resume/scaled-page";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { isBullet, printedLines } from "./inline-bullets";
 import { InlineEditor } from "./inline-editor";
 import { inlineField, describe, inlineValue, type InlineField, type InlineBridge } from "./inline-text";
 import { fieldLabel } from "./find-field";
@@ -109,6 +110,11 @@ export function ResumePreviewPane({
     if (!emptyLine) return resume;
     if (typeof editing !== "string" && "itemId" in editing) {
       const { section, itemId, field } = editing;
+      if (isBullet(editing)) {
+        const lines = printedLines(editing.snapshot);
+        lines.splice(editing.index, 0, "\u200b");
+        return { ...resume, [section]: resume[section].map(row => row.id === itemId ? { ...row, [field]: lines } : row) };
+      }
       return { ...resume, [section]: resume[section].map(row => row.id === itemId ? { ...row, [field]: "\u200b" } : row) };
     }
     return editing === "headline"
@@ -218,6 +224,11 @@ export function ResumePreviewPane({
   }
 
   function activate(key: string) {
+    const cleared = regionRef.current?.querySelector<HTMLTextAreaElement>("[data-empty-bullet]");
+    if (cleared) {
+      cleared.focus();
+      return;
+    }
     const field = available && enabled && inline ? inlineField(key, deferred, inline) : undefined;
     if (field) setActive(field);
     else onFind?.(key, deferred);
@@ -240,6 +251,17 @@ export function ResumePreviewPane({
   }
 
   useEffect(() => {
+    if (isBullet(active) && inline) {
+      const rows = inline.registry.get(active.section)?.raw?.();
+      const row = Array.isArray(rows) && rows.find(r => r.id === active.itemId);
+      if (!row || JSON.stringify(row[active.field]) !== JSON.stringify(active.snapshot)) {
+        const frame = requestAnimationFrame(() => {
+          setActive(null);
+          onFind?.(active.key, resume);
+        });
+        return () => cancelAnimationFrame(frame);
+      }
+    }
     if (active && typeof active === "object" && "itemId" in active &&
         JSON.stringify(resume[active.section].map(row => row.id)) !== active.order) {
       const frame = requestAnimationFrame(() => {
@@ -348,6 +370,14 @@ export function ResumePreviewPane({
         <div className="pointer-events-none absolute inset-0 overflow-clip">
           <InlineEditor
             key={describe(editing).key}
+            selectField={setActive}
+            announce={setAnnouncement}
+            focusAdd={key => {
+              const parent = inlineField(key,resume,inline);
+              if (!parent) { finish(); onFind?.(key,resume); return; }
+              setActive(parent);
+              requestAnimationFrame(() => regionRef.current?.querySelector<HTMLButtonElement>("[data-add-line]")?.focus());
+            }}
             pages={pagesRef}
             bridge={inline}
             field={editing}

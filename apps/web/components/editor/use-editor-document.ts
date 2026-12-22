@@ -88,6 +88,13 @@ export function useEditorDocument({
     echo.current = { ...echo.current, keys };
   }, []);
 
+  // Scope the synchronous form subscription to one inline bullet session.
+  const bulletGroup = useRef<string | null>(null);
+  const bulletAction = useCallback((group: string, write: () => boolean) => {
+    bulletGroup.current = group;
+    try { return write(); } finally { bulletGroup.current = null; }
+  }, []);
+
   const update = useCallback(
     (patch: Partial<Resume>, options: UpdateOptions = {}) => {
       const current = docRef.current;
@@ -109,8 +116,9 @@ export function useEditorDocument({
         setHistory(
           recordChange(historyRef.current, current, {
             label: options.label ?? (typingIn ? `editing ${getEditorSection(typingIn).label}` : "change"),
-            group: options.group ?? (options.label || reordered ? undefined : (typingIn ?? undefined)),
-            at: Date.now(),
+            group: bulletGroup.current === "remove" ? undefined : bulletGroup.current ?? options.group ?? (options.label || reordered ? undefined : (typingIn ?? undefined)),
+            at: bulletGroup.current && historyRef.current.last?.group === bulletGroup.current
+              ? historyRef.current.last.at : Date.now(),
           }),
         );
       }
@@ -228,6 +236,7 @@ export function useEditorDocument({
     invalid,
     registry,
     userInput,
+    bulletAction,
     update,
     setValidity,
     applyEdits,

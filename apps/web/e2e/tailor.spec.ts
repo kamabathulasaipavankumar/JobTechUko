@@ -208,11 +208,17 @@ test.describe("tailoring", () => {
       const input = page.locator("[data-inline-input]");
       await input.fill("Copy only project");
       await input.press("Enter");
+      const bullet = page.locator('[data-find^="projects:"][data-find$=":bullets:1"]').first();
+      await bullet.click();
+      await input.fill("Edited on the tailored copy");
+      await input.press("Escape");
       await waitForSaved(page);
       await page.reload();
       await expect(project).toHaveText("Copy only project");
+      await expect(bullet).toHaveText("Edited on the tailored copy");
       await page.goto(`/resume/${baseId}?view=edit`);
       await expect(project).toHaveText(TAILOR_RESUME.project);
+      await expect(bullet).toHaveText(TAILOR_RESUME.bullets[1]!);
     });
   });
   test("I know this: a Missing skill added by the student; the base changes only when asked", async ({ page }, info) => {

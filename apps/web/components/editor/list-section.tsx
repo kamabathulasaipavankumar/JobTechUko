@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { cleanItems } from "./clean";
 import { cleanedResolver } from "./cleaned-resolver";
 import { FieldIdPrefix } from "./fields/field-utils";
+import { editLines, isBullet } from "./inline-bullets";
 import { entryIndex } from "./inline-text";
 import { focusWithin, useRegisterSection, useValidateOnMount } from "./section-registry";
 import type { EditorSectionKey } from "./sections";
@@ -110,7 +111,17 @@ export function ListSection<T extends Item>({
     writeEntry: (target, value) => {
       const at = entryIndex(getValues("items"), target);
       if (section !== target.section || at < 0) return false;
-      form.setValue(`items.${at}.${target.field}`, value, { shouldDirty: true, shouldValidate: true });
+      const path = `items.${at}.${target.field}` as const;
+      if (isBullet(target)) {
+        const current = getValues(path);
+        if (!Array.isArray(current)) return false;
+        const next = editLines(target, current, value);
+        if (!next) return false;
+        form.setValue(path, next, { shouldDirty: true });
+        return true;
+      }
+      if (value === null) return false;
+      form.setValue(path, value, { shouldDirty: true, shouldValidate: true });
       return true;
     },
     read: () => {

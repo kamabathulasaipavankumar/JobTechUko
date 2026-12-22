@@ -1,6 +1,6 @@
 import { CURRENT_CONSENT_VERSION, ResumeSchema, sampleResume } from "@jobtechuko/shared";
 import { createClient } from "@supabase/supabase-js";
-import { expect, login, skipTourIfShown, test } from "./fixtures";
+import { expect, login, skipTourIfShown, test, waitForSaved } from "./fixtures";
 
 test.describe("server consent gate", () => {
   test.skip(!process.env.CI, "Disposable accounts on the local CI stack only.");
@@ -86,6 +86,22 @@ test.describe("server consent gate", () => {
       await expect(dialog).toHaveCount(0);
       await skipTourIfShown(page);
       await expect(page.getByRole("main")).toContainText(title);
+      if (kind === "OLD") {
+        await page.goto(editor);
+        await page.getByRole("switch", {name:"Edit on the page"}).click();
+        const bullet = page.locator('[data-find*=":bullets:"]').first();
+        await bullet.click();
+        const input = page.locator("[data-inline-input]");
+        await input.fill("Already saved evidence");
+        await waitForSaved(page);
+        await db.rpc("record_consent", {p_version:"2026-12-03"}).throwOnError();
+        await input.fill("Blocked change");
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole("button", {name:"I agree"}).click();
+        await expect(bullet).toHaveText("Already saved evidence");
+        await page.reload();
+        await expect(bullet).toHaveText("Already saved evidence");
+      }
     });
   }
 
