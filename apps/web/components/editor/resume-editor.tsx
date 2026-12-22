@@ -21,7 +21,8 @@ import {
 } from "@jobtechuko/shared";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { inlineFields, type InlineField } from "./inline-text";
+import { withSectionTitle } from "./section-title";
+import { describe, type InlineField } from "./inline-text";
 import { parseField, resolveField } from "./find-field";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -522,13 +523,13 @@ export function ResumeEditor({
   );
   // "Advanced layout" (meta.style.layout): the same, one undo step per option per burst.
   const setLayout = useCallback(
-    <K extends LayoutField>(key: K, value: ResumeLayout[K]) => {
+    <K extends LayoutField>(key: K, value: ResumeLayout[K], title?: string) => {
       const meta = docRef.current.meta;
       const layout: ResumeLayout = { ...meta.style?.layout, [key]: value };
       if (value === undefined) delete layout[key];
       const style: ResumeStyle = { ...meta.style, layout };
       if (Object.keys(layout).length === 0) delete style.layout;
-      update({ meta: { ...meta, style } }, { label: "layout change", group: `style:layout:${key}` });
+      update({ meta: { ...meta, style } }, { label: title ?? "layout change", group: `style:layout:${title ?? key}` });
     },
     [docRef, update],
   );
@@ -639,10 +640,10 @@ export function ResumeEditor({
   }, []);
   const requestDownload = useCallback(() => {
     for (const field of invalidInline.current) {
-      const { section, label } = inlineFields[field];
+      const { section, label } = describe(field);
       if (!registry.get(section)?.read().valid) {
         toast.error("Fix your " + label + " before downloading.");
-        goTo({ section, field });
+        goTo(typeof field === "string" ? { section, field } : field);
         return;
       }
       invalidInline.current.delete(field);
@@ -842,7 +843,13 @@ export function ResumeEditor({
             )}
           >
             <ResumePreviewPane
-              inline={view === "edit" && !draft && !highlightKeys ? { registry, userInput, reportInvalid, undo: doUndo, redo: doRedo } : undefined}
+              inline={view === "edit" && !draft && !highlightKeys ? { registry, userInput, reportInvalid, undo: doUndo, redo: doRedo,
+                title: (key, value) => {
+                  const titles = withSectionTitle(docRef.current.meta.style?.layout?.sectionTitles, key, value);
+                  setLayout("sectionTitles", titles,
+                    (value === undefined ? "Reset " : "Edit ") + getEditorSection(key).label + " heading");
+                },
+              } : undefined}
               onFind={(view === "edit" || (view === "preview" && previewOf === "edit")) && !draft && !highlightKeys ? findInForm : undefined}
               resume={showTailored ? tailorPreview.resume : previewDoc}
               zoom={zoom}

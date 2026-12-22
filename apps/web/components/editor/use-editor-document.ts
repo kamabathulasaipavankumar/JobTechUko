@@ -100,10 +100,16 @@ export function useEditorDocument({
         !options.label && typingIn !== null && echo.current.keys.has(typingIn) && Date.now() < echo.current.until;
       const record = options.record ?? !isEcho;
       if (record) {
+        // A move and the first keystroke after it must undo independently,
+        // even when both arrive in the same section's typing burst.
+        const before = typingIn && current[typingIn];
+        const after = typingIn && next[typingIn];
+        const reordered = Array.isArray(before) && Array.isArray(after) &&
+          before.length === after.length && before.some((row, i) => row.id !== after[i]?.id);
         setHistory(
           recordChange(historyRef.current, current, {
             label: options.label ?? (typingIn ? `editing ${getEditorSection(typingIn).label}` : "change"),
-            group: options.group ?? (options.label ? undefined : (typingIn ?? undefined)),
+            group: options.group ?? (options.label || reordered ? undefined : (typingIn ?? undefined)),
             at: Date.now(),
           }),
         );

@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { BasicsForm } from "./basics-form";
 import { InlineEditor } from "./inline-editor";
-import { inlineError, insertPlainText, type InlineField } from "./inline-text";
+import { inlineError, insertPlainText, type BasicField } from "./inline-text";
 import { SectionRegistryProvider } from "./section-registry";
 import { SummaryForm } from "./section-forms/simple-forms";
 import { useSectionHandlers } from "./section-forms/section-forms";
@@ -27,7 +27,7 @@ it("rejects a blank name and line breaks outside summary, preserves plain pasted
 });
 
 const initial = createEmptyResume({ fullName: "Demo Student", email: "student@example.test" });
-function Editor({ save, field = "fullName" }: { save: (doc: Resume) => Promise<SaveResult>; field?: InlineField }) {
+function Editor({ save, field = "fullName" }: { save: (doc: Resume) => Promise<SaveResult>; field?: BasicField }) {
   const autosave = useAutosave(save, 5);
   const editor = useEditorDocument({initialData: initial, schedule: autosave.schedule});
   const handlers = useSectionHandlers(editor.update, editor.setValidity);

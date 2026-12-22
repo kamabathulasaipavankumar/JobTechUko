@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef } from "react";
+import type { EntryField } from "./inline-text";
 import type { EditorSectionKey } from "./sections";
 
 /**
@@ -17,6 +18,7 @@ export type SectionFormHandle = {
   /** Current form values, cleaned and validated like autosave does. */
   raw?: () => unknown;
   /** Direct user input, routed through the mounted form's normal subscription. */
+  writeEntry?: (target: EntryField, value: string) => boolean;
   writeText?: (field: "fullName" | "headline" | "summary", value: string) => void;
   read: () => { valid: true; value: unknown } | { valid: false };
   /** Replace the form's values (and clear its errors) with this section value. */
@@ -60,6 +62,7 @@ export function useRegisterSection(key: EditorSectionKey | null, handle: Section
     if (!registry || !key) return;
     return registry.register(key, {
       raw: () => latest.current.raw?.(),
+      writeEntry: (target, value) => latest.current.writeEntry?.(target, value) ?? false,
       writeText: (field, value) => latest.current.writeText?.(field, value),
       read: () => latest.current.read(),
       reset: (value) => latest.current.reset(value),
