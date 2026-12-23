@@ -1,3 +1,4 @@
+import { crossPage, seedLongResume } from "./bullet-pages";
 import { deleteAllResumes, expect, field, hasCredentials, login, openMode, openSection, seedTailorResume, skipTourIfShown, test } from "./fixtures";
 
 const dir = process.env.SCREENSHOTS_DIR;
@@ -50,6 +51,16 @@ test.describe("Click to find screenshots", () => {
     await expect(editor).toHaveAttribute("aria-invalid","true");
     await shot("1280-entry-validation");
     await editor.press("Escape");
+    await paper.locator('[data-find*=":bullets:"]').first().click();
+    await shot("1280-bullet");
+    await editor.press("End");
+    await editor.press("Enter");
+    await expect(editor).toHaveValue("");
+    await shot("1280-new-bullet");
+    await editor.fill("Tested the placement workflow");
+    await page.getByRole("button",{name:"Remove bullet", exact:true}).click();
+    await shot("1280-removed");
+    await editor.press("Escape");
     await openSection(page, "Education");
     await page.getByRole("button", {name:"Add education"}).click();
     await field(page,"College / institution").fill("Example College");
@@ -63,5 +74,11 @@ test.describe("Click to find screenshots", () => {
     await name.tap();
     await expect(field(page,"Full name")).toBeFocused();
     await shot("375-edit");
+  });
+
+  test("bullet crossing the page boundary", async ({page}) => {
+    await page.setViewportSize({width:1280,height:900});
+    await seedLongResume(page);
+    await crossPage(page, () => page.screenshot({path:dir+"/find-1280-bullet-break.png"}));
   });
 });

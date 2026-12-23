@@ -18,7 +18,7 @@ export type SectionFormHandle = {
   /** Current form values, cleaned and validated like autosave does. */
   raw?: () => unknown;
   /** Direct user input, routed through the mounted form's normal subscription. */
-  writeEntry?: (target: EntryField, value: string) => boolean;
+  writeEntry?: (target: EntryField, value: string | null) => boolean;
   writeText?: (field: "fullName" | "headline" | "summary", value: string) => void;
   read: () => { valid: true; value: unknown } | { valid: false };
   /** Replace the form's values (and clear its errors) with this section value. */

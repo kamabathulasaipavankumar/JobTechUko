@@ -364,7 +364,7 @@
 
 [data-inline-enabled] :is(
   [data-find="personal::fullName"], [data-find="personal::headline"], [data-find="summary::summary"],
-  [data-find$="::heading"],
+  [data-find$="::heading"], [data-find*=":bullets:"], [data-find*=":highlights:"],
   [data-find^="experience:"]:is([data-find$=":role"], [data-find$=":organization"], [data-find$=":location"]),
   [data-find^="projects:"]:is([data-find$=":name"], [data-find$=":organization"], [data-find$=":role"], [data-find$=":description"]),
   [data-find^="education:"]:is([data-find$=":institution"], [data-find$=":fieldOfStudy"])
