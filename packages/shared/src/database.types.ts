@@ -325,6 +325,105 @@ export type Database = {
           },
         ]
       }
+      tracked_job_events: {
+        Row: {
+          changed_at: string
+          revision: number
+          status: string
+          tracked_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          revision: number
+          status: string
+          tracked_id: string
+        }
+        Update: {
+          changed_at?: string
+          revision?: number
+          status?: string
+          tracked_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracked_job_events_tracked_id_fkey"
+            columns: ["tracked_id"]
+            isOneToOne: false
+            referencedRelation: "tracked_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tracked_jobs: {
+        Row: {
+          applied_on: string | null
+          company: string
+          copy_id: string | null
+          created_at: string
+          description: string | null
+          follow_up_on: string | null
+          id: string
+          location: string | null
+          notes: string | null
+          revision: number
+          role: string
+          source: string
+          status: string
+          updated_at: string
+          url: string | null
+          user_id: string
+          work_mode: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          applied_on?: string | null
+          company: string
+          copy_id?: string | null
+          created_at?: string
+          description?: string | null
+          follow_up_on?: string | null
+          id?: string
+          location?: string | null
+          notes?: string | null
+          revision?: number
+          role: string
+          source?: string
+          status?: string
+          updated_at?: string
+          url?: string | null
+          user_id?: string
+          work_mode?: string | null
+        }
+        Update: {
+          applied_on?: string | null
+          company?: string
+          copy_id?: string | null
+          created_at?: string
+          description?: string | null
+          follow_up_on?: string | null
+          id?: string
+          location?: string | null
+          notes?: string | null
+          revision?: number
+          role?: string
+          source?: string
+          status?: string
+          updated_at?: string
+          url?: string | null
+          user_id?: string
+          work_mode?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracked_jobs_copy_id_fkey"
+            columns: ["copy_id"]
+            isOneToOne: true
+            referencedRelation: "resumes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
