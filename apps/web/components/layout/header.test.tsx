@@ -15,24 +15,24 @@ const usage: UsageSummary = {
   periodMonth: "2026-12-01",
   nextMonthlyReset: "2027-01-01",
   monthly: {
-    tailoring: { used: 0, limit: 5 },
+    tailoring: { used: 1, limit: 5 },
     analysis: { used: 3, limit: 5 },
-    cover_letter: { used: 0, limit: 3 },
+    cover_letter: { used: 2, limit: 3 },
     import: { used: 0, limit: 3 },
   },
   chat: { used: 0, limit: 20 },
 };
 
 describe("AI usage pill", () => {
-  it("counts what's left of analyses + imports (the features that work today)", () => {
-    expect(aiUsesLeft(usage)).toEqual({ left: 5, total: 8, percent: 63 });
+  it("sums all four monthly rows, clamping each separately and excluding daily chat", () => {
+    expect(aiUsesLeft(usage)).toEqual({ left: 10, total: 16, percent: 63 });
     const overUsed = { ...usage, monthly: { ...usage.monthly, analysis: { used: 9, limit: 5 } } };
-    expect(aiUsesLeft(overUsed)).toEqual({ left: 3, total: 8, percent: 38 });
+    expect(aiUsesLeft(overUsed)).toEqual({ left: 8, total: 16, percent: 50 });
   });
 
   it("names the pill with the numbers, and keeps the tour target", () => {
     const html = renderToStaticMarkup(<UsageMenu usage={usage} />);
-    expect(html).toContain('aria-label="AI uses: 5 of 8 left this month"');
+    expect(html).toContain('aria-label="AI uses: 10 of 16 left this month"');
     expect(html).toContain('data-tour="usage"');
     expect(html).toContain("63% left");
   });

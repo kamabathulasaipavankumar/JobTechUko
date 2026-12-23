@@ -6,9 +6,10 @@ import { useEditorDocument } from "./use-editor-document";
 
 const SUMMARY = "Final-year IT student who builds web apps for campus groups.";
 
-function setup() {
+function setup(experience: Resume["experience"] = []) {
   const schedule = vi.fn<(doc: Resume) => void>();
   const initialData = createEmptyResume({ fullName: "Test Student", email: "student@example.com" });
+  initialData.experience = experience;
   const hook = renderHook(() => useEditorDocument({ initialData, schedule }));
   // The Summary form, as registered by SummaryForm: a reset echoes the value back (the "echo").
   hook.result.current.registry.register("summary", {
@@ -23,6 +24,30 @@ function setup() {
 afterEach(() => vi.useRealTimers());
 
 describe("useEditorDocument history", () => {
+  it("undo and redo separate a reorder from an immediate edit of the moved entry", () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    const first: Resume["experience"][number] = {
+      id: "job-a", type: "full_time", role: "Developer", organization: "Example", remote: false, bullets: [],
+    };
+    const moved = { ...first, id: "job-b", role: "Tester" };
+    const edited = { ...moved, role: "Test engineer" };
+    const { hook } = setup([first, moved]);
+    const entries = () => hook.result.current.docRef.current.experience;
+
+    act(() => hook.result.current.update({ experience: [moved, first] }));
+    act(() => hook.result.current.update({ experience: [edited, first] }));
+    expect(entries()).toEqual([edited, first]);
+
+    act(() => void hook.result.current.undo());
+    expect(entries()).toEqual([moved, first]);
+    act(() => void hook.result.current.undo());
+    expect(entries()).toEqual([first, moved]);
+    act(() => void hook.result.current.redo());
+    expect(entries()).toEqual([moved, first]);
+    act(() => void hook.result.current.redo());
+    expect(entries()).toEqual([edited, first]);
+  });
+
   it("a template change right after a redo is its own undo step: undo keeps the summary (CI flake, workspace.spec)", () => {
     vi.useFakeTimers({ now: 1_000_000 });
     const { hook, savedLast } = setup();

@@ -88,8 +88,8 @@ test.describe("signed-in main flow", () => {
       for (const label of ["Tailorings", "AI analyses", "AI drafts", "Imports"]) {
         await expect(popover.getByText(label, { exact: true })).toBeVisible();
       }
-      await expect(popover.getByText(/^\d+\/\d+ this month/).first()).toBeVisible();
-      await expect(popover.getByText(/^\d+\/\d+ today/)).toBeVisible();
+      await expect(popover.getByText(/^\d+\/\d+ this month/)).toHaveCount(4);
+      await expect(popover).not.toContainText(/chat|today/i);
       await expect(popover.getByText(/Monthly limits reset on 1 /)).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(popover).toBeHidden();
