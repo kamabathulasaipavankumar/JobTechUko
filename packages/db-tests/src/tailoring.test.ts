@@ -1,5 +1,4 @@
-import { spawn } from "node:child_process";
-import { createInterface } from "node:readline";
+import { raceLastSlot } from "./last-slot";
 import { createClient } from "@supabase/supabase-js";
 import { BASE_RESUME_REF_SELECT, RESUME_LIST_SELECT, TAILORED_COPIES_SELECT } from "@jobtechuko/shared";
 import { afterAll, describe, expect, it } from "vitest";
@@ -151,32 +150,9 @@ describe("resume caps: 50 base resumes and 200 tailored copies", () => {
     const create = () => insertResume(owner, { job_id: jobId });
     expect((await create()).error).toBeNull();
 
-    // Hold the same key in a third session so both HTTP transactions are
-    // demonstrably in flight before either can count. CI's local stack only.
-    const holder = spawn("docker", [
-      "exec", "-i", "supabase_db_Resumora", "psql", "-XqAt", "-U", "postgres", "-d", "postgres",
-      "-v", "ON_ERROR_STOP=1", "-v", `owner=${owner.id}`,
-    ]);
-    const lines = createInterface({ input: holder.stdout })[Symbol.asyncIterator]();
-    const query = async (sql: string) => {
-      holder.stdin.write(sql + ";\n");
-      const line = await lines.next();
-      if (line.done) throw new Error("Local lock session closed unexpectedly");
-      return line.value;
-    };
-    let pending;
-    try {
-      await query("begin; select 1 from pg_advisory_xact_lock(hashtextextended('resumes:' || :'owner', 0))");
-      pending = Promise.all([create(), create()]);
-      await expect.poll(
-        () => query("select count(*) from pg_locks where locktype = 'advisory' and not granted and pg_backend_pid() = any(pg_blocking_pids(pid))"),
-        { timeout: 10_000 },
-      ).toBe("2");
+    const outcomes = await raceLastSlot("resumes", owner.id, create, async () => {
       expect((await insertResume(other)).error).toBeNull();
-    } finally {
-      holder.stdin.end("rollback;\n");
-    }
-    const outcomes = await pending;
+    });
     expect(outcomes.filter((r) => !r.error)).toHaveLength(1);
     expect(outcomes.find((r) => r.error)?.error).toMatchObject({ code: "23514", message });
     const rows = client(owner).from("resumes").select("id", { count: "exact", head: true }).eq("user_id", owner.id);
