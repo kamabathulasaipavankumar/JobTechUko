@@ -3,6 +3,8 @@ import type { NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
+  // The share receiver must capture the POST before the normal login redirect.
+  if (request.nextUrl.pathname === "/jobs/share" || request.nextUrl.pathname === "/manifest.webmanifest") return;
   if (request.nextUrl.pathname === "/jobs" && request.method !== "POST" && !jobsEnabled()) {
     return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
   }

@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { readShare, SHARE_COOKIE } from "@/lib/job-share";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -27,5 +29,8 @@ async function List() {
     db.from("resumes").select("id,title").eq("user_id", gate.user.id).is("job_id", null).order("updated_at", { ascending: false }),
   ]);
   if (error || bases.error) return <p role="alert">We couldn’t load your jobs. <a className="underline" href="/jobs">Retry</a></p>;
-  return <Tracker bases={bases.data} initial={data} today={trackerToday()} />;
+  const draft = readShare((await cookies()).get(SHARE_COOKIE)?.value);
+  const shared = draft && (!draft.owner || draft.owner === gate.user.id)
+    ? { id: draft.id, url: draft.url, role: draft.role } : undefined;
+  return <Tracker shared={shared} bases={bases.data} initial={data} today={trackerToday()} />;
 }

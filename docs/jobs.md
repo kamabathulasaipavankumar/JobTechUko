@@ -264,3 +264,13 @@ All seven defaults are accepted. The owner approved the privacy wording for J1c.
 | Which resume drives Matches? | Ask once for a base resume, show its name and allow switching. Browsing without one remains possible. |
 | Which feed and budget? | Owner approves a provider, data rights, sample quality and spend cap before any live integration. Keep Matches hidden until then. |
 | Can Jobs ship independently? | Yes. Review migration SQL and dry run in J1a. Publish the approved wording in J1c. Defer J4 until J1–J3 usage and site permissions justify it. |
+
+### J3 Android verification checklist
+
+Use an Android phone with Chrome and an HTTPS deployment with `JOBS_ENABLED=true`. The manifest registers a POST target. There is no service worker or offline cache. The receiver accepts up to 16 KiB, keeps only the validated link and optional role suggestion in a ten-minute HttpOnly cookie, and never fetches the posting. Only **Save job** writes to the tracker.
+
+1. Open JobTechUko in Chrome, install the app from the browser menu and launch it. Check the icon, standalone window and dashboard after login.
+2. Share a posting separately from the Naukri app, LinkedIn app and Chrome. Choose JobTechUko in the Android share sheet. Check the host, editable link and suggested role if supplied. Company must start empty. Confirm no job appears before saving.
+3. Enter a company and save. Confirm exactly one job appears and reloading does not reopen the dialog.
+4. Log out and share again. Log in within ten minutes, accept consent if prompted and verify the Add job dialog opens. Cancel and reload. Check that no job was added and the draft is gone.
+5. Repeat after waiting ten minutes or switching accounts. The old draft must not appear. If an app shares no usable link, or on iPhone, paste the link into Add job instead.

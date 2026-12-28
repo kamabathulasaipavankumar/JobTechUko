@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { expect, test, login, skipTourIfShown, seedTailorResume, field, TAILOR_JD, TAILOR_RESUME } from "./fixtures";
+import { expect, test, credentials, login, skipTourIfShown, seedTailorResume, field, TAILOR_JD, TAILOR_RESUME } from "./fixtures";
 import { addJob, openJobs } from "./jobs-flow";
 
 test.describe("Jobs tracker", () => {
@@ -96,6 +96,62 @@ test.describe("Jobs tracker", () => {
     await expect(status).toHaveValue("applied");
   });
 
+  test("share while signed out, review before save, cancel and ignore an expired share", async ({ page }) => {
+    const db = await openJobs(page);
+    const manifest = await (await page.request.get("/manifest.webmanifest")).json();
+    expect(manifest.share_target).toEqual({
+      action: "/jobs/share", method: "POST", enctype: "application/x-www-form-urlencoded",
+      params: { url: "url", text: "text", title: "title" },
+    });
+    for (const icon of manifest.icons) expect((await page.request.get(icon.src)).ok()).toBe(true);
+    await page.context().clearCookies();
+    const link = "https://www.naukri.com/job-listings-example";
+    const share = () => page.request.post("/jobs/share", {
+      form: { text: "Apply here: " + link, title: "Graduate Engineer" }, maxRedirects: 0,
+    });
+    const cookie = async () => (await page.context().cookies()).find(c => c.name === "job-share");
+    const response = await share();
+    expect(response.status()).toBe(303);
+    const loginUrl = new URL(response.headers().location!, response.url());
+    expect(loginUrl.pathname).toBe("/login");
+    expect(loginUrl.searchParams.get("next")).toBe("/jobs");
+    await page.goto(loginUrl.href);
+    await expect(page.locator('form[data-hydrated="true"]')).toBeAttached();
+    await page.getByLabel("Email").fill(credentials.email);
+    await page.getByLabel("Password", { exact: true }).fill(credentials.password);
+    await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page).toHaveURL(/\/jobs$/);
+    const dialog = page.getByRole("dialog", { name: "Add job" });
+    await expect(dialog.getByText("Shared from www.naukri.com")).toBeVisible();
+    await expect(dialog.getByLabel("Posting link")).toHaveValue(link);
+    await expect(dialog.getByLabel("Role", { exact: true })).toHaveValue("Graduate Engineer");
+    await expect(dialog.getByLabel("Company", { exact: true })).toHaveValue("");
+    expect((await db.from("tracked_jobs").select("id").throwOnError()).data).toEqual([]);
+    await dialog.getByLabel("Company", { exact: true }).fill("Example Systems");
+    await dialog.getByRole("button", { name: "Save job" }).click();
+    await expect(page.getByRole("heading", { name: "Graduate Engineer" })).toBeVisible();
+    expect(await cookie()).toBeUndefined();
+
+    expect((await share()).status()).toBe(303);
+    await page.reload();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await cookie()).toBeUndefined();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Add job" })).toBeEnabled();
+    await expect(dialog).toBeHidden();
+
+    await share();
+    const active = (await cookie())!;
+    const draft = JSON.parse(Buffer.from(active.value, "base64url").toString());
+    const value = Buffer.from(JSON.stringify({ ...draft, expires: Date.now() - 60_000 })).toString("base64url");
+    await page.context().addCookies([{ ...active, value }]);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Add job" })).toBeEnabled();
+    await expect(dialog).toBeHidden();
+    expect(await cookie()).toBeUndefined();
+  });
+
   test("disabled tracker returns HTTP 404 and hides navigation and counts", async ({ request, page }) => {
     const server = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "3102"], {
       env: { ...process.env, JOBS_ENABLED: "false", AI_PROVIDER: "fake", GROQ_API_KEY: "", GEMINI_API_KEY: "" },
@@ -106,6 +162,9 @@ test.describe("Jobs tracker", () => {
         if (server.exitCode !== null) throw new Error("Disabled server exited");
         return request.get("http://127.0.0.1:3102/jobs", { maxRedirects: 0 }).then(r => r.status(), () => 0);
       }).toBe(404);
+      const origin = "http://127.0.0.1:3102";
+      expect((await request.post(origin + "/jobs/share", { form: { url: "https://example.org" } })).status()).toBe(404);
+      expect(await (await request.get(origin + "/manifest.webmanifest")).json()).not.toHaveProperty("share_target");
       await login(page);
       await page.goto("http://localhost:3102/dashboard");
       await expect(page).toHaveURL("http://localhost:3102/dashboard");

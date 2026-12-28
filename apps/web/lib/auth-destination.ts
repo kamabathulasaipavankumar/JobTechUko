@@ -16,6 +16,7 @@ export function authDestination(params: Params): string {
   if (!path) return dashboard(params);
   const { pathname, searchParams } = new URL(path, "https://app.invalid");
   if (pathname === "/dashboard") return dashboard(searchParams);
+  if (pathname === "/jobs") return pathname;
   if (pathname === "/account/ai-health") return pathname;
   if (pathname === "/resume/import") {
     const source = searchParams.get("source");

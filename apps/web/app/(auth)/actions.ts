@@ -7,6 +7,8 @@ import {
   landingChoiceQuery,
   parseLandingChoice,
 } from "@jobtechuko/shared";
+import { cookies } from "next/headers";
+import { SHARE_COOKIE } from "@/lib/job-share";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { env } from "@/lib/env";
@@ -93,6 +95,7 @@ export async function login(_prev: AuthFormState, formData: FormData): Promise<A
 
 export async function logout() {
   const supabase = await createClient();
+  (await cookies()).delete(SHARE_COOKIE);
   await supabase.auth.signOut();
   redirect("/login");
 }
