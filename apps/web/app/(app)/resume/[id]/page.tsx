@@ -35,6 +35,7 @@ async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">)
   // Upgrades older stored versions (e.g. v1) before validating.
   const parsed = parseStoredResume(row.data);
   const tailoring = await loadTailoringContext(user.id, row, {
+    tracked: query.tracked,
     jobId: query.job,
     usage: usage ? { ...usage.monthly.tailoring, credits: usage.credits, nextReset: usage.nextMonthlyReset } : null,
     emailUsage: usage ? { ...usage.monthly.cover_letter, credits: usage.credits, nextReset: usage.nextMonthlyReset } : null,
@@ -62,6 +63,7 @@ async function EditorLoader({ params, searchParams }: PageProps<"/resume/[id]">)
 
   return (
     <ResumeEditor
+      key={tailoring.kind === "base" ? tailoring.tracked?.id ?? row.id : row.id}
       id={row.id}
       userId={user.id}
       title={row.title}

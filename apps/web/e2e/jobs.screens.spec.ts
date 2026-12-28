@@ -22,4 +22,15 @@ test("tracker empty state, list and form on desktop and phone", async ({ page })
   await page.getByRole("button", { name: "Add job" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await shoot("dialog");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByRole("button", { name: "Tailor to this job" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Tailor to this job" })).toBeVisible();
+  await shoot("tailor");
+  await page.goto("/dashboard");
+  await expect(page.getByRole("link", { name: /Job tracker/ })).toBeVisible();
+  await shoot("tracker-counts");
+  await page.getByRole("button", { name: /Account menu for/ }).click();
+  await expect(page.getByRole("menuitem", { name: "Jobs" })).toBeVisible();
+  await page.screenshot({ path: `${dir}/jobs-menu-375.png` });
 });

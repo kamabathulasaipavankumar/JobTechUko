@@ -10,13 +10,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { changeJobStatus, deleteJob, jobHistory, readJob } from "./actions";
+import { CopyLink, TailorDialog } from "./tailor-dialog";
+import type { Base } from "./model";
 import { JobForm } from "./job-form";
 import { control, dateLabel, keyOf, label, visibleJobs, type Filter, type Job, type Row } from "./model";
 
-type Dialog = { type: "form"; job: Job | null; id: string } | { type: "delete"; row: Row } |
+type Dialog = { type: "tailor"; job: Job } | { type: "form"; job: Job | null; id: string } | { type: "delete"; row: Row } |
   { type: "history"; row: Row; events: Tables<"tracked_job_events">[]; more: boolean };
 
-export function Tracker({ initial, today }: { initial: Row[]; today: string }) {
+export function Tracker({ initial, today, bases = [] }: { initial: Row[]; today: string; bases?: Base[] }) {
   const hydrated = useHydrated();
   const [jobs, setJobs] = useState(initial);
   const [search, setSearch] = useState("");
@@ -36,7 +38,7 @@ export function Tracker({ initial, today }: { initial: Row[]; today: string }) {
     open({ type: "form", job: null, id: crypto.randomUUID() });
   }
   function save(row: Job) {
-    setJobs(prev => [row, ...prev.filter(r => r.id !== row.id)]);
+    setJobs(prev => [{ ...row, copy: prev.find(r => r.id === row.id)?.copy }, ...prev.filter(r => r.id !== row.id)]);
     if (dialog?.type === "form" && !dialog.job) {
       setSearch("");
       setFilter("all");
@@ -106,6 +108,7 @@ export function Tracker({ initial, today }: { initial: Row[]; today: string }) {
           <div className="min-w-0">
             <h2 className="text-lg leading-snug font-semibold">{row.role}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{[row.company, row.location, row.work_mode && label(row.work_mode)].filter(Boolean).join(" · ")}</p>
+            <CopyLink row={row} />
           </div>
           <div className="flex items-center gap-2">
             <select aria-label={`Status for ${row.role} at ${row.company}`} className={control + " flex-1 font-medium"}
@@ -137,6 +140,11 @@ export function Tracker({ initial, today }: { initial: Row[]; today: string }) {
             {row.follow_up_on && <span className={overdue ? "rounded-md bg-amber-100 px-2 py-1 text-amber-950" : ""}>
               <CalendarClock className="mr-1 inline size-4" />{overdue ? "Overdue" : "Follow up"} · {dateLabel(row.follow_up_on)}
             </span>}
+            <Button variant="outline" className="min-h-11" disabled={!hydrated || busy} onClick={() => void run(async () => {
+              const result = await readJob(keyOf(row));
+              if (!result.ok) return setFailure(result);
+              open({ type: "tailor", job: result.row });
+            })}>Tailor to this job</Button>
             {url && <a className="inline-flex min-h-11 min-w-0 items-center gap-1 font-medium text-primary hover:underline"
               href={url.href} target="_blank" rel="noopener noreferrer">
               <span>Open posting · {url.hostname}{url.protocol === "http:" && " (HTTP · not secure)"}</span><ArrowUpRight className="size-4 shrink-0" />
@@ -147,6 +155,7 @@ export function Tracker({ initial, today }: { initial: Row[]; today: string }) {
         </li>;
       })}
     </ul>}
+    {dialog?.type === "tailor" && <TailorDialog job={dialog.job} bases={bases} close={() => open(null)} />}
     {dialog?.type === "form" && <JobForm job={dialog.job} id={dialog.id} rows={jobs} close={() => open(null)} saved={save} />}
     {dialog?.type === "delete" && <AppDialog open alert size="sm" busy={busy} onOpenChange={() => open(null)} finalFocus={add}>
       <AppDialogHeader><AlertDialogTitle>Delete job?</AlertDialogTitle></AppDialogHeader>

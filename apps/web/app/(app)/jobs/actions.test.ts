@@ -13,7 +13,7 @@ const query = {
 };
 const client = vi.fn(() => ({ from: () => query }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => client() }));
-const { createJob, updateJob, changeJobStatus, deleteJob } = await import("./actions");
+const { createJob, updateJob, changeJobStatus, deleteJob, linkJob, markApplied, prepareJob } = await import("./actions");
 const id = "0d81d69b-dfdd-41de-a6a8-ae405f1af144";
 const key = { id, revision: 2 };
 const form = { company: "Example", role: "Developer" };
@@ -34,7 +34,7 @@ it("refuses disabled and cross-origin requests before database access", async ()
 });
 it("refuses all writes without consent", async () => {
   consent.mockResolvedValue({ ok: false, reason: "consent_required" });
-  for (const result of await Promise.all([createJob(id, form), updateJob(key, form), changeJobStatus(key, "offer"), deleteJob(key)]))
+  for (const result of await Promise.all([createJob(id, form), updateJob(key, form), changeJobStatus(key, "offer"), deleteJob(key), linkJob(key, id), markApplied(id, null, "", {}), prepareJob(key, "a".repeat(400))]))
     expect(result).toMatchObject({ ok: false, reason: "consent_required" });
   expect(consent).toHaveBeenCalledWith("owner");
   expect(client).not.toHaveBeenCalled();
@@ -67,4 +67,27 @@ it("requires confirmation to clear a previous application date", async () => {
   query.maybeSingle.mockResolvedValueOnce({ data: { applied_on: "2026-10-10" } });
   expect((await updateJob(key, form)).ok).toBe(false);
   expect(query.update).not.toHaveBeenCalled();
+});
+
+it("requires confirmation and the same revision to replace a link", async () => {
+  const old = { revision: 2, copy_id: "previous" };
+  query.maybeSingle.mockResolvedValueOnce({ data: old }).mockResolvedValueOnce({ data: old })
+    .mockResolvedValueOnce({ data: { id } });
+  expect((await linkJob(key, id)).ok).toBe(false);
+  expect(query.update).not.toHaveBeenCalled();
+  expect((await linkJob(key, id, true)).ok).toBe(true);
+  expect(query.update).toHaveBeenCalledWith({ copy_id: id });
+  expect(query.match).toHaveBeenLastCalledWith({ ...key, user_id: "owner" });
+});
+
+it("an already-linked retry succeeds without another write", async () => {
+  query.maybeSingle.mockResolvedValueOnce({ data: { revision: 3, copy_id: id } });
+  expect((await linkJob(key, id)).ok).toBe(true);
+  expect(query.update).not.toHaveBeenCalled();
+});
+
+it.each(["interview", "offer", "saved"])("records a date without downgrading %s", async status => {
+  query.maybeSingle.mockResolvedValueOnce({ data: { ...key, status } }).mockResolvedValueOnce({ data: { id } });
+  expect((await markApplied(id, key, "2026-12-03", {})).ok).toBe(true);
+  expect(query.update).toHaveBeenCalledWith({ applied_on: "2026-12-03", status: status === "saved" ? "applied" : status });
 });

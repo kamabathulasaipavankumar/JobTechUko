@@ -35,10 +35,10 @@ test.describe("dashboard", () => {
       await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome");
       await expect(page.getByRole("heading", { level: 2, name: "Let's build your first resume" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Create your first resume" })).toBeVisible();
-      // The header: logo link to the dashboard, the usage pill, no navigation items.
+      // The header: logo link to the dashboard, the usage pill and Jobs in the enabled workspace.
       await expect(page.getByRole("link", { name: "JobTechUko — Dashboard" })).toBeVisible();
       await expect(page.getByRole("button", { name: /^AI uses: \d+ of \d+ left this month$/ })).toBeVisible();
-      await expect(page.getByRole("banner").getByRole("navigation")).toHaveCount(0);
+      await expect(page.getByRole("banner").getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Jobs" })).toHaveAttribute("href", "/jobs");
     });
 
     await test.step("create a resume with a placeholder left in the summary", async () => {

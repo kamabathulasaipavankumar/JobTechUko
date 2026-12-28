@@ -22,6 +22,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { tailorHref } from "@/lib/tailor-href";
 import type { TailoringContext } from "@/lib/tailoring/context";
 import { cn } from "@/lib/utils";
+import { TrackerActions } from "./tracker-actions";
 import { CoverLetterCard } from "./cover-letter-card";
 import { ApplicationDrafts } from "./application-drafts";
 import { BaseTailoring, type BaseTailoringProps } from "./base-tailoring";
@@ -71,7 +72,10 @@ export function TailoringMode({
       </div>
     );
   }
-  return <CopyTailoring context={context} doc={props.doc} onAddSkill={props.onAddSkill} drafts={drafts(context.email)} />;
+  return <>
+    {context.tracker && <TrackerActions tracker={context.tracker} job={context.job?.job} copy={props.resumeId} />}
+    <CopyTailoring context={context} doc={props.doc} onAddSkill={props.onAddSkill} drafts={drafts(context.email)} />
+  </>;
 }
 
 function CopyTailoring({

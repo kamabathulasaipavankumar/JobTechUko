@@ -22,3 +22,10 @@ it("always renders the owner-approved Google disclosure immediately after accoun
     .replace(/<[^>]+>/g, "").replaceAll("&#x27;", "'").trim();
   expect("Signing in with Google. " + paragraph).toBe(approved);
 });
+
+it("keeps the Jobs disclosure public even with the rollout disabled", () => {
+  const html = renderToStaticMarkup(<Privacy />);
+  expect(html).toContain("Jobs you save.");
+  expect(html).toContain("Your notes stay out of AI requests.");
+  expect(html).toContain("Deleting your account removes your tracker records.");
+});

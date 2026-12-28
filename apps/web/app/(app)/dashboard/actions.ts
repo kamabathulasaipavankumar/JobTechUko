@@ -22,10 +22,12 @@ export type ResumeActionResult =
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 const NOT_FOUND = "Resume not found. It may have been deleted.";
 
-export async function createResume(): Promise<ResumeActionResult | ConsentRequired> {
+export async function createResume(tracked?: string): Promise<ResumeActionResult | ConsentRequired> {
   const user = await getCurrentUser();
   const denial = await actionConsent(user.id);
   if (denial) return denial;
+  if (tracked && !await (await import("@/lib/job-tracker.server")).trackedTarget(user.id, tracked))
+    return { ok: false, error: "This job is no longer available." };
   const profile = await getProfile();
   const email = user.email ?? "";
   const fullName = profile.fullName?.trim() || email.split("@")[0] || "Your name";
@@ -49,6 +51,7 @@ export async function createResume(): Promise<ResumeActionResult | ConsentRequir
     console.error("createResume failed", error.code);
     return { ok: false, error: limitOr(error.message, GENERIC_ERROR) };
   }
+  if (tracked) return { ok: true, id: data.id };
   redirect(`/resume/${data.id}`);
 }
 

@@ -1,3 +1,5 @@
+import { jobsEnabled } from "@/lib/jobs-enabled";
+import { createClient } from "@/lib/supabase/server";
 import { formatRelativeTime, needsConsent, parseDashboardQuery, parseLandingChoice } from "@jobtechuko/shared";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -11,7 +13,7 @@ import { getMyUsage } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 import { IntentBanner } from "./intent-banner";
 import { CreateFirstResume } from "./new-resume-button";
-import { EmptyDashboard, GettingStarted, Recommendations, Tiles, Welcome } from "./overview";
+import { EmptyDashboard, GettingStarted, JobsTile, Recommendations, Tiles, Welcome } from "./overview";
 import { SURFACE } from "./resume-card";
 import { ResumeSection } from "./resume-section";
 import type { DashboardItem } from "./types";
@@ -40,7 +42,9 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/dashboard">, 
   const query = parseDashboardQuery(params);
   // The list first: it rebuilds missing or outdated cards, which the stats then count.
   const list = await listResumes(query);
-  const [stats, usage] = await Promise.all([getDashboardStats(), getMyUsage()]);
+  const [stats, usage, tracker] = await Promise.all([getDashboardStats(), getMyUsage(),
+    jobsEnabled() ? (await createClient()).from("tracked_jobs").select("status").eq("user_id", user.id).limit(500) : null,
+  ]);
   // Choice carried from the landing page (?intent=…&source=…), validated.
   const choice = parseLandingChoice(params);
   const firstName = profile.fullName?.trim().split(/\s+/)[0];
@@ -66,6 +70,10 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/dashboard">, 
       {choice ? <IntentBanner choice={choice} /> : null}
       <Welcome firstName={firstName} stats={stats} sources={sources} />
 
+      {tracker && <JobsTile counts={tracker.data && {
+        total: tracker.data.length, applied: tracker.data.filter(j => j.status === "applied").length,
+        interview: tracker.data.filter(j => j.status === "interview").length,
+      }} />}
       {stats.total === 0 ? (
         <EmptyDashboard createAction={<CreateFirstResume />} />
       ) : (

@@ -21,9 +21,11 @@ async function List() {
   const gate = await consentGateState();
   if (gate.state !== "given") return <ConsentGate />;
   const db = await createClient();
-  const { data, error } = await db.from("tracked_jobs")
-    .select("id,revision,company,role,location,work_mode,url,status,applied_on,follow_up_on,updated_at")
-    .eq("user_id", gate.user.id).order("updated_at", { ascending: false }).order("id").limit(500);
-  if (error) return <p role="alert">We couldn’t load your jobs. <a className="underline" href="/jobs">Retry</a></p>;
-  return <Tracker initial={data} today={trackerToday()} />;
+  const [{ data, error }, bases] = await Promise.all([db.from("tracked_jobs")
+    .select("id,revision,company,role,location,work_mode,url,status,applied_on,follow_up_on,updated_at,copy_id,copy:resumes(title,email:application_email->>v,letter:cover_letter->>v)")
+    .eq("user_id", gate.user.id).order("updated_at", { ascending: false }).order("id").limit(500),
+    db.from("resumes").select("id,title").eq("user_id", gate.user.id).is("job_id", null).order("updated_at", { ascending: false }),
+  ]);
+  if (error || bases.error) return <p role="alert">We couldn’t load your jobs. <a className="underline" href="/jobs">Retry</a></p>;
+  return <Tracker bases={bases.data} initial={data} today={trackerToday()} />;
 }

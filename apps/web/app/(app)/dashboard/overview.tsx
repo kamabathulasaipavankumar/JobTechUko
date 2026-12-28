@@ -301,6 +301,17 @@ export function GettingStarted({ stats }: { stats: DashboardStats }) {
   );
 }
 
+export function JobsTile({ counts }: { counts: { total: number; applied: number; interview: number } | null }) {
+  return <Link href="/jobs" className={cn(SURFACE, "flex min-h-11 flex-wrap items-center gap-3 p-4 hover:border-primary")}>
+    <BriefcaseBusinessIcon className="size-5 text-primary" aria-hidden />
+    <h2 className="font-semibold">Job tracker</h2>
+    <span className="text-sm text-muted-foreground">{counts
+      ? `${counts.total} total · ${counts.applied} applied · ${counts.interview} in interview`
+      : "Open jobs"}</span>
+    <ArrowRightIcon aria-hidden className="ml-auto size-4" />
+  </Link>;
+}
+
 export function Recommendations({ items }: { items: DashboardItem[] }) {
   const insights = dashboardInsights(items);
   const copy = items.find(item => item.tailored);
@@ -358,13 +369,6 @@ export function Recommendations({ items }: { items: DashboardItem[] }) {
                 <Link href={letterHref} className="inline-flex min-h-11 max-w-full items-center font-semibold text-primary hover:underline [overflow-wrap:anywhere]">
                   {copy ? `Open cover letter for ${copy.title}` : base ? "Tailor a resume first" : "View all resumes"}
                 </Link>
-              </div>
-            </li>
-            <li className="flex items-start gap-3 px-2 py-2.5">
-              <BriefcaseBusinessIcon className="mt-1 size-5 shrink-0 text-muted-foreground" aria-hidden />
-              <div className="text-sm">
-                <h4 className="font-medium">Job tracker <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Coming soon</span></h4>
-                <p className="text-muted-foreground">Your applications and follow-ups in one place.</p>
               </div>
             </li>
           </ul>

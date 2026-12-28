@@ -36,6 +36,10 @@ export default function Page() {
           ),
         },
         {
+          heading: "Jobs you save.",
+          body: <p>We store the job details you enter or save, including any description, private notes, status history, dates and link to a tailored resume. We use these to show your tracker and to open a job in tailoring when you choose. Your notes stay out of AI requests. Deleting a tracker entry removes its tracker details and history. A job description already saved for tailoring, your resumes and their drafts remain separate. Deleting your account removes your tracker records.</p>,
+        },
+        {
           heading: "How we use it",
           body: (
             <ul>
