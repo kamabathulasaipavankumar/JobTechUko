@@ -4,6 +4,7 @@ import { ChevronDownIcon, LayoutDashboardIcon, LogOutIcon, Trash2Icon } from "lu
 import Link from "next/link";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { useState, useTransition } from "react";
+import { clearTailoringSessionsExcept } from "@/components/tailor/session-cleanup";
 import { logout } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,7 +68,7 @@ export function UserMenu({ userId, name, email, showGoogle, showJobs }: { showJo
             Dashboard
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={isPending} onClick={() => startTransition(() => logout())}>
+          <DropdownMenuItem disabled={isPending} onClick={() => startTransition(() => { clearTailoringSessionsExcept(); return logout(); })}>
             <LogOutIcon aria-hidden />
             {isPending ? "Logging out…" : "Log out"}
           </DropdownMenuItem>

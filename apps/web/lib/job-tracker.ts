@@ -1,7 +1,7 @@
 import { JD_MAX_CHARS, JD_MIN_CHARS } from "@jobtechuko/shared";
 
 export type Target = { id: string; revision: number; role: string; company: string; copy_id: string | null };
-export type Prefill = Target & { description: string };
+export type Prefill = Target & { description: string; fingerprint: string };
 export type Application = { id: string; revision: number; status: string; applied_on: string | null };
 
 export function fullDescription(value: string) {

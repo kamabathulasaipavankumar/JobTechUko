@@ -59,11 +59,12 @@ export function useTailorSession({
   const router = useRouter();
   // Refreshing the allowance must not replace the revision we started from.
   const [tracked] = useState(initialTarget);
-  // Keep tracker sessions in memory, separate from the base resume's stored session.
-  const key = tracked ? null : sessionKey(userId, resumeId);
+  const key = tracked
+    ? `${sessionKey(userId, resumeId)}:tracker:${tracked.fingerprint}`
+    : sessionKey(userId, resumeId);
   const raw = useSyncExternalStore(
     noSubscribe,
-    () => key ? readSessionRaw(key) : null,
+    () => readSessionRaw(key),
     () => null,
   );
   const restored = useMemo(() => parseSession(raw), [raw]);
@@ -89,7 +90,7 @@ export function useTailorSession({
     (change: (s: TailorSession) => TailorSession) => {
       setCurrent((previous) => {
         const next = change(previous ?? seed);
-        if (key) writeSession(key, next);
+        writeSession(key, next);
         return next;
       });
     },
@@ -122,7 +123,7 @@ export function useTailorSession({
   const applied = (built?.applied.length ?? 0) + withUser.applied.length;
 
   // Accepted (or added) but not saved: the browser asks before closing the tab.
-  const dirty = (session.accepted.length > 0 || session.userSkills.length > 0 || (tracked && !!ownProposals)) && !saving;
+  const dirty = (session.accepted.length > 0 || session.userSkills.length > 0) && !saving;
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -241,7 +242,7 @@ export function useTailorSession({
       return;
     }
     savedRef.current = true;
-    if (key) clearSession(key);
+    clearSession(key);
     const copyId = result.id;
     if (tracked) {
       // The copy is durable. A stale revision or failed link must never repeat the save or the AI call.

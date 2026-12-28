@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { expect, test, login, skipTourIfShown, seedTailorResume, field, TAILOR_JD } from "./fixtures";
+import { expect, test, login, skipTourIfShown, seedTailorResume, field, TAILOR_JD, TAILOR_RESUME } from "./fixtures";
 import { addJob, openJobs } from "./jobs-flow";
 
 test.describe("Jobs tracker", () => {
@@ -163,6 +163,35 @@ test.describe("Tracker connections", () => {
       await page.getByRole("button", { name: "Check my match" }).click();
       await page.getByRole("button", { name: "Tailor my resume" }).click({ timeout: 30_000 });
       await page.getByRole("group", { name: "Suggested change: Summary" }).getByRole("button", { name: /^Accept: / }).click();
+      const trackerKeys = () => page.evaluate(() => Object.keys(sessionStorage).filter(key => key.includes(":tracker:")));
+      if (!stale) {
+        page.on("dialog", dialog => void (dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss()));
+        const bullet = page.getByRole("group", { name: `Suggested change: Projects · ${TAILOR_RESUME.project} · bullet 2` });
+        await bullet.getByRole("button", { name: /^Decline suggestion:/ }).click();
+        const usage = async () => (await db.from("ai_usage").select("id,status").order("id").throwOnError()).data;
+        const charges = await usage();
+        expect(charges.length).toBeGreaterThan(0);
+        expect(await trackerKeys()).toEqual([expect.stringMatching(/:tracker:[a-f0-9]{64}$/)]);
+        const restored = async () => {
+          await page.reload();
+          await expect(page.getByRole("heading", { level: 2, name: "Job match" })).toBeVisible();
+          await expect(page.getByRole("group", { name: "Suggested change: Summary" }).getByText("Accepted")).toBeVisible();
+          await expect(page.getByRole("button", { name: "Show declined (1)" })).toBeVisible();
+          expect(await usage()).toEqual(charges);
+        };
+        await restored();
+        const changed = TAILOR_JD + " Additional requirement.";
+        const updateDescription = async (description: string) => {
+          await db.from("tracked_jobs").update({ description }).eq("id", tracked).select("id").single().throwOnError();
+        };
+        await updateDescription(changed);
+        await page.reload();
+        await expect(field(page, "Job description")).toHaveValue(changed);
+        await expect(page.getByRole("button", { name: "Check my match" })).toBeVisible();
+        await expect(page.getByText("Accepted", { exact: true })).toHaveCount(0);
+        await updateDescription(TAILOR_JD);
+        await restored();
+      }
       const stored = () => page.evaluate(id => [localStorage, sessionStorage].some(store =>
         Object.entries(store).some(([key, value]) => key.includes(id) || String(value).includes(id))), tracked);
       expect(await stored()).toBe(false);
@@ -185,6 +214,7 @@ test.describe("Tracker connections", () => {
         expect(await usage()).toEqual(before);
       }
       await expect.poll(link).toBe(copy);
+      expect(await trackerKeys()).toEqual([]);
       expect(await stored()).toBe(false);
       if (stale) {
         await page.goto("/jobs");

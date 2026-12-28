@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { listenForConsent } from "./request-consent";
 import { acceptConsent } from "@/app/(app)/consent-actions";
+import { clearTailoringSessionsExcept } from "@/components/tailor/session-cleanup";
 import { logout } from "@/app/(auth)/actions";
 import {
   AppDialog, AppDialogBody,
@@ -27,6 +28,7 @@ import { Button } from "@/components/ui/button";
 export function ConsentDialog({ needed, user, showGoogle }: { needed: boolean; user: CurrentUser; showGoogle: boolean }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
+  useEffect(() => clearTailoringSessionsExcept(user.id), [user.id]);
   const [open, setOpen] = useState(needed);
   useEffect(() => listenForConsent(() => {
     setOpen(true);
@@ -83,7 +85,7 @@ export function ConsentDialog({ needed, user, showGoogle }: { needed: boolean; u
         ) : null}
       </AppDialogBody>
       <AppDialogFooter>
-        <Button variant="outline" disabled={isPending} onClick={() => startTransition(() => logout())}>
+        <Button variant="outline" disabled={isPending} onClick={() => startTransition(() => { clearTailoringSessionsExcept(); return logout(); })}>
           Log out
         </Button>
         <Button disabled={isPending} onClick={agree}>
@@ -105,7 +107,7 @@ export function ProfileRetry() {
         <AlertDialogDescription>Check your connection and try again.</AlertDialogDescription>
       </AppDialogBody>
       <AppDialogFooter>
-        <form action={logout}><Button variant="outline" type="submit">Log out</Button></form>
+        <form action={logout} onSubmit={() => clearTailoringSessionsExcept()}><Button variant="outline" type="submit">Log out</Button></form>
         <Button onClick={() => router.refresh()}>Retry</Button>
       </AppDialogFooter>
     </AppDialog>

@@ -1,6 +1,7 @@
 import "server-only";
 import { jobsEnabled } from "@/lib/jobs-enabled";
 import { trackedTarget } from "@/lib/job-tracker.server";
+import { trackerFingerprint } from "./tracker-fingerprint";
 import { fullDescription, type Target, type Prefill, type Application } from "@/lib/job-tracker";
 
 import {
@@ -95,7 +96,10 @@ export async function loadTailoringContext(
       : null;
     return {
       kind: "base",
-      tracked: target && fullDescription(target.description ?? "") ? { ...target, description: target.description! } : undefined,
+      tracked: target && fullDescription(target.description ?? "") ? {
+        ...target, description: target.description!,
+        fingerprint: trackerFingerprint(target.description!, target.role, target.company),
+      } : undefined,
       initialJob: !target && job?.ok
         ? {
             job: job.job,
