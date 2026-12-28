@@ -65,7 +65,7 @@ export function DesignPanel({
           <h2 id="design-heading" ref={headingRef} tabIndex={-1} className="font-heading text-lg font-bold outline-none">
             Templates &amp; settings
           </h2>
-          <p className="text-sm text-muted-foreground max-md:sr-only">
+          <p className="text-sm text-muted-foreground max-md:sr-only max-md:overflow-clip">
             Every template is single-column and ATS-friendly. Changes show in the preview at once and save automatically.
           </p>
         </div>

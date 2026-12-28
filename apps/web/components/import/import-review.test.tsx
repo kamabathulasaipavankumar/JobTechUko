@@ -3,6 +3,7 @@ import { ORIGINAL_LAYOUT_SAMPLE, ResumeSchema, sampleResume, type ImportResult }
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ImportReview } from "./import-review";
+import { ImportFlow } from "./import-flow";
 
 const create = vi.hoisted(() => vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined));
 vi.mock("@/app/(app)/resume/import/actions", () => ({ createImportedResume: create }));
@@ -57,3 +58,18 @@ it("says nothing about layouts for pasted text", () => {
   render(<ImportReview result={{ resume: base, warnings: [], dropped: 0 }} onDone={vi.fn()} onRestore={vi.fn()} />);
   expect(screen.queryByText(/original layout/i)).toBeNull();
 }, 30_000); // renders every section form: over 5 s under a full parallel run
+
+it("resets a discarded review to upload even when navigation retains the import page", async () => {
+  const key = "resumora:import:v1:student";
+  sessionStorage.setItem(key, JSON.stringify({ result: withProfile }));
+  try {
+    render(<ImportFlow userId="student" usage={null} initialSource="upload" />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(sessionStorage.getItem(key)).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Import your resume" })).toBeTruthy();
+    expect(create).not.toHaveBeenCalled();
+  } finally {
+    sessionStorage.removeItem(key);
+  }
+});
