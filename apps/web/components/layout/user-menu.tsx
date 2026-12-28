@@ -26,7 +26,7 @@ export function initial(name: string) {
   return (name.trim()[0] ?? "?").toUpperCase();
 }
 
-export function UserMenu({ userId, name, email, showGoogle }: { showGoogle: boolean; userId: string; name: string; email: string | null }) {
+export function UserMenu({ userId, name, email, showGoogle, showJobs }: { showJobs?: boolean; showGoogle: boolean; userId: string; name: string; email: string | null }) {
   const [deleting, setDeleting] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -61,6 +61,7 @@ export function UserMenu({ userId, name, email, showGoogle }: { showGoogle: bool
             </DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
+          {showJobs && <DropdownMenuItem className="min-h-11 lg:hidden" render={<Link href="/jobs" />}>Jobs</DropdownMenuItem>}
           <DropdownMenuItem render={<Link href="/dashboard" />}>
             <LayoutDashboardIcon aria-hidden />
             Dashboard

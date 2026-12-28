@@ -929,7 +929,10 @@ function isTextEntry(target: EventTarget | null): boolean {
  */
 function syncUrl(section: EditorSectionKey, view: EditorView) {
   const job = view === "tailoring" ? new URLSearchParams(window.location.search).get("job") : null;
-  window.history.replaceState(null, "", `${window.location.pathname}${editorQuery({ view, section, job })}`);
+  const params = new URLSearchParams(editorQuery({ view, section, job }));
+  const tracked = new URLSearchParams(window.location.search).get("tracked");
+  if (tracked && /^[a-f0-9-]{36}$/i.test(tracked)) params.set("tracked", tracked);
+  window.history.replaceState(null, "", window.location.pathname + (params.size ? "?" + params : ""));
 }
 
 const NO_COPIES: TailoringContext = Object.freeze({ kind: "base", copies: [], initialJob: null, usage: null });

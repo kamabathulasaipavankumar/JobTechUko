@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { jobsEnabled } from "@/lib/jobs-enabled";
 import { headers } from "next/headers";
 import { googleEnabled } from "@/lib/google-auth";
 import { PRODUCT_NAME } from "@jobtechuko/shared";
@@ -14,8 +16,7 @@ import { UserMenu } from "./user-menu";
 /**
  * Sticky header for signed-in pages: the logo (links to the dashboard), resume
  * search (from lg; the dashboard toolbar has it below lg), the AI usage pill
- * and the account menu. No navigation items until there are more real pages
- * (Tailoring, Cover letters). The account part reads the session, so it streams.
+ * and the account menu. The account part reads the session, so it streams.
  */
 export function AppHeader() {
   return (
@@ -48,8 +49,11 @@ async function HeaderAccount() {
   const name = profile.fullName?.trim() || user.email?.split("@")[0] || "You";
   return (
     <div className="flex items-center gap-2 sm:gap-3">
+      {jobsEnabled() && <nav aria-label="Workspace" className="hidden lg:block">
+        <Link className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-muted" href="/jobs">Jobs</Link>
+      </nav>}
       <UsageMenu usage={usage} />
-      <UserMenu showGoogle={googleEnabled((await headers()).get("host"))} userId={user.id} name={name} email={user.email} />
+      <UserMenu showJobs={jobsEnabled()} showGoogle={googleEnabled((await headers()).get("host"))} userId={user.id} name={name} email={user.email} />
     </div>
   );
 }

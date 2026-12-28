@@ -1,5 +1,7 @@
 "use server";
 
+import { appliedStatus, fullDescription } from "@/lib/job-tracker";
+import { jobRole, trackerToday } from "@jobtechuko/shared";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { jobInput, trackerKey, trackerStatus, withAppliedDate, type Tables } from "@jobtechuko/shared";
@@ -115,4 +117,60 @@ export async function readJob(key: Key) {
     .match({ id: key.id, revision: key.revision, user_id: ctx.id }).maybeSingle();
   if (error) return fail("Could not load the job. Please try again.");
   return data ? { ok: true as const, row: data } : conflict;
+}
+
+export async function prepareJob(key: Key, description: string) {
+  const ctx = await access();
+  if (!ctx.ok) return ctx;
+  if (!trackerKey.safeParse(key).success || typeof description !== "string" || !fullDescription(description))
+    return fail("Paste the full job description (300–15,000 characters).");
+  const { data, error } = await ctx.db.from("tracked_jobs").update({ description: description.trim() })
+    .match({ ...key, user_id: ctx.id }).select("id").maybeSingle();
+  return error ? retry : data ? { ok: true as const } : conflict;
+}
+
+// Independent of the resume save and AI ledger. A retry can only change the link.
+export async function linkJob(key: Key, copyId: string, replace = false) {
+  const ctx = await access();
+  if (!ctx.ok) return ctx;
+  if (!trackerKey.safeParse(key).success || !z.uuid().safeParse(copyId).success) return conflict;
+  const { data: current, error } = await ctx.db.from("tracked_jobs").select("copy_id,revision")
+    .match({ id: key.id, user_id: ctx.id }).maybeSingle();
+  if (error) return retry;
+  if (current?.copy_id === copyId) return { ok: true as const, id: key.id };
+  if (!current || current.revision !== key.revision || (current.copy_id && replace !== true)) return conflict;
+  const result = await ctx.db.from("tracked_jobs").update({ copy_id: copyId })
+    .match({ ...key, user_id: ctx.id }).select("id").maybeSingle();
+  if (result.error?.code === "23505") return fail("This copy is already linked to another job.");
+  return result.error ? retry : result.data ? { ok: true as const, id: key.id } : conflict;
+}
+
+export async function markApplied(copy: string, expected: Key | null, date: string, details: unknown) {
+  const ctx = await access();
+  if (!ctx.ok) return ctx;
+  if (!z.uuid().safeParse(copy).success || (expected !== null && !trackerKey.safeParse(expected).success)) return conflict;
+  const applied_on = date === "" ? trackerToday() : date;
+  if (!z.iso.date().safeParse(applied_on).success) return fail("Choose a valid applied date.");
+  const match = { user_id: ctx.id, copy_id: copy };
+  const { data: existing, error } = await ctx.db.from("tracked_jobs").select("id,revision,status").match(match).maybeSingle();
+  if (error) return retry;
+  if (existing) {
+    if (expected?.id !== existing.id || expected.revision !== existing.revision) return conflict;
+    const result = await ctx.db.from("tracked_jobs").update({ status: appliedStatus(existing.status), applied_on })
+      .match({ ...match, ...expected }).select("id").maybeSingle();
+    return result.error ? retry : result.data ? { ok: true as const, id: existing.id } : conflict;
+  }
+  if (expected) return conflict;
+  const resume = await ctx.db.from("resumes").select("job:jobs(title,company,description)")
+    .match({ id: copy, user_id: ctx.id }).not("tailoring", "is", null).maybeSingle();
+  const job = resume.data?.job;
+  const input = z.object({ company: z.string(), role: z.string() }).safeParse(details);
+  if (!job || !input.success) return fail("The original job is unavailable.");
+  const fields = validate({ role: jobRole(job) || input.data.role, company: job.company?.trim() || input.data.company,
+    description: job.description, status: "applied", applied_on });
+  if (!fields.ok) return fields;
+  const result = await ctx.db.from("tracked_jobs").insert({ ...fields.fields, copy_id: copy }).select("id").single();
+  if (result.error?.code === "23505") return conflict;
+  if (result.error?.message === "Tracker limit reached") return fail("You have 500 saved jobs. Delete a job to make room for another.");
+  return result.error ? retry : { ok: true as const, id: result.data.id };
 }

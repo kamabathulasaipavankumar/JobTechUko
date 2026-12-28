@@ -2,7 +2,11 @@ import { trackerStatus, type Tables, type TrackerStatus } from "@jobtechuko/shar
 
 export type Job = Tables<"tracked_jobs">;
 export type Row = Pick<Job, "id" | "revision" | "company" | "role" | "location" | "work_mode" |
-  "url" | "status" | "applied_on" | "follow_up_on" | "updated_at">;
+  "url" | "status" | "applied_on" | "follow_up_on" | "updated_at"> & {
+  copy_id?: string | null;
+  copy?: { title: string; email: string | null; letter: string | null } | null;
+};
+export type Base = Pick<Tables<"resumes">, "id" | "title">;
 export type Filter = TrackerStatus | "all";
 export const keyOf = ({ id, revision }: Row) => ({ id, revision });
 export const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);

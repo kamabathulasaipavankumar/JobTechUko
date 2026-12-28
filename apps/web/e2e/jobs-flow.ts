@@ -14,6 +14,7 @@ export async function openJobs(page: Page) {
   await page.goto("/jobs");
   await expect(page.getByRole("button", { name: "Add job" })).toBeEnabled();
   await expect(page.getByText("No saved jobs yet")).toBeVisible();
+  return db;
 }
 
 export async function addJob(page: Page, role: string, company: string, location: string) {

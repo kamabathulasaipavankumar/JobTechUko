@@ -88,7 +88,7 @@ export function BaseTailoring({
   onShowInPreview,
   onAddToBase,
 }: BaseTailoringProps) {
-  const t = useTailorSession({ userId, resumeId, base: doc, initialJob: context.initialJob, flushAndWait });
+  const t = useTailorSession({ userId, resumeId, base: doc, initialJob: context.initialJob, tracked: context.tracked, flushAndWait });
   const { session, match, ownProposals, baseMatch, start, built, tailoredMatch, gains, matchReq, proposalsReq } = t;
   const busy = matchReq.run.phase === "running" || proposalsReq.run.phase === "running";
   const ids = useId();

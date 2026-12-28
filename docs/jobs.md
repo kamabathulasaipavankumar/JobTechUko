@@ -65,7 +65,13 @@ provider; no real provider calls in CI.
 
 ## BA review
 
-Plan only. Initial review against main `78e92d8`, updated after the resume-limit fix. Ship the private tracker independently. Defer provider selection until an India pilot and permission review. No provider account, production data or live API is needed for J1.
+**Status — J1 complete behind JOBS_ENABLED.** The private tracker ships independently. Defer provider selection until an India pilot and permission review. No provider account, production data or live API is needed for J1.
+
+**Rollout and rollback.** Set `JOBS_ENABLED=true` as a Config variable in Vercel Production and redeploy. Check Jobs on desktop and phone with a test account. Roll back with `JOBS_ENABLED=false` and redeploy. This hides the routes and controls without deleting records. The privacy text stays visible. Local development defaults on unless explicitly disabled. Playwright enables the flag for the CI stack.
+
+**Handoff.** The tracker passes only an owned ID via `?tracked=` to Tailoring. Short descriptions and likely truncated excerpts need full text. No matching starts on navigation. Tracker-started tailoring keeps unsaved work in memory. Reloading starts again from the saved job details. After save, a failed link or replacement opens the saved copy in Tailoring for retry or confirmation. Mark as applied records the date in India and preserves Interview and Offer. When role or company is absent the student supplies it. Draft indicators use only version fields.
+
+**Deleted copies.** Deleting a copy simply unlinks it. The job and status history stay intact. Every unlinked row shows “No resume linked” and “Tailor to this job”.
 
 ### 1. Fit with the existing product
 
@@ -74,7 +80,7 @@ Plan only. Initial review against main `78e92d8`, updated after the resume-limit
 | Saved jobs | `docs/requirements.md:55,298` proposes a board on `jobs.status`. `supabase/migrations/20261210095452_jobs_and_tailored_resumes.sql:44–60,90–106` requires a 300–15,000 character JD and unique per-owner description hash, with a 200-job cap. | Supersede that board design with the owner's list. Give each application an independent tracker ID. A match alone must never appear as Saved. Two vacancies can have identical text. Leave existing matches and their limits alone. |
 | Tailoring | `packages/shared/src/tailoring/job.ts:14–35`, `apps/web/lib/tailoring/run.ts:90–127`, `apps/web/lib/tailor-href.ts:9`. Existing `?job=` loads a matched JD and matching can reuse or rename a hash hit. | Choose a base resume, then pass only an owner-checked tracker UUID in a distinct `?tracked=` parameter. Prefill title, company and JD from the tracker. Allow 1–299 characters for private storage, require 300–15,000 before matching. Never auto-run. Warn on conflicting company/title for a reused JD and prevent silent relabelling of earlier copies. |
 | Copies and drafts | `apps/web/app/(app)/resume/[id]/tailor/actions.ts:91–106` inserts a copy with `job_id`. `apps/web/lib/tailoring/context.ts:149–163` loads drafts from the resume. | Link the saved copy ID only after success. If linking fails, keep the copy, offer Retry link and never rerun AI. Show only two presence flags from an owner-scoped projection. Keep draft text and contact details out of tracker payloads. |
-| Deletion | The jobs migration at lines 113–114 and 167–185 uses SET NULL and counts resumes by job linkage. `apps/web/app/(app)/delete-account.ts:22` hard-deletes the auth user. | Delete tracker history with its record. Never delete the underlying tailoring job, alter resume classification or cascade into drafts. A deleted copy clears its tracker link. Show “Copy unavailable” when the match disappears. Account deletion cascades through user ownership. |
+| Deletion | The jobs migration at lines 113–114 and 167–185 uses SET NULL and counts resumes by job linkage. `apps/web/app/(app)/delete-account.ts:22` hard-deletes the auth user. | Delete tracker history with its record. Never delete the underlying tailoring job, alter resume classification or cascade into drafts. A deleted copy clears its tracker link. Account deletion cascades through user ownership. |
 | Navigation | `apps/web/app/(app)/dashboard/overview.tsx:366` has the placeholder. `apps/web/components/layout/app-header.tsx:17` has no Jobs destination. | Replace the tile with Tracker and real counts. Add Jobs to desktop navigation and the phone menu. Keep resume search scoped to resumes. Make Tracker the default at `/jobs`, introducing Matches only when enabled. |
 | Access | `apps/web/app/(app)/dashboard/page.tsx:36` and `apps/web/lib/consent.ts` apply server gates. | Check the gate in the page loader before reading and in the app layout. Run the existing action or route consent check before every mutation, including status and linking. Derive owner from the verified session, enforce same origin, refresh on consent expiry and keep AI reservation checks. |
 
@@ -199,7 +205,7 @@ Review column grants against the actual Supabase client. Keep the history writer
 
 **Migration gate.** One new migration, frozen history, full SQL and a dry run listing only that migration for owner review. Test on disposable local CI, owner applies remotely, regenerate types, then merge dependent code. Roll back the feature via navigation and write controls first, preserving user records.
 
-**Privacy wording pending owner approval before J1c.** “Jobs you save. We store the job details you enter or save, including any description, private notes, status history, dates and link to a tailored resume. We use these to show your tracker and to open a job in tailoring when you choose. Your notes stay out of AI requests. Deleting a tracker entry removes its tracker details and history. A job description already saved for tailoring, your resumes and their drafts remain separate. Deleting your account removes your tracker records.” Verify these statements against J1 before publication. Review provider disclosures separately before J2.
+**Approved privacy wording.** “Jobs you save. We store the job details you enter or save, including any description, private notes, status history, dates and link to a tailored resume. We use these to show your tracker and to open a job in tailoring when you choose. Your notes stay out of AI requests. Deleting a tracker entry removes its tracker details and history. A job description already saved for tailoring, your resumes and their drafts remain separate. Deleting your account removes your tracker records.” Review provider disclosures separately before J2.
 
 ### 4. J2 provider comparison
 
@@ -247,7 +253,7 @@ Estimates exclude commercial approval, provider onboarding and store review. J1 
 
 ### 6. Owner decisions
 
-All seven defaults are accepted. The privacy wording still requires separate owner approval before J1c.
+All seven defaults are accepted. The owner approved the privacy wording for J1c.
 
 | Question | Accepted default |
 | --- | --- |
@@ -257,4 +263,4 @@ All seven defaults are accepted. The privacy wording still requires separate own
 | What counts as Applied? | Explicit student confirmation only. Allow backdating, preserve history and allow corrections. |
 | Which resume drives Matches? | Ask once for a base resume, show its name and allow switching. Browsing without one remains possible. |
 | Which feed and budget? | Owner approves a provider, data rights, sample quality and spend cap before any live integration. Keep Matches hidden until then. |
-| Can Jobs ship independently? | Yes. Review migration SQL and dry run in J1a. Obtain privacy wording approval before J1c. Defer J4 until J1–J3 usage and site permissions justify it. |
+| Can Jobs ship independently? | Yes. Review migration SQL and dry run in J1a. Publish the approved wording in J1c. Defer J4 until J1–J3 usage and site permissions justify it. |

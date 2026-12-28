@@ -25,7 +25,7 @@ export type CreateImportedResult = { ok: false; error: string };
  * rows). Counts toward the 50-resume cap (enforced by a database trigger).
  * No AI call here: the import was already counted when the file was read.
  */
-export async function createImportedResume(input: unknown): Promise<CreateImportedResult | ConsentRequired> {
+export async function createImportedResume(input: unknown, tracked?: string): Promise<CreateImportedResult | ConsentRequired> {
   const user = await getCurrentUser();
   const denial = await actionConsent(user.id);
   if (denial) return denial;
@@ -59,5 +59,5 @@ export async function createImportedResume(input: unknown): Promise<CreateImport
         : "Couldn't create the resume. Check your connection and try again.",
     };
   }
-  redirect(`/resume/${row.id}`);
+  redirect(tracked ? await (await import("@/lib/job-tracker.server")).afterCreate(user.id, row.id, tracked) : `/resume/${row.id}`);
 }

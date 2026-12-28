@@ -41,3 +41,17 @@ it("retains the form and submission ID through a failed save and allows source o
   expect(create.mock.calls[1]![1]).toMatchObject({ role: row.role, company: row.company, source: "other" });
   await screen.findByRole("heading", { name: row.role });
 });
+
+it("shows draft flags and the same unlinked state after deletion as for a new job", async () => {
+  const props = { today: "2026-12-01" };
+  const linked = { ...row, copy_id: "copy", copy: { title: "Campus copy", email: "1", letter: "1" } };
+  const view = render(<Tracker {...props} initial={[linked]} />);
+  expect(screen.getByRole("link", { name: "Campus copy" }).getAttribute("href")).toBe("/resume/copy?view=tailoring");
+  expect(screen.getByText("Email drafted")).toBeTruthy();
+  expect(screen.getByText("Cover letter drafted")).toBeTruthy();
+  view.unmount();
+  render(<Tracker {...props} initial={[{ ...row, copy_id: null, copy: null }, { ...row, id: "new" }]} />);
+  expect(screen.getAllByText("No resume linked")).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: "Tailor to this job" })).toHaveLength(2);
+  expect(screen.queryByRole("link", { name: "Campus copy" })).toBeNull();
+});

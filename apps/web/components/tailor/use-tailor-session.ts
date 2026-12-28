@@ -16,6 +16,7 @@ import {
   type TailorJob,
   type UserSkill,
 } from "@jobtechuko/shared";
+import { trackedHref, type Prefill } from "@/lib/job-tracker";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -45,24 +46,29 @@ export function useTailorSession({
   userId,
   resumeId,
   base,
-  initialJob,
+  initialJob, tracked: initialTarget,
   flushAndWait,
 }: {
   userId: string;
   resumeId: string;
   base: Resume;
   initialJob: InitialJob | null;
+  tracked?: Prefill;
   flushAndWait: () => Promise<boolean>;
 }) {
   const router = useRouter();
-  const key = sessionKey(userId, resumeId);
+  // Refreshing the allowance must not replace the revision we started from.
+  const [tracked] = useState(initialTarget);
+  // Keep tracker sessions in memory, separate from the base resume's stored session.
+  const key = tracked ? null : sessionKey(userId, resumeId);
   const raw = useSyncExternalStore(
     noSubscribe,
-    () => readSessionRaw(key),
+    () => key ? readSessionRaw(key) : null,
     () => null,
   );
   const restored = useMemo(() => parseSession(raw), [raw]);
   const seed = useMemo<TailorSession>(() => {
+    if (tracked && !restored) return emptySession({ description: tracked.description, title: tracked.role, company: tracked.company });
     if (initialJob && restored?.match?.job.id !== initialJob.job.id) {
       return {
         ...emptySession({ description: initialJob.description, title: jobRole(initialJob.job) ?? "", company: initialJob.job.company ?? "" }),
@@ -74,7 +80,7 @@ export function useTailorSession({
     return restored && extraction
       ? { ...restored, userSkills: restored.userSkills.filter((s) => isJobSkill(extraction, s)) }
       : restored ?? emptySession();
-  }, [initialJob, restored]);
+  }, [initialJob, restored, tracked]);
   // undefined: nothing changed in this visit yet, so the restored (or seeded) session is the state.
   const [current, setCurrent] = useState<TailorSession | undefined>(undefined);
   const session = current ?? seed;
@@ -83,7 +89,7 @@ export function useTailorSession({
     (change: (s: TailorSession) => TailorSession) => {
       setCurrent((previous) => {
         const next = change(previous ?? seed);
-        writeSession(key, next);
+        if (key) writeSession(key, next);
         return next;
       });
     },
@@ -116,7 +122,7 @@ export function useTailorSession({
   const applied = (built?.applied.length ?? 0) + withUser.applied.length;
 
   // Accepted (or added) but not saved: the browser asks before closing the tab.
-  const dirty = (session.accepted.length > 0 || session.userSkills.length > 0) && !saving;
+  const dirty = (session.accepted.length > 0 || session.userSkills.length > 0 || (tracked && !!ownProposals)) && !saving;
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -235,11 +241,28 @@ export function useTailorSession({
       return;
     }
     savedRef.current = true;
-    clearSession(key);
+    if (key) clearSession(key);
     const copyId = result.id;
+    if (tracked) {
+      // The copy is durable. A stale revision or failed link must never repeat the save or the AI call.
+      let linked = false;
+      if (!tracked.copy_id) {
+        try {
+          const { linkJob } = await import("@/app/(app)/jobs/actions");
+          linked = (await linkJob({ id: tracked.id, revision: tracked.revision }, copyId)).ok;
+        } catch {
+          // The destination re-reads the link before offering Retry.
+        }
+      }
+      if (linked) {
+        showTailoredSaved(copyId, (href) => router.push(href));
+      }
+      router.push(trackedHref(copyId, tracked.id));
+      return;
+    }
     showTailoredSaved(copyId, (href) => router.push(href));
     router.push(`/resume/${copyId}`);
-  }, [built, flushAndWait, key, match, ownProposals, resumeId, router, session.userSkills, withUser.applied]);
+  }, [built, flushAndWait, key, match, ownProposals, resumeId, router, session.userSkills, tracked, withUser.applied]);
 
   return {
     session,

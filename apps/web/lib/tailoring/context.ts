@@ -1,4 +1,7 @@
 import "server-only";
+import { jobsEnabled } from "@/lib/jobs-enabled";
+import { trackedTarget } from "@/lib/job-tracker.server";
+import { fullDescription, type Target, type Prefill, type Application } from "@/lib/job-tracker";
 
 import {
   CoverLetterSchema,
@@ -41,6 +44,7 @@ export type TailoredCopy = {
 export type TailoringContext =
   | {
       kind: "base";
+      tracked?: Prefill;
       letter?: CoverLetter | null;
       copies: TailoredCopy[];
       initialJob: InitialJob | null;
@@ -50,6 +54,7 @@ export type TailoringContext =
     }
   | {
       kind: "copy";
+      tracker?: { linked: Application | null; pending: Target | null; unavailable: boolean };
       letter?: CoverLetter | null;
       /** The "Application drafts" card. */
       email: EmailContext;
@@ -65,10 +70,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function loadTailoringContext(
   userId: string,
   row: { id: string; job_id: string | null; base_resume_id: string | null; tailoring?: unknown; updated_at: string },
-  options: { jobId?: unknown; usage?: TailorUsage | null; emailUsage?: EmailUsage | null; ownEmail?: string | null } = {},
+  options: { tracked?: unknown; jobId?: unknown; usage?: TailorUsage | null; emailUsage?: EmailUsage | null; ownEmail?: string | null } = {},
 ): Promise<TailoringContext> {
   const supabase = await createClient();
 
+  const target = await trackedTarget(userId, options.tracked);
   if (!row.job_id) {
     const jobId = typeof options.jobId === "string" && UUID.test(options.jobId) ? options.jobId : null;
     const [{ data, error }, job, stored] = await Promise.all([
@@ -89,7 +95,8 @@ export async function loadTailoringContext(
       : null;
     return {
       kind: "base",
-      initialJob: job?.ok
+      tracked: target && fullDescription(target.description ?? "") ? { ...target, description: target.description! } : undefined,
+      initialJob: !target && job?.ok
         ? {
             job: job.job,
             extraction: job.extraction,
@@ -139,8 +146,15 @@ export async function loadTailoringContext(
     };
   }
 
+  const linked = jobsEnabled() ? await supabase.from("tracked_jobs").select("id,revision,status,applied_on")
+    .eq("user_id", userId).eq("copy_id", row.id).maybeSingle() : null;
   return {
     kind: "copy",
+    tracker: linked ? {
+      linked: linked.data, unavailable: !!linked.error,
+      pending: target && target.copy_id !== row.id ? { id: target.id, role: target.role, company: target.company,
+        revision: target.revision, copy_id: target.copy_id } : null,
+    } : undefined,
     job: job.ok ? { job: job.job, extraction: job.extraction } : null,
     tailoring,
     base: baseInfo,
