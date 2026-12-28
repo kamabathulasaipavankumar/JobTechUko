@@ -106,3 +106,13 @@ export async function jobHistory(id: string, before?: number) {
   const { data, error } = await query.order("revision", { ascending: false }).limit(51);
   return error ? fail("Could not load history.") : { ok: true as const, events: data.slice(0, 50), more: data.length > 50 };
 }
+
+export async function readJob(key: Key) {
+  const ctx = await access();
+  if (!ctx.ok) return ctx;
+  if (!trackerKey.safeParse(key).success) return conflict;
+  const { data, error } = await ctx.db.from("tracked_jobs").select()
+    .match({ id: key.id, revision: key.revision, user_id: ctx.id }).maybeSingle();
+  if (error) return fail("Could not load the job. Please try again.");
+  return data ? { ok: true as const, row: data } : conflict;
+}

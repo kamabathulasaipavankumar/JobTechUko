@@ -1,0 +1,29 @@
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { trackerToday } from "@jobtechuko/shared";
+import { PageContainer } from "@/components/layout/page-container";
+import { ConsentGate } from "@/components/consent/consent-gate";
+import { consentGateState } from "@/lib/consent";
+import { jobsEnabled } from "@/lib/jobs-enabled";
+import { createClient } from "@/lib/supabase/server";
+import { Tracker } from "./tracker";
+
+export const metadata = { title: "Jobs" };
+
+export default function JobsPage() {
+  return <PageContainer><Suspense fallback={<p role="status">Loading jobs…</p>}><List /></Suspense></PageContainer>;
+}
+
+async function List() {
+  await connection();
+  if (!jobsEnabled()) notFound();
+  const gate = await consentGateState();
+  if (gate.state !== "given") return <ConsentGate />;
+  const db = await createClient();
+  const { data, error } = await db.from("tracked_jobs")
+    .select("id,revision,company,role,location,work_mode,url,status,applied_on,follow_up_on,updated_at")
+    .eq("user_id", gate.user.id).order("updated_at", { ascending: false }).order("id").limit(500);
+  if (error) return <p role="alert">We couldn’t load your jobs. <a className="underline" href="/jobs">Retry</a></p>;
+  return <Tracker initial={data} today={trackerToday()} />;
+}
