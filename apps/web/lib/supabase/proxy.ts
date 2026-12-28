@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@jobtechuko/shared";
 import { env } from "@/lib/env";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/resume", "/account"];
+const PROTECTED_PREFIXES = ["/dashboard", "/resume", "/account", "/jobs"];
 const AUTH_PAGES = ["/login", "/signup"];
 
 function matchesPrefix(pathname: string, prefixes: string[]) {
