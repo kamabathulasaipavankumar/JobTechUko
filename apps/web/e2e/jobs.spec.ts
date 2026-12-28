@@ -107,9 +107,12 @@ test.describe("Jobs tracker", () => {
         return request.get("http://127.0.0.1:3102/jobs", { maxRedirects: 0 }).then(r => r.status(), () => 0);
       }).toBe(404);
       await login(page);
-      await skipTourIfShown(page);
       await page.goto("http://localhost:3102/dashboard");
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page).toHaveURL("http://localhost:3102/dashboard");
+      // Cookies span localhost ports, but the onboarding dismissal is origin-specific.
+      await skipTourIfShown(page);
+      await expect(page.locator('[data-consent="given"]')).toBeAttached();
+      await expect(page.getByRole("heading", { level: 1, name: /^Welcome\b/ })).toBeVisible();
       await expect(page.locator('a[href="/jobs"]')).toHaveCount(0);
       await expect(page.getByText("Job tracker")).toHaveCount(0);
       await page.setViewportSize({ width: 375, height: 667 });
