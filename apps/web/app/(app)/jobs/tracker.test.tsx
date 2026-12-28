@@ -55,3 +55,15 @@ it("shows draft flags and the same unlinked state after deletion as for a new jo
   expect(screen.getAllByRole("button", { name: "Tailor to this job" })).toHaveLength(2);
   expect(screen.queryByRole("link", { name: "Campus copy" })).toBeNull();
 });
+
+it("prefills only the shared role and posting, leaving the company and save to the student", () => {
+  const shared = { id: "share", role: "Design Intern", url: "https://www.naukri.com/jobs/123" };
+  const calls = create.mock.calls.length;
+  render(<Tracker initial={[]} today="2026-12-28" shared={shared} />);
+  expect(screen.getByText("Shared from www.naukri.com")).toBeTruthy();
+  expect((screen.getByLabelText("Posting link") as HTMLInputElement).value).toBe(shared.url);
+  expect((screen.getByLabelText("Role") as HTMLInputElement).value).toBe(shared.role);
+  expect((screen.getByLabelText("Company") as HTMLInputElement).value).toBe("");
+  expect((screen.getByRole("combobox", { name: "Source" }) as HTMLSelectElement).value).toBe("naukri");
+  expect(create.mock.calls).toHaveLength(calls);
+});

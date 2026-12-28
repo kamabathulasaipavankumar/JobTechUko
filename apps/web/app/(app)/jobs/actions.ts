@@ -2,7 +2,8 @@
 
 import { appliedStatus, fullDescription } from "@/lib/job-tracker";
 import { jobRole, trackerToday } from "@jobtechuko/shared";
-import { headers } from "next/headers";
+import { readShare, SHARE_COOKIE } from "@/lib/job-share";
+import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { jobInput, trackerKey, trackerStatus, withAppliedDate, type Tables } from "@jobtechuko/shared";
 import { getCurrentUser } from "@/lib/auth";
@@ -35,19 +36,35 @@ function validate(input: unknown) {
   return { ok: true as const, fields: withAppliedDate(parsed.data) };
 }
 
-export async function createJob(id: string, input: unknown) {
+async function clearShare(id: string) {
+  const jar = await cookies();
+  if (readShare(jar.get(SHARE_COOKIE)?.value)?.id === id) jar.delete(SHARE_COOKIE);
+}
+
+export async function cancelJobShare(id: string) {
+  const ctx = await access();
+  if (!ctx.ok) return ctx;
+  await clearShare(id);
+  return { ok: true as const };
+}
+
+export async function createJob(id: string, input: unknown, shareId?: string) {
   const ctx = await access();
   if (!ctx.ok) return ctx;
   if (!z.uuid().safeParse(id).success) return fail("Invalid job ID.");
   const form = validate(input);
   if (!form.ok) return form;
   const result = await ctx.db.from("tracked_jobs").insert({ id, ...form.fields }).select().single();
-  if (!result.error) return { ok: true as const, row: result.data };
+  async function created(row: Job) {
+    if (shareId) await clearShare(shareId);
+    return { ok: true as const, row };
+  }
+  if (!result.error) return created(result.data);
   const cap = result.error.code === "23514" && result.error.message === "Tracker limit reached";
   // The BEFORE trigger can report capacity before a duplicate primary key on a retry.
   if (result.error.code === "23505" || cap) {
     const existing = await ctx.db.from("tracked_jobs").select().eq("user_id", ctx.id).eq("id", id).maybeSingle();
-    if (existing.data) return { ok: true as const, row: existing.data };
+    if (existing.data) return created(existing.data);
     if (cap && !existing.error) return fail("You have 500 saved jobs. Delete a job to make room for another.");
   }
   return retry;

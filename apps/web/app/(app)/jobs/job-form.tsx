@@ -6,7 +6,8 @@ import { AppDialog, AppDialogBody, AppDialogFooter, AppDialogHeader, DialogDescr
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { createJob, updateJob } from "./actions";
+import type { SharedJob } from "@/lib/job-share";
+import { cancelJobShare, createJob, updateJob } from "./actions";
 import { control, keyOf, label, type Job, type Row } from "./model";
 
 const sources: Record<TrackerSource, string> = {
@@ -14,6 +15,7 @@ const sources: Record<TrackerSource, string> = {
 };
 
 type Props = {
+  shared?: SharedJob;
   job: Job | null;
   id: string;
   rows: Row[];
@@ -21,9 +23,9 @@ type Props = {
   saved: (row: Job) => void;
 };
 
-export function JobForm({ job, id, rows, close, saved }: Props) {
-  const [url, setUrl] = useState(job?.url ?? "");
-  const [source, setSource] = useState(job?.source ?? "other");
+export function JobForm({ shared, job, id, rows, close, saved }: Props) {
+  const [url, setUrl] = useState(job?.url ?? shared?.url ?? "");
+  const [source, setSource] = useState(job?.source ?? postingSource(url));
   const [manual, setManual] = useState(!!job && job.source !== postingSource(url));
   const [status, setStatus] = useState(job?.status ?? "saved");
   const [applied, setApplied] = useState(job?.applied_on ?? "");
@@ -35,6 +37,21 @@ export function JobForm({ job, id, rows, close, saved }: Props) {
   const [duplicate, setDuplicate] = useState(false);
   const posting = postingUrl(url.trim());
   const clearing = !!job?.applied_on && !applied && status !== "applied";
+
+  async function cancel() {
+    if (busy) return;
+    if (!shared) return close();
+    setBusy(true);
+    try {
+      const result = await cancelJobShare(shared.id);
+      if (result.ok) close();
+      else setError(result.error);
+    } catch {
+      setError("Couldn’t clear this share. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -51,7 +68,7 @@ export function JobForm({ job, id, rows, close, saved }: Props) {
     setBusy(true);
     setError("");
     try {
-      const result = job ? await updateJob(keyOf(job), input, confirmClear === "on") : await createJob(id, input);
+      const result = job ? await updateJob(keyOf(job), input, confirmClear === "on") : await createJob(id, input, shared?.id);
       if (result.ok) saved(result.row);
       else {
         setError(result.error);
@@ -64,16 +81,16 @@ export function JobForm({ job, id, rows, close, saved }: Props) {
     }
   }
 
-  return <AppDialog open onOpenChange={open => { if (!open) close(); }} size="lg" busy={busy}>
+  return <AppDialog open onOpenChange={open => { if (!open) void cancel(); }} size="lg" busy={busy}>
     <AppDialogHeader>
       <DialogTitle>{job ? "Edit job" : "Add job"}</DialogTitle>
-      <DialogDescription>Role and company are required. Everything else is optional.</DialogDescription>
+      <DialogDescription>{shared ? <span className="break-all">Shared from {new URL(shared.url).host}</span> : "Role and company are required. Everything else is optional."}</DialogDescription>
     </AppDialogHeader>
     <AppDialogBody>
       <form id="job-fields" onSubmit={submit} onChange={() => setDuplicate(false)}>
         <fieldset disabled={busy} className="grid min-w-0 gap-4 text-sm font-medium [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1.5">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label>Role<Input name="role" defaultValue={job?.role} required pattern=".*\S.*" maxLength={200} /></label>
+            <label>Role<Input name="role" defaultValue={job?.role ?? shared?.role} required pattern=".*\S.*" maxLength={200} /></label>
             <label>Company<Input name="company" defaultValue={job?.company} required pattern=".*\S.*" maxLength={150} /></label>
           </div>
           <label>Posting link<Input name="url" type="url" placeholder="https://" maxLength={2048} value={url}
@@ -81,6 +98,7 @@ export function JobForm({ job, id, rows, close, saved }: Props) {
               setUrl(e.target.value);
               if (!manual) setSource(postingSource(e.target.value));
             }} /></label>
+          {!job && <p className="text-xs text-muted-foreground">On iPhone, copy the job link and paste it here.</p>}
           {url.trim() && !posting && <p className="text-destructive">Use a public HTTP or HTTPS link without login details.</p>}
           {posting?.protocol === "http:" && <p role="status">This link uses HTTP. The connection is not secure.</p>}
           <div className="grid gap-3 sm:grid-cols-2">
@@ -116,7 +134,7 @@ export function JobForm({ job, id, rows, close, saved }: Props) {
       {duplicate && <p role="alert" className="w-full">A similar job is already saved. Save separately for a new application.</p>}
       {error && <p role="alert" className="w-full text-destructive">{error}</p>}
       {description.length > 15000 || notes.length > 4000 ? <p role="alert">Shorten the description or notes to fit the limit.</p> : null}
-      <Button variant="outline" disabled={busy} onClick={close}>Cancel</Button>
+      <Button variant="outline" disabled={busy} onClick={cancel}>Cancel</Button>
       {reload ? <Button onClick={() => window.location.reload()}>Reload</Button> :
         <Button type="submit" form="job-fields" disabled={busy || (!!url.trim() && !posting) || description.length > 15000 || notes.length > 4000}>
           {busy ? "Saving…" : job ? "Save changes" : duplicate ? "Save separately" : "Save job"}

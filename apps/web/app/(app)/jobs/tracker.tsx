@@ -1,5 +1,6 @@
 "use client";
 
+import type { SharedJob } from "@/lib/job-share";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useRef, useState } from "react";
 import { ArrowUpRight, BriefcaseBusiness, CalendarClock, Ellipsis, History, Plus, Search } from "lucide-react";
@@ -15,15 +16,15 @@ import type { Base } from "./model";
 import { JobForm } from "./job-form";
 import { control, dateLabel, keyOf, label, visibleJobs, type Filter, type Job, type Row } from "./model";
 
-type Dialog = { type: "tailor"; job: Job } | { type: "form"; job: Job | null; id: string } | { type: "delete"; row: Row } |
+type Dialog = { type: "tailor"; job: Job } | { type: "form"; job: Job | null; id: string; shared?: SharedJob } | { type: "delete"; row: Row } |
   { type: "history"; row: Row; events: Tables<"tracked_job_events">[]; more: boolean };
 
-export function Tracker({ initial, today, bases = [] }: { initial: Row[]; today: string; bases?: Base[] }) {
+export function Tracker({ initial, today, bases = [], shared }: { shared?: SharedJob; initial: Row[]; today: string; bases?: Base[] }) {
   const hydrated = useHydrated();
   const [jobs, setJobs] = useState(initial);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(shared ? { type: "form", job: null, id: shared.id, shared } : null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ error: string; reload: boolean } | null>(null);
   const [message, setMessage] = useState("");
@@ -156,7 +157,7 @@ export function Tracker({ initial, today, bases = [] }: { initial: Row[]; today:
       })}
     </ul>}
     {dialog?.type === "tailor" && <TailorDialog job={dialog.job} bases={bases} close={() => open(null)} />}
-    {dialog?.type === "form" && <JobForm job={dialog.job} id={dialog.id} rows={jobs} close={() => open(null)} saved={save} />}
+    {dialog?.type === "form" && <JobForm shared={dialog.shared} job={dialog.job} id={dialog.id} rows={jobs} close={() => open(null)} saved={save} />}
     {dialog?.type === "delete" && <AppDialog open alert size="sm" busy={busy} onOpenChange={() => open(null)} finalFocus={add}>
       <AppDialogHeader><AlertDialogTitle>Delete job?</AlertDialogTitle></AppDialogHeader>
       <AppDialogBody>

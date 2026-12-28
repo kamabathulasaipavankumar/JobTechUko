@@ -13,6 +13,16 @@ test("tracker empty state, list and form on desktop and phone", async ({ page })
     }
   };
   await shoot("empty");
+  const shared = await page.request.post("/jobs/share", {
+    form: { url: "https://www.naukri.com/job-listings-example", title: "Graduate Engineer" }, maxRedirects: 0,
+  });
+  expect(shared.status()).toBe(303);
+  await page.reload();
+  const dialog = page.getByRole("dialog", { name: "Add job" });
+  await expect(dialog.getByText("Shared from www.naukri.com")).toBeVisible();
+  await page.screenshot({ path: `${dir}/jobs-shared-375.png`, animations: "disabled" });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
   await addJob(page, "Graduate Engineer", "Example Systems", "Pune");
   await addJob(page, "Design Intern", "Example Studio", "Mumbai");
   const status = page.getByRole("combobox", { name: /Status for Design Intern/ });

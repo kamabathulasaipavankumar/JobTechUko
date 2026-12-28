@@ -61,3 +61,9 @@ it("keeps only typed route state and prefers a protected next", () => {
   expect(authDestination({ next: "https://evil.test" })).toBe("/dashboard");
   expect(googleMessage("__proto__")).toBeUndefined();
 });
+
+it("preserves the Jobs landing page without carrying shared content through sign-in", () => {
+  expect(authDestination({ next: "/jobs" })).toBe("/jobs");
+  expect(authDestination({ next: "/jobs?title=untrusted#description" })).toBe("/jobs");
+  expect(authDestination({ next: "/jobs/share" })).toBe("/dashboard");
+});
