@@ -5,8 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { jakeStylePdf } from "./fixtures/import/fixtures";
 
-// Spawns Node, which compiles the TypeScript extractor (jiti): ~2 s alone, over 5 s under a
-// full parallel `pnpm test`, hence 30 s.
+// Exercise the actual CLI in a clean Node process, including the TypeScript loader.
 it("prints only layout observations and section titles for a local PDF", () => {
   const dir = mkdtempSync(join(tmpdir(), "layout-cli-"));
   try {

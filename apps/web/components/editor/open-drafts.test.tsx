@@ -13,6 +13,14 @@ import type { TailoringContext } from "@/lib/tailoring/context";
  */
 
 const router = { push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), prefetch: vi.fn() };
+// These flows use the editor shell, not the eleven independent form trees.
+vi.mock("@/components/editor/section-forms/section-forms", () => ({
+  SectionForms: () => null,
+  useSectionHandlers: () => ({}),
+}));
+// Keep the real workspace navigation, Tailoring panel, email card and Sonner.
+vi.mock("./resume-preview-pane", () => ({ ResumePreviewPane: () => null }));
+vi.mock("./analysis/analysis-mode", () => ({ AnalysisMode: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/resume/x", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/app/(app)/resume/[id]/actions", () => ({ saveResumeData: vi.fn(), savePageBreaks: vi.fn(), renameResumeTitle: vi.fn() }));
 vi.mock("@/app/(app)/resume/[id]/cover-letter-actions", () => ({ saveCoverLetter: vi.fn(), deleteCoverLetter: vi.fn(), readCoverLetter: vi.fn() }));

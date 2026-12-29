@@ -5,14 +5,28 @@ import { renderResumePdf } from "@jobtechuko/templates/pdf";
 import { renderToStaticMarkup } from "react-dom/server";
 import { extractText } from "unpdf";
 import { expect, it, vi } from "vitest";
-import { fidelityPdf, oneColumnPdf } from "@/test/fixtures/import/fixtures";
+import { oneColumnPdf } from "@/test/fixtures/import/fixtures";
 import { extractResumeText } from "@/lib/import/extract";
 
 vi.mock("server-only", () => ({}));
 
 // Both render PDFs with react-pdf: ~1 s alone, over 5 s under a full parallel `pnpm test`.
 it("keeps the synthetic PDF's headline, phone, dates and bullet through fake AI, review, reload, HTML and PDF", async () => {
-  const sourceText = normalizeExtractedText((await extractResumeText(fidelityPdf())).text);
+  // Exercise every checked field without laying out unrelated resume sections.
+  const fixture = oneColumnPdf(`Ananya Iyer
+Final-year B.Tech CSE student · Aspiring backend developer
+ananya.iyer@example.com | +91-9876543210
+EDUCATION
+PSG College of Technology
+B.Tech
+Aug 2022 – May 2026
+EXPERIENCE
+Backend Developer Intern, Example Fintech Pvt. Ltd., Bengaluru
+May 2025 to July 2025
+PROJECTS
+CampusConnect
+• Used by 400+ students across two batches.`);
+  const sourceText = normalizeExtractedText((await extractResumeText(fixture)).text);
   const { text, values } = redactContacts(sourceText);
   expect(text).not.toContain("9876543210");
   const { resume } = finishImport(fakeResumeImport(text), { values, sourceText, truncated: false, newId: () => crypto.randomUUID() });

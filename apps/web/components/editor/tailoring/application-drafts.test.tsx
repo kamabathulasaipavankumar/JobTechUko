@@ -103,6 +103,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.clearAllMocks();
   fetchMock.mockReset();
   vi.unstubAllGlobals();
@@ -291,50 +292,61 @@ describe("a draft", () => {
     expect(document.querySelector("[data-email-signature]")!.textContent).toBe(signatureLines(doc, true).join("\n"));
   });
 
+  const advanceSave = async (ms = 1000) => {
+    await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  };
+
   it("autosaves an edit on this draft (its createdAt): Saving…, then Saved, in a live region", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     renderCard(context({ draft: draftOf() }));
     const status = () => document.querySelector("[data-email-save]")!;
     expect(status().getAttribute("aria-live")).toBe("polite");
     fireEvent.change(field("Subject"), { target: { value: "Application for Backend Developer" } });
     expect(status().textContent).toBe("Saving…");
-    await waitFor(() => expect(actions.saveApplicationEmail).toHaveBeenCalled(), { timeout: 3000 });
+    await advanceSave();
+    expect(actions.saveApplicationEmail).toHaveBeenCalled();
     expect(actions.saveApplicationEmail).toHaveBeenCalledWith(ID, CREATED, {
       to: "careers@example-systems.example",
       subject: "Application for Backend Developer",
       body: draftOf().body,
       includePhone: true,
     });
-    await waitFor(() => expect(status().textContent).toBe("Saved"));
+    expect(status().textContent).toBe("Saved");
   });
 
   it("a failed save offers Retry", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     actions.saveApplicationEmail.mockResolvedValueOnce({ ok: false, error: "Couldn't save." });
     renderCard(context({ draft: draftOf() }));
     fireEvent.change(field("Message"), { target: { value: `${draftOf().body} More.` } });
-    await waitFor(() => expect(button("Retry")).toBeTruthy(), { timeout: 3000 });
+    await advanceSave();
+    expect(button("Retry")).toBeTruthy();
     await click(button("Retry"));
-    await waitFor(() => expect(actions.saveApplicationEmail).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(document.querySelector("[data-email-save]")!.textContent).toBe("Saved"));
+    expect(actions.saveApplicationEmail).toHaveBeenCalledTimes(2);
+    expect(document.querySelector("[data-email-save]")!.textContent).toBe("Saved");
   });
 
   it("a newer draft elsewhere: says so and offers Reload; no more saves", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     actions.saveApplicationEmail.mockResolvedValue({ ok: false, error: "replaced", code: "replaced" });
     renderCard(context({ draft: draftOf() }));
     fireEvent.change(field("Message"), { target: { value: `${draftOf().body} More.` } });
-    await waitFor(() => expect(screen.getByText(M.REPLACED)).toBeTruthy(), { timeout: 3000 });
+    await advanceSave();
+    expect(screen.getByText(M.REPLACED)).toBeTruthy();
     expect(button("Reload")).toBeTruthy();
     fireEvent.change(field("Message"), { target: { value: `${draftOf().body} Even more.` } });
-    await new Promise((r) => setTimeout(r, 1200));
+    await advanceSave(1200);
     expect(actions.saveApplicationEmail).toHaveBeenCalledTimes(1);
   });
 
   it("an invalid field isn't saved and shows its error after leaving it", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     renderCard(context({ draft: draftOf() }));
     fireEvent.change(field("Subject"), { target: { value: "" } });
     fireEvent.blur(field("Subject"));
     expect(screen.getByText("Write a subject on one line.")).toBeTruthy();
     expect(field("Subject").getAttribute("aria-invalid")).toBe("true");
-    await new Promise((r) => setTimeout(r, 1200));
+    await advanceSave(1200);
     expect(actions.saveApplicationEmail).not.toHaveBeenCalled();
   });
 
