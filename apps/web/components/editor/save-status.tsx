@@ -1,7 +1,8 @@
 "use client";
 
-import { CheckIcon, CircleAlertIcon, CircleDotIcon, Loader2Icon, TriangleAlertIcon } from "lucide-react";
+import { CheckIcon, CircleAlertIcon, CircleDotIcon, Loader2Icon, RotateCwIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { saveFailureReason } from "./save-feedback";
 import type { AutosaveStatus } from "./use-autosave";
 
 const timeFormat = new Intl.DateTimeFormat("en-IN", { timeStyle: "short" });
@@ -13,32 +14,49 @@ function listNames(names: string[]) {
 
 /**
  * Live save indicator. Text always accompanies color; announced politely.
- * Sections with errors take precedence (their latest edits aren't saved yet);
- * a failed save shows Error + Retry.
+ * A failed save shows "Not saved", a short reason and Retry on every width, and
+ * keeps showing it while the student types or retries, until a save succeeds
+ * (`failure`). Sections with errors come next (their latest edits aren't saved yet).
  */
 export function SaveStatus({
   status,
+  failure = null,
   invalidSections,
   onRetry,
 }: {
   status: AutosaveStatus;
+  /** The last save's error, until a save succeeds (`useAutosave().failure`). */
+  failure?: string | null;
   invalidSections: string[];
   onRetry: () => void;
 }) {
   let content: React.ReactNode;
+  const error = status.kind === "error" ? status.message : failure;
 
-  if (status.kind === "error") {
+  if (error !== null && status.kind !== "saved") {
+    const saving = status.kind === "saving";
     content = (
-      <span className="flex items-center gap-2">
-        <span className="flex items-center gap-1.5 font-medium text-destructive" title={status.message}>
-          <CircleAlertIcon className="size-4" aria-hidden />
+      <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="flex min-w-0 items-center gap-1.5 text-destructive" title={error}>
+          <CircleAlertIcon className="size-4 shrink-0" aria-hidden />
           <span>
-            Error<span className="hidden sm:inline">: not saved</span>
-            <span className="sr-only">. {status.message}</span>
+            <span className="font-medium">Not saved</span>
+            <span className="text-muted-foreground"> · {saveFailureReason(error)}</span>
           </span>
         </span>
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          Retry
+        {/* Disabled while the retry runs, so one click saves the latest content once. */}
+        <Button variant="outline" size="sm" onClick={onRetry} disabled={saving}>
+          {saving ? (
+            <>
+              <Loader2Icon className="animate-spin motion-reduce:animate-none" aria-hidden />
+              Saving…
+            </>
+          ) : (
+            <>
+              <RotateCwIcon aria-hidden />
+              Retry
+            </>
+          )}
         </Button>
       </span>
     );
@@ -88,7 +106,7 @@ export function SaveStatus({
   }
 
   return (
-    <div className="flex min-h-11 max-w-[50%] items-center text-sm sm:max-w-none" role="status" aria-live="polite">
+    <div className="flex min-h-11 min-w-0 items-center text-sm" role="status" aria-live="polite">
       {content}
     </div>
   );

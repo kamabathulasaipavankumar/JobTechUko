@@ -684,7 +684,14 @@ export function ResumeEditor({
       <WorkspaceTopBar
         title={title}
         onRename={rename}
-        saveStatus={<SaveStatus status={autosave.status} invalidSections={invalidLabels} onRetry={autosave.retry} />}
+        saveStatus={
+          <SaveStatus
+            status={autosave.status}
+            failure={autosave.failure}
+            invalidSections={invalidLabels}
+            onRetry={autosave.retry}
+          />
+        }
         atsScore={atsScore}
         placeholderCount={placeholders.length}
         onShowPlaceholder={showPlaceholder}
