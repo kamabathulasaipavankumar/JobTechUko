@@ -20,7 +20,7 @@ import {
   type TemplateChoice,
 } from "@jobtechuko/shared";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { withSectionTitle } from "./section-title";
 import { describe, type InlineField } from "./inline-text";
 import { parseField, resolveField } from "./find-field";
@@ -34,7 +34,7 @@ import { WorkspaceTour, useWorkspaceTour } from "@/components/onboarding/workspa
 import { downloadResumePdf } from "@/components/resume/download-pdf";
 import { PlaceholderDownloadDialog } from "@/components/resume/placeholder-download-dialog";
 import { Button } from "@/components/ui/button";
-import { editorQuery } from "@/lib/editor-href";
+import { APPLICATION_DRAFTS_ID, editorQuery } from "@/lib/editor-href";
 import { tailorHref } from "@/lib/tailor-href";
 import { focusApplicationDrafts, OPEN_DRAFTS_EVENT, type OpenDraftsDetail } from "@/lib/application-email/open-drafts";
 import type { TailoringContext } from "@/lib/tailoring/context";
@@ -189,18 +189,31 @@ export function ResumeEditor({
     [isMd, section],
   );
 
-  // "Next: draft an application email" (the tailored-save toast) while this copy is open:
-  // switch to Tailoring here and focus the card (navigating to the same page wouldn't reach us).
+  // A toast can be clicked before this editor mounts. Consume that hash
+  // here too: the card itself can't reveal a hidden workspace tab.
+  const tailoringPanel = useRef<HTMLElement>(null);
+  const [focusDrafts, setFocusDrafts] = useState(false);
   useEffect(() => {
+    function open() {
+      selectView("tailoring");
+      setFocusDrafts(true);
+    }
     const onOpenDrafts = (event: Event) => {
       if ((event as CustomEvent<OpenDraftsDetail>).detail?.id !== id) return;
       event.preventDefault();
-      flushSync(() => selectView("tailoring"));
-      focusApplicationDrafts();
+      open();
     };
     window.addEventListener(OPEN_DRAFTS_EVENT, onOpenDrafts);
+    if (window.location.pathname === `/resume/${id}` && window.location.hash === `#${APPLICATION_DRAFTS_ID}`) open();
     return () => window.removeEventListener(OPEN_DRAFTS_EVENT, onOpenDrafts);
   }, [id, selectView]);
+
+  useLayoutEffect(() => {
+    if (focusDrafts && view === "tailoring" && tailoringPanel.current) {
+      focusApplicationDrafts(tailoringPanel.current);
+      setFocusDrafts(false);
+    }
+  }, [focusDrafts, view]);
 
   // md+: only the workspace columns scroll, never the page (see globals.css).
   useEffect(() => {
@@ -806,7 +819,7 @@ export function ResumeEditor({
             </section>
 
             {(["tailoring", "chat"] as const).map((m) => (
-              <section key={m} id={panelId(m)} role="tabpanel" aria-labelledby={railTabId(m)} hidden={mode !== m} className="p-4 sm:p-6">
+              <section key={m} ref={m === "tailoring" ? tailoringPanel : undefined} id={panelId(m)} role="tabpanel" aria-labelledby={railTabId(m)} hidden={mode !== m} className="p-4 sm:p-6">
                 {m === "tailoring" ? (
                   <TailoringMode
                     context={tailoring ?? NO_COPIES}

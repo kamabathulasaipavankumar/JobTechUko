@@ -3,7 +3,7 @@
 import { ApplicationEmailEditSchema, type ApplicationEmail, type ApplicationEmailResponse, type Resume } from "@jobtechuko/shared";
 import { ChevronDownIcon, MailIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { Suspense, use, useId, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { readApplicationEmail } from "@/app/(app)/resume/[id]/email-actions";
 import { requestConsent } from "@/components/consent/request-consent";
@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/app-dialog";
 import { Input } from "@/components/ui/input";
 import type { EmailContext } from "@/lib/application-email/context";
-import { focusApplicationDrafts } from "@/lib/application-email/open-drafts";
+import type { CopyDrafts } from "@/lib/tailoring/context";
 import { APPLICATION_DRAFTS_ID } from "@/lib/editor-href";
 import { EmailDraftEditor, isOwnAddress, OwnAddressNote, RecipientChoices } from "./email-draft-editor";
 import {
@@ -54,14 +54,8 @@ type Mode = "template" | "ai";
  * The resume is saved first (the route reads the saved copy). The app never
  * sends email, and nothing here logs addresses or text.
  */
-export function ApplicationDrafts({
-  resumeId,
-  doc,
-  email,
-  resumeSavedAt,
-  flushAndWait,
-  onDownloadPdf,
-}: {
+type CardProps = {
+  drafts?: CopyDrafts;
   resumeId: string;
   doc: Resume;
   email: EmailContext;
@@ -69,9 +63,52 @@ export function ApplicationDrafts({
   resumeSavedAt: string | null;
   flushAndWait: () => Promise<boolean>;
   onDownloadPdf: () => void;
-}) {
+};
+
+export function ApplicationDrafts(props: CardProps) {
+  const { email } = props;
   const [expanded, setExpanded] = useState(true);
   const ids = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Keep the focus target mounted across the streamed draft read.
+  return (
+    <section
+      id={APPLICATION_DRAFTS_ID}
+      aria-labelledby={`${ids}-heading`}
+      className="flex scroll-mt-4 flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+    >
+      <div className="flex items-center gap-2">
+        <MailIcon className="size-5 shrink-0 text-primary" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <h2 id={`${ids}-heading`} ref={heading} tabIndex={-1}
+            className="font-heading text-lg font-bold outline-none">Application email</h2>
+          <p className="break-words text-sm text-muted-foreground">{[email.role, email.company].filter(Boolean).join(" · ")}</p>
+        </div>
+        <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-expanded={expanded} aria-controls={ids}
+          aria-label={expanded ? "Collapse application email" : "Expand application email"} onClick={() => setExpanded(!expanded)}>
+          <ChevronDownIcon className={expanded ? "rotate-180" : ""} />
+        </Button>
+      </div>
+      <div id={ids} hidden={!expanded} className="flex flex-col gap-3 [&_button]:min-h-11 [&_button]:min-w-11 [&_input[type=email]]:min-h-11 [&_input[type=text]]:min-h-11 [&_a]:min-h-11">
+        <Suspense fallback={<p role="status">Loading application drafts…</p>}>
+          <DraftContents {...props} ids={ids} heading={heading} />
+        </Suspense>
+      </div>
+    </section>
+  );
+}
+
+function DraftContents({ drafts, ...props }: CardProps & { ids: string; heading: RefObject<HTMLHeadingElement | null> }) {
+  const stored = drafts ? use(drafts) : undefined;
+  if (stored === null) return (
+    <p role="alert">Couldn’t load your application drafts. <Button onClick={() => window.location.reload()}>Reload</Button></p>
+  );
+  return <DraftControls {...props} email={stored ? { ...props.email, draft: stored.draft } : props.email} />;
+}
+
+function DraftControls({
+  resumeId, doc, email, resumeSavedAt, flushAndWait, onDownloadPdf, ids, heading,
+}: CardProps & { ids: string; heading: RefObject<HTMLHeadingElement | null> }) {
   const router = useRouter();
   const [draft, setDraft] = useState<ApplicationEmail | null>(email.draft);
   const [to, setTo] = useState(email.draft ? email.draft.to ?? "" : email.prefill ?? "");
@@ -83,15 +120,9 @@ export function ApplicationDrafts({
   const [confirm, setConfirm] = useState<Mode | null>(null);
   const controller = useRef<AbortController | null>(null);
   const aiButton = useRef<HTMLButtonElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
   const flushDraft = useRef<() => Promise<boolean>>(async () => true);
   // The open draft's recipient and phone choice (kept when drafting again).
   const current = useRef({ to: email.draft?.to ?? "", includePhone: email.draft?.includePhone ?? true });
-
-  // Arriving from "Next: draft an application email": bring the card into view.
-  useEffect(() => {
-    if (window.location.hash === `#${APPLICATION_DRAFTS_ID}`) focusApplicationDrafts();
-  }, []);
 
   const cost = aiCost(email.usage);
   const resumeUpdatedAt = resumeSavedAt && resumeSavedAt > email.updatedAt ? resumeSavedAt : email.updatedAt;
@@ -187,24 +218,7 @@ export function ApplicationDrafts({
   const disabled = busy !== null || !email.jobAvailable;
 
   return (
-    <section
-      id={APPLICATION_DRAFTS_ID}
-      aria-labelledby={`${ids}-heading`}
-      className="flex scroll-mt-4 flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
-    >
-      <div className="flex items-center gap-2">
-        <MailIcon className="size-5 shrink-0 text-primary" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <h2 id={`${ids}-heading`} ref={heading} tabIndex={-1}
-            className="font-heading text-lg font-bold outline-none">Application email</h2>
-          <p className="break-words text-sm text-muted-foreground">{[email.role, email.company].filter(Boolean).join(" · ")}</p>
-        </div>
-        <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-expanded={expanded} aria-controls={ids}
-          aria-label={expanded ? "Collapse application email" : "Expand application email"} onClick={() => setExpanded(!expanded)}>
-          <ChevronDownIcon className={expanded ? "rotate-180" : ""} />
-        </Button>
-      </div>
-      <div id={ids} hidden={!expanded} className="flex flex-col gap-3 [&_button]:min-h-11 [&_button]:min-w-11 [&_input[type=email]]:min-h-11 [&_input[type=text]]:min-h-11 [&_a]:min-h-11">
+    <>
       {draft === null ? (
         <>
 
@@ -280,7 +294,6 @@ export function ApplicationDrafts({
         <DraftButtons ids={ids} busy={busy} disabled={disabled} request={request} aiButton={aiButton} cost={cost} />
       )}
         {!email.jobAvailable ? <p className="text-sm text-muted-foreground">{JOB_GONE}</p> : null}
-      </div>
 
       <EmailProgress open={progress} cancelling={cancelling} onCancel={cancel} opener={aiButton} />
 
@@ -308,6 +321,6 @@ export function ApplicationDrafts({
           </Button>
         </AppDialogFooter>
       </AppDialog>
-    </section>
+    </>
   );
 }

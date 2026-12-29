@@ -14,13 +14,13 @@ import {
 } from "@jobtechuko/shared";
 import { InfoIcon, RefreshCwIcon, UserCheckIcon } from "lucide-react";
 import Link from "next/link";
-import { useMemo } from "react";
+import { Suspense, use, useMemo, type ComponentProps } from "react";
 import { ScoreRing } from "@/components/editor/analysis/score-ring";
 import { MatchDelta } from "@/components/tailor/match-delta";
 import { MatchResult } from "@/components/tailor/match-result";
 import { buttonVariants } from "@/components/ui/button";
 import { tailorHref } from "@/lib/tailor-href";
-import type { TailoringContext } from "@/lib/tailoring/context";
+import type { CopyDrafts, TailoringContext } from "@/lib/tailoring/context";
 import { cn } from "@/lib/utils";
 import { TrackerActions } from "./tracker-actions";
 import { CoverLetterCard } from "./cover-letter-card";
@@ -48,9 +48,11 @@ export function TailoringMode({
   /** The editor's Download PDF (saves first; asks about placeholders). */
   onDownloadPdf: () => void;
 }) {
+  const pending = context.kind === "copy" ? context.drafts : undefined;
   const drafts = (email: NonNullable<Extract<TailoringContext, { kind: "base" }>["email"]>) => (
     <>
       <ApplicationDrafts
+        drafts={pending}
         resumeId={props.resumeId}
         doc={props.doc}
         email={email}
@@ -58,8 +60,10 @@ export function TailoringMode({
         flushAndWait={props.flushAndWait}
         onDownloadPdf={onDownloadPdf}
       />
-      <CoverLetterCard resumeId={props.resumeId} doc={props.doc} email={email} initial={context.letter ?? null}
-        resumeSavedAt={resumeSavedAt} flushAndWait={props.flushAndWait} />
+      <Suspense fallback={null}>
+        <LetterAfterRead drafts={pending} resumeId={props.resumeId} doc={props.doc} email={email}
+          initial={context.letter ?? null} resumeSavedAt={resumeSavedAt} flushAndWait={props.flushAndWait} />
+      </Suspense>
     </>
   );
   if (context.kind === "base") {
@@ -76,6 +80,12 @@ export function TailoringMode({
     {context.tracker && <TrackerActions tracker={context.tracker} job={context.job?.job} copy={props.resumeId} />}
     <CopyTailoring context={context} doc={props.doc} onAddSkill={props.onAddSkill} drafts={drafts(context.email)} />
   </>;
+}
+
+function LetterAfterRead({ drafts, ...props }: ComponentProps<typeof CoverLetterCard> & { drafts?: CopyDrafts }) {
+  const stored = drafts ? use(drafts) : undefined;
+  if (stored === null) return null;
+  return <CoverLetterCard {...props} initial={stored ? stored.letter : props.initial} />;
 }
 
 function CopyTailoring({
