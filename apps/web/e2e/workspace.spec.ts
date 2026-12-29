@@ -197,11 +197,15 @@ test.describe("editor workspace", () => {
     const status = page.getByRole("status").filter({ hasText: "Not saved" }).locator("visible=true");
     // A save is a Server Action POST to the editor's URL; count the ones carrying our edits.
     let offline = true;
+    let cutOff = 0;
     const saves: string[] = [];
     await page.route(`**${resumePath}*`, async (route) => {
       const request = route.request();
       if (request.method() !== "POST" || !request.headers()["next-action"]) return route.continue();
-      if (offline) return route.abort("internetdisconnected");
+      if (offline) {
+        cutOff += 1;
+        return route.abort("internetdisconnected");
+      }
       if (request.postData()?.includes("Ananya Iyer")) saves.push(request.postData()!);
       return route.continue();
     });
@@ -214,11 +218,27 @@ test.describe("editor workspace", () => {
     });
 
     await test.step("typing on keeps Not saved in sight (the edit is kept, not saved)", async () => {
+      // A real click: Chrome shows the leave warning only after a user gesture.
+      await field(page, "Headline").click();
       await field(page, "Headline").fill("Final-year CSE student");
       await expect(status).toBeVisible();
       await expect(page.getByText("Unsaved changes")).toHaveCount(0);
       // Its own save fails too, and Retry comes back.
+      await expect.poll(() => cutOff, { timeout: 20_000 }).toBe(2);
       await expect(status.getByRole("button", { name: "Retry" })).toBeEnabled({ timeout: 20_000 });
+    });
+
+    await test.step("leaving now (nothing pending, the last save failed) asks first", async () => {
+      const dialog = page.waitForEvent("dialog");
+      // Reload from a timer, so the evaluate returns before the dialog blocks the page.
+      await page.evaluate(() => {
+        setTimeout(() => window.location.reload(), 0);
+      });
+      const leave = await dialog;
+      expect(leave.type()).toBe("beforeunload");
+      await leave.dismiss(); // stay on the page
+      await expect(status).toBeVisible();
+      await expect(field(page, "Headline")).toHaveValue("Final-year CSE student");
     });
 
     await test.step("back online: Retry from the keyboard saves the latest content once", async () => {

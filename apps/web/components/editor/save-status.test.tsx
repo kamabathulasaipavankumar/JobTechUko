@@ -94,3 +94,34 @@ describe("useAutosave failure (U01)", () => {
     expect(result.current.failure).toBeNull();
   });
 });
+
+describe("useAutosave leave-page warning", () => {
+  const leaving = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it("warns after a failed save until a save succeeds", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const save = vi.fn<(doc: string) => Promise<SaveResult>>().mockResolvedValue({ ok: false, error: NETWORK });
+    const { result } = renderHook(() => useAutosave(save, 1500));
+    expect(leaving()).toBe(false);
+
+    act(() => result.current.schedule("v1"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    // Nothing pending or in flight: only the failure is left, and it still warns.
+    expect(result.current.status.kind).toBe("error");
+    expect(leaving()).toBe(true);
+
+    save.mockResolvedValue({ ok: true, savedAt: "2026-12-29T10:00:00.000Z" });
+    await act(async () => {
+      result.current.retry();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.status.kind).toBe("saved");
+    expect(leaving()).toBe(false);
+  });
+});
