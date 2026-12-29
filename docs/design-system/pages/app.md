@@ -3,7 +3,7 @@
 Overrides `MASTER.md` for pages under the `(app)` route group.
 
 - **Chrome:** sticky `AppHeader` (`bg-card/95` with a backdrop blur, 64px): the `BrandLogo` wordmark on the left links to `/dashboard` (accessible name "JobTechUko — Dashboard"); on the right, resume search (from lg, 224–256px), the **AI usage pill** and the account menu. No navigation items until there are more real pages (Tailoring, Cover letters).
-  - **AI usage pill:** an outline, fully rounded button: an 18px `ProgressRing` and "AI uses: **63% left** (5/8)" (analyses + imports this month, the AI features that work today); on phones just "5/8". Its accessible name says the numbers ("AI uses: 5 of 8 left this month"). It opens the full usage popover.
+  - **AI usage pill:** an outline, fully rounded button: an 18px `ProgressRing` (the monthly share left) and "**AI · N left**" on every width: the uses the student can still start (monthly allowances left plus top-up credits), never a bare fraction or a percentage that could read as used or as a score. Its accessible name is the same text. It opens the full usage popover (per-feature split and reset date).
   - **Account menu:** a 32px `bg-primary` circle with the first name's initial, then the first name and a chevron from sm.
 - Content goes in `PageContainer`; every page starts with one h1 (`PageHeader`, or the dashboard's welcome card).
 

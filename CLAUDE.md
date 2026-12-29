@@ -324,7 +324,7 @@ Email and password sign-in through Supabase Auth with `@supabase/ssr`. Optional 
 - **Groq free tier = 8,000 tokens per minute per model** (one analysis is ~3k, one import ~5k). Two calls in the same minute hit 429. Move to a paid tier (or enable Gemini) before launch.
 - **Server-only:** `@jobtechuko/ai`, `ai`, `@ai-sdk/*`, `lib/supabase/admin.ts`, `lib/env.server.ts` and `lib/ai/{run,ledger,health}.ts` import `server-only`, and ESLint blocks them in `components/**` and client `app/**/*.tsx` (pages, layouts, actions and routes may use them).
 - **Env (server-only, read lazily, so builds need none):** `SUPABASE_SECRET_KEY`, `AI_ENABLED`, `AI_PROVIDER` (`groq` | `fake`), `GROQ_API_KEY`, `GROQ_MODEL_MAIN`, `GROQ_MODEL_FALLBACK`, `GEMINI_ENABLED`/`GEMINI_API_KEY`/`GEMINI_MODEL`, `AI_GLOBAL_DAILY_CAP`, `AI_HEALTHCHECK_USER_IDS`. See `apps/web/.env.example`.
-- **Usage display:** `UsageMenu` in the header (`data-tour="usage"`) renders `get_my_usage()` (`lib/usage.ts`): "Tailorings 2/5 this month", chat "0/20 today", top-up credits when > 0, and the reset date.
+- **Usage display:** the header pill reads "AI · N left" (`usagePillLabel`: monthly allowances left plus top-up credits; the ring is the monthly share left), the same text as its accessible name. `UsageMenu` in the header (`data-tour="usage"`) renders `get_my_usage()` (`lib/usage.ts`): "Tailorings 2/5 this month", chat "0/20 today", top-up credits when > 0, and the reset date.
 - **Health check:** `/account/ai-health` (allow-listed by `AI_HEALTHCHECK_USER_IDS`; everyone else gets the not-found page) runs the real path once, and "Test fallback model" forces the main model to fail (no request) so the fallback answers. It's metered as `health_check`: daily and global caps only.
 
 ## Testing and CI
