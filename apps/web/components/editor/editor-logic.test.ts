@@ -125,11 +125,11 @@ describe("friendlyZodError", () => {
 describe("workspace views (?view=)", () => {
   it("accepts every mode and the phone-only preview tab; anything else is Edit", async () => {
     const { modeOfView, parseEditorView } = await import("./sections");
-    for (const v of ["analysis", "tailoring", "edit", "chat", "preview", "design"]) expect(parseEditorView(v)).toBe(v);
+    for (const v of ["analysis", "tailoring", "edit", "preview", "design"]) expect(parseEditorView(v)).toBe(v);
+    expect(parseEditorView("chat")).toBe("edit"); // Chat left the workspace: old links open Edit
     expect(modeOfView("design")).toBe("edit");
     expect(parseEditorView("settings")).toBe("edit");
     expect(parseEditorView(undefined)).toBe("edit");
     expect(modeOfView("preview")).toBe("edit");
-    expect(modeOfView("chat")).toBe("chat");
   });
 });

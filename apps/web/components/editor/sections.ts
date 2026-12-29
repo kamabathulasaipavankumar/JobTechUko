@@ -67,9 +67,9 @@ export const EDITOR_SECTIONS: readonly EditorSection[] = [
 
 /**
  * Workspace modes (the left rail on desktop, the bottom tabs on phones).
- * Chat (Step 2.6) is "coming soon" for now.
+ * Chat (Step 2.6) gets a mode when it's built; an old `?view=chat` link opens Edit.
  */
-export const WORKSPACE_MODES = ["analysis", "tailoring", "edit", "chat"] as const;
+export const WORKSPACE_MODES = ["analysis", "tailoring", "edit"] as const;
 export type WorkspaceMode = (typeof WORKSPACE_MODES)[number];
 
 /**

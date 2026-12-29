@@ -1,6 +1,6 @@
 "use client";
 
-import { EyeIcon, GaugeIcon, MessagesSquareIcon, PaletteIcon, PenLineIcon, TargetIcon, type LucideIcon } from "lucide-react";
+import { EyeIcon, GaugeIcon, PaletteIcon, PenLineIcon, TargetIcon, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { WORKSPACE_MODES, modeOfView, type EditorView, type WorkspaceMode } from "../sections";
 
@@ -8,7 +8,6 @@ export const VIEW_META: Record<EditorView, { label: string; icon: LucideIcon }> 
   analysis: { label: "Analysis", icon: GaugeIcon },
   tailoring: { label: "Tailoring", icon: TargetIcon },
   edit: { label: "Edit", icon: PenLineIcon },
-  chat: { label: "Chat", icon: MessagesSquareIcon },
   preview: { label: "Preview", icon: EyeIcon },
   design: { label: "Design", icon: PaletteIcon },
 };
@@ -82,7 +81,7 @@ export function WorkspaceRail({ view, onChange }: { view: EditorView; onChange: 
   );
 }
 
-const BOTTOM_VIEWS: readonly EditorView[] = ["analysis", "tailoring", "edit", "chat", "preview"];
+const BOTTOM_VIEWS: readonly EditorView[] = ["analysis", "tailoring", "edit", "preview"];
 export const bottomTabId = (view: EditorView) => `workspace-tab-${view}`;
 
 /** Phones (below md): the modes plus Preview as a fixed bottom tab bar. */
@@ -91,7 +90,7 @@ export function WorkspaceBottomTabs({ view, onChange }: { view: EditorView; onCh
     <div
       role="tablist"
       aria-label="Workspace"
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-backdrop-filter:bg-card/85 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-backdrop-filter:bg-card/85 md:hidden"
     >
       {BOTTOM_VIEWS.map((v, index) => {
         const { label, icon: Icon } = VIEW_META[v];

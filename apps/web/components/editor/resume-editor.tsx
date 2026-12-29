@@ -55,13 +55,13 @@ import {
   SECTION_INTRO,
   getEditorSection,
   modeOfView,
+  parseEditorView,
   type WorkspaceMode,
   type EditorSectionKey,
   type EditorView,
 } from "./sections";
 import { useAutosave } from "./use-autosave";
 import { useEditorDocument } from "./use-editor-document";
-import { ComingSoonMode } from "./workspace/coming-soon-mode";
 import { PreviewTools, usePreviewZoom } from "./workspace/preview-tools";
 import type { LayoutField } from "./workspace/advanced-layout";
 import type { StyleField } from "./workspace/style-panel";
@@ -73,7 +73,7 @@ import { focusedField, holdFocus } from "./hold-focus";
 
 /**
  * The editor workspace (Step 2.4b):
- * - md and up: top bar, a rail of modes (Analysis · Tailoring · Edit · Chat),
+ * - md and up: top bar, a rail of modes (Analysis · Tailoring · Edit),
  *   the active mode in the middle panel and the live preview on the right,
  *   always visible. Each column scrolls on its own.
  * - Phones: the same modes plus Preview as bottom tabs.
@@ -188,6 +188,17 @@ export function ResumeEditor({
     },
     [isMd, section],
   );
+
+  // An old or unknown ?view= (e.g. ?view=chat or ?mode=chat, from before Chat left the
+  // workspace) opened Edit: put the URL in step with what's shown.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const given = params.get("view");
+    // Only an invalid value: a valid ?view= that differs (an early toast click) is handled below.
+    if (params.has("mode") || (given !== null && parseEditorView(given) !== given)) syncUrl(section, view);
+    // Once, on mount: later views keep the URL in step themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // A toast can be clicked before this editor mounts. Consume that hash
   // here too: the card itself can't reveal a hidden workspace tab.
@@ -821,33 +832,36 @@ export function ResumeEditor({
                 onHighlight={onHighlight}
                 onShowInPreview={showInPreview}
                 onOpenTemplates={openDesign}
+                pageCount={pageCount}
+                onFitToOnePage={fitOnePage}
                 onAnalysisDone={onAnalysisDone}
               />
             </section>
 
-            {(["tailoring", "chat"] as const).map((m) => (
-              <section key={m} ref={m === "tailoring" ? tailoringPanel : undefined} id={panelId(m)} role="tabpanel" aria-labelledby={railTabId(m)} hidden={mode !== m} className="p-4 sm:p-6">
-                {m === "tailoring" ? (
-                  <TailoringMode
-                    context={tailoring ?? NO_COPIES}
-                    doc={doc}
-                    userId={userId}
-                    resumeId={id}
-                    flushAndWait={flushAndWait}
-                    onEdit={() => selectView("edit")}
-                    onAddSkill={() => goTo({ section: "skills" })}
-                    onPreview={setTailorPreview}
-                    onHighlight={onHighlight}
-                    onShowInPreview={showInPreview}
-                    onAddToBase={addToBase}
-                    resumeSavedAt={lastSavedAt}
-                    onDownloadPdf={requestDownload}
-                  />
-                ) : (
-                  <ComingSoonMode />
-                )}
-              </section>
-            ))}
+            <section
+              ref={tailoringPanel}
+              id={panelId("tailoring")}
+              role="tabpanel"
+              aria-labelledby={railTabId("tailoring")}
+              hidden={mode !== "tailoring"}
+              className="p-4 sm:p-6"
+            >
+              <TailoringMode
+                context={tailoring ?? NO_COPIES}
+                doc={doc}
+                userId={userId}
+                resumeId={id}
+                flushAndWait={flushAndWait}
+                onEdit={() => selectView("edit")}
+                onAddSkill={() => goTo({ section: "skills" })}
+                onPreview={setTailorPreview}
+                onHighlight={onHighlight}
+                onShowInPreview={showInPreview}
+                onAddToBase={addToBase}
+                resumeSavedAt={lastSavedAt}
+                onDownloadPdf={requestDownload}
+              />
+            </section>
           </div>
 
           {/* The live preview: always visible from md; the Preview tab on phones. */}

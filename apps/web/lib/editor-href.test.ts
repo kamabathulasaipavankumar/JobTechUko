@@ -17,7 +17,6 @@ describe("editorQuery: each param only in its own mode", () => {
   it("other modes drop the section (the CI case: Edit on Projects -> Tailor to job)", () => {
     expect(editorQuery({ view: "tailoring", section: "projects" })).toBe("?view=tailoring");
     expect(editorQuery({ view: "analysis", section: "projects" })).toBe("?view=analysis");
-    expect(editorQuery({ view: "chat", section: "skills" })).toBe("?view=chat");
     expect(editorQuery({ view: "design", section: "skills" })).toBe("?view=design");
   });
 
