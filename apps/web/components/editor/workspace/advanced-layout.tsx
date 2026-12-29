@@ -216,7 +216,7 @@ function ContactOrder({ order, onChange }: { order: readonly ContactItem[]; onCh
         {items.map((item, i) => (
           <li key={item} className="flex items-center justify-between gap-2 rounded-lg border bg-card py-1 pr-1 pl-3 text-sm">
             <span>
-              <span className="sr-only">{i + 1}. </span>
+              <span className="sr-only overflow-clip">{i + 1}. </span>
               {CONTACT_LABEL[item]}
             </span>
             <span className="flex gap-2">

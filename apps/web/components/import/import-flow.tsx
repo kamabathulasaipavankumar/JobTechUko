@@ -43,9 +43,12 @@ export function ImportFlow({
   return result ? (
     <ImportReview
       result={result}
-      onDone={() => {
+      onDone={(reason) => {
         keep(null);
-        // Keep showing this review (creating / leaving) even though storage is now empty.
+        // Next may preserve this route across dashboard visits. A discarded
+        // review must leave both storage and the mounted component.
+        if (reason === "discard") return setResult(null);
+        // During creation keep edits mounted so a failed write can be retried.
         setResult((c) => (c === undefined ? result : c));
       }}
       onRestore={() => keep(result)}

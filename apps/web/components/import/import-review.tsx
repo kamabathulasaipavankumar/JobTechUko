@@ -60,7 +60,7 @@ export function ImportReview({
 }: {
   result: ImportResult;
   /** Clear the kept draft (created or discarded). */
-  onDone: () => void;
+  onDone: (reason: "create" | "discard") => void;
   /** Keep the draft again (creating failed). */
   onRestore: () => void;
 }) {
@@ -123,7 +123,7 @@ export function ImportReview({
       if (latest?.valid) data = { ...data, [section.key]: latest.value } as Resume;
     }
     setError(null);
-    onDone();
+    onDone("create");
     startTransition(async () => {
       const outcome = await createImportedResume({ usageId: result.usageId, title: title.trim(), template, data: pruneImportDisplay(data) }, new URLSearchParams(window.location.search).get("tracked") ?? undefined);
       // Success redirects to the editor; we only get here on failure.
@@ -303,7 +303,7 @@ export function ImportReview({
           <Button
             variant="destructive"
             onClick={() => {
-              onDone();
+              onDone("discard");
               router.push("/dashboard");
             }}
           >
