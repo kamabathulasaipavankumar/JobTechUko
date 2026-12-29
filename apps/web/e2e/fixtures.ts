@@ -44,6 +44,19 @@ export function expectClientError(status: number, path: string) {
   expectedClientErrors.add(`${status} ${path}`);
 }
 
+/** Paths whose requests a test cuts off on purpose (see expectOfflineRequests). */
+const expectedOffline = new Set<string>();
+
+/**
+ * Declare that a test aborts requests to this path with `internetdisconnected`
+ * (a simulated lost connection): Chrome's "Failed to load resource:
+ * net::ERR_INTERNET_DISCONNECTED" for that path only is ignored. Any other
+ * console error, crash or 5xx still fails the test.
+ */
+export function expectOfflineRequests(path: string) {
+  expectedOffline.add(path);
+}
+
 export const test = base.extend<{ problems: Problems }>({
   // `auto: true`: runs for every test without needing to be requested.
   problems: [
@@ -59,6 +72,8 @@ export const test = base.extend<{ problems: Problems }>({
       // A deliberate 4xx from an API (see expectClientError).
       const status = /status of (4\d\d)\b/.exec(msg.text())?.[1];
       if (status && url && expectedClientErrors.has(`${status} ${new URL(url).pathname}`)) return;
+      // A deliberately cut-off request (see expectOfflineRequests).
+      if (url && msg.text().includes("net::ERR_INTERNET_DISCONNECTED") && expectedOffline.has(new URL(url).pathname)) return;
       problems.list.push(`console.error: ${msg.text()}${url ? ` (${url})` : ""}`);
     });
     page.on("pageerror", (error) => problems.list.push(`page crash: ${error.message}`));
@@ -273,7 +288,7 @@ export async function closeTemplates(page: Page) {
 }
 
 /** Switches the workspace mode: the rail on desktop, the bottom tabs on phones. */
-export async function openMode(page: Page, name: "Analysis" | "Tailoring" | "Edit" | "Chat" | "Preview") {
+export async function openMode(page: Page, name: "Analysis" | "Tailoring" | "Edit" | "Preview") {
   const tab = page.getByRole("tab", { name, exact: true }).locator("visible=true");
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
@@ -392,7 +407,7 @@ export const UNDO_WINDOW_MS = 6_000;
 
 /** "Imports n/m this month" from the header's usage menu (reload first: the header is server-rendered). */
 export async function importsUsed(page: Page): Promise<number> {
-  const trigger = page.getByRole("button", { name: /^AI uses/ });
+  const trigger = page.getByRole("button", { name: /^AI · \d+ left$/ });
   await trigger.click();
   const row = page.getByRole("dialog", { name: / plan$/ }).getByRole("listitem").filter({ hasText: "Imports" });
   const text = (await row.textContent()) ?? "";

@@ -37,7 +37,13 @@ test.describe("dashboard", () => {
       await expect(page.getByRole("button", { name: "Create your first resume" })).toBeVisible();
       // The header: logo link to the dashboard, the usage pill and Jobs in the enabled workspace.
       await expect(page.getByRole("link", { name: "JobTechUko — Dashboard" })).toBeVisible();
-      await expect(page.getByRole("button", { name: /^AI uses: \d+ of \d+ left this month$/ })).toBeVisible();
+      // "AI · N left" in sight and in the accessible name, on desktop and phones.
+      const pill = page.getByRole("button", { name: /^AI · \d+ left$/ });
+      await expect(pill).toHaveText(/^AI · \d+ left$/);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(pill).toBeVisible();
+      await expect(pill).toHaveText(/^AI · \d+ left$/);
+      await page.setViewportSize({ width: 1280, height: 800 });
       await expect(page.getByRole("banner").getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Jobs" })).toHaveAttribute("href", "/jobs");
     });
 

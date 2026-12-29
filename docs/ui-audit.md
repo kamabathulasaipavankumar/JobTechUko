@@ -51,7 +51,7 @@ Paths are relative to `apps/web`. M, A and P abbreviate `app/(marketing)`, `app/
 | Saving, disconnected, retry, saved and invalid sections | E/{save-status,use-autosave.ts,resume-editor} | saving, save-error, saved. Gap for last valid export warning and failed download toast. U01. |
 | Design panel and phone sheet, style, advanced layout, zoom and fit | E/workspace/{design-panel,style-panel,advanced-layout,fit-to-page,preview-tools}, E/template-picker | templates, style, advanced. Gap for fit failures and undo. Keep preview visible behind the sheet. |
 | Analysis score, progress dialog, failure and results | E/analysis/{analysis-mode,analyzing-dialog}, E/resume-editor | analysis, analyzing, analysis-error, feedback. Gap for cancelling, quota, fixed items, suggestion apply/Undo, unresolved placeholders and blocked edits. |
-| Chat and quick actions | E/workspace/{workspace-nav,coming-soon-mode}, E/analysis/analysis-mode | chat, analysis. U02. |
+| Quick actions (Chat removed, U02) | E/workspace/workspace-nav, E/analysis/{analysis-mode,quick-actions} | analysis. U02 fixed: no Chat destination, Fit to one page in context. |
 | Job entry, match, progress dialogs, suggestions and save | T/{base-tailoring,save-tailored}, C/tailor/{tailor-progress,tailored-saved-toast.ts} | tailoring, match-progress, match, proposals-progress, proposals, save-copy, copy-toast. Gap for stale/expired sessions, missing JD, cap, cancel, retry and Leave without saving. |
 | Skill dialog, draft chips, replace text confirmation | T/know-skill-dialog, E/resume-editor | skill, skill-drafts, skill-replace. Gap for optional base update and undo. Keep skill proficiency explicit. |
 | Tracker link, replacement and application date | T/tracker-actions | record-application. Gap for already linked, retry, replace linked copy and preserved Interview/Offer. |
@@ -60,6 +60,8 @@ Paths are relative to `apps/web`. M, A and P abbreviate `app/(marketing)`, `app/
 ## Findings
 
 P1 means broken or confusing on a core journey. P2 means inconsistent or materially harder to use. P3 is polish. S is a local change, M needs multiple states, L crosses components or flows. **3 P1 · 10 P2 · 3 P3**. No confirmed data loss. Findings are design judgements, not observed abandonment rates.
+
+**Fixed in PR 1 (`fix-ui-p1`):** U01, U02, U03. Shots `audit-save-error-*`, `audit-analysis-*` and `audit-dashboard-*` show the new states; `audit-chat-*` is no longer taken.
 
 | ID | Screen | Screenshot file | Issue | Why it matters | Recommendation | Severity | Effort |
 |---|---|---|---|---|---|---|---|
