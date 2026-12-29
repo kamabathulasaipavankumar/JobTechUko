@@ -79,7 +79,8 @@ export function AppDialog({
   // Scope the lookup to this popup, including when confirmations are nested.
   const focusOnOpen = () => {
     const panel = ref.current;
-    const field = focusField && panel?.querySelector<HTMLElement>(
+    // Avoid opening the virtual keyboard before the student chooses a field.
+    const field = focusField && !window.matchMedia("(pointer: coarse)").matches && panel?.querySelector<HTMLElement>(
       'input:not([type="hidden"]):not([disabled]), textarea:not([disabled])',
     );
     return field || panel?.querySelector<HTMLElement>(
