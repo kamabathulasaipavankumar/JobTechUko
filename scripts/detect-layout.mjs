@@ -1,13 +1,21 @@
 // Local developer tool only. Load the same TypeScript extractor as the web app
 // without starting Next, reading app env files, or calling an import endpoint.
 import { open } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
 
-const load = createJiti(import.meta.url, { jsx: true, fsCache: false });
+// Only transpile the modules used by the extractor in this fresh process.
+const load = createJiti(import.meta.url, {
+  fsCache: false,
+  alias: {
+    "@jobtechuko/shared": fileURLToPath(new URL("./detect-layout/shared.ts", import.meta.url)),
+    "@jobtechuko/templates": fileURLToPath(new URL("./detect-layout/templates.ts", import.meta.url)),
+  },
+});
 const percent = n => Math.round(n * 100) + "%";
 
 async function inspect(path) {
-  const { RESUME_UPLOAD_MAX_BYTES } = await load.import("../packages/shared/src/index.ts");
+  const { RESUME_UPLOAD_MAX_BYTES } = await load.import("@jobtechuko/shared");
   const { extractResumeText } = await load.import("../apps/web/lib/import/extract.ts");
   const { sniffResumeFile } = await load.import("../apps/web/lib/import/sniff.ts");
   const file = await open(path, "r");

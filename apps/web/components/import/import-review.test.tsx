@@ -7,6 +7,11 @@ import { ImportFlow } from "./import-flow";
 
 const create = vi.hoisted(() => vi.fn<(input: unknown) => Promise<undefined>>(async () => undefined));
 vi.mock("@/app/(app)/resume/import/actions", () => ({ createImportedResume: create }));
+// These flows use the editor shell, not the eleven independent form trees.
+vi.mock("@/components/editor/section-forms/section-forms", () => ({
+  SectionForms: () => null,
+  useSectionHandlers: () => ({}),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 // happy-dom has no document.fonts.
 vi.mock("@/components/resume/resume-font", () => ({ useResumeFont: () => ({ ready: true }) }));
@@ -38,7 +43,7 @@ it('says the layout was detected, selects "Your original layout" and creates the
   fireEvent.click(screen.getByRole("button", { name: /create resume/i }));
   await waitFor(() => expect(create).toHaveBeenCalledOnce());
   expect(create.mock.calls[0]![0]).toMatchObject({ template: "original" });
-}, 30_000); // renders every section form: over 5 s under a full parallel run
+}, 30_000);
 
 it("explains in plain words why a two-column PDF has no original layout", () => {
   render(
@@ -52,12 +57,12 @@ it("explains in plain words why a two-column PDF has no original layout", () => 
   expect(screen.getByText(/uses two columns/)).toBeTruthy();
   expect(screen.queryByRole("radio", { name: "Your original layout" })).toBeNull();
   expect(radio("First Step").checked).toBe(true);
-}, 30_000); // renders every section form: over 5 s under a full parallel run
+}, 30_000);
 
 it("says nothing about layouts for pasted text", () => {
   render(<ImportReview result={{ resume: base, warnings: [], dropped: 0 }} onDone={vi.fn()} onRestore={vi.fn()} />);
   expect(screen.queryByText(/original layout/i)).toBeNull();
-}, 30_000); // renders every section form: over 5 s under a full parallel run
+}, 30_000);
 
 it("resets a discarded review to upload even when navigation retains the import page", async () => {
   const key = "resumora:import:v1:student";
