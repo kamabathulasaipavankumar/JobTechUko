@@ -5,6 +5,7 @@ import { trackerFingerprint } from "./tracker-fingerprint";
 import { fullDescription, type Target, type Prefill, type Application } from "@/lib/job-tracker";
 
 import {
+  ApplicationEmailSchema,
   CoverLetterSchema,
   type CoverLetter,
   ResumeTailoringSchema,
@@ -23,6 +24,9 @@ import { dbErrorSummary } from "@/lib/supabase/errors";
 import { createClient } from "@/lib/supabase/server";
 import { emailContext, type EmailContext, type EmailUsage } from "@/lib/application-email/context";
 import { loadJob } from "./run";
+
+/** A null result means the read failed. A successful empty read has two null fields. */
+export type CopyDrafts = Promise<{ draft: EmailContext["draft"]; letter: CoverLetter | null } | null>;
 
 /** A tailored copy listed under its base in the editor's Tailoring mode. */
 export type TailoredCopy = {
@@ -55,6 +59,7 @@ export type TailoringContext =
     }
   | {
       kind: "copy";
+      drafts?: CopyDrafts;
       tracker?: { linked: Application | null; pending: Target | null; unavailable: boolean };
       letter?: CoverLetter | null;
       /** The "Application drafts" card. */
@@ -123,7 +128,13 @@ export async function loadTailoringContext(
   }
 
   const tailoring = ResumeTailoringSchema.safeParse(row.tailoring).data ?? null;
-  const [job, base, stored] = await Promise.all([
+  // Stream validated drafts independently. An unreadable row must never
+  // enable generation over a potentially existing draft.
+  const drafts: CopyDrafts = readDrafts(userId, row.id).then(stored => stored && ({
+    draft: ApplicationEmailSchema.safeParse(stored.application_email).data ?? null,
+    letter: stored.letter,
+  })).catch(() => null);
+  const [job, base] = await Promise.all([
     loadJob(userId, row.job_id),
     row.base_resume_id
       ? supabase
@@ -133,7 +144,6 @@ export async function loadTailoringContext(
           .eq("user_id", userId)
           .maybeSingle()
       : Promise.resolve(null),
-    readDrafts(userId, row.id),
   ]);
   if (base?.error) console.error("base resume read failed", dbErrorSummary(base.error));
 
@@ -162,9 +172,9 @@ export async function loadTailoringContext(
     job: job.ok ? { job: job.job, extraction: job.extraction } : null,
     tailoring,
     base: baseInfo,
-    letter: stored?.letter,
+    drafts,
     email: emailContext({
-      stored: stored?.application_email,
+      stored: null,
       updatedAt: row.updated_at,
       job: job.ok ? { description: job.description, company: job.job.company, extraction: { ...job.extraction, role: job.extraction.role ?? jobRole(job.job) } } : null,
       ownEmail: options.ownEmail ?? null,

@@ -500,3 +500,13 @@ it("shows the stale-generation conflict separately from a pending request", asyn
   await click(button("Draft with AI"));
   expect(screen.getByText(/A newer draft was made/)).toBeTruthy();
 });
+
+it("keeps the heading and offers Reload instead of generating over an unreadable draft", async () => {
+  await act(async () => {
+    render(<ApplicationDrafts resumeId={ID} doc={doc} email={context()} drafts={Promise.resolve(null)}
+      resumeSavedAt={null} flushAndWait={async () => true} onDownloadPdf={vi.fn()} />);
+  });
+  expect(screen.getByRole("heading", { name: "Application email" })).toBeTruthy();
+  expect(button("Reload")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Draft with AI|Use free template/ })).toBeNull();
+});

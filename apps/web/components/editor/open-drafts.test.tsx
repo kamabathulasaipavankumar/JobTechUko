@@ -43,7 +43,7 @@ const extraction: JobExtraction = {
   responsibilities: [],
   keywords: [],
 };
-const copyContext: TailoringContext = {
+const copyContext: Extract<TailoringContext, { kind: "copy" }> = {
   kind: "copy",
   job: { job: { id: "00000000-0000-4000-8000-000000000001", title: "Backend Developer", company: "Example Tech" }, extraction },
   tailoring: null,
@@ -91,6 +91,7 @@ async function showToast() {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, "", "/");
   toast.dismiss();
   vi.clearAllTimers();
   vi.useRealTimers();
@@ -121,6 +122,31 @@ describe("Next: draft an application email (the tailored-save toast)", () => {
     expect(document.activeElement).toBe(heading);
     expect(new URLSearchParams(window.location.search).get("view")).toBe("tailoring");
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("keeps an early toast click and focuses the same heading before and after a slow draft read", async () => {
+    // The URL has committed, but the copy's streamed editor has no listener yet.
+    window.history.replaceState(null, "", `/resume/${COPY}`);
+    const { rerender } = render(<Toaster />);
+    await showToast();
+    fireEvent.click(nextAction());
+    expect(router.push).not.toHaveBeenCalled();
+    let finish!: () => void;
+    const drafts = new Promise<{ draft: null; letter: null }>(resolve => {
+      finish = () => resolve({ draft: null, letter: null });
+    });
+    await act(async () => rerender(<>
+      <Toaster />
+      <ResumeEditor id={COPY} userId="user-1" title="Copy" initialData={doc} initialSection="personal"
+        nextReset="2027-01-01" tailoring={{ ...copyContext, drafts }} />
+    </>));
+    const heading = screen.getByRole("heading", { level: 2, name: "Application email" });
+    expect(document.activeElement).toBe(heading);
+    expect(screen.getByText("Loading application drafts…")).toBeTruthy();
+    await act(async () => { finish(); await drafts; });
+    expect(screen.queryByText("Loading application drafts…")).toBeNull();
+    expect(screen.getByRole("button", { name: "Collapse application email" })).toBeTruthy();
+    expect(document.activeElement).toBe(heading);
   });
 
   it("when that copy isn't open (another page), it navigates to the copy's card", async () => {

@@ -16,16 +16,26 @@ export type OpenDraftsDetail = { id: string };
 export function openApplicationDrafts(copyId: string, navigate: (href: string) => void, target: EventTarget = window): void {
   const event = new CustomEvent<OpenDraftsDetail>(OPEN_DRAFTS_EVENT, { detail: { id: copyId }, cancelable: true });
   const handled = !target.dispatchEvent(event);
-  if (!handled) navigate(applicationDraftsHref(copyId));
+  if (handled) return;
+  // Next can commit the URL before the streamed editor mounts. Don't race
+  // that navigation with a second push. Leave the intent for the editor.
+  if (window.location.pathname === `/resume/${copyId}`) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", "tailoring");
+    url.hash = APPLICATION_DRAFTS_ID;
+    window.history.replaceState(null, "", url);
+    return;
+  }
+  navigate(applicationDraftsHref(copyId));
 }
 
 /** Brings the Application drafts card into view and focuses its heading. False when it isn't rendered. */
-export function focusApplicationDrafts(): boolean {
-  const heading = document.querySelector<HTMLElement>(`#${APPLICATION_DRAFTS_ID} h2`);
+export function focusApplicationDrafts(root: ParentNode = document): boolean {
+  const heading = root.querySelector<HTMLElement>(`#${APPLICATION_DRAFTS_ID} h2`);
   if (!heading) return false;
   const toggle = heading.closest("section")?.querySelector<HTMLButtonElement>("button[aria-expanded=false][aria-controls]");
   toggle?.click();
   heading.scrollIntoView?.({ block: "start" });
   heading.focus({ preventScroll: true });
-  return true;
+  return document.activeElement === heading;
 }
