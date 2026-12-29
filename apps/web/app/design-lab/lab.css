@@ -1,0 +1,184 @@
+.vzero-lab, [data-slot="dialog-content"]:has(.vzero-modal) {
+  --curve: cubic-bezier(.23,1,.32,1);
+  --enter: 420ms;
+  --pop: 260ms;
+  --corner: var(--radius-sm);
+  --lift: 10px;
+  --space: 24px;
+  --surface: var(--card);
+  --shade: none;
+}
+.vzero-lab[data-direction="Bright"], [data-slot="dialog-content"]:has(.vzero-modal[data-direction="Bright"]) {
+  --curve: cubic-bezier(.16,1,.3,1);
+  --enter: 480ms;
+  --pop: 300ms;
+  --corner: var(--radius-2xl);
+  --lift: 16px;
+  --space: 32px;
+  --surface: var(--accent);
+  --shade: var(--elevation-md);
+}
+.vzero-lab[data-direction="Product"], [data-slot="dialog-content"]:has(.vzero-modal[data-direction="Product"]) {
+  --curve: cubic-bezier(.2,.8,.2,1);
+  --enter: 300ms;
+  --pop: 210ms;
+  --corner: var(--radius-md);
+  --lift: 6px;
+  --space: 16px;
+  --surface: var(--background);
+  --shade: var(--elevation-sm);
+}
+
+.vzero-lab { background: var(--surface); min-height: 100dvh; padding: 0 5vw 12vh; }
+.vzero-lab > * { max-width: 1120px; margin-inline: auto; }
+.vzero-lab nav, .vzero-resume, .vzero-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.vzero-lab nav { justify-content: space-between; padding-block: 20px; border-bottom: 1px solid var(--border); }
+.vzero-lab nav [role="group"] {
+  padding: 4px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--corner);
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+}
+.vzero-lab :is(button,a), [data-slot="dialog-content"]:has(.vzero-modal) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 16px;
+  border-radius: var(--corner);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 120ms var(--curve);
+}
+.vzero-lab :is(button,a):active, [data-slot="dialog-content"]:has(.vzero-modal) button:active { transform: scale(.98); }
+.vzero-lab :is(button,a):focus-visible, [data-slot="dialog-content"]:has(.vzero-modal) :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.vzero-lab button[aria-pressed="true"], .vzero-lab .vzero-action, [data-slot="dialog-content"]:has(.vzero-modal) .vzero-action {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.vzero-lab nav button[aria-pressed="false"]:hover, .vzero-toolbar :is(a,button):hover { background: var(--muted); }
+.vzero-lab .vzero-action:hover, [data-slot="dialog-content"]:has(.vzero-modal) .vzero-action:hover { background: var(--primary-hover); }
+.vzero-lab .vzero-intro .vzero-action { padding: 14px 20px; }
+.vzero-hero { padding-block: clamp(36px,6vw,84px); }
+.vzero-intro { animation: vzero-arrive var(--enter) var(--curve); }
+.vzero-tag, .vzero-preview figcaption, .vzero-note, .vzero-resume p {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.vzero-tag { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.vzero-lab h1 { font-size: clamp(48px,7vw,88px); line-height: 1.04; letter-spacing: -.035em; font-weight: 700; text-wrap: balance; }
+.vzero-lab em { color: var(--primary); font-style: normal; }
+.vzero-intro p { font-size: clamp(16px,1.5vw,19px); line-height: 1.6; max-width: 48ch; text-wrap: pretty; }
+.vzero-preview { margin-top: var(--space); animation: vzero-arrive var(--enter) var(--curve) 60ms backwards; }
+.vzero-preview img { width: 100%; height: auto; border-radius: var(--corner); border: 1px solid var(--border); box-shadow: var(--shade); }
+.vzero-preview figcaption { margin-top: 12px; }
+.vzero-samples { padding-block: 24px; scroll-margin-top: 20px; }
+.vzero-samples[data-revealed] { animation: vzero-arrive var(--enter) var(--curve); }
+.vzero-samples h2 { font-size: 24px; letter-spacing: -.035em; font-weight: 700; margin-bottom: 16px; }
+.vzero-resume, .vzero-toolbar { padding: var(--space); border-radius: var(--corner); box-shadow: var(--shade); border: 1px solid var(--border); background: var(--card); }
+.vzero-resume { margin-bottom: 40px; }
+.vzero-resume div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vzero-resume h3 { font-size: 18px; font-weight: 700; }
+.vzero-paper { width: 48px; height: 56px; padding: 10px; background: var(--accent); color: var(--accent-foreground); border-radius: var(--corner); }
+.vzero-toolbar { justify-content: space-between; padding-block: 8px; padding-inline: 8px; }
+.vzero-lab .vzero-toolbar button { min-width: 0; flex: 1; justify-content: flex-start; }
+.vzero-toolbar button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vzero-toolbar svg { flex-shrink: 0; }
+.vzero-toolbar a { color: var(--primary); }
+.vzero-note { margin-top: 12px; }
+
+.vzero-lab[data-direction="Editorial"] .vzero-intro {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 20px 5%;
+  justify-items: start;
+  align-items: end;
+}
+.vzero-lab[data-direction="Editorial"] h1 { grid-column: 1; grid-row: 2 / 4; }
+.vzero-lab[data-direction="Editorial"] .vzero-tag { text-transform: uppercase; letter-spacing: .1em; }
+.vzero-lab[data-direction="Editorial"] .vzero-preview { margin-top: 48px; }
+.vzero-lab[data-direction="Editorial"] .vzero-resume { border-inline: 0; border-radius: 0; }
+
+.vzero-lab[data-direction="Bright"] .vzero-intro { display: grid; justify-items: center; text-align: center; gap: 20px; }
+.vzero-lab[data-direction="Bright"] h1 { font-size: clamp(44px,6vw,76px); font-weight: 800; }
+.vzero-lab[data-direction="Bright"] .vzero-tag { padding: 8px 14px; border-radius: 100px; background: var(--highlight); color: var(--highlight-foreground); }
+.vzero-lab[data-direction="Bright"] .vzero-preview, .vzero-lab[data-direction="Bright"] .vzero-samples { max-width: 900px; margin-inline: auto; }
+.vzero-lab[data-direction="Bright"] .vzero-preview figcaption, .vzero-lab[data-direction="Bright"] .vzero-note { color: var(--accent-foreground); text-align: center; }
+.vzero-lab[data-direction="Bright"] .vzero-intro { color: var(--accent-foreground); }
+.vzero-lab[data-direction="Bright"] em { color: inherit; }
+.vzero-lab[data-direction="Bright"] .vzero-resume { flex-direction: column; text-align: center; }
+.vzero-lab[data-direction="Bright"] .vzero-resume div { max-width: 100%; }
+
+.vzero-lab[data-direction="Product"] .vzero-hero { display: grid; grid-template-columns: 2fr 3fr; align-items: center; gap: 4%; }
+.vzero-lab[data-direction="Product"] h1 { font-size: clamp(40px,4.5vw,58px); }
+.vzero-lab[data-direction="Product"] .vzero-intro { display: grid; gap: 16px; justify-items: start; }
+.vzero-lab[data-direction="Product"] .vzero-preview { margin-top: 0; }
+.vzero-lab[data-direction="Product"] .vzero-samples { border-top: 1px solid var(--border); }
+.vzero-lab[data-direction="Product"] .vzero-samples h2 { font-size: 18px; }
+.vzero-lab[data-direction="Product"] .vzero-resume { margin-bottom: 24px; }
+.vzero-lab[data-direction="Product"] .vzero-paper { height: 44px; width: 44px; }
+
+/* Scope portal styles to the lab header. Base UI retains the popup during exit. */
+[data-slot="dialog-content"]:has(.vzero-modal) {
+  height: auto;
+  border-radius: var(--corner);
+  padding: var(--space);
+  transition: transform var(--pop) var(--curve), opacity var(--pop) var(--curve);
+}
+[data-slot="dialog-content"]:has(.vzero-modal) [data-slot="dialog-footer"] {
+  background: var(--card);
+  margin: 0;
+  padding: 12px 0 0;
+}
+[data-slot="dialog-content"]:has(.vzero-modal) button[aria-label="Close dialog"] { padding: 0; }
+[data-slot="dialog-content"]:has(.vzero-modal) button:disabled { background: var(--muted); color: var(--muted-foreground); cursor: default; }
+[data-slot="dialog-content"]:has(.vzero-modal):is([data-starting-style],[data-ending-style]) {
+  opacity: 0;
+  transform: translateY(var(--lift));
+}
+[data-slot="dialog-overlay"]:has(~ [data-slot="dialog-content"] .vzero-modal) {
+  animation: none;
+  transition: opacity 200ms cubic-bezier(.23,1,.32,1);
+}
+[data-slot="dialog-overlay"]:has(~ [data-slot="dialog-content"] .vzero-modal):is([data-starting-style],[data-ending-style]) { opacity: 0; }
+[data-slot="dialog-content"]:has(.vzero-modal) .vzero-input:focus-visible { outline-offset: -2px; }
+.vzero-modal [data-slot="dialog-title"] { font-size: 20px; font-weight: 700; }
+.vzero-input { display: block; margin-top: 6px; border-radius: var(--corner); width: 100%; border: 1px solid var(--input); min-height: 44px; padding-inline: 12px; font-size: 16px; }
+@keyframes vzero-arrive { from { opacity: .82; transform: translateY(var(--lift)); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 760px) {
+  .vzero-lab nav { justify-content: center; }
+  .vzero-lab nav [role="group"] { width: 100%; }
+  .vzero-lab nav button, .vzero-lab .vzero-toolbar :is(button,a) { padding-inline: 8px; }
+  .vzero-lab[data-direction="Editorial"] .vzero-intro, .vzero-lab[data-direction="Product"] .vzero-hero { grid-template-columns: 1fr; gap: 20px; }
+  .vzero-lab[data-direction="Editorial"] h1 { grid-row: auto; }
+  .vzero-lab[data-direction="Editorial"] .vzero-preview { margin-top: 28px; }
+  .vzero-resume .vzero-action { width: 100%; }
+  .vzero-lab[data-direction="Bright"] .vzero-resume { padding: 20px; }
+  .vzero-toolbar { gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vzero-lab, [data-slot="dialog-content"]:has(.vzero-modal) { --lift: 0px; --enter: 120ms; --pop: 120ms; }
+  .vzero-lab .vzero-intro, .vzero-lab .vzero-preview, .vzero-lab .vzero-samples[data-revealed] { animation: vzero-fade 120ms linear; }
+  .vzero-lab :is(button,a):active, [data-slot="dialog-content"]:has(.vzero-modal) button:active,
+  [data-slot="dialog-content"]:has(.vzero-modal):is([data-starting-style],[data-ending-style]) { transform: none; }
+}
+@keyframes vzero-fade { from { opacity: .9; } to { opacity: 1; } }
+@media (min-width: 761px) {
+  .vzero-lab[data-direction="Editorial"] .vzero-intro p { grid-area: 2 / 2; }
+  .vzero-lab[data-direction="Editorial"] .vzero-intro a { grid-area: 3 / 2; }
+}
