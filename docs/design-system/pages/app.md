@@ -3,7 +3,7 @@
 Overrides `MASTER.md` for pages under the `(app)` route group.
 
 - **Chrome:** sticky `AppHeader` (`bg-card/95` with a backdrop blur, 64px): the `BrandLogo` wordmark on the left links to `/dashboard` (accessible name "JobTechUko — Dashboard"); on the right, resume search (from lg, 224–256px), the **AI usage pill** and the account menu. No navigation items until there are more real pages (Tailoring, Cover letters).
-  - **AI usage pill:** an outline, fully rounded button: an 18px `ProgressRing` and "AI uses: **63% left** (5/8)" (analyses + imports this month, the AI features that work today); on phones just "5/8". Its accessible name says the numbers ("AI uses: 5 of 8 left this month"). It opens the full usage popover.
+  - **AI usage pill:** an outline, fully rounded button: an 18px `ProgressRing` (the monthly share left) and "**AI · N left**" on every width: the uses the student can still start (monthly allowances left plus top-up credits), never a bare fraction or a percentage that could read as used or as a score. Its accessible name is the same text. It opens the full usage popover (per-feature split and reset date).
   - **Account menu:** a 32px `bg-primary` circle with the first name's initial, then the first name and a chevron from sm.
 - Content goes in `PageContainer`; every page starts with one h1 (`PageHeader`, or the dashboard's welcome card).
 
@@ -34,7 +34,7 @@ Overrides `MASTER.md` for pages under the `(app)` route group.
 - **Analysis mode:**
   - **Score:** a 112px ring (`ScoreRing`): `stroke-destructive` (Needs work), `stroke-primary` (Good), `stroke-success` (Strong) on a `stroke-muted` track, with the number and band label as text in the middle (colour is never the only cue), then "N points to reach 80+" and a collapsible "Score breakdown".
   - **"Get AI feedback"** is an outline button with the Sparkles icon: Tailor to job stays the screen's only primary button.
-  - **Quick actions:** pill chips; the unavailable ones have a dashed border, muted text and "· Coming with Chat" (`aria-disabled`), never a fake action.
+  - **Quick actions:** pill buttons for actions that work today only: "Fit to one page" (from 2 pages; the Style tab's action) and "Try another template". Never a disabled "coming soon" chip.
   - **Suggestions:** an Active / Fixed segmented `tablist` (44px tabs, arrow keys), then cards (`SuggestionCard`): a priority badge (High: `bg-highlight`; Medium: `bg-muted`; Low: bordered), "+N pts" (`bg-success`) only when re-scoring proves it, an "AI" marker, the location as a 44px (32px from md) button with an Eye icon, then "What to improve" and "Why and how to fix" (`h4`s), then actions (outline "Fix" / "Fix with AI", ghost "Edit" and "Decline"; full width on phones). A card in the draft gets a `border-ring` and "In the preview".
   - **Analyzing dialog:** a checklist (done: a success circle with a check; active: a spinning loader, static with reduced motion; pending: a muted circle), "This usually takes 20–40 seconds", Cancel (outline). Steps move only on real events.
 - **Preview marks:** the highlighted target gets a 3px solid `--preview-mark-ring` outline and a `--preview-mark` background; draft changes get a 2px dashed outline and the same background ("Hide changes" removes them). Outlines only, so nothing moves. These two tokens are the same in both themes because the paper is always white.

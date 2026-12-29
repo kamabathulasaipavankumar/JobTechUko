@@ -23,8 +23,18 @@ export function aiUsesLeft(usage: UsageSummary): { left: number; total: number; 
   return { left, total, percent: total > 0 ? Math.round((left / total) * 100) : 0 };
 }
 
+/**
+ * The pill's "AI · N left": every AI use the student can still start, i.e. what's
+ * left of the monthly allowances plus top-up credits (spent once a monthly limit
+ * runs out). The ring shows the monthly share left; the popover has the split.
+ */
+export function usagePillLabel(usage: UsageSummary): string {
+  return `AI · ${aiUsesLeft(usage).left + Math.max(0, usage.credits)} left`;
+}
+
 export function UsageMenu({ usage }: { usage: UsageSummary | null }) {
   const pill = usage ? aiUsesLeft(usage) : null;
+  const label = usage ? usagePillLabel(usage) : "AI usage";
   return (
     <Popover>
       <PopoverTrigger
@@ -32,29 +42,16 @@ export function UsageMenu({ usage }: { usage: UsageSummary | null }) {
           <Button
             variant="outline"
             className="min-w-11 gap-2 rounded-full bg-card px-3 shadow-xs"
-            aria-label={pill ? `AI uses: ${pill.left} of ${pill.total} left this month` : "AI usage"}
+            // The visible text, so speech and sight agree; the popover gives the split and reset date.
+            aria-label={label}
             data-tour="usage"
           />
         }
       >
         <ProgressRing value={pill?.percent ?? 0} size={18} stroke={3} band="good" />
-        {pill ? (
-          <>
-            <span aria-hidden className="hidden font-normal sm:inline">
-              AI uses: <span className="font-semibold">{pill.percent}% left</span>{" "}
-              <span className="text-muted-foreground tabular-nums">
-                ({pill.left}/{pill.total})
-              </span>
-            </span>
-            <span aria-hidden className="font-semibold tabular-nums sm:hidden">
-              {pill.left}/{pill.total}
-            </span>
-          </>
-        ) : (
-          <span aria-hidden className="hidden sm:inline">
-            AI usage
-          </span>
-        )}
+        <span aria-hidden className={cn("font-semibold tabular-nums", !usage && "hidden sm:inline")}>
+          {label}
+        </span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] gap-3 p-4">
         <div className="flex flex-col gap-0.5">

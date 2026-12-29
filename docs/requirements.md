@@ -355,7 +355,7 @@ Two merges to `main`; the user approves each.
   - **"Report a bug":** the `feedback` table (migration `20261204071509_feedback.sql`, db-tests in CI) and a dialog opened from a side tab (desktop) or the More menu (phones).
 - **Merge 2 (`step-2.4b-analysis`):**
   - **Analysis:** AI-rated priority (prompt v5), `POST /api/resume/[id]/analysis` streaming real progress (NDJSON) with Cancel. A cancelled call is refunded but still counts toward the per-user daily cap (migration `20261204105201_cancel_counts_daily.sql`, db-tests in CI).
-  - **Analysis mode:** score ring, one list of rule tips and AI suggestions with Active / Fixed tabs, priority badges, "+N pts" only when re-scoring proves it, "Why and how to fix" for every rule, quick-action chips (Chat ones marked "Coming with Chat"), and the analyzing dialog.
+  - **Analysis mode:** score ring, one list of rule tips and AI suggestions with Active / Fixed tabs, priority badges, "+N pts" only when re-scoring proves it, "Why and how to fix" for every rule, quick actions that work today (Fit to one page, Try another template; the Chat chips were removed in the UI audit fixes, U02), and the analyzing dialog.
   - **Preview:** the exact target highlighted on hover / focus / tap with a connector line (desktop); on phones a card's location opens the Preview tab. AI changes are shown as drafts first (Accept changes / Show-Hide / Decline changes); only Accept writes, and Undo works afterwards.
   - **Guided tour** once, after the first AI analysis, with a finish dialog.
 - **Tests:** e2e for rename, undo/redo, phone tabs and feedback (Merge 1); draft accept / decline / undo, hover highlight and tour (Merge 2). E2E feedback messages start with `[e2e]`.

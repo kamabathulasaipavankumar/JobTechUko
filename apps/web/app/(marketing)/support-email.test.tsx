@@ -29,3 +29,12 @@ it("keeps the Jobs disclosure public even with the rollout disabled", () => {
   expect(html).toContain("Your notes stay out of AI requests.");
   expect(html).toContain("Deleting your account removes your tracker records.");
 });
+
+it("Terms states the Free plan's limits without chat, under the current consent version", async () => {
+  const { CURRENT_CONSENT_VERSION } = await import("@jobtechuko/shared");
+  const html = renderToStaticMarkup(<Terms />);
+  expect(html).toContain("The Free plan includes monthly limits for AI features. Limits reset at midnight India time.");
+  expect(html.toLowerCase()).not.toContain("chat");
+  expect(html).toContain(`version ${CURRENT_CONSENT_VERSION}`);
+});
+

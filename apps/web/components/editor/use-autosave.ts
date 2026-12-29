@@ -17,10 +17,14 @@ const NETWORK_ERROR = "Couldn't save. Check your connection and try again.";
  * Debounced autosave. One save runs at a time; changes made during a save are
  * queued and saved right after, so the newest document always wins.
  * Pending changes are flushed when the tab is hidden or the editor unmounts,
- * and the browser warns before closing while anything is unsaved.
+ * and the browser warns before closing while anything is unsaved: pending, in
+ * flight, or a failed save with no successful save since.
  */
 export function useAutosave<T>(save: (doc: T) => Promise<SaveResult>, delayMs = 1500) {
   const [status, setStatus] = useState<AutosaveStatus>({ kind: "idle" });
+  // The last save failed and none has succeeded since: the UI keeps "Not saved" visible
+  // while the student keeps typing or retries (status alone goes back to pending/saving).
+  const [failure, setFailure] = useState<string | null>(null);
   const pendingDoc = useRef<T | null>(null); // newest unsaved document
   const failedDoc = useRef<T | null>(null); // last document that failed (for Retry)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -66,9 +70,11 @@ export function useAutosave<T>(save: (doc: T) => Promise<SaveResult>, delayMs = 
     }
     if (result.ok) {
       failedDoc.current = null;
+      setFailure(null);
       setStatus({ kind: "saved", at: result.savedAt });
     } else {
       failedDoc.current = doc;
+      setFailure(result.error);
       setStatus({ kind: "error", message: result.error });
     }
   }, []);
@@ -122,7 +128,7 @@ export function useAutosave<T>(save: (doc: T) => Promise<SaveResult>, delayMs = 
       if (document.visibilityState === "hidden") flush();
     };
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (pendingDoc.current !== null || inFlight.current) {
+      if (pendingDoc.current !== null || inFlight.current || failedDoc.current !== null) {
         e.preventDefault();
         flush();
       }
@@ -142,5 +148,5 @@ export function useAutosave<T>(save: (doc: T) => Promise<SaveResult>, delayMs = 
     };
   }, [flush]);
 
-  return { status, schedule, flush, flushAndWait, retry };
+  return { status, failure, schedule, flush, flushAndWait, retry };
 }

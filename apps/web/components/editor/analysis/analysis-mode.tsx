@@ -19,7 +19,7 @@ import {
   type SuggestionPriority,
   type TargetLike,
 } from "@jobtechuko/shared";
-import { ChevronDownIcon, CircleAlertIcon, LayoutTemplateIcon, RefreshCwIcon, SparklesIcon } from "lucide-react";
+import { ChevronDownIcon, CircleAlertIcon, RefreshCwIcon, SparklesIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ProposalDiff } from "@/components/proposals/proposal-diff";
@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getEditorSection, type EditorSectionKey } from "../sections";
 import { AnalyzingDialog } from "./analyzing-dialog";
+import { QuickActions } from "./quick-actions";
 import { locationLabel } from "./locations";
 import { ScoreRing } from "./score-ring";
 import { useAnalysisRun } from "./use-analysis-run";
@@ -73,6 +74,8 @@ export function AnalysisMode({
   onHighlight,
   onShowInPreview,
   onOpenTemplates,
+  pageCount,
+  onFitToOnePage,
   onAnalysisDone,
 }: {
   resumeId: string;
@@ -95,6 +98,10 @@ export function AnalysisMode({
   onHighlight: (target: TargetLike | null, from: HTMLElement | null) => void;
   onShowInPreview: (target: TargetLike) => void;
   onOpenTemplates: () => void;
+  /** Pages in the live preview (Fit to one page shows from 2). */
+  pageCount: number;
+  /** The Style tab's "Fit to one page" (style only, one undo step). */
+  onFitToOnePage: () => Promise<string>;
   onAnalysisDone: (analysis: StoredAnalysis) => void;
 }) {
   const deferred = useDeferredValue(doc);
@@ -325,25 +332,7 @@ export function AnalysisMode({
       </section>
 
       {/* ------------------------------------------------------ Quick actions */}
-      <div className="flex flex-col gap-2">
-        <h3 className="text-sm font-semibold">Quick actions</h3>
-        <div className="flex flex-wrap gap-2">
-          {["Make it one page", "Strengthen my summary", "Add numbers to my bullets"].map((label) => (
-            <span
-              key={label}
-              aria-disabled="true"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-dashed px-3 text-xs text-muted-foreground"
-            >
-              {label}
-              <span className="font-semibold">· Coming with Chat</span>
-            </span>
-          ))}
-          <Button variant="outline" size="sm" className="rounded-full" onClick={onOpenTemplates}>
-            <LayoutTemplateIcon data-icon="inline-start" aria-hidden />
-            Try another template
-          </Button>
-        </div>
-      </div>
+      <QuickActions pageCount={pageCount} onFitToOnePage={onFitToOnePage} onOpenTemplates={onOpenTemplates} />
 
       {/* ------------------------------------------------------ Suggestions */}
       <section aria-labelledby="suggestions-heading" className="flex flex-col gap-3">

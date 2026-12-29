@@ -27,9 +27,8 @@ export default function Page() {
           heading: "Free plan and limits",
           body: (
             <p>
-              The Free plan includes monthly limits for AI features and a daily limit for chat messages. Limits reset
-              at midnight India time. We may switch AI features off temporarily, for example when a provider is
-              unavailable.
+              The Free plan includes monthly limits for AI features. Limits reset at midnight India time. We may switch
+              AI features off temporarily, for example when a provider is unavailable.
             </p>
           ),
         },

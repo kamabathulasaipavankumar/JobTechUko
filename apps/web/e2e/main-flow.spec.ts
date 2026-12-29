@@ -79,7 +79,7 @@ test.describe("signed-in main flow", () => {
     });
 
     await test.step("usage popover: monthly and daily allowances, keyboard accessible", async () => {
-      const trigger = page.getByRole("button", { name: /^AI uses: \d+ of \d+ left this month$/ });
+      const trigger = page.getByRole("button", { name: /^AI · \d+ left$/ });
       await trigger.focus();
       await page.keyboard.press("Enter");
       // The e2e account is on the internal test plan (high limits), so check the format, not Free's numbers.

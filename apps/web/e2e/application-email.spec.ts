@@ -117,7 +117,7 @@ test.describe("application email on a tailored copy", () => {
     await expect(job).toHaveText(title);
     await expect(card.getByRole("button", { name: "Use free template" })).toBeEnabled();
     const used = async () => {
-      await page.getByRole("button", { name: /^AI uses/ }).click();
+      await page.getByRole("button", { name: /^AI · \d+ left$/ }).click();
       const row = page.getByRole("dialog", { name: / plan$/ }).getByRole("listitem").filter({ hasText: "AI drafts" });
       const match = /(\d+)\/\d+ this month/.exec((await row.textContent()) ?? "");
       await page.keyboard.press("Escape");

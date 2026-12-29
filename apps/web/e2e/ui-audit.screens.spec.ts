@@ -159,8 +159,8 @@ test.describe("synthetic resume workspace", () => {
       await skipTourIfShown(page);
       await shot(page, "dashboard-" + intent, undefined, true);
     }
-    await button(page, /^AI uses:/).click();
-    await expect(button(page, /^AI uses:/)).toHaveAttribute("aria-expanded", "true");
+    await button(page, /^AI · \d+ left$/).click();
+    await expect(button(page, /^AI · \d+ left$/)).toHaveAttribute("aria-expanded", "true");
     await shot(page, "usage", undefined, true);
     await page.keyboard.press("Escape");
     await button(page, /Account menu for/).click();
@@ -229,7 +229,7 @@ test.describe("synthetic resume workspace", () => {
   test("design and workspace modes", async ({ page }) => {
     await dashboard(page);
     await seedTailorResume(page);
-    for (const mode of ["Chat", "Analysis", "Tailoring", "Edit"] as const) {
+    for (const mode of ["Analysis", "Tailoring", "Edit"] as const) {
       await openMode(page, mode);
       await shot(page, mode.toLowerCase(), undefined, true);
     }
@@ -283,7 +283,10 @@ test.describe("synthetic resume workspace", () => {
     try {
       await shot(page, "saving", page.getByRole("status").getByText("Saving…"), true);
     } finally { release(); }
-    const retry = button(page, "Retry");
+    // U01: "Not saved", the reason and Retry, in sight at every width.
+    const failed = page.getByRole("status").filter({ hasText: "Not saved" }).locator("visible=true");
+    await expect(failed).toContainText("Check your connection");
+    const retry = failed.getByRole("button", { name: "Retry" });
     await shot(page, "save-error", retry, true);
     await page.unroute("**/resume/**");
     await retry.click();

@@ -28,7 +28,7 @@ const STEPS: readonly TourStep[] = [
   {
     target: "usage",
     title: "Your free AI allowance",
-    body: "Each month you get free tailorings, analyses, AI drafts and imports, plus daily chat messages. Check what's left here.",
+    body: "Each month you get free tailorings, AI analyses, AI drafts and imports. Check what's left here.",
   },
   {
     target: "resume-menu",

@@ -16,6 +16,7 @@ import {
   test,
   waitForSaved,
   newResume as createBlankResume,
+  expectOfflineRequests,
 } from "./fixtures";
 import type { Page } from "@playwright/test";
 
@@ -189,6 +190,95 @@ test.describe("editor workspace", () => {
     expect(text).toMatch(/CampusConnect.*Final-year student who builds/);
   });
 
+  test("a failed save shows Not saved with Retry until it saves; Retry saves the latest edits once", async ({ page }) => {
+    await newResume(page);
+    const resumePath = new URL(page.url()).pathname;
+    expectOfflineRequests(resumePath);
+    const status = page.getByRole("status").filter({ hasText: "Not saved" }).locator("visible=true");
+    // A save is a Server Action POST to the editor's URL; count the ones carrying our edits.
+    let offline = true;
+    let cutOff = 0;
+    const saves: string[] = [];
+    await page.route(`**${resumePath}*`, async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST" || !request.headers()["next-action"]) return route.continue();
+      if (offline) {
+        cutOff += 1;
+        return route.abort("internetdisconnected");
+      }
+      if (request.postData()?.includes("Ananya Iyer")) saves.push(request.postData()!);
+      return route.continue();
+    });
+
+    await test.step("the connection drops while typing: Not saved, the reason and Retry", async () => {
+      await field(page, "Full name").fill("Ananya Iyer");
+      await expect(status).toBeVisible({ timeout: 20_000 });
+      await expect(status).toContainText("Check your connection");
+      await expect(status.getByRole("button", { name: "Retry" })).toBeVisible();
+    });
+
+    await test.step("typing on keeps Not saved in sight (the edit is kept, not saved)", async () => {
+      // A real click: Chrome shows the leave warning only after a user gesture.
+      await field(page, "Headline").click();
+      await field(page, "Headline").fill("Final-year CSE student");
+      await expect(status).toBeVisible();
+      await expect(page.getByText("Unsaved changes")).toHaveCount(0);
+      // Its own save fails too, and Retry comes back.
+      await expect.poll(() => cutOff, { timeout: 20_000 }).toBe(2);
+      await expect(status.getByRole("button", { name: "Retry" })).toBeEnabled({ timeout: 20_000 });
+    });
+
+    await test.step("leaving now (nothing pending, the last save failed) asks first", async () => {
+      const dialog = page.waitForEvent("dialog");
+      // Reload from a timer, so the evaluate returns before the dialog blocks the page.
+      await page.evaluate(() => {
+        setTimeout(() => window.location.reload(), 0);
+      });
+      const leave = await dialog;
+      expect(leave.type()).toBe("beforeunload");
+      await leave.dismiss(); // stay on the page
+      await expect(status).toBeVisible();
+      await expect(field(page, "Headline")).toHaveValue("Final-year CSE student");
+    });
+
+    await test.step("back online: Retry from the keyboard saves the latest content once", async () => {
+      offline = false;
+      const retry = status.getByRole("button", { name: "Retry" });
+      await retry.focus();
+      await page.keyboard.press("Enter");
+      await waitForSaved(page);
+      await expect(status).toHaveCount(0);
+      await page.waitForTimeout(2_500); // longer than the autosave debounce: no second save follows
+      expect(saves).toHaveLength(1);
+      expect(saves[0]).toContain("Final-year CSE student");
+    });
+
+    await test.step("a reload shows what was saved", async () => {
+      await page.unroute(`**${resumePath}*`);
+      await page.reload();
+      await expect(field(page, "Full name")).toHaveValue("Ananya Iyer");
+      await expect(field(page, "Headline")).toHaveValue("Final-year CSE student");
+    });
+  });
+
+  test("no Chat destination at 375, 768 and 1280; old ?view=chat and ?mode=chat links open Edit", async ({ page }) => {
+    await newResume(page);
+    const resumeUrl = new URL(page.url());
+    for (const width of [375, 768, 1280]) {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : width === 768 ? 1024 : 800 });
+      // The phone's bottom tabs at 375, the rail from 768.
+      await expect(page.getByRole("tab", { name: "Analysis", exact: true }).locator("visible=true")).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Chat" })).toHaveCount(0);
+      await expect(page.getByText("Chat is coming soon")).toHaveCount(0);
+    }
+    for (const query of ["?view=chat", "?mode=chat"]) {
+      await page.goto(resumeUrl.pathname + query);
+      await expect(page.getByRole("heading", { level: 2, name: "Basics" })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Edit", exact: true }).locator("visible=true")).toHaveAttribute("aria-selected", "true");
+      await expect.poll(() => new URL(page.url()).search).toBe("");
+    }
+  });
+
   test("phones: bottom tabs switch modes, Preview is a tab, 44px targets, no sideways scroll", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await test.step("open a new resume", async () => newResume(page));
@@ -197,10 +287,10 @@ test.describe("editor workspace", () => {
     const noSidewaysScroll = async () =>
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 
-    await test.step("five tabs, each at least 44px", async () => {
+    await test.step("four tabs (no Chat), each at least 44px", async () => {
       await expect(tabs).toBeVisible();
       const names = await tabs.getByRole("tab").allTextContents();
-      expect(names).toEqual(["Analysis", "Tailoring", "Edit", "Chat", "Preview"]);
+      expect(names).toEqual(["Analysis", "Tailoring", "Edit", "Preview"]);
       for (const box of await Promise.all((await tabs.getByRole("tab").all()).map((t) => t.boundingBox()))) {
         expect(box!.height).toBeGreaterThanOrEqual(44);
         expect(box!.width).toBeGreaterThanOrEqual(44);
@@ -209,17 +299,17 @@ test.describe("editor workspace", () => {
       await noSidewaysScroll();
     });
 
-    await test.step("Analysis shows the score; Tailoring waits for content; Chat says coming soon", async () => {
+    await test.step("Analysis shows the score and no unavailable actions; Tailoring waits for content", async () => {
       await openMode(page, "Analysis");
       await expect(page.getByRole("heading", { name: "ATS score" })).toBeVisible();
+      await expect(page.getByText(/Coming with Chat/)).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Try another template" })).toBeVisible();
       await noSidewaysScroll();
       await openMode(page, "Tailoring");
       // A new, empty resume has nothing to tailor yet.
       await expect(page.getByRole("heading", { name: "Nothing to tailor yet" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Open Edit" }).locator("visible=true")).toBeVisible();
       await noSidewaysScroll();
-      await openMode(page, "Chat");
-      await expect(page.getByRole("heading", { name: "Chat is coming soon" })).toBeVisible();
     });
 
     await test.step("Preview is its own tab; Edit brings the form back", async () => {
@@ -235,8 +325,8 @@ test.describe("editor workspace", () => {
     await test.step("arrow keys move between tabs", async () => {
       await tabs.getByRole("tab", { name: "Edit" }).focus();
       await page.keyboard.press("ArrowRight");
-      await expect(tabs.getByRole("tab", { name: "Chat" })).toBeFocused();
-      await expect(tabs.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
+      await expect(tabs.getByRole("tab", { name: "Preview" })).toBeFocused();
+      await expect(tabs.getByRole("tab", { name: "Preview" })).toHaveAttribute("aria-selected", "true");
     });
 
     await test.step("Report a bug is in the More menu (no side tab on phones); Cancel sends nothing", async () => {
