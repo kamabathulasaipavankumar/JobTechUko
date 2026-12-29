@@ -81,7 +81,7 @@ export function JobForm({ shared, job, id, rows, close, saved }: Props) {
     }
   }
 
-  return <AppDialog open onOpenChange={open => { if (!open) void cancel(); }} size="lg" busy={busy}>
+  return <AppDialog focusField open onOpenChange={open => { if (!open) void cancel(); }} size="lg" busy={busy}>
     <AppDialogHeader>
       <DialogTitle>{job ? "Edit job" : "Add job"}</DialogTitle>
       <DialogDescription>{shared ? <span className="break-all">Shared from {new URL(shared.url).host}</span> : "Role and company are required. Everything else is optional."}</DialogDescription>

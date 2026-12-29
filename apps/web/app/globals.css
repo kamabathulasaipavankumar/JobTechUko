@@ -465,3 +465,45 @@ span.rounded-full.text-xs:is(.bg-accent, .bg-muted, .bg-highlight, .bg-success) 
     }
   }
 }
+
+/* Give outer rings room at all four scroll boundaries without moving content. */
+:where([data-dialog-body]) {
+  margin: -4px;
+  padding: 4px;
+  scroll-padding: 4px;
+}
+
+:is([data-dialog-body], [data-slot="popover-content"]) a:not([data-slot="button"]) {
+  padding-inline: 5px;
+  border-radius: 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+:is([data-dialog-body], [data-slot="popover-content"]) a.inline-flex:focus-visible,
+:is([data-slot="input"], [data-slot="textarea"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+/* Scrolling editor panes and nested menus can clip external button rings.
+   Keep both colours inside the control for light and filled backgrounds. */
+:where([class*="overflow-auto"], [class*="overflow-y-auto"], [class*="overflow-x-auto"], [data-slot="popover-content"])
+  :is(button, [data-slot="button"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px var(--background);
+}
+
+/* Browsers match :focus-visible on text fields even after a pointer click. */
+:root:not([data-keyboard-ui]) :is([data-slot="input"], [data-slot="textarea"],
+  [data-slot="dialog-title"], [data-slot="alert-dialog-title"]):focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+[data-dialog-body] :is(a.inline-flex, button.px-0) {
+  margin-block: 4px;
+  padding-inline: 6px;
+}

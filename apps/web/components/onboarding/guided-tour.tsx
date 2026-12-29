@@ -78,7 +78,7 @@ export function Spotlight({
   const reduce = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const step = steps[index]!;
   const isLast = index === steps.length - 1;
 
@@ -108,7 +108,7 @@ export function Spotlight({
 
   // Move focus into the dialog on every step (screen readers announce the new title).
   useEffect(() => {
-    popoverRef.current?.focus();
+    titleRef.current?.focus();
   }, [index]);
 
   const transition = { duration: reduce ? 0 : duration.base, ease: easeOut };
@@ -130,11 +130,11 @@ export function Spotlight({
       ) : null}
 
       <AppDialog spotlight size="sm" open disablePointerDismissal onOpenChange={(open) => !open && onSkip()}>
-        <AppDialogHeader ref={popoverRef} tabIndex={-1}>
+        <AppDialogHeader>
           <p className="text-xs font-semibold tracking-wide text-primary uppercase">
             Step {index + 1} of {steps.length}
           </p>
-          <DialogTitle>{step.title}</DialogTitle>
+          <DialogTitle ref={titleRef}>{step.title}</DialogTitle>
         </AppDialogHeader>
         <AppDialogBody>
           <DialogDescription>{step.body}</DialogDescription>

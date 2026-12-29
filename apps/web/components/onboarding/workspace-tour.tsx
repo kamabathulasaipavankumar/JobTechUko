@@ -96,7 +96,7 @@ export function WorkspaceTour({
           </DialogDescription>
         </AppDialogBody>
         <AppDialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-center">
-          <Button variant="outline" onClick={onKeepEditing} autoFocus>
+          <Button variant="outline" onClick={onKeepEditing}>
             Keep editing
           </Button>
           <Button onClick={onTailor}>Tailor to a job</Button>
