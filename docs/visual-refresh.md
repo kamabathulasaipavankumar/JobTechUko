@@ -41,3 +41,28 @@ Hero text starts at 82% opacity. The screenshot follows by 60ms. IntersectionObs
 ## Checks
 
 The token checker passed 363 comparisons. The six local Chrome scenarios check style application, viewport width, navigation, dialog visibility, focus restoration, Escape and reduced-motion renaming. A local production build with the preview environment returned HTTP 404. Real devices, deployed routing, LCP and preference testing with students remain unverified.
+
+## V1 · Product foundations
+
+The shared radius is now 9.6px with the existing multipliers. The V0 directions above record the original comparison. The current values live in [the token reference](design-system/tokens.md). No colour values, fonts, dependencies, page copy or navigation changed. Cards and floating surfaces use a token border ring and the existing small shadow. Inputs keep a high-contrast boundary without elevation. Native selects and existing semantic badge spans receive shared CSS because there are no standalone Select or Badge primitives.
+
+### Motion review
+
+| Standard | Verdict | Evidence |
+|---|---|---|
+| Justified motion | Approve | Press acknowledges input. Popup appearance clarifies the active surface. The dashboard no longer hides text for entrance. |
+| Frequency | Approve | Keyboard opening of Usage had no transition. Focus, typing and tab selection have no animated delay. |
+| Responsive easing | Approve | Product ease-out for surfaces, strong ease-out for presses and Sonner's documented ease for stacking. |
+| Duration | Approve | 100–210ms controls. Sonner's 400ms stack is the toast exception. |
+| Origin | Approve | Usage used its measured anchor origin and .97 scale. Dialogs move 6px without scaling the form. |
+| Interruptibility | Approve | Base UI transitions can reverse from their current values. A rapid Usage close and reopen followed by Escape worked. No timers delay actions. |
+| Properties | Approve | Shared transitions target transform and opacity. Chrome logged both properties on the dialog and popover. No new layout animation. |
+| Accessibility | Approve | Chrome reported no transform and opacity-only transitions in reduced motion. Escape restored focus. No information requires hover. |
+| Asymmetric opening and closing | Block | Report a bug entered in 210ms and exited in 130ms. Add job entered in 210ms but its caller unmounts it immediately on Cancel. The same lifetime pattern exists for Delete account. Keep the component mounted through controlled close in a later screen change before claiming universal exits. |
+| Cohesion | Approve | Shared CSS tokens and AppDialog dimensions keep the workspace stable. |
+
+### Capture coverage
+
+Compare landing, login, dashboard, editor, Jobs, Add job, Delete account, consent, tailoring, application email, usage and phone tabs in the local before/after archive. Six PNGs per screen cover 375×812, 768×1024 and 1280×800 on main and V1. These are production builds with synthetic local responses. The dashboard is empty, the email example shows a missing job and the phone tabs sample uses Analysis. No sampled document exceeded viewport width. Physical keyboards, real devices and complete seeded journeys remain CI or manual checks.
+
+The regular screens project contains ui-audit, application-email, cover-letter, edit-on-page, import-original, jobs, layout, tailor and the dev-only design-lab spec. It skipped all 31 cases locally on both builds without the disposable CI account and stack. Separately, four ui-audit cases passed against local synthetic responses on both builds (public, authentication, deletion notice, dashboard/account). The standalone development lab passed all six combinations. The branch is in the CI review screenshots list. Verify the signed-in artifact before release.

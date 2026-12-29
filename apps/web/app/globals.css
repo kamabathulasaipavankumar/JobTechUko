@@ -76,20 +76,8 @@
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /*
-   * Dashboard entrance (CSS only: runs from the first paint, before hydration,
-   * and the reduced-motion rule below turns it off). Stagger with an inline
-   * animation-delay (40ms per item). Transform and opacity only, except the
-   * score rings (stroke-dashoffset) and counters (an integer property): one
-   * 600ms fill each, no layout.
-   */
-  --animate-rise: rise-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  @keyframes rise-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-  }
+  /* Initial dashboard text must already be visible on the first paint. */
+  --animate-rise: none;
   /* Score rings fill from empty (stroke-dashoffset from --ring-c, the circumference). */
   --animate-ring: ring-in 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
   @keyframes ring-in {
@@ -115,7 +103,17 @@
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.6rem;
+
+  /* Product interactions. Keep the existing content motion tokens separate. */
+  --ui-out: cubic-bezier(.2, .8, .2, 1);
+  --ui-snap: cubic-bezier(.23, 1, .32, 1);
+  --ui-press: 120ms;
+  --ui-release: 100ms;
+  --ui-menu: 160ms;
+  --ui-dialog: 210ms;
+  --ui-dismiss: 130ms;
+  --ui-toast: 400ms;
 
   --background: #f8fafc;
   --foreground: #0f172a;
@@ -267,7 +265,7 @@
     text-wrap: balance;
   }
   /* Visible focus for links and any focusable element without its own ring. */
-  :where(a, summary, [tabindex]):focus-visible {
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
     border-radius: 4px;
@@ -370,4 +368,100 @@
   [data-find^="education:"]:is([data-find$=":institution"], [data-find$=":fieldOfStudy"])
 ) {
   cursor: text;
+}
+
+/* Product foundations. Native selects and status badges have no shared React wrapper. */
+select:not([multiple]) {
+  border-radius: var(--radius);
+  box-shadow: none;
+  transition: none;
+}
+span.rounded-full.text-xs:is(.bg-accent, .bg-muted, .bg-highlight, .bg-success) {
+  border-radius: calc(var(--radius) * .8);
+  font-variant-numeric: tabular-nums;
+}
+:is(select, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"],
+    [data-slot="tabs-panel"], .cn-toast button):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* Preserve the compact density on pointer-only desktops. */
+@media (max-width: 63.999rem), (any-pointer: coarse) {
+  :is(.product-press, select, [data-slot="input"], [data-slot="tabs-tab"],
+      [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
+    min-block-size: 44px;
+  }
+  .product-press { min-inline-size: 44px; }
+}
+
+.product-press {
+  transition: transform var(--ui-release) var(--ui-snap);
+}
+.product-press:active:not(:disabled, :focus-visible, [aria-disabled="true"], [aria-haspopup]) {
+  transform: scale(.98);
+  transition-duration: var(--ui-press);
+}
+
+/* Base UI owns presence and focus. Starting/ending attributes let transitions
+   reverse in place if the trigger is pressed again while closing. */
+:is([data-slot="dialog-content"], [data-slot="alert-dialog-content"],
+    [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"],
+    [data-slot="popover-content"], [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"]) {
+  --ui-time: var(--ui-dialog);
+  transition: opacity var(--ui-time) var(--ui-out), transform var(--ui-time) var(--ui-out);
+
+  &[data-ending-style] {
+    --ui-time: var(--ui-dismiss);
+    pointer-events: none;
+  }
+  &:is([data-starting-style], [data-ending-style]) { opacity: 0; }
+  &[data-instant], :root[data-keyboard-ui] & { transition: none; }
+}
+:is([data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"]) {
+  --ui-time: var(--ui-menu);
+  transform-origin: var(--transform-origin, center);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]):is([data-starting-style], [data-ending-style]) {
+    transform: translateY(6px);
+  }
+  :is([data-slot="popover-content"], [data-slot="dropdown-menu-content"],
+      [data-slot="dropdown-menu-sub-content"]):is([data-starting-style], [data-ending-style]) {
+    transform: scale(.97);
+  }
+}
+
+[data-sonner-toaster] [data-sonner-toast].cn-toast {
+  box-shadow: var(--elevation-sm);
+  transition: opacity var(--ui-toast) ease, transform var(--ui-toast) ease;
+}
+[data-sonner-toaster] .cn-toast [data-button],
+[data-sonner-toaster] .cn-toast [data-close-button] {
+  transition-property: opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-press:active { transform: none !important; }
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"],
+      [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"],
+      [data-slot="popover-content"], [data-slot="dropdown-menu-content"],
+      [data-slot="dropdown-menu-sub-content"], [data-sonner-toast].cn-toast) {
+    transition-property: opacity;
+    transition-duration: var(--ui-release) !important;
+  }
+}
+
+/* Some callers mount the dialog already open, without a Base UI starting
+   attribute. Give those portals the same first frame without a JS delay. */
+@starting-style {
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"],
+      [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]) {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+      transform: translateY(6px);
+    }
+  }
 }
