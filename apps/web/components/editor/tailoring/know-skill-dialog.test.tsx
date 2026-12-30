@@ -88,7 +88,7 @@ describe("KnowSkillDialog drafts", () => {
     fireEvent.click(draft);
     expect(screen.getByRole("alertdialog", { name: "Replace what you wrote?" })).toBeTruthy();
     expect(line.value).toBe("Wrote tests for the login form");
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep mine" })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Replace what you wrote?" })));
 
     fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
     expect(screen.queryByRole("alertdialog", { name: "Replace what you wrote?" })).toBeNull();

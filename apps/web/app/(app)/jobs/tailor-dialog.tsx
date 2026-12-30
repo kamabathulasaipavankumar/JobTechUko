@@ -56,7 +56,7 @@ export function TailorDialog({ job, bases, close }: { job: Job; bases: Base[]; c
       setReload(true);
     }
   }
-  return <AppDialog open size="lg" busy={busy} onOpenChange={close}>
+  return <AppDialog focusField open size="lg" busy={busy} onOpenChange={close}>
     <AppDialogHeader><DialogTitle>Tailor to this job</DialogTitle>
       <DialogDescription>{job.role} · {job.company}</DialogDescription>
     </AppDialogHeader>

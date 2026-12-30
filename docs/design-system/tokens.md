@@ -47,8 +47,8 @@ All 32 UI pairs × 2 themes are re-checked by parsing `globals.css` (including t
 
 | Token | Value |
 |---|---|
-| `--radius` | `0.75rem` (12px) |
-| `rounded-sm` / `md` / `lg` / `xl` / `2xl` | 7.2 / 9.6 / 12 / 16.8 / 21.6px (calculated from `--radius`) |
+| `--radius` | `0.6rem` (9.6px) |
+| `rounded-sm` / `md` / `lg` / `xl` / `2xl` | 5.76 / 7.68 / 9.6 / 13.44 / 17.28px (calculated from `--radius`) |
 
 ## Shadow (slate-tinted)
 
@@ -70,24 +70,26 @@ All 32 UI pairs × 2 themes are re-checked by parsing `globals.css` (including t
 
 ## Motion
 
+Product controls use CSS transitions. Base UI supplies the trigger origin and presence attributes. Dialogs mounted already open use CSS starting styles. Immediate parent unmounts cannot show an exit transition. Do not postpone a save or cancel action to wait for motion.
+
 | Token | Value | Usage |
 |---|---|---|
-| `--duration-fast` | 150ms | hover, press, small state changes |
-| `--duration-base` | 220ms | page fade-in, list items, dialog enter |
-| `--duration-slow` | 320ms | larger surfaces |
-| exit | about 65% of enter (dialogs: 130ms) | |
-| `--ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | entering |
-| stagger | 40ms per item | lists and grids |
-| distance | 8px rise (page and lists), −2px lift (card hover), 0.99 scale (press), 0.97 scale (dialog enter) | |
+| `--ui-out` | cubic-bezier(.2,.8,.2,1) | Dialogs and anchored surfaces |
+| `--ui-snap` | cubic-bezier(.23,1,.32,1) | Pointer feedback |
+| `--ui-press` / `--ui-release` | 120 / 100ms | Press to .98 scale and release |
+| `--ui-menu` | 160ms | Popover and menu from .97 scale |
+| `--ui-dialog` | 210ms | Dialog from 6px below centre |
+| `--ui-dismiss` | 130ms | Reverse the opening path |
+| `--ui-toast` | 400ms ease | Sonner stack, opacity and transform |
 
-In JavaScript the same values live in `apps/web/components/motion/tokens.ts`. Under `prefers-reduced-motion: reduce`, transforms are switched off and content appears immediately.
+Keyboard operation bypasses popup transitions. Reduced motion keeps a short opacity change and removes travel. Dashboard text renders immediately. The earlier general duration tokens (150, 220, 320ms) and ease-out curve remain for other consumers and are mirrored in `apps/web/components/motion/tokens.ts`.
 
 ## Sizing
 
-| Thing | Mobile | `sm` and up |
+| Thing | Below 1024px or any coarse pointer | Pointer-only desktop |
 |---|---|---|
 | Button (default) | 44px (`h-11`) | 36px (`h-9`) |
 | Icon button | 44×44 | 36×36 |
-| Input | 44px, 16px text | 36px, 14px text |
+| Input | 44px, 16px below sm and 14px from sm | 36px, 14px text |
 | Menu item | min 44px | min 32px |
 | Gap between touch targets | ≥ 8px | ≥ 8px |

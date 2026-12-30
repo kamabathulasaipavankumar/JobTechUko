@@ -90,7 +90,7 @@ export function OnboardingTour({ userId }: { userId: string }) {
           <Button variant="ghost" onClick={finish}>
             Skip tour
           </Button>
-          <Button onClick={start} autoFocus>
+          <Button onClick={start}>
             Start tour
           </Button>
         </AppDialogFooter>

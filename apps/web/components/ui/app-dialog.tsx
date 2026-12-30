@@ -1,7 +1,7 @@
 "use client";
 
 import { XIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { useRef, type ComponentProps, type ReactNode } from "react";
 import { cn } from "cn";
 import { AlertDialog, AlertDialogContent } from "./alert-dialog";
 import { Button } from "./button";
@@ -28,6 +28,7 @@ type Props = {
   required?: boolean;
   spotlight?: boolean;
   disablePointerDismissal?: boolean;
+  focusField?: boolean;
   initialFocus?: ComponentProps<typeof DialogContent>["initialFocus"];
   finalFocus?: ComponentProps<typeof DialogContent>["finalFocus"];
   "data-analyzing-dialog"?: boolean;
@@ -44,16 +45,18 @@ export function AppDialog({
   required,
   spotlight,
   disablePointerDismissal,
+  focusField,
   initialFocus,
   finalFocus,
   ...attributes
 }: Props) {
+  const ref = useRef<HTMLDivElement>(null);
   const locked = busy || required;
   const change = (next: boolean) => {
     if (next || !locked) onOpenChange(next);
   };
   const className = cn(
-    "transition-none flex max-h-[85dvh] w-[calc(100%-2rem)] min-w-0 flex-col overflow-hidden text-sm [overflow-wrap:anywhere] data-open:animate-none data-closed:animate-none",
+    "flex max-h-[85dvh] w-[calc(100%-2rem)] min-w-0 flex-col overflow-hidden text-sm [overflow-wrap:anywhere]",
     sizes[size],
   );
   const content = (
@@ -73,7 +76,20 @@ export function AppDialog({
       )}
     </>
   );
-  const popup = { ...attributes, className, initialFocus, finalFocus, "data-app-dialog": size };
+  // Scope the lookup to this popup, including when confirmations are nested.
+  const focusOnOpen = () => {
+    const panel = ref.current;
+    // Avoid opening the virtual keyboard before the student chooses a field.
+    const field = focusField && !window.matchMedia("(pointer: coarse)").matches && panel?.querySelector<HTMLElement>(
+      'input:not([type="hidden"]):not([disabled]), textarea:not([disabled])',
+    );
+    return field || panel?.querySelector<HTMLElement>(
+      '[data-slot="dialog-title"], [data-slot="alert-dialog-title"]',
+    ) || true;
+  };
+  const popup = {
+    ...attributes, ref, className, initialFocus: initialFocus ?? focusOnOpen, finalFocus, "data-app-dialog": size,
+  };
   if (alert) {
     return (
       <AlertDialog open={open} onOpenChange={change}>
@@ -100,9 +116,32 @@ export function AppDialogHeader({ className, ...props }: ComponentProps<"div">) 
   return <DialogHeader className={cn("shrink-0 min-h-6 pr-9", className)} {...props} />;
 }
 
+// A resize (including the phone keyboard) can partially hide an already
+// focused control. Scroll only this body, never the page behind the modal.
+function keepFocusVisible(body: HTMLDivElement | null) {
+  if (!body) return;
+  const reveal = () => {
+    const active = document.activeElement;
+    if (!active || !body.contains(active)) return;
+    const field = active.getBoundingClientRect();
+    const bounds = body.getBoundingClientRect();
+    if (field.height + 8 > bounds.height) return;
+    if (field.bottom > bounds.bottom - 4) body.scrollTop += field.bottom - bounds.bottom + 4;
+    else if (field.top < bounds.top + 4) body.scrollTop += field.top - bounds.top - 4;
+  };
+  const observer = new ResizeObserver(reveal);
+  observer.observe(body);
+  body.addEventListener("focusin", reveal);
+  return () => {
+    observer.disconnect();
+    body.removeEventListener("focusin", reveal);
+  };
+}
+
 export function AppDialogBody({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
+      ref={keepFocusVisible}
       data-dialog-body=""
       className={cn(
         "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] [&>*]:shrink-0",

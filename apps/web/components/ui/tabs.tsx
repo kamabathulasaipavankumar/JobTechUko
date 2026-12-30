@@ -17,15 +17,15 @@ function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
   )
 }
 
-/** 44px tall on phones (touch target), 36px from sm. */
+/** 44px on small screens and touch devices, compact on pointer-only desktops. */
 function TabsTab({ className, ...props }: TabsPrimitive.Tab.Props) {
   return (
     <TabsPrimitive.Tab
       data-slot="tabs-tab"
       className={cn(
-        "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150 outline-none sm:h-9",
+        "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-sm px-3 text-sm font-medium whitespace-nowrap outline-none sm:h-9",
         "hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        "data-active:bg-background data-active:text-foreground data-active:shadow-sm data-disabled:pointer-events-none data-disabled:opacity-50",
+        "data-active:bg-card data-active:text-foreground data-active:shadow-sm data-disabled:pointer-events-none data-disabled:opacity-50",
         "[&_svg]:size-4 [&_svg]:shrink-0",
         className
       )}

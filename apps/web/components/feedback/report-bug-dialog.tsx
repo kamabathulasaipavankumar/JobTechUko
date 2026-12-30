@@ -64,7 +64,7 @@ export function ReportBugDialog({ open, onOpenChange }: { open: boolean; onOpenC
   }
 
   return (
-    <AppDialog busy={pending} open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
+    <AppDialog focusField busy={pending} open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <form onSubmit={send} className="contents" noValidate>
         <AppDialogHeader>
           <DialogTitle className="text-lg font-bold">Report a bug</DialogTitle>

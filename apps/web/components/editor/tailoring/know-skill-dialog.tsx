@@ -151,7 +151,6 @@ function KnowSkillForm({
   // or one still holding an untouched draft, is filled at once. Dropped when the drafts change.
   const [askReplace, setAskReplace] = useState<string | null>(null);
   const confirming = askReplace !== null && drafts.some((d) => d.text === askReplace) ? askReplace : null;
-  const keepMineRef = useRef<HTMLButtonElement>(null);
   const chooseDraft = (text: string) => {
     if (line.trim() === "" || drafts.some((d) => d.text === line)) applyDraft(text);
     else setAskReplace(text);
@@ -360,7 +359,7 @@ function KnowSkillForm({
         </Button>
       </AppDialogFooter>
       {confirming && (
-        <AppDialog alert size="sm" open onOpenChange={(open) => !open && keepMine()} initialFocus={keepMineRef} finalFocus={textareaRef}>
+        <AppDialog alert size="sm" open onOpenChange={(open) => !open && keepMine()} finalFocus={textareaRef}>
           <AppDialogHeader>
             <AlertDialogTitle>Replace what you wrote?</AlertDialogTitle>
           </AppDialogHeader>
@@ -369,7 +368,7 @@ function KnowSkillForm({
             <p>{confirming}</p>
           </AppDialogBody>
           <AppDialogFooter>
-            <Button ref={keepMineRef} type="button" variant="outline" onClick={keepMine}>
+            <Button type="button" variant="outline" onClick={keepMine}>
               Keep mine
             </Button>
             <Button type="button" onClick={() => applyDraft(confirming)}>
