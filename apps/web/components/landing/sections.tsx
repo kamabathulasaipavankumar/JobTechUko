@@ -1,266 +1,141 @@
-import { PRODUCT_NAME } from "@jobtechuko/shared";
-import {
-  ArrowRightIcon,
-  BadgeCheckIcon,
-  BriefcaseIcon,
-  DownloadIcon,
-  FileSearchIcon,
-  GraduationCapIcon,
-  type LucideIcon,
-  PencilLineIcon,
-  SchoolIcon,
-  SparklesIcon,
-  TargetIcon,
-  UserRoundCheckIcon,
-} from "lucide-react";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { jobsEnabled } from "@/lib/jobs-enabled";
+import { ClipboardList, FileCheck, Files, Mail, Plus, ShieldCheck, Target } from "lucide-react";
+import Link from "next/link";
 import { PageContainer } from "@/components/layout/page-container";
-import { HoverLift } from "@/components/motion/hover-card";
-import { MotionLink } from "@/components/motion/motion-link";
-import { Reveal } from "@/components/motion/reveal";
-import { StaggerItem, StaggerList } from "@/components/motion/stagger-list";
-import { buttonVariants } from "@/components/ui/button";
-import { getSocialProof } from "@/lib/marketing/social-proof";
-import { cn } from "@/lib/utils";
-import { TestimonialMarquee } from "./testimonial-marquee";
+import { BeforeAfter } from "./before-after";
+import { CreateResume } from "./hero";
+import { HeroToolCard } from "./hero-tool-card";
 
-export function SectionHeading({
-  id,
-  eyebrow,
-  title,
-  description,
-  align = "left",
-}: {
-  id: string;
-  eyebrow?: string;
-  title: string;
-  description?: string;
-  align?: "left" | "center";
-}) {
+const steps = [
+  ["Start with what you have", "Import a resume or add your education, projects and skills from scratch."],
+  ["Make it relevant", "Paste a job description to compare skills. Choose which suggestions to keep."],
+  ["Download your PDF", "Check the preview, pick a template and download the version you want to send."],
+];
+
+const features = [
+  { icon: FileCheck, title: "ATS check", body: "Get a free, rule-based score and tips as you edit." },
+  { icon: Target, title: "Job-description matching", body: "See which skills match the posting and save a tailored copy without changing your original." },
+  { icon: Mail, title: "Application email and cover letter", body: "Start with a free template or an AI draft. Edit the wording before you send it yourself." },
+  { icon: Files, title: "PDF download", body: "Choose from 15 templates and preview your page breaks before exporting." },
+];
+
+const trackerFeature = {
+  icon: ClipboardList, title: "Job tracker", body: "Save postings, record applications and keep interview notes in one place.",
+};
+
+const questions = [
+  ["Is it free?", "You can build, edit and download your resume for free. AI suggestions and drafts have a monthly allowance."],
+  ["What if I have no work experience?", "Start with a college project. Describe what you built, what you did and which tools you used. You can put Education and Projects first."],
+  ["Can I use my existing resume?", "Yes. Import a PDF or DOCX, or paste your resume text. Review the details before saving."],
+  ["What does the match percentage mean?", "It compares your resume with the job description. Required skills count more than optional ones. It cannot predict whether you’ll get an interview."],
+];
+
+const heading = "text-3xl font-bold tracking-tight text-balance sm:text-4xl";
+const split = "grid gap-8 py-14 sm:py-20 md:grid-cols-2 md:gap-12 lg:gap-24";
+
+function Feature({ feature, stagger }: { feature: typeof trackerFeature; stagger?: boolean }) {
+  const { icon: Icon, title, body } = feature;
   return (
-    <div className={cn("flex max-w-2xl flex-col gap-3", align === "center" && "mx-auto items-center text-center")}>
-      {eyebrow ? <p className="text-sm font-semibold tracking-wide text-primary uppercase">{eyebrow}</p> : null}
-      <h2 id={id} className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-        {title}
-      </h2>
-      {description ? <p className="text-lg text-muted-foreground">{description}</p> : null}
+    <div data-reveal={stagger ? "next" : ""} className="border-t pt-5">
+      <Icon aria-hidden className="mb-4 size-6 text-primary" />
+      <h3 className="text-lg font-semibold">{title}</h3>
+      <p className="mt-2 leading-relaxed text-muted-foreground">{body}</p>
     </div>
   );
 }
 
-/* ---------------------------------------------------------------- Who it's for */
+// The same build can serve both flag states. Keep the rest of the page static.
+async function TrackerFeature() {
+  await connection();
+  return jobsEnabled() ? (
+    <>
+      <span hidden data-tracker-enabled="" />
+      <Feature feature={trackerFeature} />
+    </>
+  ) : null;
+}
 
-const AUDIENCE: { icon: LucideIcon; title: string; body: string }[] = [
-  {
-    icon: GraduationCapIcon,
-    title: "Final-year students",
-    body: "Turn coursework, projects and internships into a resume that's ready before placement season.",
-  },
-  {
-    icon: UserRoundCheckIcon,
-    title: "Freshers",
-    body: "Little or no work experience? Lead with skills, projects and achievements, presented the way recruiters scan.",
-  },
-  {
-    icon: SchoolIcon,
-    title: "Campus placements",
-    body: "Formats that fit Indian placement drives: CGPA or percentage, Class X and XII, and positions of responsibility.",
-  },
-];
-
-export function Audience() {
+export function LandingSections() {
   return (
-    <section aria-labelledby="audience-heading" className="py-16 sm:py-24">
-      <PageContainer className="flex flex-col gap-10">
-        <Reveal>
-          <SectionHeading
-            id="audience-heading"
-            eyebrow="Who it's for"
-            title="Built for the start of your career"
-            description={`${PRODUCT_NAME} is designed around what freshers actually have, not years of experience.`}
-          />
-        </Reveal>
-        <StaggerList inView className="grid gap-4 md:grid-cols-3">
-          {AUDIENCE.map(({ icon: Icon, title, body }, i) => (
-            <StaggerItem key={title}>
-              <HoverLift className="h-full">
-                <div className="flex h-full flex-col gap-4 rounded-xl border bg-card p-6 shadow-sm transition-shadow duration-150 hover:shadow-md">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex size-11 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                      <Icon className="size-5" aria-hidden />
-                    </span>
-                    <span className="font-heading text-3xl font-bold text-muted-foreground/40 tabular-nums" aria-hidden>
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
+    <>
+      <section className="border-y bg-card" aria-labelledby="steps">
+        <PageContainer className={split + " items-center"}>
+          <div>
+            <h2 id="steps" className={heading}>How it works</h2>
+            <ol className="mt-8 space-y-7">
+              {steps.map(([title, body], index) => (
+                <li data-reveal key={title} className="flex gap-4">
+                  <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-primary">{index + 1}</span>
+                  <div>
+                    <h3 className="text-lg font-semibold">{title}</h3>
+                    <p className="mt-1 leading-relaxed text-muted-foreground">{body}</p>
                   </div>
-                  <h3 className="font-heading text-lg font-semibold">{title}</h3>
-                  <p className="text-muted-foreground">{body}</p>
-                </div>
-              </HoverLift>
-            </StaggerItem>
-          ))}
-        </StaggerList>
-      </PageContainer>
-    </section>
-  );
-}
-
-/* ---------------------------------------------------------------- How it works */
-
-const STEPS: { icon: LucideIcon; title: string; body: string }[] = [
-  { icon: PencilLineIcon, title: "Add your details", body: "Start fresh or bring your current resume. Guided sections make it quick." },
-  { icon: SparklesIcon, title: "Tailor it to the role", body: "Check your match for free within daily limits. Requesting AI suggestions uses one tailoring from your monthly allowance." },
-  { icon: DownloadIcon, title: "Download and apply", body: "Export a clean, ATS-friendly PDF and start applying with confidence." },
-];
-
-export function HowItWorks() {
-  return (
-    <section aria-labelledby="how-heading" className="border-y bg-card py-16 sm:py-24">
-      <PageContainer className="flex flex-col gap-12">
-        <Reveal>
-          <SectionHeading id="how-heading" eyebrow="How it works" title="Three steps to a stronger resume" align="center" />
-        </Reveal>
-        <StaggerList inView staggerDelay={0.12} className="relative grid gap-10 md:grid-cols-3 md:gap-8">
-          {STEPS.map(({ icon: Icon, title, body }, i) => (
-            <StaggerItem key={title} className="relative flex flex-col items-center gap-3 text-center">
-              {/* Connector to the next step (desktop only, decorative). */}
-              {i < STEPS.length - 1 ? (
-                <span
-                  aria-hidden
-                  className="absolute top-7 left-[calc(50%+2.5rem)] hidden h-0.5 w-[calc(100%-5rem+2rem)] bg-gradient-to-r from-primary/40 to-border md:block"
-                />
-              ) : null}
-              <span className="relative inline-flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
-                <Icon className="size-6" aria-hidden />
-                <span className="absolute -top-2 -right-2 inline-flex size-6 items-center justify-center rounded-full border-2 border-card bg-highlight text-xs font-bold text-highlight-foreground" aria-hidden>
-                  {i + 1}
-                </span>
-              </span>
-              <h3 className="font-heading text-lg font-semibold">
-                <span className="sr-only">Step {i + 1}: </span>
-                {title}
-              </h3>
-              <p className="max-w-xs text-muted-foreground">{body}</p>
-            </StaggerItem>
-          ))}
-        </StaggerList>
-      </PageContainer>
-    </section>
-  );
-}
-
-/* ---------------------------------------------------------------- Features */
-
-const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
-  {
-    icon: BadgeCheckIcon,
-    title: "ATS-friendly templates",
-    body: "Clean, single-column layouts with standard headings that applicant tracking systems can parse.",
-  },
-  {
-    icon: TargetIcon,
-    title: "Job-description matching",
-    body: "Compare your resume with a job description to see which skills and keywords to bring forward.",
-  },
-  {
-    icon: BriefcaseIcon,
-    title: "Fresher-first sections",
-    body: "CGPA or percentage, Class X/XII, projects, internships, certifications and positions of responsibility.",
-  },
-  {
-    icon: FileSearchIcon,
-    title: "PDF download",
-    body: "Export a crisp PDF that looks the same on every device and recruiter's screen.",
-  },
-];
-
-export function Features() {
-  return (
-    <section aria-labelledby="features-heading" className="py-16 sm:py-24">
-      <PageContainer className="flex flex-col gap-10">
-        <Reveal>
-          <SectionHeading
-            id="features-heading"
-            eyebrow="Features"
-            title="Everything a fresher's resume needs"
-            description="Focused tools, no clutter. More are on the way."
-          />
-        </Reveal>
-        <StaggerList inView className="grid gap-4 sm:grid-cols-2">
-          {FEATURES.map(({ icon: Icon, title, body }) => (
-            <StaggerItem key={title} className="flex gap-4 rounded-xl border bg-card p-6 shadow-sm">
-              <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                <Icon className="size-5" aria-hidden />
-              </span>
-              <div className="flex flex-col gap-1.5">
-                <h3 className="flex flex-wrap items-center gap-2 font-heading text-lg font-semibold">
-                  {title}
-                </h3>
-                <p className="text-muted-foreground">{body}</p>
-              </div>
-            </StaggerItem>
-          ))}
-        </StaggerList>
-      </PageContainer>
-    </section>
-  );
-}
-
-/* ---------------------------------------------------------------- Social proof */
-
-/** Renders nothing unless the feature flag is on AND real data exists. */
-export function SocialProof() {
-  const { stats, testimonials } = getSocialProof();
-  if (stats.length === 0 && testimonials.length === 0) return null;
-
-  return (
-    <section aria-labelledby="proof-heading" className="py-16 sm:py-24">
-      <PageContainer className="flex flex-col gap-10">
-        <Reveal>
-          <SectionHeading id="proof-heading" title="Students are getting noticed" align="center" />
-        </Reveal>
-        {stats.length > 0 ? (
-          <StaggerList inView className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {stats.map((s) => (
-              <StaggerItem key={s.label} className="flex flex-col items-center gap-1 rounded-xl border bg-card p-5 text-center shadow-sm">
-                <span className="font-heading text-3xl font-bold text-primary tabular-nums">{s.value}</span>
-                <span className="text-sm text-muted-foreground">{s.label}</span>
-              </StaggerItem>
-            ))}
-          </StaggerList>
-        ) : null}
-        {testimonials.length > 0 ? <TestimonialMarquee testimonials={testimonials} /> : null}
-      </PageContainer>
-    </section>
-  );
-}
-
-/* ---------------------------------------------------------------- Final CTA */
-
-export function FinalCta() {
-  return (
-    <section aria-labelledby="cta-heading" className="bg-gradient-to-r from-brand-from to-brand-to text-brand-foreground">
-      <Reveal>
-        <PageContainer className="flex flex-col items-center gap-6 py-16 text-center sm:py-20">
-          <h2 id="cta-heading" className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-            Placement season is coming. Be ready.
-          </h2>
-          <p className="max-w-prose text-lg">
-            Create your resume today. It takes a few minutes, and it&apos;s free to start.
-          </p>
-          <MotionLink
-            href="/signup?intent=build"
-            className={buttonVariants({
-              size: "lg",
-              variant: "secondary",
-              className:
-                "shadow-md focus-visible:ring-brand-foreground focus-visible:ring-offset-brand-from",
-            })}
-          >
-            Build my resume, it&apos;s free
-            <ArrowRightIcon data-icon="inline-end" aria-hidden />
-          </MotionLink>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <HeroToolCard />
         </PageContainer>
-      </Reveal>
-    </section>
+      </section>
+      <section aria-labelledby="compare">
+        <PageContainer className="grid items-center gap-8 py-14 sm:py-20 lg:grid-cols-[5fr_7fr] lg:gap-12">
+          <div>
+            <h2 id="compare" className={heading}>Same facts, clearer wording</h2>
+            <p className="mt-4 max-w-md text-lg leading-relaxed text-muted-foreground">
+              Whether it’s your first internship or your current job, see how the same work reads when it’s written clearly.
+            </p>
+          </div>
+          <BeforeAfter />
+        </PageContainer>
+      </section>
+      <section className="border-t" aria-labelledby="tools">
+        <PageContainer className="grid gap-8 py-14 sm:grid-cols-2 sm:py-20 lg:grid-cols-3">
+          <h2 id="tools" className={heading}>From first draft to application</h2>
+          {features.map((feature, i) => (
+            <Feature key={feature.title} feature={feature} stagger={i % 2 === 1} />
+          ))}
+          {/* Without scripts React cannot move the streamed result into the grid.
+              The server marker keeps this fallback conditional on the same flag. */}
+          <Suspense fallback={
+            <noscript className="landing-tracker"><Feature feature={trackerFeature} /></noscript>
+          }>
+            <TrackerFeature />
+          </Suspense>
+        </PageContainer>
+      </section>
+      <section className="bg-accent" aria-labelledby="privacy">
+        <PageContainer className="grid gap-5 py-10 sm:grid-cols-2 sm:py-14">
+          <h2 id="privacy" className={heading}><ShieldCheck aria-hidden className="mb-3 size-8 text-primary" />Your experience, your words</h2>
+          <div>
+            <p className="leading-relaxed">AI can help you rephrase your work. Check every suggestion and keep only what you can explain in an interview.</p>
+            <p className="mt-3 leading-relaxed">When you request an AI draft, we share resume content and selected job details with our AI provider.</p>
+            <Link prefetch={false} className="mt-2 inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4" href="/privacy">Read the Privacy Policy</Link>
+          </div>
+        </PageContainer>
+      </section>
+      <section aria-labelledby="questions">
+        <PageContainer className={split}>
+          <h2 id="questions" className={heading}>Frequently asked questions</h2>
+          <div className="divide-y border-y">
+            {questions.map(([question, answer]) => (
+              <details key={question} className="group">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold [&::-webkit-details-marker]:hidden">
+                  {question}<Plus aria-hidden className="size-5 shrink-0 text-primary group-open:rotate-45" />
+                </summary>
+                <p className="pb-5 leading-relaxed text-muted-foreground">{answer}</p>
+              </details>
+            ))}
+          </div>
+        </PageContainer>
+      </section>
+      <section className="border-t bg-card py-14 text-center sm:py-20">
+        <PageContainer>
+          <h2 className={heading + " mb-6"}>Ready to build your resume?</h2>
+          <CreateResume />
+        </PageContainer>
+      </section>
+    </>
   );
 }

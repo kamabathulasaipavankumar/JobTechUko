@@ -1,8 +1,7 @@
 import { PRODUCT_NAME } from "@jobtechuko/shared";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
-import { MotionProvider } from "@/components/motion/motion-provider";
-import { Toaster } from "@/components/ui/sonner";
+import { InputModality } from "@/components/motion/input-modality";
 import { env } from "@/lib/env";
 import "./globals.css";
 
@@ -57,8 +56,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <MotionProvider>{children}</MotionProvider>
-        <Toaster />
+        <InputModality />
+        {children}
       </body>
     </html>
   );

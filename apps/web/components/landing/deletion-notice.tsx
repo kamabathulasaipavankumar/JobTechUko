@@ -1,15 +1,26 @@
 "use client";
 
-import { useEffect } from "react";
-import { toast } from "sonner";
+import { useEffect, useState, type ComponentType } from "react";
 
-// A short-lived, non-sensitive flash flag lets the landing page stay static.
+// Keep the toast runtime out of ordinary marketing visits. Check on every
+// activation, including when Next restores a previously hidden landing page.
 export function DeletionNotice() {
+  const [Notice, setNotice] = useState<ComponentType | null>(null);
   useEffect(() => {
-    if (document.cookie.split("; ").includes("account-deleted=1")) {
+    if (!document.cookie.split("; ").includes("account-deleted=1")) return;
+    let active = true;
+    void import("./account-deleted").then(({ default: AccountDeleted }) => {
+      if (active) setNotice(() => AccountDeleted);
+    }).catch(() => {
+      if (!active) return;
       document.cookie = "account-deleted=; Path=/; Max-Age=0; SameSite=Lax";
-      toast.success("Your account has been deleted.");
-    }
+      setNotice(() => DeletionMessage);
+    });
+    return () => { active = false; };
   }, []);
-  return null;
+  return Notice ? <Notice /> : null;
+}
+
+function DeletionMessage() {
+  return <p role="status" className="p-4 text-center">Your account has been deleted.</p>;
 }

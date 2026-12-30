@@ -17,13 +17,13 @@ export function SiteFooter() {
       <PageContainer className="flex flex-col gap-6 py-10 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-2">
           <BrandLogo href="/" size="header" className="self-start" />
-          <p className="text-sm text-muted-foreground">Made in India for students and freshers.</p>
+          <p className="text-sm text-muted-foreground">Made in India for students, freshers and job switchers.</p>
         </div>
         <nav aria-label="Legal and contact">
           <ul className="flex flex-wrap gap-x-2 gap-y-1">
             {LINKS.map((link) => (
               <li key={link.href}>
-                <Link
+                <Link prefetch={false}
                   href={link.href}
                   className="inline-flex min-h-11 items-center rounded-md px-2 text-sm text-muted-foreground hover:text-foreground hover:underline underline-offset-4"
                 >

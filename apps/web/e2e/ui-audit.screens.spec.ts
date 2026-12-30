@@ -418,3 +418,35 @@ test.describe("synthetic resume workspace", () => {
     }
   });
 });
+
+test("landing product preview and scroll reveals", async ({ page }) => {
+  for (const [width, reduce] of [[375, false], [768, false], [1280, false], [375, true]] as const) {
+    await resize(page, width);
+    await page.emulateMedia({ reducedMotion: reduce ? "reduce" : "no-preference" });
+    await page.goto("/");
+    await expect(page.locator('[data-hydrated="true"] input[name=intent]').first()).toBeAttached();
+    if (reduce) {
+      await expect(page.locator(".landing-pending")).toHaveCount(0);
+      for (const item of await page.locator("[data-reveal]").all()) {
+        await expect(item).toHaveCSS("transform", "none");
+        await expect(item).toHaveCSS("opacity", "1");
+      }
+    }
+    for (const item of await page.locator("[data-reveal]").all()) {
+      await item.scrollIntoViewIfNeeded();
+      await expect(item).toHaveCSS("opacity", "1");
+    }
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    const suffix = width + (reduce ? "-reduced" : "") + ".png";
+    await page.screenshot({ path: dir + "/landing-" + suffix, fullPage: true, animations: "disabled" });
+    for (const [tab, name] of [["Fresher", "fresher"], ["Switching jobs", "switching"]] as const) {
+      await page.getByRole("tab", { name: tab }).click();
+      const panel = page.getByRole("tabpanel", { name: tab });
+      await panel.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: dir + "/landing-" + name + "-" + suffix, animations: "disabled" });
+      await panel.getByRole("slider", { name: /Compare before and after/ }).focus();
+      await page.keyboard.press("End");
+      await page.screenshot({ path: dir + "/landing-" + name + "-after-" + suffix, animations: "disabled" });
+    }
+  }
+});

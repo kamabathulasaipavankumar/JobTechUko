@@ -1,12 +1,11 @@
 "use client";
 
-import { landingChoiceQuery, type LandingIntent } from "@jobtechuko/shared";
+import type { LandingIntent } from "@jobtechuko/shared";
 import { ArrowRightIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useHydrated } from "@/lib/use-hydrated";
-import { MotionLink } from "@/components/motion/motion-link";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { SegmentedControl } from "./segmented-control";
 
 const INTENTS = [
@@ -18,24 +17,24 @@ const INTENTS = [
 export function HeroToolCard() {
   const [intent, setIntent] = useState<LandingIntent>("optimize");
   const hydrated = useHydrated();
-  const query = landingChoiceQuery({ intent });
+  const query = new URLSearchParams({ intent }).toString();
   const next = encodeURIComponent(`/dashboard?${query}`);
 
   return (
-    <div data-hydrated={hydrated} className="flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-lg sm:p-6">
-      <h2 className="font-heading font-semibold">What do you want to do?</h2>
-      <SegmentedControl name="intent" legend="Choose a goal" options={INTENTS} value={intent}
-        onChange={setIntent} stacked />
+    <div data-hydrated={hydrated} className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-6">
+      <h3 className="font-heading font-semibold">What do you want to do?</h3>
+      <SegmentedControl stacked name="intent" legend="Choose a goal" options={INTENTS} value={intent}
+        onChange={setIntent} />
       <p className="text-sm text-muted-foreground" aria-live="polite">
         {intent === "build" ? "After sign-up, start with your education and projects."
           : intent === "edit" ? "After sign-up, upload or paste your resume to start editing."
           : "After sign-up, import your resume and add a job description to check your match."}
       </p>
-      <MotionLink href={`/signup?${query}`} className={buttonVariants({ size: "lg" })}>
+      <Link prefetch={false} href={`/signup?${query}`} className={buttonVariants({ size: "lg", className: "min-h-11" })}>
         Sign up to continue
         <ArrowRightIcon data-icon="inline-end" aria-hidden />
-      </MotionLink>
-      <Link href={`/login?${query}&next=${next}`} className="inline-flex min-h-11 items-center justify-center text-sm font-medium text-primary underline underline-offset-4">
+      </Link>
+      <Link prefetch={false} href={`/login?${query}&next=${next}`} className="inline-flex min-h-11 items-center justify-center text-sm font-medium text-primary underline underline-offset-4">
         Already have an account? Log in
       </Link>
     </div>

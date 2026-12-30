@@ -1,6 +1,6 @@
 "use client"; // Error boundaries must be Client Components.
 
-import { PRODUCT_NAME } from "@jobtechuko/shared";
+import { PRODUCT_NAME } from "@jobtechuko/shared/brand";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { useEffect } from "react";
 import "./globals.css";

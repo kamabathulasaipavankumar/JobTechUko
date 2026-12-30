@@ -1,0 +1,50 @@
+@media (prefers-reduced-motion: no-preference) {
+  .landing-page [data-reveal] {
+    transition: opacity var(--ui-dialog) var(--ui-out), transform var(--ui-dialog) var(--ui-out);
+  }
+  .landing-page [data-reveal="next"] {
+    transition-delay: 50ms;
+  }
+  .landing-page .landing-pending:not(:focus-within) {
+    opacity: 0;
+    transform: translateY(14px);
+    transition: none;
+  }
+  .landing-page [data-reveal]:focus-within {
+    transition: none;
+  }
+}
+
+
+/* Keep the shared account controls reachable on this page at 320px. */
+header:has(~ main .landing-page) nav a {
+  min-height: 44px;
+}
+@media (max-width: 359px) {
+  header:has(~ main .landing-page) nav a {
+    padding-inline: 6px;
+  }
+}
+
+/* The enabled marker is emitted only by the request-time feature check. */
+.landing-tracker {
+  display: none;
+}
+@media (scripting: none) {
+  body:has([data-tracker-enabled]) .landing-tracker {
+    display: contents;
+  }
+}
+
+/* Without scripts the tabs can't switch: show every example under its label. */
+@media (scripting: none) {
+  .landing-examples [role="tablist"] { display: none; }
+  .landing-examples [role="tabpanel"] { grid-area: auto; visibility: visible !important; }
+  .landing-examples [role="tabpanel"] + [role="tabpanel"] { margin-top: 2rem; }
+  .landing-examples [role="tabpanel"]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.75rem;
+    font-weight: 700;
+  }
+}

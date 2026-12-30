@@ -52,12 +52,14 @@ export default defineConfig({
   projects: [
     {
       name: "chrome-desktop",
-      testIgnore: /\.screens\.spec\.ts$/,
+      testIgnore: /\.(screens|video)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"], channel: "chrome", viewport: { width: 1440, height: 900 } },
     },
     // Review screenshots (*.screens.spec.ts), kept out of the pass/fail run: CI runs this
     // project in its own step (continue-on-error) and uploads SCREENSHOTS_DIR as an artifact.
     { name: "screens", testMatch: /\.screens\.spec\.ts$/, use: { ...devices["Desktop Chrome"], channel: "chrome" } },
+    // The landing demo video (demo-video.video.spec.ts): CI job `demo-video`, branch refresh-landing only.
+    { name: "demo-video", testMatch: /\.video\.spec\.ts$/, use: { ...devices["Desktop Chrome"], channel: "chrome" } },
   ],
   webServer: {
     // Production build: catches what users would hit (not dev-only behaviour).

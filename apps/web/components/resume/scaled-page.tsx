@@ -1,6 +1,7 @@
 "use client";
 
-import { A4 } from "@jobtechuko/templates";
+// The page module alone: the package index would pull schemas (zod) into every client bundle that scales a page.
+import { A4 } from "@jobtechuko/templates/page";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
