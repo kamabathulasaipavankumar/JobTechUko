@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { PageContainer } from "@/components/layout/page-container";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 
 /**
  * Friendly error page for unexpected errors below the root layout.
@@ -34,7 +34,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
           }
           action={
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Button onClick={() => retry()}>Try again</Button>
+              <button type="button" data-slot="button" className={buttonVariants()} onClick={() => retry()}>Try again</button>
               <Link href="/" className={buttonVariants({ variant: "outline" })}>
                 Back to home
               </Link>

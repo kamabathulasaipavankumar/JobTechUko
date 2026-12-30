@@ -17,10 +17,18 @@ export async function checkTailoringDialog(page: Page, info: TestInfo, kind: "sa
         && document.documentElement.scrollWidth <= innerWidth,
     };
   });
+  // Wait for the dialog's entrance animation: bounds read mid-animation are fractional (152.135 vs 152).
+  // Infinite animations (spinners) never finish, so only finite ones are awaited.
+  const settled = () => dialog.evaluate((el) => Promise.all(
+    el.getAnimations({ subtree: true })
+      .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+      .map((a) => a.finished.catch(() => undefined)),
+  ).then(() => undefined));
   for (const [width, height] of [[1280, 720], [1920, 1080], [375, 667]] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await body.evaluate((el) => { el.scrollTop = 0; });
+    await settled();
     await expect.poll(async () => (await bounds()).fits).toBe(true);
     const initial = await bounds();
     const capture = async (state: string) => info.attach(`${kind}-${width}-${state}`, {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useId } from "react";
-import { cn } from "@/lib/utils";
 
 type Option<T extends string> = { value: T; label: string; icon?: React.ReactNode };
 
@@ -29,14 +28,9 @@ export function SegmentedControl<T extends string>({
 }) {
   const id = useId();
   return (
-    <fieldset className={cn("min-w-0", className)}>
+    <fieldset className={["min-w-0", className].filter(Boolean).join(" ")}>
       <legend className="sr-only">{legend}</legend>
-      <div
-        className={cn(
-          "grid gap-2 rounded-xl bg-muted p-1",
-          stacked ? "grid-cols-1" : "auto-cols-fr grid-flow-col",
-        )}
-      >
+      <div className={"grid gap-2 rounded-xl bg-muted p-1 " + (stacked ? "grid-cols-1" : "auto-cols-fr grid-flow-col")}>
         {options.map((option) => {
           const optionId = `${id}-${option.value}`;
           const checked = option.value === value;
@@ -53,12 +47,12 @@ export function SegmentedControl<T extends string>({
               />
               <label
                 htmlFor={optionId}
-                className={cn(
-                  "flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-center text-sm font-medium transition-[background-color,color,box-shadow] duration-150 select-none",
+                className={[
+                  "flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-center text-sm font-medium select-none",
                   "text-muted-foreground hover:text-foreground",
                   "peer-checked:bg-card peer-checked:text-foreground peer-checked:shadow-sm",
                   "peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-muted",
-                )}
+                ].join(" ")}
               >
                 {option.icon}
                 {option.label}

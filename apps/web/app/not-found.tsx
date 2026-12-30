@@ -4,7 +4,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { PageContainer } from "@/components/layout/page-container";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 
 export const metadata: Metadata = { title: "Page not found", robots: { index: false } };
 

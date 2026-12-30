@@ -102,7 +102,7 @@ export function SuggestionCard({
   onUndo,
 }: {
   id: string;
-  /** "Experience · R&D Software Engineer, Ninestars · bullet 1" */
+  /** "Experience · Backend Developer Intern, Example Fintech Pvt. Ltd. · bullet 1" */
   location: string;
   priority: SuggestionPriority;
   /** Score gain from re-scoring with the change applied; shown only when > 0. */

@@ -208,7 +208,7 @@ jobs:
       # still decides pass/fail on its own.
       - name: Review screenshots
         id: screens
-        if: always() && contains(fromJSON('["refresh-foundations","fix-ui-p1","docs-ui-audit","fix-screens-specs","feat-jobs-share","feat-jobs-connect","feat-jobs-tracker","feat-edit-on-page-bullets","feat-edit-on-page-entries","feat-edit-on-page-inline","feat-edit-on-page-find","feat-tailoring","feat-renderer-layout-options","feat-import-original-template","feat-application-email-ui"]'), github.head_ref || github.ref_name)
+        if: always() && contains(fromJSON('["refresh-landing","refresh-foundations","fix-ui-p1","docs-ui-audit","fix-screens-specs","feat-jobs-share","feat-jobs-connect","feat-jobs-tracker","feat-edit-on-page-bullets","feat-edit-on-page-entries","feat-edit-on-page-inline","feat-edit-on-page-find","feat-tailoring","feat-renderer-layout-options","feat-import-original-template","feat-application-email-ui"]'), github.head_ref || github.ref_name)
         continue-on-error: true
         env:
           SCREENSHOTS_DIR: test-results/screens
@@ -220,6 +220,76 @@ jobs:
         with:
           name: tailor-screens
           path: apps/web/test-results/screens
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Stop local Supabase
+        if: always()
+        run: pnpm exec supabase stop --no-backup
+
+      - *timings
+
+  # The landing hero's demo video, for review (apps/web/e2e/demo-video.video.spec.ts):
+  # recorded with Playwright on a throwaway local Supabase with the fake AI, showing
+  # only features that never call AI, then encoded with the runner's ffmpeg into
+  # WebM + MP4 (≤ 3 MB each) and a WebP poster. Only for the branch that asked for
+  # it, and never a merge gate (continue-on-error). The files are an artifact; the
+  # owner adds them to apps/web/public/landing/ after review.
+  demo-video:
+    name: &demo-video-name Landing demo video (local Supabase, fake AI)
+    if: (github.head_ref || github.ref_name) == 'refresh-landing'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    env:
+      CI_JOB_NAME: *demo-video-name
+      TURBO_TELEMETRY_DISABLED: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up pnpm (version from package.json "packageManager")
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Start local Supabase
+        env:
+          CI_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash scripts/start-ci-supabase.sh
+
+      - name: Create the e2e user and env files
+        run: node scripts/e2e-ci-setup.mjs
+
+      - *next-cache
+
+      # Playwright records video with its own ffmpeg build (not the system one).
+      - name: Install Playwright's ffmpeg
+        run: pnpm --filter @jobtechuko/web exec playwright install ffmpeg
+
+      - name: Record the demo
+        env:
+          DEMO_VIDEO_DIR: ${{ github.workspace }}/demo-video
+        run: pnpm --filter @jobtechuko/web exec playwright test --project=demo-video
+
+      - name: Encode WebM, MP4 and poster
+        run: bash scripts/encode-demo-video.sh "$GITHUB_WORKSPACE/demo-video"
+
+      - name: Upload the demo video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-video
+          path: |
+            demo-video/landing
+            apps/web/test-results
           if-no-files-found: warn
           retention-days: 14
 

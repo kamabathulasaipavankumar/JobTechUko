@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { PageContainer } from "./page-container";
 
@@ -10,10 +10,10 @@ export function MarketingHeader() {
       <PageContainer className="flex h-16 items-center justify-between gap-4">
         <BrandLogo href="/" size="header" />
         <nav aria-label="Account" className="flex items-center gap-2">
-          <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
+          <Link prefetch={false} href="/login" className={buttonVariants({ variant: "ghost" })}>
             Log in
           </Link>
-          <Link href="/signup" className={buttonVariants()}>
+          <Link prefetch={false} href="/signup" className={buttonVariants()}>
             Get started
           </Link>
         </nav>

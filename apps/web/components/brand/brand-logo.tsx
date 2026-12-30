@@ -1,4 +1,4 @@
-import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@jobtechuko/shared";
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@jobtechuko/shared/brand";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";

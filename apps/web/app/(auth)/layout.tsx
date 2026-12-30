@@ -1,3 +1,4 @@
+import { MotionProvider } from "@/components/motion/motion-provider";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { PageContainer } from "@/components/layout/page-container";
 import { FadeIn } from "@/components/motion/fade-in";
@@ -12,7 +13,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     >
       <PageContainer size="auth" className="flex flex-col items-center gap-6">
         <BrandLogo variant="full" size="lg" href="/" />
-        <FadeIn className="w-full">{children}</FadeIn>
+        <MotionProvider><FadeIn className="w-full">{children}</FadeIn></MotionProvider>
       </PageContainer>
     </main>
   );
