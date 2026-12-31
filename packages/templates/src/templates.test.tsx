@@ -213,15 +213,15 @@ describe.each(TEMPLATE_IDS)("%s template: a project's organization", (id) => {
   it('shows "Name · Organization" the same way in the HTML preview and the PDF', async () => {
     const base = withTemplate(resume, id);
     base.meta.style = { layout: { projectOrg: "title" } };
-    const r: Resume = { ...base, projects: [{ ...base.projects[0]!, name: "AOTM OCR", organization: "Ninestars", role: undefined }] };
+    const r: Resume = { ...base, projects: [{ ...base.projects[0]!, name: "PRSM Vision", organization: "Bluefern", role: undefined }] };
     const html = htmlText(renderToStaticMarkup(<ResumeTemplate resume={r} />));
     const pdf = new Uint8Array(await renderResumePdf(r));
     const text = squash((await extractText(pdf.slice(), { mergePages: true })).text);
-    expect(html).toContain("AOTM OCR · Ninestars");
-    expect(text).toContain("AOTM OCR · Ninestars");
+    expect(html).toContain("PRSM Vision · Bluefern");
+    expect(text).toContain("PRSM Vision · Bluefern");
     // Without one, the title is the name alone.
     const plain = htmlText(renderToStaticMarkup(<ResumeTemplate resume={{ ...r, projects: [{ ...r.projects[0]!, organization: undefined }] }} />));
-    expect(plain).not.toContain("AOTM OCR ·");
+    expect(plain).not.toContain("PRSM Vision ·");
   }, 30_000);
 });
 

@@ -210,7 +210,7 @@ export function draftToResume(
       (draft.projects ?? [])
         .filter((pr) => str(pr.name) || str(pr.description) || (pr.bullets ?? []).some((b) => b.trim()))
         .map((pr) => {
-          // An organization line taken as the description ("AOTM OCR" / "Ninestars"): it's the project's organization.
+          // An organization line taken as the description ("PRSM Vision" / "Bluefern"): it's the project's organization.
           const orgLine = !str(pr.organization) && isOrganizationLine(str(pr.description), knownOrgs) ? str(pr.description) : undefined;
           return {
             id: newId(),

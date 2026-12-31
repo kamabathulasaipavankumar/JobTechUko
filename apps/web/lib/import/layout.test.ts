@@ -8,7 +8,7 @@ import { fontClass, fontFamilyKey } from "./layout";
 it.each(["campus", "experienced", "numeric", "mixed"] as const)("detects %s layout without activating it", async kind => {
   const campus = kind === "campus";
   const { layout, text } = await extractResumeText(layoutPdf(kind));
-  expect(text).toContain("Master of Computer Applications (MCA)");
+  expect(text).toContain("Master of Business Administration (MBA)");
   expect(text).toContain("+91-0000000000");
   if (!("profile" in layout)) throw Error(layout.reason);
   const { options, evidence, overall } = layout.profile;

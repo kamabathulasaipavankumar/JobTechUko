@@ -271,7 +271,7 @@ export function layoutPdf(kind: "campus" | "experienced" | "mixed" | "numeric") 
     line(campus ? "Student Portal | Java, SQL" : "Student Portal", 520),
     line(campus ? "Added search and filters for open roles." : "Tech: Java, SQL", 505),
     heading("Education", 475),
-    line("Master of Computer Applications (MCA) — Example University", 450),
+    line("Master of Business Administration (MBA) — Example University", 450),
   ] }]);
 }
 

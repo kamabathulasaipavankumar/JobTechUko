@@ -185,14 +185,14 @@ describe("never-invent validator", () => {
 describe("never-drop validator", () => {
   // Synthetic bullets modelled on two real cases where a "better" rewrite lost
   // the student's specific skills (no real person's resume data).
-  const AFORV = "Built responsive web pages with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap.";
-  const NINESTARS = "Designed a reusable, scalable component architecture in React for the document workflow dashboard.";
+  const BRIXO = "Built responsive landing pages with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap.";
+  const BLUEFERN = "Designed a reusable, scalable component architecture in React for the event booking dashboard.";
   const withCases = (): Resume =>
     ResumeSchema.parse({
       ...sampleResume,
       experience: [
-        { id: "aforv", type: "internship", role: "Frontend Developer Intern", organization: "AFORV", bullets: [AFORV, "Fixed layout bugs reported by users."] },
-        { id: "ninestars", type: "full_time", role: "Software Engineer", organization: "Ninestars", bullets: [NINESTARS] },
+        { id: "brixo", type: "internship", role: "Frontend Developer Intern", organization: "BRIXO", bullets: [BRIXO, "Fixed layout bugs reported by users."] },
+        { id: "bluefern", type: "full_time", role: "Software Engineer", organization: "Bluefern", bullets: [BLUEFERN] },
       ],
     });
   const bullet = (itemId: string, before: string, after: string, index = 0): ResumeEdit => ({
@@ -204,8 +204,8 @@ describe("never-drop validator", () => {
     reason: "Clearer",
   });
 
-  it("AFORV: replacing five named technologies with a vague phrase is rejected", () => {
-    const edit = bullet("aforv", AFORV, "Built responsive web pages with modern UI frameworks.");
+  it("BRIXO: replacing five named technologies with a vague phrase is rejected", () => {
+    const edit = bullet("brixo", BRIXO, "Built responsive landing pages with modern UI frameworks.");
     const result = checkNeverDrop(withCases(), edit);
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -214,12 +214,12 @@ describe("never-drop validator", () => {
       );
     }
     // Losing only one of them is rejected too.
-    const one = bullet("aforv", AFORV, "Built responsive web pages with JavaScript, HTML5/CSS3, Tailwind CSS and Material UI.");
+    const one = bullet("brixo", BRIXO, "Built responsive landing pages with JavaScript, HTML5/CSS3, Tailwind CSS and Material UI.");
     expect(checkNeverDrop(withCases(), one)).toEqual({ ok: false, dropped: ["bootstrap"] });
   });
 
-  it("Ninestars: dropping \"reusable, scalable component architecture\" is rejected", () => {
-    const edit = bullet("ninestars", NINESTARS, "Designed React components for the document workflow dashboard.");
+  it("Bluefern: dropping \"reusable, scalable component architecture\" is rejected", () => {
+    const edit = bullet("bluefern", BLUEFERN, "Designed React components for the event booking dashboard.");
     const result = checkNeverDrop(withCases(), edit);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.dropped).toEqual(expect.arrayContaining(["reusable", "scalable", "component architecture"]));
@@ -228,9 +228,9 @@ describe("never-drop validator", () => {
   it("rewrites that keep every term pass (both cases; also never-invent)", () => {
     const resume = withCases();
     const good = [
-      bullet("aforv", AFORV, "Delivered responsive, mobile-friendly web pages using JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap, cutting load time by [X]%."),
-      bullet("aforv", AFORV, "Developed responsive pages with HTML5 and CSS3, JavaScript, Tailwind CSS, Material UI and Bootstrap."),
-      bullet("ninestars", NINESTARS, "Engineered a reusable, scalable component architecture in React, speeding up the document workflow dashboard by [X]%."),
+      bullet("brixo", BRIXO, "Delivered responsive, mobile-friendly landing pages using JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap, cutting load time by [X]%."),
+      bullet("brixo", BRIXO, "Developed responsive pages with HTML5 and CSS3, JavaScript, Tailwind CSS, Material UI and Bootstrap."),
+      bullet("bluefern", BLUEFERN, "Engineered a reusable, scalable component architecture in React, speeding up the event booking dashboard by [X]%."),
     ];
     for (const edit of good) {
       expect(checkNeverDrop(resume, edit), edit.after ?? "").toEqual({ ok: true });
@@ -243,14 +243,14 @@ describe("never-drop validator", () => {
     const moved: ResumeEdit = {
       id: "e1",
       op: "replace",
-      target: { section: "experience", itemId: "aforv", field: "bullets", index: 1 },
+      target: { section: "experience", itemId: "brixo", field: "bullets", index: 1 },
       before: "Fixed layout bugs reported by users.",
       after: "Fixed layout bugs that users reported.",
       reason: "r",
     };
     expect(checkNeverDrop(resume, moved)).toEqual({ ok: true });
-    // Removing the AFORV bullet loses its technologies: nothing else in the entry names them.
-    const removed: ResumeEdit = { id: "e2", op: "remove", target: { section: "experience", itemId: "aforv", field: "bullets", index: 0 }, before: AFORV, reason: "r" };
+    // Removing the BRIXO bullet loses its technologies: nothing else in the entry names them.
+    const removed: ResumeEdit = { id: "e2", op: "remove", target: { section: "experience", itemId: "brixo", field: "bullets", index: 0 }, before: BRIXO, reason: "r" };
     expect(checkNeverDrop(resume, removed).ok).toBe(false);
   });
 

@@ -129,7 +129,7 @@ describe("templateLines: an experienced candidate", () => {
 });
 
 it.each([
-  ["R&D Software Engineer", "an"], ["SDE", "an"], ["MBA", "an"], ["M.Tech", "an"],
+  ["L&D Software Engineer", "an"], ["SDE", "an"], ["MBA", "an"], ["M.Tech", "an"],
   ["UI engineer", "a"], ["UX designer", "a"], ["HR manager", "an"], ["University graduate", "a"],
   ["Engineering Manager", "an"], ["Software Engineer", "a"], ["European analyst", "a"],
 ])("chooses the spoken article for %s", (title, expected) => {
@@ -149,9 +149,9 @@ it.each([
 
 it("uses the spoken initial and removes the duplicate city throughout email text", () => {
   const resume = ResumeSchema.parse(experiencedInput);
-  Object.assign(resume.experience[2]!, { role: "R&D Software Engineer", organization: "Example Digital Pvt. Ltd. Bengaluru", location: "Bengaluru" });
+  Object.assign(resume.experience[2]!, { role: "L&D Software Engineer", organization: "Example Digital Pvt. Ltd. Bengaluru", location: "Bengaluru" });
   const text = templateLines(resume, apple, NOW).join(" ");
-  expect(text).toContain("I am an R&D Software Engineer");
+  expect(text).toContain("I am an L&D Software Engineer");
   expect(text).toContain("at Example Digital Pvt. Ltd.");
   expect(text).not.toContain("Bengaluru");
 });

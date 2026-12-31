@@ -138,18 +138,18 @@ describe("activityChanged: the rewrite keeps the original activity", () => {
 });
 
 describe("activityChanged: an added -ing clause needs this entry's support", () => {
-  // A fictional PODBIC project (a podcast booking app): its own text never mentions reusable components.
-  const podbic = (bullets: string[], description?: string): Resume =>
+  // A fictional TALKIO project (a podcast booking app): its own text never mentions reusable components.
+  const talkio = (bullets: string[], description?: string): Resume =>
     ResumeSchema.parse({
       ...sampleResume,
-      projects: [{ id: "proj-podbic", name: "PODBIC", description, techStack: ["React", "TypeScript"], bullets }],
+      projects: [{ id: "proj-talkio", name: "TALKIO", description, techStack: ["React", "TypeScript"], bullets }],
     });
-  const BEFORE = "Built the booking screens of PODBIC in React and TypeScript.";
-  const AFTER = "Built the booking screens of PODBIC in React and TypeScript, creating reusable components for responsive interfaces.";
+  const BEFORE = "Built the booking screens of TALKIO in React and TypeScript.";
+  const AFTER = "Built the booking screens of TALKIO in React and TypeScript, creating reusable components for responsive interfaces.";
 
   it("rejects the clause when the entry doesn't support it", () => {
-    const r = podbic([BEFORE, "Added a calendar view for hosts."]);
-    expect(check(r, bullet(r, "projects", "proj-podbic", 0, AFTER))).toBe("activityChanged");
+    const r = talkio([BEFORE, "Added a calendar view for hosts."]);
+    expect(check(r, bullet(r, "projects", "proj-talkio", 0, AFTER))).toBe("activityChanged");
     expect(activityChanges(BEFORE, AFTER, "Added a calendar view for hosts.")[0]).toBe(
       "+clause: creating reusable components for responsive interfaces.",
     );
@@ -158,8 +158,8 @@ describe("activityChanged: an added -ing clause needs this entry's support", () 
   });
 
   it("keeps it when the entry says so", () => {
-    const r = podbic([BEFORE, "Made the layout responsive for phones."], "Reusable components and interfaces for a podcast booking app.");
-    expect(check(r, bullet(r, "projects", "proj-podbic", 0, AFTER))).toBe("ok");
+    const r = talkio([BEFORE, "Made the layout responsive for phones."], "Reusable components and interfaces for a podcast booking app.");
+    expect(check(r, bullet(r, "projects", "proj-talkio", 0, AFTER))).toBe("ok");
   });
 });
 

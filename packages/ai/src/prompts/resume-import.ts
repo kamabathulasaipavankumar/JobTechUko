@@ -19,7 +19,7 @@ export const RESUME_IMPORT_INSTRUCTIONS = [
   "Education: one entry per qualification. Class X / SSC / SSLC / Matriculation is level class_10; Class XII / HSC / Intermediate / PUC is class_12; B.Tech, B.E., B.Sc, B.Com, BCA, BBA and similar are undergraduate; M.Tech, MBA, M.Sc, MCA are postgraduate. The school board (CBSE, ICSE, State Board) or affiliating university goes in boardOrUniversity. Use score type cgpa (with outOf if written, e.g. 8.6/10) or percentage or grade, exactly as written.",
   "Experience: internships are type internship; jobs are full_time or part_time. Put each bullet point in bullets, word for word.",
   "Projects, skills (keep the student's grouping; use the heading they used as the category), certifications (NPTEL, Coursera, etc.), achievements, positions of responsibility, extracurriculars and languages go in their own lists.",
-  "Projects: a line under a project's name that is only a company, lab, club or client name (e.g. \"Ninestars\", \"Example Systems Pvt Ltd\") is where it was done: put it in the project's organization, never in its description. The description is only a sentence about the project.",
+  "Projects: a line under a project's name that is only a company, lab, club or client name (e.g. \"Bluefern\", \"Example Systems Pvt Ltd\") is where it was done: put it in the project's organization, never in its description. The description is only a sentence about the project.",
   'Dates: copy them as written ("Aug 2022", "2022", "06/2023"); copy the exact end label for ongoing items and set current to true.',
   "PDF text from two-column layouts can be interleaved: group lines by meaning, not by order.",
 ].join("\n");

@@ -269,7 +269,7 @@ describe("tailored copy helpers", () => {
     expect(resumePdfFileName("Sai Kumar", { company: "Zoho Société Générale", role: "SDE-1" })).toBe("Sai_Kumar_Resume_Zoho_Societe_Generale_SDE1.pdf");
     expect(resumePdfFileName("Sai Kumar", { company: "ஜோஹோ", role: "" })).toBe("Sai_Kumar_Resume.pdf");
     expect(resumePdfFileName("Sai Kumar", {})).toBe("Sai_Kumar_Resume.pdf");
-    const long = resumePdfFileName("Venkata Sai Pavan Kumar Kamabathula Reddy", { company: "Example Technologies Private Limited India", role: "Graduate Engineer Trainee (Mechanical Design)" });
+    const long = resumePdfFileName("Venkata Surya Narayana Murthy Examplerao Reddy", { company: "Example Technologies Private Limited India", role: "Graduate Engineer Trainee (Mechanical Design)" });
     expect(long.length).toBeLessThanOrEqual(PDF_NAME_MAX);
     expect(long).toMatch(/^[A-Za-z0-9_]+\.pdf$/);
   });

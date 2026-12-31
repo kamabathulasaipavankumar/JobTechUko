@@ -52,8 +52,8 @@ it("restores complete qualifications and locations and prints each institution o
   const fixture = oneColumnPdf(`Sample Student
 Bengaluru, India | sample@example.com
 Education
-Master of Computer Applications (MCA) — Example Institute
-B.Sc. (Mathematics and Computer Science) — Example College
+Master of Business Administration (MBA) — Example Institute
+B.Sc. (Physics and Electronics) — Example College
 Example University
 Experience
 Example Labs | Bengaluru, India`);
@@ -62,8 +62,8 @@ Example Labs | Bengaluru, India`);
   const { resume } = finishImport({
     personal: { fullName: "Sample Student", city: "Bengaluru" },
     education: [
-      { degree: "Master of Computer Applications", institution: "Example Institute", boardOrUniversity: "Example Institute" },
-      { degree: "B.Sc.", fieldOfStudy: "Mathematics and Computer Science", institution: "Example College", boardOrUniversity: "Example University" },
+      { degree: "Master of Business Administration", institution: "Example Institute", boardOrUniversity: "Example Institute" },
+      { degree: "B.Sc.", fieldOfStudy: "Physics and Electronics", institution: "Example College", boardOrUniversity: "Example University" },
     ],
     experience: [{ organization: "Example Labs", location: "Bengaluru" }],
   }, { sourceText, values: {}, truncated: false, newId: () => crypto.randomUUID() });
@@ -73,8 +73,8 @@ Example Labs | Bengaluru, India`);
   const pdf = await renderResumePdf(resume);
   const output = await extractText(new Uint8Array(pdf), { mergePages: true });
   for (const text of [html, output.text.replace(/\s+/g, " ")]) {
-    expect(text).toContain("Master of Computer Applications (MCA)");
-    expect(text).toContain("B.Sc. (Mathematics and Computer Science)");
+    expect(text).toContain("Master of Business Administration (MBA)");
+    expect(text).toContain("B.Sc. (Physics and Electronics)");
     expect(text.match(/Example Institute/g)).toHaveLength(1);
     expect(text.match(/Example University/g)).toHaveLength(1);
     expect(text.match(/Bengaluru, India/g)).toHaveLength(2);

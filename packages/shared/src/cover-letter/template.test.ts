@@ -143,9 +143,9 @@ it("varies only the fit paragraph by copy and closes with one sentence", () => {
 it("names the employer once, preserving the company suffix and the stored entry", () => {
   const resume = ResumeSchema.parse(UI_ENGINEER_RESUME);
   const role = resume.experience[0]!;
-  Object.assign(role, { role: "R&D Software Engineer", organization: "Example Pvt. Ltd. Bengaluru", location: "Bengaluru" });
+  Object.assign(role, { role: "L&D Software Engineer", organization: "Example Pvt. Ltd. Bengaluru", location: "Bengaluru" });
   const paragraphs = coverLetterTemplate(resume, UI_ENGINEER_EXTRACTION, copyId, today);
-  expect(paragraphs[0]).toContain("currently an R&D Software Engineer at Example Pvt. Ltd.");
+  expect(paragraphs[0]).toContain("currently an L&D Software Engineer at Example Pvt. Ltd.");
   expect(paragraphs[1]).toMatch(/^In this role, I /);
   expect(paragraphs.join(" ")).not.toContain("Bengaluru");
   expect(role.organization).toBe("Example Pvt. Ltd. Bengaluru");
