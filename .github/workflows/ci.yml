@@ -208,11 +208,30 @@ jobs:
       # still decides pass/fail on its own.
       - name: Review screenshots
         id: screens
-        if: always() && contains(fromJSON('["refresh-landing","refresh-foundations","fix-ui-p1","docs-ui-audit","fix-screens-specs","feat-jobs-share","feat-jobs-connect","feat-jobs-tracker","feat-edit-on-page-bullets","feat-edit-on-page-entries","feat-edit-on-page-inline","feat-edit-on-page-find","feat-tailoring","feat-renderer-layout-options","feat-import-original-template","feat-application-email-ui"]'), github.head_ref || github.ref_name)
+        if: always() && contains(fromJSON('["refresh-landing","refresh-foundations","fix-ui-p1","docs-ui-audit","fix-screens-specs","feat-jobs-share","feat-jobs-connect","feat-jobs-tracker","feat-edit-on-page-bullets","feat-edit-on-page-entries","feat-edit-on-page-inline","feat-edit-on-page-find","feat-tailoring","feat-renderer-layout-options","feat-import-original-template","feat-application-email-ui","switchers-p1"]'), github.head_ref || github.ref_name)
         continue-on-error: true
         env:
           SCREENSHOTS_DIR: test-results/screens
         run: pnpm --filter @jobtechuko/web exec playwright test --project=screens
+
+      # Job switchers P1 only: the same switchers.screens spec on a worktree of main, so the
+      # artifact holds before/after pairs (switchers-before-* next to switchers-after-*).
+      # The spec uses only helpers main already has; main's own Playwright config starts
+      # main's production build on the same port with the fake AI provider.
+      - name: Review screenshots of main (before)
+        if: always() && steps.screens.outcome != 'skipped' && (github.head_ref || github.ref_name) == 'switchers-p1'
+        continue-on-error: true
+        env:
+          SCREENSHOTS_DIR: ${{ github.workspace }}/apps/web/test-results/screens
+          SCREENS_PHASE: before
+        run: |
+          git fetch --depth=1 origin main
+          git worktree add "$RUNNER_TEMP/main" FETCH_HEAD
+          cp apps/web/.env.local apps/web/.env.test.local "$RUNNER_TEMP/main/apps/web/"
+          cp apps/web/e2e/switchers.screens.spec.ts "$RUNNER_TEMP/main/apps/web/e2e/"
+          cd "$RUNNER_TEMP/main"
+          pnpm install --frozen-lockfile --prefer-offline
+          pnpm --filter @jobtechuko/web exec playwright test --project=screens e2e/switchers.screens.spec.ts
 
       - name: Upload the review screenshots
         if: always() && steps.screens.outcome != 'skipped'
