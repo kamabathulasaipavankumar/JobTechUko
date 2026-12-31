@@ -4,6 +4,7 @@ import {
   DEFAULT_RESUME_TITLE,
   RESUME_TITLE_MAX,
   ResumeIdSchema,
+  ResumeStartSchema,
   createEmptyResume,
   parseStoredResume,
 } from "@jobtechuko/shared";
@@ -22,7 +23,13 @@ export type ResumeActionResult =
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 const NOT_FOUND = "Resume not found. It may have been deleted.";
 
-export async function createResume(tracked?: string): Promise<ResumeActionResult | ConsentRequired> {
+/**
+ * A new empty resume. `start` picks its layout: "first" (First Step, education
+ * first; the default) or "experienced" (Professional: Summary, then Experience).
+ */
+export async function createResume(tracked?: string, start?: string): Promise<ResumeActionResult | ConsentRequired> {
+  const parsedStart = ResumeStartSchema.optional().safeParse(start);
+  if (!parsedStart.success) return { ok: false, error: GENERIC_ERROR };
   const user = await getCurrentUser();
   const denial = await actionConsent(user.id);
   if (denial) return denial;
@@ -33,7 +40,7 @@ export async function createResume(tracked?: string): Promise<ResumeActionResult
   const fullName = profile.fullName?.trim() || email.split("@")[0] || "Your name";
 
   const supabase = await createClient();
-  const empty = createEmptyResume({ fullName, email });
+  const empty = createEmptyResume({ fullName, email, start: parsedStart.data });
   const { data, error } = await supabase
     .from("resumes")
     .insert({

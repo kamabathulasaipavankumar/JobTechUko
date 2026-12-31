@@ -1,8 +1,8 @@
 "use client";
 
-import { ChevronDownIcon, CopyIcon, FileUpIcon, PlusIcon } from "lucide-react";
+import { BriefcaseIcon, ChevronDownIcon, CopyIcon, FileUpIcon, GraduationCapIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
-import { useTransition, type ReactElement } from "react";
+import { useId, useTransition, type ReactElement } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,8 +24,9 @@ export type DuplicateSource = { id: string; title: string };
 const DUPLICATE_SOURCES = 8;
 
 /**
- * "Create blank" (a server action that redirects to the editor), "Import a PDF
- * or DOCX", and "Duplicate an existing resume" (the most recent ones).
+ * Two ways to start (a server action that redirects to the editor): a first
+ * resume (education first) or "I have work experience" (experience first), then
+ * "Import a PDF or DOCX" and "Duplicate an existing resume" (the most recent ones).
  */
 function useNewResume() {
   const [pending, startTransition] = useTransition();
@@ -43,9 +44,13 @@ function useNewResume() {
 function Items({ sources, run }: { sources: readonly DuplicateSource[]; run: ReturnType<typeof useNewResume>["run"] }) {
   return (
     <>
-      <DropdownMenuItem onClick={() => run(createResume)}>
-        <PlusIcon aria-hidden />
-        Create blank
+      <DropdownMenuItem onClick={() => run(() => createResume(undefined, "first"))}>
+        <GraduationCapIcon aria-hidden />
+        First resume (student or fresher)
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => run(() => createResume(undefined, "experienced"))}>
+        <BriefcaseIcon aria-hidden />
+        I have work experience
       </DropdownMenuItem>
       <DropdownMenuItem render={<Link href="/resume/import" />}>
         <FileUpIcon aria-hidden />
@@ -117,13 +122,37 @@ export function CreateCard({ sources, style }: { sources: readonly DuplicateSour
   );
 }
 
-/** The empty state's one big button: creates a blank resume and opens it. */
-export function CreateFirstResume() {
+const STARTS = [
+  { start: "first", icon: GraduationCapIcon, label: "First resume", description: "Student or fresher: education and projects first" },
+  { start: "experienced", icon: BriefcaseIcon, label: "I have work experience", description: "Your experience first, with a summary at the top" },
+] as const;
+
+/**
+ * The empty state's two ways to start: equal choices (neither is the screen's
+ * primary action), each creating an empty resume in its layout and opening it.
+ */
+export function StartChoices() {
   const { pending, ready, run } = useNewResume();
+  const id = useId();
   return (
-    <Button size="lg" className="w-full sm:w-auto" disabled={pending || !ready} onClick={() => run(createResume)} data-tour="new-resume">
-      <PlusIcon data-icon="inline-start" aria-hidden />
-      {pending ? "Creating…" : "Create your first resume"}
-    </Button>
+    <div role="group" aria-label="Start a resume" data-tour="new-resume" className="grid w-full max-w-xl gap-3 sm:grid-cols-2">
+      {STARTS.map(({ start, icon: Icon, label, description }) => (
+        <button
+          key={start}
+          type="button"
+          disabled={pending || !ready}
+          aria-describedby={`${id}-${start}`}
+          onClick={() => run(() => createResume(undefined, start))}
+          className="flex min-h-11 cursor-pointer flex-col items-start gap-1 rounded-xl border bg-card p-4 text-left shadow-xs transition-colors hover:border-primary hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-default disabled:opacity-60"
+        >
+          <span className="flex items-center gap-2 font-heading font-semibold">
+            <Icon className="size-5 text-primary" aria-hidden />
+            {label}
+          </span>
+          <span id={`${id}-${start}`} className="text-sm text-muted-foreground">{description}</span>
+        </button>
+      ))}
+      {pending ? <p className="text-sm text-muted-foreground sm:col-span-2" role="status">Creating…</p> : null}
+    </div>
   );
 }

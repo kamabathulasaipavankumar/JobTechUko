@@ -18,8 +18,8 @@ const COPY: Record<LandingChoice["intent"], { title: string; body: string }> = {
     body: "Import your existing resume to get started.",
   },
   build: {
-    title: "Let's build your first resume",
-    body: "Create a resume below. We'll guide you through education, projects, internships and skills.",
+    title: "Let's build your resume",
+    body: "Start a resume below. We'll guide you through your experience or education, projects and skills.",
   },
 };
 

@@ -69,10 +69,20 @@ export function chooseTemplate(meta: Resume["meta"], choice: TemplateChoice): Re
   return choice === ORIGINAL_TEMPLATE ? selectOriginalLayout(meta) : selectTemplate(meta, choice);
 }
 
-export function createEmptyResume({ fullName, email }: { fullName: string; email: string }): Resume {
+/**
+ * The two ways to start a new resume: a first resume (First Step: education and
+ * projects first) or "I have work experience" (Professional: Summary, then
+ * Experience). Only the template and its section order differ; the content is
+ * empty either way.
+ */
+export const ResumeStartSchema = z.enum(["first", "experienced"]);
+export type ResumeStart = z.output<typeof ResumeStartSchema>;
+export const START_TEMPLATE = Object.freeze({ first: NEW_TEMPLATE, experienced: "professional" } satisfies Record<ResumeStart, TemplateId>);
+
+export function createEmptyResume({ fullName, email, start = "first" }: { fullName: string; email: string; start?: ResumeStart }): Resume {
   return ResumeSchema.parse({
     schemaVersion: RESUME_SCHEMA_VERSION,
     personal: { fullName, email },
-    meta: newResumeMeta(),
+    meta: newResumeMeta(START_TEMPLATE[start]),
   });
 }

@@ -186,20 +186,24 @@ export async function skipTourIfShown(page: Page) {
 }
 
 /**
- * Create a blank resume from the dashboard and wait for the editor. With no
- * resumes the empty state's button creates it at once; otherwise "New resume"
- * is a menu (Create blank · Import · Duplicate).
+ * Create an empty resume from the dashboard and wait for the editor. With no
+ * resumes the empty state offers two starts (First resume · I have work
+ * experience); otherwise "New resume" is a menu with the same two starts, then
+ * Import and Duplicate. `start` picks one; the default is the first resume.
  */
-export async function newResume(page: Page) {
+export async function newResume(page: Page, start: "first" | "experienced" = "first") {
   const trigger = page.locator('[data-tour="new-resume"]').first();
-  // Disabled until hydrated (useHydrated); click() waits for it to be enabled.
-  await trigger.click();
-  // "New resume" is a menu; the empty state's button creates at once.
+  await expect(trigger).toBeVisible();
   if ((await trigger.getAttribute("aria-haspopup")) === "menu") {
-    await (await expandedMenu(trigger)).getByRole("menuitem", { name: "Create blank" }).click();
+    // Disabled until hydrated (useHydrated); click() waits for it to be enabled.
+    await trigger.click();
+    const item = start === "first" ? "First resume (student or fresher)" : "I have work experience";
+    await (await expandedMenu(trigger)).getByRole("menuitem", { name: item }).click();
+  } else {
+    await trigger.getByRole("button", { name: start === "first" ? "First resume" : "I have work experience", exact: true }).click();
   }
   // createResume reports a failure (e.g. the resume limit) as an error toast.
-  await navigateOrFail(page, /\/resume\/[0-9a-f-]{36}/, errorToast(page), "Create blank");
+  await navigateOrFail(page, /\/resume\/[0-9a-f-]{36}/, errorToast(page), "New resume");
 }
 
 /** Base UI portals menus outside their triggers. Follow the specific trigger
@@ -479,7 +483,7 @@ export async function seedTailorResume(page: Page): Promise<string> {
  * enabled). `bytes` from test/fixtures/import (e.g. `layoutPdf("campus")`).
  */
 export async function importPdfToReview(page: Page, bytes: Uint8Array) {
-  await page.getByRole("link", { name: /^Import resume$|import a PDF or DOCX/ }).first().click();
+  await page.getByRole("link", { name: /^Import resume$|import a PDF or DOCX/i }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Import your resume" })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from(bytes) });
   await page.getByRole("button", { name: "Read my resume" }).click();

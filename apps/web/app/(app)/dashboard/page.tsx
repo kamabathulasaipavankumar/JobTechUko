@@ -12,7 +12,7 @@ import { formatUpdatedAt, getDashboardStats, listResumes } from "@/lib/resumes";
 import { getMyUsage } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 import { IntentBanner } from "./intent-banner";
-import { CreateFirstResume } from "./new-resume-button";
+import { StartChoices } from "./new-resume-button";
 import { EmptyDashboard, GettingStarted, JobsTile, Recommendations, Tiles, Welcome } from "./overview";
 import { SURFACE } from "./resume-card";
 import { ResumeSection } from "./resume-section";
@@ -75,7 +75,7 @@ async function DashboardContent({ searchParams }: Pick<PageProps<"/dashboard">, 
         interview: tracker.data.filter(j => j.status === "interview").length,
       }} />}
       {stats.total === 0 ? (
-        <EmptyDashboard createAction={<CreateFirstResume />} />
+        <EmptyDashboard createAction={<StartChoices />} />
       ) : (
         <>
           <Tiles stats={stats} usage={usage} />
