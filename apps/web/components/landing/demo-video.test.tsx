@@ -3,15 +3,10 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoVideo } from "./demo-video";
-import { Hero } from "./hero";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { DEMO_VIDEO, Hero } from "./hero";
 
-// The hero checks public/ for the video files with existsSync; the test decides what it finds.
-const files = vi.hoisted(() => ({ present: false, checked: [] as string[] }));
-vi.mock("node:fs", async (importOriginal) => {
-  const fs = await importOriginal<typeof import("node:fs")>();
-  const existsSync = (file: string) => { files.checked.push(String(file)); return files.present; };
-  return { ...fs, default: { ...fs, existsSync }, existsSync };
-});
 
 const sources = { webm: "/landing/demo.webm", mp4: "/landing/demo.mp4", poster: "/landing/demo-poster.webp" };
 let observed: ((entries: { isIntersecting: boolean }[]) => void) | undefined;
@@ -88,22 +83,9 @@ describe("DemoVideo", () => {
 });
 
 describe("Hero", () => {
-  beforeEach(() => { files.checked = []; });
-
-  it("stays text only while the video files aren't in public/", () => {
-    files.present = false;
-    const html = renderToStaticMarkup(<Hero />);
-    expect(html).not.toContain("<video");
-    expect(html).not.toContain("lg:grid-cols-");
-    expect(html).toContain("Build a resume that");
-    expect(files.checked.some(f => f.endsWith("demo.webm"))).toBe(true);
-  });
-
-  it("shows the demo video once all its files are in public/", () => {
-    files.present = true;
+  it("always shows the demo video, without reading the filesystem", () => {
     setReducedMotion(false);
     const html = renderToStaticMarkup(<Hero />);
-    expect(files.checked.map(f => f.split(/[\\/]/).pop())).toEqual(["demo.webm", "demo.mp4", "demo-poster.webp"]);
     expect(html).toContain("Build a resume that");
     expect(html).toContain("lg:grid-cols-");
     // Server markup: no poster yet (it's set after the page's load event).
@@ -124,5 +106,10 @@ describe("Hero", () => {
     expect(video.getAttribute("aria-label")).toBe("Product demo: editing a resume and saving a job");
     expect(document.getElementById(video.getAttribute("aria-describedby")!)?.textContent).toMatch(/^A 25-second demo: editing a bullet/);
     expect(screen.getByRole("button", { name: "Play demo video" })).toBeTruthy();
+  });
+
+  it.each(Object.entries(DEMO_VIDEO))("has its %s file committed in public/", (_kind, url) => {
+    expect(url).toMatch(/^\/landing\/demo[\w-]*\.(webm|mp4|webp)$/);
+    expect(existsSync(path.join(__dirname, "../../public", url)), `${url} is missing from apps/web/public`).toBe(true);
   });
 });

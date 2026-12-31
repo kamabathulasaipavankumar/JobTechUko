@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
 import { ArrowRight, Check, GraduationCap } from "lucide-react";
 import Link from "next/link";
 import { DemoVideo, type DemoVideoSources } from "./demo-video";
@@ -15,22 +13,19 @@ export function CreateResume() {
   );
 }
 
-/** The demo video's files (CI artifact `demo-video`, added after review). */
-const DEMO_VIDEO: DemoVideoSources = Object.freeze({
+/**
+ * The demo video's files, committed in public/landing. Always rendered: never
+ * decided by reading the filesystem at request time (on Vercel, public/ is on
+ * the CDN, not in the server function). `demo-video.test.tsx` fails if a file is missing.
+ */
+export const DEMO_VIDEO: DemoVideoSources = Object.freeze({
   webm: "/landing/demo.webm", mp4: "/landing/demo.mp4", poster: "/landing/demo-poster.webp",
 });
 
-/** The video only when all its files are in public/ (read at build: the page is static). Otherwise the hero is text only. */
-function demoVideo(): DemoVideoSources | null {
-  const root = path.join(/*turbopackIgnore: true*/ process.cwd(), "public");
-  return Object.values(DEMO_VIDEO).every(file => existsSync(/*turbopackIgnore: true*/ path.join(root, file))) ? DEMO_VIDEO : null;
-}
-
 export function Hero() {
-  const video = demoVideo();
   return (
     <section aria-labelledby="hero-heading">
-      <PageContainer className={"grid items-center gap-8 py-10 sm:py-16 lg:py-24" + (video ? " lg:grid-cols-[5fr_7fr] lg:gap-10" : "")}>
+      <PageContainer className="grid items-center gap-8 py-10 sm:py-16 lg:grid-cols-[5fr_7fr] lg:gap-10 lg:py-24">
         <div className="flex min-w-0 flex-col items-start gap-5">
           <p className="flex items-center gap-2 text-sm font-semibold text-primary">
             <GraduationCap aria-hidden className="size-5" /> For students, freshers and job switchers in India
@@ -49,10 +44,8 @@ export function Hero() {
             <Check aria-hidden className="size-4 text-success" /> Free PDF downloads · No card required
           </p>
         </div>
-        {video && (
-          <DemoVideo sources={video} label="Product demo: editing a resume and saving a job"
-            summary="A 25-second demo: editing a bullet with the live preview, the ATS score, switching templates, downloading the PDF and adding a job to the tracker." />
-        )}
+        <DemoVideo sources={DEMO_VIDEO} label="Product demo: editing a resume and saving a job"
+          summary="A 25-second demo: editing a bullet with the live preview, the ATS score, switching templates, downloading the PDF and adding a job to the tracker." />
       </PageContainer>
       <PageContainer>
         <ul aria-label="Who it’s for" className="grid gap-5 border-t py-8 text-sm sm:grid-cols-3">
