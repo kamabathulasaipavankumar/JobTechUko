@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@jobtechuko/shared";
+import { LOGO_ARTWORK_TAGLINE, PRODUCT_NAME } from "@jobtechuko/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BrandLogo } from "./brand-logo";
@@ -38,7 +38,7 @@ describe("BrandLogo", () => {
     const [light, dark] = imgs(html);
     expect(attr(light!, "src")).toBe("/brand/logo-full-light.svg");
     expect(attr(dark!, "src")).toBe("/brand/logo-full-dark.svg");
-    expect(attr(light!, "alt")).toBe(`${PRODUCT_NAME} — ${PRODUCT_TAGLINE}`);
+    expect(attr(light!, "alt")).toBe(`${PRODUCT_NAME} — ${LOGO_ARTWORK_TAGLINE}`);
     expect(count(html, "<img")).toBe(2);
     // Larger on the hero and sign-in pages: 56px artwork on phones, 64px from sm.
     expect(html).toContain("[--logo-h:56px] sm:[--logo-h:64px]");

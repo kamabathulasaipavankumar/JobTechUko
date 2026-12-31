@@ -232,7 +232,7 @@ export function MatchResult({
               </li>
             ))}
           </ul>
-          <p className="text-sm text-muted-foreground">From the dates of your work entries. Internships count half.</p>
+          <p className="text-sm text-muted-foreground">From the dates of your work entries. Internships and apprenticeships count half: check each entry’s Type of work in Experience.</p>
         </div>
       ) : null}
 

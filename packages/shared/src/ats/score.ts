@@ -101,7 +101,7 @@ export function scoreResume(resume: Resume): AtsResult {
     else
       suggest("education-score", "sections", "medium", "Add your CGPA or percentage.", { section: "education", itemId: degree.id, field: "score" });
   } else {
-    suggest("education-missing", "sections", "high", "Add your education: it's the first thing fresher recruiters check.", { section: "education" });
+    suggest("education-missing", "sections", "high", "Add your education: your highest qualification at least.", { section: "education" });
   }
   const skillCount = resume.skills.reduce((n, g) => n + g.skills.length, 0);
   if (skillCount >= 6) sections += 6;
@@ -115,10 +115,10 @@ export function scoreResume(resume: Resume): AtsResult {
   if (entries >= 2) sections += 7;
   else if (entries === 1) {
     sections += 4;
-    suggest("entries-few", "sections", "medium", "Add another project or internship: two or more make a stronger resume.", {
+    suggest("entries-few", "sections", "medium", "Add another role or project: two or more make a stronger resume.", {
       section: "projects",
     });
-  } else suggest("entries-missing", "sections", "high", "Add projects or internships: they carry a fresher resume.", { section: "projects" });
+  } else suggest("entries-missing", "sections", "high", "Add your work experience or projects: they show what you can do.", { section: "projects" });
   const summaryCliches = CLICHES.filter((c) => (resume.summary ?? "").toLowerCase().includes(c));
   if (resume.summary && summaryCliches.length === 0) sections += 3;
   else if (resume.summary) {
@@ -176,7 +176,7 @@ export function scoreResume(resume: Resume): AtsResult {
     report("bullet-length", length, "low", "Aim for 8–30 words: one clear action and its result.");
     report("bullet-first-person", noFirstPerson, "low", 'Drop "I" and "my": start with the verb.');
   } else if (entries > 0) {
-    suggest("bullets-missing", "bullets", "high", "Add bullets to your projects or internships.", { section: resume.experience.length ? "experience" : "projects" });
+    suggest("bullets-missing", "bullets", "high", "Add bullets to your roles or projects.", { section: resume.experience.length ? "experience" : "projects" });
   }
 
   /* ------------------------------------------------------------- Length (15) */

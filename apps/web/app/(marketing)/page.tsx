@@ -6,11 +6,11 @@ import { LandingMotion } from "@/components/landing/landing-motion";
 import { LandingSections } from "@/components/landing/sections";
 
 export const metadata: Metadata = {
-  title: { absolute: `${PRODUCT_NAME}: AI resume builder for final-year students and freshers` },
+  title: { absolute: `${PRODUCT_NAME}: AI resume builder for students, freshers and job switchers` },
   description:
-    "Build a job-ready, ATS-friendly resume in minutes. CGPA, Class X/XII, projects and internships built in, made for freshers in India.",
+    "Build a job-ready, ATS-friendly resume in minutes. Work experience, projects, CGPA and Class X/XII all built in, for students, freshers and job switchers in India.",
   alternates: { canonical: "/" },
-  openGraph: { title: `${PRODUCT_NAME}: AI resume builder for final-year students and freshers` },
+  openGraph: { title: `${PRODUCT_NAME}: AI resume builder for students, freshers and job switchers` },
 };
 
 export default function LandingPage() {

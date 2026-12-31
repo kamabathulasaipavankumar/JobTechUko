@@ -72,10 +72,10 @@ export default function OpengraphImage() {
 
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <div style={{ fontSize: 56, fontWeight: 800, lineHeight: 1.1, letterSpacing: -1, maxWidth: 980 }}>
-            Land your first job with a resume that gets read
+            A resume that gets read, for your first job or your next one
           </div>
           <div style={{ fontSize: 30, color: TOKENS.mutedForeground, maxWidth: 980 }}>
-            ATS-friendly resumes for final-year students and freshers in India.
+            ATS-friendly resumes for students, freshers and job switchers in India.
           </div>
         </div>
 
@@ -91,7 +91,7 @@ export default function OpengraphImage() {
               color: TOKENS.highlightForeground,
             }}
           >
-            Free for students
+            Free to start
           </div>
         </div>
       </div>

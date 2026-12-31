@@ -40,7 +40,7 @@ function ProjectFields({ index }: { index: number }) {
           label="Short description"
           maxLength={500}
           rows={3}
-          placeholder="A placement-cell portal for tracking drives and student applications."
+          placeholder="A dashboard that tracks orders and flags late deliveries."
         />
       </div>
       <div className="col-span-full">
@@ -90,7 +90,7 @@ export function ProjectsForm({
       summary={summary}
       noun="project"
       icon={FolderGit2Icon}
-      emptyText="Projects are a fresher's strongest proof of skill. Add academic, personal or hackathon projects."
+      emptyText="Add projects from work, college or your own time: each one proves a skill."
       renderFields={(index) => <ProjectFields index={index} />}
       onValidChange={onValidChange}
       onValidityChange={onValidityChange}

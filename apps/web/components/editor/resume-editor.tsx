@@ -573,7 +573,7 @@ export function ResumeEditor({
       case "already":
         return "It already fits on one page.";
       case "too-long":
-        return "Too much content for one page. Try removing older items.";
+        return "Too much content for one page. Two pages is fine if your experience needs it.";
       case "font-unavailable":
         return "Couldn't load the font to measure the pages. Check your connection and try again.";
       case "fits":

@@ -1,4 +1,4 @@
-import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@jobtechuko/shared/brand";
+import { LOGO_ARTWORK_TAGLINE, PRODUCT_NAME } from "@jobtechuko/shared/brand";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
@@ -96,7 +96,7 @@ export function BrandLogo({ variant = "wordmark", size = "md", href, label = PRO
   const height = Math.round((file.height * base) / drawn);
   // The image is the label only when nothing else names it: a link has its aria-label, and
   // the mark sits in dialogs that have their own title.
-  const alt = href || variant === "mark" ? "" : variant === "full" ? `${PRODUCT_NAME} — ${PRODUCT_TAGLINE}` : PRODUCT_NAME;
+  const alt = href || variant === "mark" ? "" : variant === "full" ? `${PRODUCT_NAME} — ${LOGO_ARTWORK_TAGLINE}` : PRODUCT_NAME;
   const style = artStyle(file);
   const img = (src: string, theme: string, lazy: boolean) => (
     // A plain <img>: an SVG needs no optimisation, and next/image would add a wrapper and a loader.

@@ -5,7 +5,7 @@
 
 /** 4 MB: under Vercel's 4.5 MB request body limit, with room for multipart overhead. */
 export const RESUME_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
-/** Longer PDFs are rejected before extraction (resumes are 1–2 pages). */
+/** Longer PDFs are rejected before extraction (a limit on what we read, not advice on resume length). */
 export const IMPORT_MAX_PDF_PAGES = 5;
 /** Extracted text sent to the AI is cut to this length (with a warning). */
 export const IMPORT_TEXT_MAX_CHARS = 20_000;

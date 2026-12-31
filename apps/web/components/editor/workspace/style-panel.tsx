@@ -101,8 +101,8 @@ export function StylePanel({
           {pageCount > 1 ? (
             <>
               <p className="text-sm">
-                Your resume is {pages(pageCount)}. Fit to one page tightens spacing, margins and (down to 9pt) text size, never
-                your content.
+                Your resume is {pages(pageCount)}. Two pages is fine if your experience needs it. Fit to one page (optional)
+                tightens spacing, margins and (down to 9pt) text size, never your content.
               </p>
               <Button variant="outline" className="self-start" disabled={fitting} onClick={fitOnePage}>
                 <MinimizeIcon aria-hidden data-icon="inline-start" />

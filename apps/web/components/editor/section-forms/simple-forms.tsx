@@ -181,7 +181,7 @@ const HIGHLIGHT_COPY: Record<
     title: "Position",
     titlePlaceholder: "Technical Lead",
     orgPlaceholder: "Coding Club",
-    empty: "Club leads, class representative, event coordinator, placement-cell volunteer…",
+    empty: "Team or club lead, event coordinator, class representative, community volunteer…",
   },
   extracurriculars: {
     noun: "activity",
@@ -344,7 +344,7 @@ export function SummaryForm({
             label="Professional summary"
             maxLength={600}
             rows={5}
-            placeholder="Final-year B.Tech CSE student with internship experience building REST APIs in Node.js…"
+            placeholder="Backend developer with 3 years building payment APIs in Node.js… or: Final-year B.Tech CSE student who…"
             hint="2–3 lines: who you are, your strongest skills, and the role you want. Skip clichés like “hardworking”."
           />
         </form>

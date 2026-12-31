@@ -26,7 +26,7 @@ export function HeroToolCard() {
       <SegmentedControl stacked name="intent" legend="Choose a goal" options={INTENTS} value={intent}
         onChange={setIntent} />
       <p className="text-sm text-muted-foreground" aria-live="polite">
-        {intent === "build" ? "After sign-up, start with your education and projects."
+        {intent === "build" ? "After sign-up, start with your work or your education, whichever is stronger."
           : intent === "edit" ? "After sign-up, upload or paste your resume to start editing."
           : "After sign-up, import your resume and add a job description to check your match."}
       </p>

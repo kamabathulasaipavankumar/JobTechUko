@@ -20,14 +20,14 @@ import {
 export const metadata: Metadata = {
   title: "Create your free account",
   description:
-    "Sign up free and build a job-ready, ATS-friendly resume in minutes. Made for final-year students and freshers in India.",
+    "Sign up free and build an ATS-friendly resume in minutes, for your first job or your next one.",
   alternates: { canonical: "/signup" },
 };
 
 const INTENT_COPY: Record<LandingChoice["intent"], string> = {
   optimize: "Create a free account to optimize your resume for a job.",
   edit: "Create a free account to improve your resume.",
-  build: "Create a free account to build your first resume.",
+  build: "Create a free account to build your resume.",
 };
 
 const LINK_CLASS = "inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4";
