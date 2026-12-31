@@ -276,7 +276,9 @@ describe.each(TEMPLATE_IDS)("%s template: multi-page PDF", (id) => {
       const pages = (await pdfPages(await renderResumePdf(r, { breaks: bad }))).map((lines) => lines.map((l) => l.text));
       expect(pages, JSON.stringify(bad)).toEqual(natural);
     }
-  });
+    // 10 PDF renders and text extractions: ~2 s alone, past Vitest's 5 s default when
+    // `pnpm test` runs every package at once on a small machine.
+  }, 30_000);
 });
 
 /**
