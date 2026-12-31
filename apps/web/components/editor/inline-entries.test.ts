@@ -55,6 +55,14 @@ it("resolves only individual text leaves, with their schema limits", () => {
   expect(resolve("education:"+row.id+":degree")).toBeUndefined();
 });
 
+it("Edit on the page can't set an experience entry's type, or add an entry", () => {
+  const {doc, resolve} = setup();
+  const row = doc.experience[0]!;
+  // Only role, organization, location and bullets of an existing entry are editable on the page.
+  expect(resolve(["experience",row.id,"type"].join(":"))).toBeUndefined();
+  expect(resolve(["experience","new-entry","role"].join(":"))).toBeUndefined();
+});
+
 it("refuses stale or deleted identities and resolves the moved row afresh", () => {
   const {doc, resolve} = setup();
   const row = doc.experience[0]!;

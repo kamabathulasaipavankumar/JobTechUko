@@ -35,6 +35,10 @@ describe("stage-neutral copy", () => {
     expect(read(file)).not.toMatch(old);
   });
 
+  it("says the social card is free without implying a paid plan", () => {
+    expect(read("app/opengraph-image.tsx")).toContain("Free · No card needed");
+  });
+
   it("states the tagline for first and later jobs", () => {
     expect(PRODUCT_TAGLINE).toBe("Your next job starts with an honest resume");
   });

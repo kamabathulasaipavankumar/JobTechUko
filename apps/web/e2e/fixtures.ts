@@ -488,6 +488,10 @@ export async function importPdfToReview(page: Page, bytes: Uint8Array) {
   await page.locator('input[type="file"]').setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from(bytes) });
   await page.getByRole("button", { name: "Read my resume" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Check your imported resume" })).toBeVisible({ timeout: 60_000 });
+  // A job the file gives no type for is left unset (never a guessed internship): pick one.
+  for (const type of await field(page, "Type of work").all()) {
+    if ((await type.inputValue()) === "") await type.selectOption("Full-time");
+  }
   const role = field(page, "Role");
   if ((await role.count()) > 0 && (await role.first().getAttribute("aria-invalid")) === "true") {
     await role.first().fill("Software Engineer Intern");

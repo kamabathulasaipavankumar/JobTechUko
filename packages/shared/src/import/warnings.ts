@@ -36,6 +36,11 @@ export function importWarnings(
       `${plural(incomplete, "entry is", "entries are")} missing a name, role or organization. They're highlighted below.`,
     );
   }
+  // Map leaves a type the file didn't give unset (never a guessed internship).
+  const untyped = resume.experience.filter((e) => !e.type).length;
+  if (untyped > 0) {
+    add("untyped", "experience", `Choose the type of work for ${plural(untyped, "experience entry", "experience entries")}: full-time, internship or another.`);
+  }
   if (stats.undated > 0) {
     add("undated", stats.undatedSection ?? null, `Couldn't find dates for ${plural(stats.undated, "entry", "entries")}.`);
   }

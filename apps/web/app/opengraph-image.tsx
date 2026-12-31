@@ -91,7 +91,7 @@ export default function OpengraphImage() {
               color: TOKENS.highlightForeground,
             }}
           >
-            Free to start
+            Free · No card needed
           </div>
         </div>
       </div>

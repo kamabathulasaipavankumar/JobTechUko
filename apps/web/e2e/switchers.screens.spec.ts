@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { sixPagePdf } from "../test/fixtures/import/fixtures";
+import { layoutPdf, sixPagePdf } from "../test/fixtures/import/fixtures";
 import { seedLongResume } from "./bullet-pages";
 import {
   credentials, deleteAllResumes, field, hasCredentials, login, openMode, openSection, openTemplates,
@@ -158,4 +158,18 @@ test("import: a PDF over the page limit", async ({ page }) => {
   await page.locator('input[type="file"]').setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from(sixPagePdf()) });
   await page.getByRole("button", { name: "Read my resume" }).click();
   await shot(page, "import-too-many-pages", page.getByText(/^That PDF has more than/));
+});
+
+test("import: a job the file gives no type for", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page);
+  await skipTourIfShown(page);
+  await page.goto("/resume/import");
+  // A fictional resume whose job line names no type (no "Intern"): before, it was saved as an
+  // internship; after, review asks for "Type of work".
+  await page.locator('input[type="file"]').setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from(layoutPdf("experienced")) });
+  await page.getByRole("button", { name: "Read my resume" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Check your imported resume" })).toBeVisible({ timeout: 60_000 });
+  await shot(page, "import-untyped-warning", page.getByRole("heading", { name: "Please check" }));
+  await shot(page, "import-untyped-entry", page.getByRole("region", { name: "Experience" }));
 });

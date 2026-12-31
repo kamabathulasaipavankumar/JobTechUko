@@ -1,4 +1,4 @@
-import { CARD_VERSION, ResumeSchema, sampleResume } from "@jobtechuko/shared";
+import { CARD_VERSION, ResumeSchema, experiencedResume, sampleResume } from "@jobtechuko/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeSupabase } from "@/test/fake-supabase";
 
@@ -86,6 +86,18 @@ describe("duplicateResume", () => {
     });
     expect((row.card as { v: number }).v).toBe(CARD_VERSION);
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("keeps every entry's type of work (a duplicate never resets one to Internship)", async () => {
+    const worked = ResumeSchema.parse(experiencedResume);
+    fake.respond(
+      { data: { title: "Backend", data: worked, template_id: "professional", ats_score: 80, card: null, page_breaks: null } },
+      { data: { id: "copy" } },
+    );
+    await duplicateResume(ID);
+    const [row] = fake.op(fake.queries[1], "insert") as [Record<string, unknown>];
+    const types = (row.data as typeof worked).experience.map((e) => e.type);
+    expect(types).toEqual(["full_time", "full_time"]);
   });
 
   it("copies the stored card as-is when the data can't be read", async () => {

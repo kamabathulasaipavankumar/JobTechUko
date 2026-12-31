@@ -161,7 +161,9 @@ describe("draftToResume", () => {
       dates: { start: "2022-08", current: true },
       score: { type: "cgpa", value: 8.6, outOf: 10 },
     });
-    expect(resume.experience[0]).toMatchObject({ type: "internship", role: "", bullets: ["Built APIs"] });
+    // No type in the file: left unset for the student to choose, never a guessed internship.
+    expect(resume.experience[0]).toMatchObject({ role: "", bullets: ["Built APIs"] });
+    expect(resume.experience[0]!.type).toBeUndefined();
     expect(resume.skills).toEqual([{ id: expect.any(String), category: "Skills", skills: ["Java"] }]);
     expect(stats.undated).toBe(2);
     expect(stats.undatedSection).toBe("experience");
@@ -230,8 +232,12 @@ describe("finishImport", () => {
       { experience: [{ organization: "Example Fintech Pvt. Ltd.", dates: { start: "May 2025" } }] },
       { values: {}, sourceText: sampleResumeText, truncated: true, newId: counter() },
     );
-    expect(result.warnings.map((w) => w.id)).toEqual(["no-name", "no-email", "no-education", "incomplete", "truncated", "date-display", "unmapped"]);
+    expect(result.warnings.map((w) => w.id)).toEqual(["no-name", "no-email", "no-education", "incomplete", "untyped", "truncated", "date-display", "unmapped"]);
     expect(result.warnings.find((w) => w.id === "incomplete")?.section).toBe("experience");
+    expect(result.warnings.find((w) => w.id === "untyped")).toMatchObject({
+      section: "experience",
+      message: "Choose the type of work for 1 experience entry: full-time, internship or another.",
+    });
   });
 });
 

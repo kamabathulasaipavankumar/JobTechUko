@@ -4,6 +4,7 @@ import {
   PartialDateSchema,
   RESUME_SCHEMA_VERSION,
   type Education,
+  type Experience,
   type Resume,
   type SectionKey,
 } from "../schemas/resume";
@@ -195,7 +196,11 @@ export function draftToResume(
         .filter((e) => str(e.role) || str(e.organization) || (e.bullets ?? []).some((b) => b.trim()))
         .map((e) => ({
           id: newId(),
-          type: e.type ?? "internship",
+          // No type in the file: left unset, never guessed. The review screen then asks for
+          // "Type of work" like a new entry, and the draft fails ResumeSchema until one is
+          // chosen (createImportedResume re-validates). A guessed "internship" counted paid
+          // work half in the years check.
+          type: e.type ?? (undefined as unknown as Experience["type"]),
           role: str(e.role) ?? "",
           organization: str(e.organization) ?? "",
           location: str(e.location),
