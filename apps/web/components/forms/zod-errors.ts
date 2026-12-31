@@ -29,7 +29,8 @@ export const friendlyZodError: z.core.$ZodErrorMap = (issue) => {
       return undefined;
     case "invalid_value":
     case "invalid_union":
-      return "Choose a valid option";
+      // Nothing picked yet (a required select with no default) vs. an unknown value.
+      return issue.input === undefined ? "Choose an option" : "Choose a valid option";
     default:
       return undefined;
   }
