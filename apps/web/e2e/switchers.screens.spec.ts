@@ -46,7 +46,7 @@ async function startResume(page: Page, start: "first" | "experienced" = "first")
   const trigger = page.locator('[data-tour="new-resume"]').first();
   await expect(trigger).toBeVisible();
   if (await choices.isVisible()) {
-    await choices.getByRole("button", { name: start === "first" ? "First resume" : "I have work experience", exact: true }).click();
+    await choices.locator(`button[data-start="${start}"]`).click();
   } else if ((await trigger.getAttribute("aria-haspopup")) === "menu") {
     await trigger.click();
     const item = start === "experienced" ? /^I have work experience$|^Create blank$/ : /^First resume|^Create blank$/;

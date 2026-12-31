@@ -140,7 +140,9 @@ jobs:
   e2e:
     name: &e2e-name E2E (Playwright, local Supabase, fake AI)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # The E2E step is capped below it, so a hung run fails that step and leaves
+    # time for the screenshot steps and the uploads instead of cancelling the job.
+    timeout-minutes: 60
     env:
       CI_JOB_NAME: *e2e-name
       TURBO_TELEMETRY_DISABLED: "1"
@@ -178,6 +180,7 @@ jobs:
       # the app on port 3100 with the fake AI provider (never Groq or Gemini) and
       # uses the runner's installed Google Chrome (channel "chrome").
       - name: E2E tests
+        timeout-minutes: 35
         env:
           CI_LOCAL_RECOVERY: "1"
         run: pnpm test:e2e
@@ -208,23 +211,30 @@ jobs:
       # still decides pass/fail on its own.
       - name: Review screenshots
         id: screens
-        if: always() && contains(fromJSON('["refresh-landing","refresh-foundations","fix-ui-p1","docs-ui-audit","fix-screens-specs","feat-jobs-share","feat-jobs-connect","feat-jobs-tracker","feat-edit-on-page-bullets","feat-edit-on-page-entries","feat-edit-on-page-inline","feat-edit-on-page-find","feat-tailoring","feat-renderer-layout-options","feat-import-original-template","feat-application-email-ui","switchers-p1"]'), github.head_ref || github.ref_name)
+        if: ${{ !cancelled() && contains(fromJSON('["refresh-landing","refresh-foundations","fix-ui-p1","docs-ui-audit","fix-screens-specs","feat-jobs-share","feat-jobs-connect","feat-jobs-tracker","feat-edit-on-page-bullets","feat-edit-on-page-entries","feat-edit-on-page-inline","feat-edit-on-page-find","feat-tailoring","feat-renderer-layout-options","feat-import-original-template","feat-application-email-ui","switchers-p1"]'), github.head_ref || github.ref_name) }}
         continue-on-error: true
+        timeout-minutes: 12
         env:
           SCREENSHOTS_DIR: test-results/screens
-        run: pnpm --filter @jobtechuko/web exec playwright test --project=screens
+        # A stopped or timed-out E2E run can leave its server on 3100 (never reused).
+        run: |
+          bash scripts/ci-free-port.sh 3100
+          pnpm --filter @jobtechuko/web exec playwright test --project=screens
 
       # Job switchers P1 only: the same switchers.screens spec on a worktree of main, so the
       # artifact holds before/after pairs (switchers-before-* next to switchers-after-*).
       # The spec uses only helpers main already has; main's own Playwright config starts
-      # main's production build on the same port with the fake AI provider.
+      # main's production build on the same port (3100: the env files' site URL and the
+      # fixtures expect it) with the fake AI provider, once the step above has freed it.
       - name: Review screenshots of main (before)
-        if: always() && steps.screens.outcome != 'skipped' && (github.head_ref || github.ref_name) == 'switchers-p1'
+        if: ${{ !cancelled() && steps.screens.outcome != 'skipped' && (github.head_ref || github.ref_name) == 'switchers-p1' }}
         continue-on-error: true
+        timeout-minutes: 15
         env:
           SCREENSHOTS_DIR: ${{ github.workspace }}/apps/web/test-results/screens
           SCREENS_PHASE: before
         run: |
+          bash scripts/ci-free-port.sh 3100
           git fetch --depth=1 origin main
           git worktree add "$RUNNER_TEMP/main" FETCH_HEAD
           cp apps/web/.env.local apps/web/.env.test.local "$RUNNER_TEMP/main/apps/web/"

@@ -200,7 +200,8 @@ export async function newResume(page: Page, start: "first" | "experienced" = "fi
     const item = start === "first" ? "First resume (student or fresher)" : "I have work experience";
     await (await expandedMenu(trigger)).getByRole("menuitem", { name: item }).click();
   } else {
-    await trigger.getByRole("button", { name: start === "first" ? "First resume" : "I have work experience", exact: true }).click();
+    // By its start, not its copy (dashboard.spec checks the names and descriptions).
+    await trigger.locator(`button[data-start="${start}"]`).click();
   }
   // createResume reports a failure (e.g. the resume limit) as an error toast.
   await navigateOrFail(page, /\/resume\/[0-9a-f-]{36}/, errorToast(page), "New resume");

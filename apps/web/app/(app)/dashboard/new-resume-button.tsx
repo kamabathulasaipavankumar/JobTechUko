@@ -141,13 +141,16 @@ export function StartChoices() {
           key={start}
           type="button"
           disabled={pending || !ready}
+          data-start={start}
+          // Named by the label alone; the description is read as a description.
+          aria-labelledby={`${id}-${start}-label`}
           aria-describedby={`${id}-${start}`}
           onClick={() => run(() => createResume(undefined, start))}
           className="flex min-h-11 cursor-pointer flex-col items-start gap-1 rounded-xl border bg-card p-4 text-left shadow-xs transition-colors hover:border-primary hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-default disabled:opacity-60"
         >
           <span className="flex items-center gap-2 font-heading font-semibold">
             <Icon className="size-5 text-primary" aria-hidden />
-            {label}
+            <span id={`${id}-${start}-label`}>{label}</span>
           </span>
           <span id={`${id}-${start}`} className="text-sm text-muted-foreground">{description}</span>
         </button>
