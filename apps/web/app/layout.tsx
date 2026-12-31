@@ -13,14 +13,14 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 const DESCRIPTION =
-  "Build a job-ready, ATS-friendly resume in minutes. Made for final-year students and freshers in India.";
+  "Build a job-ready, ATS-friendly resume in minutes, for your first job or your next one. Made in India.";
 
 export const metadata: Metadata = {
   // Absolute base for canonical/OG URLs (app/opengraph-image.tsx is picked up automatically).
   metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
   applicationName: PRODUCT_NAME,
   title: {
-    default: `${PRODUCT_NAME}: AI resume builder for freshers`,
+    default: `${PRODUCT_NAME}: AI resume builder for students, freshers and job switchers`,
     template: `%s · ${PRODUCT_NAME}`,
   },
   description: DESCRIPTION,
@@ -28,12 +28,12 @@ export const metadata: Metadata = {
     type: "website",
     siteName: PRODUCT_NAME,
     locale: "en_IN",
-    title: `${PRODUCT_NAME}: AI resume builder for freshers`,
+    title: `${PRODUCT_NAME}: AI resume builder for students, freshers and job switchers`,
     description: DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: `${PRODUCT_NAME}: AI resume builder for freshers`,
+    title: `${PRODUCT_NAME}: AI resume builder for students, freshers and job switchers`,
     description: DESCRIPTION,
   },
 };

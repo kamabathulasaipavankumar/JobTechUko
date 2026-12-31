@@ -108,6 +108,7 @@ test.describe("Click to find", () => {
     await openSection(page, "Experience");
     for (const role of ["Analyst", "Developer"]) {
       await page.getByRole("button", {name:"Add experience"}).click();
+      await field(page, "Type of work").last().selectOption("Full-time");
       await field(page, "Role").last().fill(role);
       await field(page, "Organization").last().fill(role + " Studio");
     }
@@ -233,6 +234,7 @@ test.describe("Click to find", () => {
     await openSection(page, "Experience");
     for (let i = 0; i < 3; i++) {
       await page.getByRole("button", {name:"Add experience"}).click();
+      await field(page, "Type of work").last().selectOption("Full-time");
       await field(page, "Role").last().fill("Developer " + (i+1));
       await field(page, "Organization").last().fill("Example Studio");
       await page.locator("#experience-items-" + i + "-dates-start").fill("2025-01");

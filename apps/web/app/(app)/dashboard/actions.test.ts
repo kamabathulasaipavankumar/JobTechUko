@@ -1,4 +1,4 @@
-import { CARD_VERSION, ResumeSchema, sampleResume } from "@jobtechuko/shared";
+import { CARD_VERSION, ResumeSchema, experiencedResume, sampleResume } from "@jobtechuko/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeSupabase } from "@/test/fake-supabase";
 
@@ -22,7 +22,7 @@ vi.mock("@/lib/auth", async () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fake.client }));
 
-const { deleteResume, duplicateResume } = await import("./actions");
+const { createResume, deleteResume, duplicateResume } = await import("./actions");
 
 const ID = "7d3f5a8e-1c2b-4f6a-9e8d-0a1b2c3d4e5f";
 const resume = ResumeSchema.parse(sampleResume);
@@ -32,6 +32,35 @@ beforeEach(() => {
   fake.reset();
   refresh.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+describe("createResume", () => {
+  const inserted = () => (fake.op(fake.queries.at(-1), "insert") as [Record<string, unknown>])[0];
+
+  it("starts a first resume education-first (First Step) by default", async () => {
+    fake.respond({ data: { id: "new-id" } });
+    await expect(createResume()).rejects.toThrow("redirect:/resume/new-id");
+    const row = inserted();
+    const data = ResumeSchema.parse(row.data);
+    expect(row.template_id).toBe("first-step");
+    expect(data.meta.sectionOrder.slice(0, 2)).toEqual(["summary", "education"]);
+  });
+
+  it("starts an experienced resume with Summary, then Experience (Professional), and no content", async () => {
+    fake.respond({ data: { id: "new-id" } });
+    await expect(createResume(undefined, "experienced")).rejects.toThrow("redirect:/resume/new-id");
+    const row = inserted();
+    const data = ResumeSchema.parse(row.data);
+    expect(row.template_id).toBe("professional");
+    expect(data.meta.sectionOrder.slice(0, 2)).toEqual(["summary", "experience"]);
+    expect(data.experience).toEqual([]);
+    expect(data.summary).toBeUndefined();
+  });
+
+  it("refuses an unknown start before touching the database", async () => {
+    expect(await createResume(undefined, "senior")).toEqual({ ok: false, error: "Something went wrong. Please try again." });
+    expect(fake.queries).toHaveLength(0);
+  });
 });
 
 describe("duplicateResume", () => {
@@ -57,6 +86,18 @@ describe("duplicateResume", () => {
     });
     expect((row.card as { v: number }).v).toBe(CARD_VERSION);
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("keeps every entry's type of work (a duplicate never resets one to Internship)", async () => {
+    const worked = ResumeSchema.parse(experiencedResume);
+    fake.respond(
+      { data: { title: "Backend", data: worked, template_id: "professional", ats_score: 80, card: null, page_breaks: null } },
+      { data: { id: "copy" } },
+    );
+    await duplicateResume(ID);
+    const [row] = fake.op(fake.queries[1], "insert") as [Record<string, unknown>];
+    const types = (row.data as typeof worked).experience.map((e) => e.type);
+    expect(types).toEqual(["full_time", "full_time"]);
   });
 
   it("copies the stored card as-is when the data can't be read", async () => {

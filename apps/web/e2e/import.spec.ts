@@ -28,7 +28,7 @@ test.describe("resume import", () => {
   test("a consent refusal during import opens the privacy prompt instead of an error", async ({ page }) => {
     await login(page);
     await skipTourIfShown(page);
-    await page.getByRole("link", { name: /^Import resume$|import a PDF or DOCX/ }).first().click();
+    await page.getByRole("link", { name: /^Import resume$|import a PDF or DOCX/i }).first().click();
     await expect(page.locator('[data-consent="given"]')).toBeAttached();
     await page.route("**/api/import", (route) => route.fulfill({
       status: 403, json: { ok: false, code: "consent_required", error: "Unexpected generic error" },
@@ -57,8 +57,8 @@ test.describe("resume import", () => {
     });
 
     await test.step("the dashboard's Import resume button opens the import page", async () => {
-      // "Import resume" in the welcome card, or "or import a PDF or DOCX" in the empty state.
-      await page.getByRole("link", { name: /^Import resume$|import a PDF or DOCX/ }).first().click();
+      // "Import resume" in the welcome card, or "Import a PDF or DOCX" in the empty state.
+      await page.getByRole("link", { name: /^Import resume$|import a PDF or DOCX/i }).first().click();
       await expect(page.getByRole("heading", { level: 1, name: "Import your resume" })).toBeVisible();
       await expect(page.getByText(/import counts even if you cancel/)).toBeVisible();
     });

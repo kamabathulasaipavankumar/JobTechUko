@@ -16,7 +16,7 @@ const STEPS: readonly TourStep[] = [
   {
     target: "ats-score",
     title: "Your ATS score",
-    body: "A free check of how well tracking systems can read your resume. It updates as you type.",
+    body: "A quick rule-based check: can tracking systems read your resume, and is it complete? It's a guide, not a recruiter's verdict. It updates as you type.",
   },
   {
     target: "suggestion-card",

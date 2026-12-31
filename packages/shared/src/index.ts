@@ -2,6 +2,7 @@ export * from "./schemas";
 export * from "./brand";
 export * from "./fixtures/sample-resume";
 export * from "./fixtures/weak-sample-resume";
+export * from "./fixtures/experienced-resume";
 export * from "./fixtures/sample-resume-text";
 export * from "./fixtures/ui-engineer-job";
 export * from "./fixtures/original-layout";

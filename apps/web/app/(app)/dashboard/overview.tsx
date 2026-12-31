@@ -56,7 +56,7 @@ export function Welcome({
           {firstName ? `${greeting}, ${firstName}` : greeting} <span aria-hidden>👋</span>
         </h1>
         <p className="text-muted-foreground">
-          {firstVisit ? "Let's build your first job-ready resume." : summary.join(" · ")}
+          {firstVisit ? "Start a new resume or import the one you have." : summary.join(" · ")}
         </p>
       </div>
       {/* The empty state carries the first-visit actions (one primary per screen). */}
@@ -229,7 +229,7 @@ export function GettingStarted({ stats }: { stats: DashboardStats }) {
   const steps: Step[] = [
     {
       title: "Build your resume",
-      body: "Fill in education, projects and skills.",
+      body: "Fill in your experience or education, projects and skills.",
       state: built ? "done" : "next",
       href: `/resume/${latest.id}`,
       cta: "Continue your latest resume",
@@ -378,7 +378,7 @@ export function Recommendations({ items }: { items: DashboardItem[] }) {
   );
 }
 
-/** First visit: one place to start, with import as the quieter option. */
+/** First visit: two ways to start (first resume or work experience), and import beside them. */
 export function EmptyDashboard({ createAction }: { createAction: ReactNode }) {
   return (
     <section
@@ -389,18 +389,19 @@ export function EmptyDashboard({ createAction }: { createAction: ReactNode }) {
       <BrandLogo variant="full" size="lg" className="text-left" />
       <div className="flex max-w-md flex-col gap-2">
         <h2 id="empty-heading" className="font-heading text-xl font-semibold">
-          Let&apos;s build your first resume
+          Let&apos;s get your resume ready
         </h2>
         <p className="text-muted-foreground">
-          Add your education, projects and skills. We&apos;ll help you turn them into a clean, ATS-friendly resume, and we
-          never invent anything.
+          Pick the start that fits you. You can change the template and section order any time. We&apos;ll help you
+          turn your details into a clean, ATS-friendly resume, and we never invent anything.
         </p>
       </div>
-      <div className="flex w-full flex-col items-center gap-2 sm:w-auto">
-        {createAction}
-        <Link href="/resume/import" className={buttonVariants({ variant: "link" })}>
+      {createAction}
+      <div className="flex w-full max-w-xl flex-col items-center gap-2 border-t pt-5">
+        <p className="text-sm text-muted-foreground">Already have a resume? Import it and we&apos;ll keep your wording.</p>
+        <Link href="/resume/import" className={cn(buttonVariants({ variant: "outline" }), "w-full bg-card sm:w-auto")}>
           <FileUpIcon data-icon="inline-start" aria-hidden />
-          or import a PDF or DOCX
+          Import a PDF or DOCX
         </Link>
       </div>
     </section>

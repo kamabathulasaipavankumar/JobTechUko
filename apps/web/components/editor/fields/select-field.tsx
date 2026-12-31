@@ -12,13 +12,16 @@ export function SelectField({
   options,
   hint,
   placeholder,
+  required,
 }: {
   name: string;
   label: string;
   options: readonly { value: string; label: string }[];
   hint?: string;
-  /** Adds an empty first option (for optional selects). */
+  /** Adds an empty first option: for optional selects, or a required one with no default. */
   placeholder?: string;
+  /** Marks the select required (`aria-required`); the schema still decides validity. */
+  required?: boolean;
 }) {
   const { register } = useFormContext();
   const revalidate = useRevalidateWhileInvalid(name);
@@ -37,6 +40,7 @@ export function SelectField({
           id={id}
           className={SELECT_CLASS}
           aria-invalid={errors ? true : undefined}
+          aria-required={required || undefined}
           aria-describedby={describedBy || undefined}
           {...registration}
           onChange={revalidate(registration.onChange)}

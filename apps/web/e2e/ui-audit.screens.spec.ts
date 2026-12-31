@@ -189,7 +189,7 @@ test.describe("synthetic resume workspace", () => {
     await page.goto("/dashboard");
     await skipTourIfShown(page);
     await button(page, /New resume/).click();
-    await shot(page, "new-menu", page.getByRole("menuitem", { name: "Create blank" }), true);
+    await shot(page, "new-menu", page.getByRole("menuitem", { name: "First resume (student or fresher)" }), true);
     await page.keyboard.press("Escape");
     for (const [action, state] of [["Rename","rename"],["Download PDF","placeholder"],["Delete","delete"]] as const) {
       await trigger.click();

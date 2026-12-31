@@ -19,7 +19,7 @@ export function importWarnings(
   if (!resume.personal.fullName) add("no-name", "personal", "Your name wasn't found. Add it in Basics.");
   if (!resume.personal.email) add("no-email", "personal", "No email address was found. Add it in Basics.");
   if (resume.education.length === 0) {
-    add("no-education", "education", "No education was found. Add your Class X, Class XII and degree.");
+    add("no-education", "education", "No education was found. Add your highest qualification.");
   }
 
   const missing: Array<[ImportSection, number]> = [
@@ -35,6 +35,11 @@ export function importWarnings(
       first,
       `${plural(incomplete, "entry is", "entries are")} missing a name, role or organization. They're highlighted below.`,
     );
+  }
+  // Map leaves a type the file didn't give unset (never a guessed internship).
+  const untyped = resume.experience.filter((e) => !e.type).length;
+  if (untyped > 0) {
+    add("untyped", "experience", `Choose the type of work for ${plural(untyped, "experience entry", "experience entries")}: full-time, internship or another.`);
   }
   if (stats.undated > 0) {
     add("undated", stats.undatedSection ?? null, `Couldn't find dates for ${plural(stats.undated, "entry", "entries")}.`);

@@ -102,9 +102,9 @@ export function getEditorSection(key: EditorSectionKey): EditorSection {
 export const SECTION_INTRO: Record<EditorSectionKey, string> = {
   personal: "Your name, contact details and links. This is the top of your resume.",
   summary: "A short pitch recruiters read first.",
-  education: "Most recent first. Include your degree, Class XII and Class X.",
-  experience: "Internships, part-time work, freelance and volunteering.",
-  projects: "Your strongest proof of skill as a fresher.",
+  education: "Most recent first. Add your highest qualification; Class XII and X help if you graduated recently.",
+  experience: "Jobs, internships, part-time, freelance and volunteer work. Most recent first.",
+  projects: "Work, personal or academic projects that prove a skill.",
   skills: "Group related skills so they're quick to scan.",
   certifications: "Courses and certifications that support your target role.",
   achievements: "Wins, ranks, scholarships and awards.",

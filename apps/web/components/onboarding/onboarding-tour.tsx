@@ -23,7 +23,7 @@ const STEPS: readonly TourStep[] = [
   {
     target: "new-resume",
     title: "Start a resume",
-    body: "Create a new resume here. Make one per role or company so each stays focused.",
+    body: "Start or import a resume here. Keep one main resume, then tailor a copy for each job.",
   },
   {
     target: "usage",

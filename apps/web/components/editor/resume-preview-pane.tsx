@@ -395,7 +395,7 @@ function sameBreaks(a: readonly number[], b: readonly number[]) {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
-/** Page count above the preview. One page is the goal for most freshers; two is fine; three or more gets a gentle note. */
+/** Page count above the preview: one or two pages are both fine (neutral); three or more gets a gentle note. */
 function PageCountChip({ count }: { count: number }) {
   if (count === 1) {
     return (
@@ -415,7 +415,7 @@ function PageCountChip({ count }: { count: number }) {
   return (
     <p className="flex items-center gap-1.5 rounded-full bg-highlight px-2.5 py-1 text-xs font-semibold text-highlight-foreground">
       <TriangleAlertIcon className="size-3.5" aria-hidden />
-      {count} pages: most fresher resumes fit on one or two
+      {count} pages: most resumes fit on one or two
     </p>
   );
 }

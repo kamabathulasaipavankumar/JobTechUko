@@ -330,6 +330,13 @@ What comes with it:
 ## 4. Phases (one PR each)
 
 **P1: copy and defaults, no DB and no score changes.**
+- *Status (31 December 2026):* built on branch `switchers-p1`, awaiting owner approval of the copy. Owner decisions were not supplied, so everything is "as recommended", with these choices:
+  - G1 inclusive titles and OG headline: done; the OG pill reads "Free · No card required".
+  - G2 tagline: `PRODUCT_TAGLINE` is "Your next job starts with an honest resume". The full logo's alt keeps the drawn line (`LOGO_ARTWORK_TAGLINE`) until the artwork is redrawn.
+  - G7: the tour copy changed without bumping the tour key (only new users see it).
+  - G12: two starts. "I have work experience" uses Professional.
+  - G22: copy only (Type of work hint).
+  - Import leaves a missing experience type unset (review asks for it), pulled forward from P2 at review.
 - Gaps: G1 (if the owner approves the headline), G3, G4, G5, G7 (if Q6 says yes), G8, G9, G10, G11, G12 (two starts), G13, G14, G15, G17 (copy only), G18, G22 (copy).
 - Effort: about M overall. G10 and G13 are the only interaction or fixture work.
 - Done when:

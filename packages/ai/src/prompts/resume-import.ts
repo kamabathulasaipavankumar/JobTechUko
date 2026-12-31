@@ -139,8 +139,10 @@ export function fakeResumeImport(text: string): ImportDraft {
       experience.at(-1)!.dates = dateRange(line);
     } else {
       const [, organization, location] = splitParts(line);
-      // role left empty on purpose (see the doc comment).
-      experience.push({ type: "internship", role: null, organization: organization ?? null, location: location ?? null, bullets: [] });
+      // role left empty on purpose (see the doc comment). A type only when the line says
+      // so: like a real answer without one, an untyped job reaches review unset.
+      const type = /\bintern(ship)?\b/i.test(line) ? "internship" : null;
+      experience.push({ type, role: null, organization: organization ?? null, location: location ?? null, bullets: [] });
     }
   }
   draft.experience = experience;

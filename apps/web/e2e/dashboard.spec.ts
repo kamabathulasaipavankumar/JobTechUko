@@ -33,8 +33,15 @@ test.describe("dashboard", () => {
       await login(page);
       await skipTourIfShown(page);
       await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome");
-      await expect(page.getByRole("heading", { level: 2, name: "Let's build your first resume" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Create your first resume" })).toBeVisible();
+      await expect(page.getByText("Start a new resume or import the one you have.", { exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 2, name: "Let's get your resume ready" })).toBeVisible();
+      await expect(page.getByText(/^Pick the start that fits you\./)).toBeVisible();
+      // Two equal ways to start, and import beside them.
+      const starts = page.getByRole("group", { name: "Start a resume" });
+      await expect(starts.getByRole("button", { name: "First resume", exact: true })).toHaveAccessibleDescription("Student or fresher: education and projects first");
+      await expect(starts.getByRole("button", { name: "I have work experience", exact: true })).toHaveAccessibleDescription("Your experience first, with a summary at the top");
+      await expect(page.getByText("Already have a resume? Import it and we'll keep your wording.", { exact: true })).toBeVisible();
+      await expect(page.getByRole("main").getByRole("link", { name: "Import a PDF or DOCX" })).toHaveAttribute("href", "/resume/import");
       // The header: logo link to the dashboard, the usage pill and Jobs in the enabled workspace.
       await expect(page.getByRole("link", { name: "JobTechUko — Dashboard" })).toBeVisible();
       // "AI · N left" in sight and in the accessible name, on desktop and phones.

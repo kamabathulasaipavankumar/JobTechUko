@@ -9,10 +9,11 @@ import { StringListField } from "../fields/string-list-field";
 import { TextField } from "../fields/text-field";
 import { ListSection } from "../list-section";
 
+/** Paid work first. A new entry has no type until the student picks one (never a silent "Internship"). */
 const TYPES = [
-  { value: "internship", label: "Internship" },
   { value: "full_time", label: "Full-time" },
   { value: "part_time", label: "Part-time" },
+  { value: "internship", label: "Internship" },
   { value: "freelance", label: "Freelance" },
   { value: "apprenticeship", label: "Apprenticeship" },
   { value: "volunteer", label: "Volunteer" },
@@ -28,14 +29,14 @@ function ExperienceFields({ index }: { index: number }) {
   const base = `items.${index}`;
   return (
     <>
-      <SelectField name={`${base}.type`} label="Type" options={TYPES} />
+      <SelectField name={`${base}.type`} label="Type of work" options={TYPES} placeholder="Choose…" required />
       <TextField
         name={`${base}.role`}
         label="Role"
         required
         aria-required="true"
         maxLength={100}
-        placeholder="Backend Developer Intern"
+        placeholder="Backend Developer"
       />
       <TextField
         name={`${base}.organization`}
@@ -58,7 +59,7 @@ function ExperienceFields({ index }: { index: number }) {
           max={8}
           itemMaxLength={300}
           placeholder="Built 6 REST endpoints in Node.js for a UPI reconciliation dashboard"
-          hint="Start with an action verb and add a number where you can. Paste several lines to add them all."
+          hint="Up to 8 bullets per role: keep the most relevant. Start with an action verb and add a number where you can. Paste several lines to add them all."
         />
       </div>
     </>
@@ -81,7 +82,8 @@ export function ExperienceForm({
       defaultItems={defaultItems}
       newItem={() => ({
         id: crypto.randomUUID(),
-        type: "internship",
+        // No default type: paid work saved as "Internship" by accident would count half in the job match.
+        type: undefined,
         role: "",
         organization: "",
         remote: false,
@@ -90,7 +92,7 @@ export function ExperienceForm({
       summary={summary}
       noun="experience"
       icon={BriefcaseIcon}
-      emptyText="Internships count! Add internships, part-time work, freelance or volunteer roles."
+      emptyText="Add jobs, internships, part-time, freelance or volunteer work. Internships count too."
       renderFields={(index) => <ExperienceFields index={index} />}
       onValidChange={onValidChange}
       onValidityChange={onValidityChange}

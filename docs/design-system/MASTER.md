@@ -144,7 +144,7 @@ Hero (headline, subline, primary CTA, secondary "Log in", and a live resume prev
 | `logo-full-light.svg` / `-dark.svg` | icon + name + tagline, text as outlines | 1177 × 360 (artwork 1065 × 256 at 60, 52) |
 
 - **Light and dark:** two `<img>`s switched by the `.dark` class (`dark:hidden` / `hidden dark:block`), both sized from the file's viewBox, so nothing shifts; the dark one is `loading="lazy"`, so it's fetched only when shown. The files carry their own colours: never recolour them with CSS.
-- **Accessible name:** when the logo is the only label, `alt="JobTechUko"` (full: "JobTechUko — Your first job starts with an honest resume", from `PRODUCT_NAME` and `PRODUCT_TAGLINE`). As a link, the link is named (`label`, e.g. "JobTechUko — Dashboard") and the images are `alt=""`. The mark is decorative (`alt=""`): it sits in dialogs with their own title.
+- **Accessible name:** when the logo is the only label, `alt="JobTechUko"` (full: "JobTechUko — Your first job starts with an honest resume", from `PRODUCT_NAME` and `LOGO_ARTWORK_TAGLINE`: the tagline drawn in that artwork, until it is redrawn with `PRODUCT_TAGLINE`, "Your next job starts with an honest resume"). As a link, the link is named (`label`, e.g. "JobTechUko — Dashboard") and the images are `alt=""`. The mark is decorative (`alt=""`): it sits in dialogs with their own title.
 - **Variants:**
 
 | Variant | What | Where |

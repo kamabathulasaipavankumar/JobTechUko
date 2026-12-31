@@ -115,7 +115,7 @@ export function EducationForm({
       summary={summary}
       noun="education"
       icon={GraduationCapIcon}
-      emptyText="Add your degree first, then Class XII and Class X. Recruiters in India usually expect all three."
+      emptyText="Add your degree or diploma first. Class XII and X are optional once you have work experience."
       renderFields={(index) => <EducationFields index={index} />}
       onValidChange={onValidChange}
       onValidityChange={onValidityChange}

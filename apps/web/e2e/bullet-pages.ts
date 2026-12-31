@@ -30,6 +30,7 @@ export async function seedLongResume(page: Page) {
   await openSection(page, "Experience");
   for (let i = 1; i <= 3; i++) {
     await page.getByRole("button", { name: "Add experience" }).click();
+    await field(page, "Type of work").last().selectOption("Internship");
     await field(page, "Role").last().fill(`Software Engineering Intern ${i}`);
     await field(page, "Organization").last().fill(`Example Technologies ${i} Pvt. Ltd.`);
     await page.getByRole("button", { name: "Add bullet" }).locator("visible=true").last().click();
