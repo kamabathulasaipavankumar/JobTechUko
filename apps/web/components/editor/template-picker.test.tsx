@@ -37,6 +37,14 @@ it("offers all 15 templates once in one native radio group with synthetic thumbn
   expect(change).toHaveBeenCalledWith("campus-serif");
 });
 
+it("says what each group puts first, so work-first presets are easy to find", () => {
+  render(<TemplatePicker value="first-step" onChange={vi.fn()} />);
+  const note = (name: string) => within(screen.getByRole("group", { name })).getByText(/^(Education|Skills|Work) first$/).textContent;
+  expect(note("Fresher")).toBe("Education first");
+  expect(note("Tech")).toBe("Skills first");
+  for (const name of ["Simple/ATS", "Non-tech", "Experienced"]) expect(note(name)).toBe("Work first");
+});
+
 it("keeps all fifteen WebP thumbnails under 500 KB combined", () => {
   let total = 0;
   for (const id of TEMPLATE_IDS) {

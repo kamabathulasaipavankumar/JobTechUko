@@ -1,4 +1,4 @@
-import { templateSectionOrder, ResumeSchema, SECTION_TITLE, orderedSections, sampleResume, type Resume } from "@jobtechuko/shared";
+import { templateSectionOrder, ResumeSchema, SECTION_TITLE, experiencedResume, orderedSections, sampleResume, type Resume } from "@jobtechuko/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { extractLinks, extractText, getDocumentProxy } from "unpdf";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -222,6 +222,19 @@ describe.each(TEMPLATE_IDS)("%s template: a project's organization", (id) => {
     // Without one, the title is the name alone.
     const plain = htmlText(renderToStaticMarkup(<ResumeTemplate resume={{ ...r, projects: [{ ...r.projects[0]!, organization: undefined }] }} />));
     expect(plain).not.toContain("PRSM Vision ·");
+  }, 30_000);
+});
+
+// The fictional experienced resume (Experienced thumbnails): work first in every preset, two jobs, no marks.
+describe.each(TEMPLATE_IDS)("%s template: the experienced example", (id) => {
+  it("renders the same content in the same order in HTML and PDF, on one page", async () => {
+    const base = ResumeSchema.parse(experiencedResume);
+    const r: Resume = { ...base, meta: { ...base.meta, templateId: id, sectionOrder: templateSectionOrder(id) } };
+    const sequence = expectedSequence(r);
+    expectInOrder(htmlText(renderToStaticMarkup(<ResumeTemplate resume={r} />)), sequence);
+    const pdf = new Uint8Array(await renderResumePdf(r));
+    expectInOrder(squash((await extractText(pdf.slice(), { mergePages: true })).text), sequence);
+    expect((await getDocumentProxy(pdf.slice())).numPages).toBe(1);
   }, 30_000);
 });
 
