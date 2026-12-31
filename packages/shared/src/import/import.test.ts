@@ -234,6 +234,10 @@ describe("finishImport", () => {
     );
     expect(result.warnings.map((w) => w.id)).toEqual(["no-name", "no-email", "no-education", "incomplete", "untyped", "truncated", "date-display", "unmapped"]);
     expect(result.warnings.find((w) => w.id === "incomplete")?.section).toBe("experience");
+    expect(result.warnings.find((w) => w.id === "no-education")).toMatchObject({
+      section: "education",
+      message: "No education was found. Add your highest qualification.",
+    });
     expect(result.warnings.find((w) => w.id === "untyped")).toMatchObject({
       section: "experience",
       message: "Choose the type of work for 1 experience entry: full-time, internship or another.",

@@ -19,7 +19,7 @@ export function importWarnings(
   if (!resume.personal.fullName) add("no-name", "personal", "Your name wasn't found. Add it in Basics.");
   if (!resume.personal.email) add("no-email", "personal", "No email address was found. Add it in Basics.");
   if (resume.education.length === 0) {
-    add("no-education", "education", "No education was found. Add your Class X, Class XII and degree.");
+    add("no-education", "education", "No education was found. Add your highest qualification.");
   }
 
   const missing: Array<[ImportSection, number]> = [

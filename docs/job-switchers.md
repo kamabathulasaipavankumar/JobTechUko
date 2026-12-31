@@ -331,7 +331,7 @@ What comes with it:
 
 **P1: copy and defaults, no DB and no score changes.**
 - *Status (31 December 2026):* built on branch `switchers-p1`, awaiting owner approval of the copy. Owner decisions were not supplied, so everything is "as recommended", with these choices:
-  - G1 inclusive titles and OG headline: done; the OG pill reads "Free · No card needed".
+  - G1 inclusive titles and OG headline: done; the OG pill reads "Free · No card required".
   - G2 tagline: `PRODUCT_TAGLINE` is "Your next job starts with an honest resume". The full logo's alt keeps the drawn line (`LOGO_ARTWORK_TAGLINE`) until the artwork is redrawn.
   - G7: the tour copy changed without bumping the tour key (only new users see it).
   - G12: two starts. "I have work experience" uses Professional.
