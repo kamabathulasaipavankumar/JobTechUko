@@ -87,15 +87,15 @@ describe("fake import: a project's organization line", () => {
       "Asha Rao",
       "asha@example.com",
       "Experience",
-      "Software Intern, Ninestars",
-      "- Built OCR pipelines",
+      "Software Intern, Bluefern",
+      "- Built data pipelines",
       "Projects",
-      "AOTM OCR",
-      "Ninestars",
-      "- Trained a CRNN model for scanned forms",
+      "PRSM Vision",
+      "Bluefern",
+      "- Trained a CNN model for product photos",
     ].join("\n");
     const draft = fakeResumeImport(text);
-    expect(draft.projects?.[0]).toMatchObject({ name: "AOTM OCR", organization: "Ninestars" });
+    expect(draft.projects?.[0]).toMatchObject({ name: "PRSM Vision", organization: "Bluefern" });
     expect(draft.projects?.[0]?.description ?? null).toBeNull();
     expect(resumeImportTask.version).toBe(4);
     expect(resumeImportTask.instructions).toContain("never in its description");

@@ -50,7 +50,7 @@ it("resolves only individual text leaves, with their schema limits", () => {
     for (const name of ["dates","score","links:0","bullets:99","id"]) expect(resolve([section,row.id,name].join(":"))).toBeUndefined();
   }
   const row = doc.education[0]!;
-  row.degree = "B.Sc. (Mathematics and Computer Science)";
+  row.degree = "B.Sc. (Physics and Electronics)";
   delete row.fieldOfStudy;
   expect(resolve("education:"+row.id+":degree")).toBeUndefined();
 });

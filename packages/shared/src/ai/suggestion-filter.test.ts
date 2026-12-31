@@ -54,20 +54,20 @@ describe("filterSuggestions (server post-filter for AI proposals)", () => {
   });
 
   it("the two reported cases are dropped as never-drop; rewrites that keep every term are kept", () => {
-    const AFORV = "Built responsive web pages with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap.";
-    const NINESTARS = "Designed a reusable, scalable component architecture in React for the document workflow dashboard.";
+    const BRIXO = "Built responsive landing pages with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap.";
+    const BLUEFERN = "Designed a reusable, scalable component architecture in React for the event booking dashboard.";
     const doc = ResumeSchema.parse({
       ...sampleResume,
       experience: [
-        { id: "aforv", type: "internship", role: "Frontend Developer Intern", organization: "AFORV", bullets: [AFORV] },
-        { id: "ninestars", type: "full_time", role: "Software Engineer", organization: "Ninestars", bullets: [NINESTARS] },
+        { id: "brixo", type: "internship", role: "Frontend Developer Intern", organization: "BRIXO", bullets: [BRIXO] },
+        { id: "bluefern", type: "full_time", role: "Software Engineer", organization: "Bluefern", bullets: [BLUEFERN] },
       ],
     });
     const { kept, reasons } = filterSuggestions(doc, [
-      replace("Built responsive web pages with modern UI frameworks.", AFORV, "aforv"),
-      replace("Designed React components for the document workflow dashboard.", NINESTARS, "ninestars"),
-      replace("Created responsive web pages with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap for [N] users.", AFORV, "aforv"),
-      replace("Engineered a reusable, scalable component architecture in React for the document workflow dashboard.", NINESTARS, "ninestars"),
+      replace("Built responsive landing pages with modern UI frameworks.", BRIXO, "brixo"),
+      replace("Designed React components for the event booking dashboard.", BLUEFERN, "bluefern"),
+      replace("Created responsive landing pages with JavaScript, HTML5/CSS3, Tailwind CSS, Material UI and Bootstrap for [N] users.", BRIXO, "brixo"),
+      replace("Engineered a reusable, scalable component architecture in React for the event booking dashboard.", BLUEFERN, "bluefern"),
     ]);
     expect(kept.map((k) => k.id)).toEqual(["s3", "s4"]);
     expect(reasons.neverDrop).toBe(2);

@@ -9,15 +9,15 @@ import { tailoringReorders } from "../tailoring/reorders";
 import type { JobExtraction } from "../tailoring/job";
 import { checkNeverDrop, protectedTerms } from "./never-drop";
 
-/** The bullet from a real-data test: the rewrite dropped Konva and PDF.js, still listed in the tech stack. */
-const BEFORE = "Developed a PDF document editor with React, Konva and PDF.js featuring bounding boxes, heatmaps and live pipeline updates.";
-const DROPPED = "Built a PDF editor using React, delivering interactive bounding boxes, heatmaps and live updates.";
-const KEPT = "Built a PDF document editor with React, Konva and PDF.js featuring bounding boxes, heatmaps and live pipeline updates.";
+/** A fictional bullet: the rewrite dropped Fabric and Three.js, still listed in the tech stack. */
+const BEFORE = "Developed a whiteboard app with React, Fabric and Three.js featuring sticky notes, freehand drawing and live cursor sync.";
+const DROPPED = "Built a whiteboard app using React, delivering interactive sticky notes, freehand drawing and live sync.";
+const KEPT = "Built a whiteboard app with React, Fabric and Three.js featuring sticky notes, freehand drawing and live cursor sync.";
 
 function withEditor(): Resume {
   const base = ResumeSchema.parse(sampleResume);
   const p = base.projects[0]!;
-  return { ...base, projects: [{ ...p, techStack: ["React", "Konva", "PDF.js"], bullets: [BEFORE, ...p.bullets.slice(1)] }, ...base.projects.slice(1)] };
+  return { ...base, projects: [{ ...p, techStack: ["React", "Fabric", "Three.js"], bullets: [BEFORE, ...p.bullets.slice(1)] }, ...base.projects.slice(1)] };
 }
 const suggestion = (resume: Resume, after: string): Extract<AnalysisSuggestion, { op: "replace" }> => ({
   op: "replace",
@@ -39,9 +39,9 @@ const extraction: JobExtraction = {
 };
 
 describe("never-drop: a rewrite keeps every tool in its own text", () => {
-  it("rejects dropping Konva and PDF.js even though the tech stack still lists them", () => {
+  it("rejects dropping Fabric and Three.js even though the tech stack still lists them", () => {
     const resume = withEditor();
-    expect(checkNeverDrop(resume, suggestion(resume, DROPPED))).toEqual({ ok: false, dropped: ["konva", "pdf.js"] });
+    expect(checkNeverDrop(resume, suggestion(resume, DROPPED))).toEqual({ ok: false, dropped: ["fabric", "three.js"] });
     expect(checkNeverDrop(resume, suggestion(resume, KEPT))).toEqual({ ok: true });
   });
 
@@ -55,10 +55,10 @@ describe("never-drop: a rewrite keeps every tool in its own text", () => {
     expect(tailoring.dropReasons.neverDrop).toBe(1);
   });
 
-  it("finds dotted and symbol tech names: PDF.js, Next.js, Node.js, C#, C++, .NET, Konva", () => {
+  it("finds dotted and symbol tech names: Three.js, Next.js, Node.js, C#, C++, .NET, Fabric", () => {
     const resume = ResumeSchema.parse(sampleResume);
-    expect(protectedTerms("Wrote C++, C# and .NET services, a Next.js and Node.js app, and drew shapes in Konva and PDF.js", resume).terms).toEqual(
-      expect.arrayContaining(["c++", "c#", ".net", "next.js", "node.js", "konva", "pdf.js"]),
+    expect(protectedTerms("Wrote C++, C# and .NET services, a Next.js and Node.js app, and drew shapes in Fabric and Three.js", resume).terms).toEqual(
+      expect.arrayContaining(["c++", "c#", ".net", "next.js", "node.js", "fabric", "three.js"]),
     );
   });
 

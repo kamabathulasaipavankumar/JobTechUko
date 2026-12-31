@@ -119,9 +119,9 @@ describe("source fidelity", () => {
 
 describe("qualification and location boundaries", () => {
   it("restores parentheses even when the draft joined the degree with a comma", () => {
-    const { resume } = run({ education: [{ degree: "B.Sc., Mathematics and Computer Science", institution: "Demo College" }] },
-      "Demo College | B.Sc. (Mathematics and Computer Science)");
-    expect(resume.education[0]!.degree).toBe("B.Sc. (Mathematics and Computer Science)");
+    const { resume } = run({ education: [{ degree: "B.Sc., Physics and Electronics", institution: "Demo College" }] },
+      "Demo College | B.Sc. (Physics and Electronics)");
+    expect(resume.education[0]!.degree).toBe("B.Sc. (Physics and Electronics)");
   });
 
   it("keeps dates outside the qualification and flags competing subjects", () => {

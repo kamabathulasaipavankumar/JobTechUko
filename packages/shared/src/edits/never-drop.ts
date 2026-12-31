@@ -28,7 +28,7 @@ import type { TextEditCore, TextResumeEdit } from "./schema";
  * rejected, while moving "React" into a sentence that still names it passes.
  * A rewrite (`replace`) must keep every term in its OWN new text: a term
  * still in the project's tech stack or another bullet doesn't excuse dropping
- * it from this one ("React, Konva and PDF.js" → "React" was let through that
+ * it from this one ("React, Fabric and Three.js" → "React" was let through that
  * way). Another spelling of the same term counts (TERM_ALIASES: "ReactJS" →
  * "React"). A `remove` loses its text, so its terms must still be somewhere
  * in the same entry (the item, the Basics or the summary).
