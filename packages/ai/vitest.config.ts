@@ -9,5 +9,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "eval/**/*.test.ts"],
+    // `pnpm test` runs every package at once and templates' PDF tests are the long pole:
+    // this package's tests need few workers, so they don't starve templates and web.
+    maxWorkers: "20%",
   },
 });

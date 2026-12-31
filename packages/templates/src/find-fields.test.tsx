@@ -1,7 +1,11 @@
 import { ORIGINAL_LAYOUT_SAMPLE, ORIGINAL_TEMPLATE, ResumeSchema, TEMPLATE_IDS, chooseTemplate, sampleResume } from "@jobtechuko/shared";
 import { renderToStaticMarkup } from "react-dom/server";
+import { extractText } from "unpdf";
 import { expect, it } from "vitest";
 import { ResumeTemplate, getResumeSpec } from "./index";
+// Loaded with the file (collection has no per-test timeout), not inside the first PDF test.
+import { renderResumePdf } from "./pdf";
+import { twoPageResume } from "./test-fixtures";
 
 const fixture = ResumeSchema.parse(sampleResume);
 fixture.meta.style = { ...fixture.meta.style, originalLayout: ORIGINAL_LAYOUT_SAMPLE };
@@ -42,9 +46,6 @@ it.each([...TEMPLATE_IDS, ORIGINAL_TEMPLATE])("tags printed leaves only in the e
 });
 
 it.each([...TEMPLATE_IDS, ORIGINAL_TEMPLATE])("inactive preview leaves PDF pages and text unchanged for %s", async choice => {
-  const { renderResumePdf } = await import("./pdf");
-  const { extractText } = await import("unpdf");
-  const { twoPageResume } = await import("./test-fixtures");
   const resume = { ...twoPageResume, meta: chooseTemplate({ ...twoPageResume.meta, style:fixture.meta.style },choice) };
   const pages = async () => (await extractText(new Uint8Array(await renderResumePdf(resume)), {mergePages:false})).text;
   const before = await pages();
